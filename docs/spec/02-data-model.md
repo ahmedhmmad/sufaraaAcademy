@@ -1,0 +1,211 @@
+# 02: نموذج البيانات
+
+**الاصطلاح**: كل جدول تشغيلي يحمل الأعمدة القياسية التالية دون تكرار ذكرها: `id uuid PK`، و `created_at`، و `created_by`، و `updated_at`، و `updated_by`، و `version int NOT NULL DEFAULT 1`. وتُعبَّأ بـ trigger اسمه `trg_stamp`.
+
+**رموز الأعمدة**: `FK→t` مفتاح أجنبي، و `U` فريد، و `NN` غير فارغ، و `CK` شرط CHECK، و `IX` فهرس.
+
+---
+
+## 1. الهوية والصلاحيات
+```mermaid
+erDiagram
+  auth_users ||--|| profiles : "id"
+  profiles ||--o{ user_global_roles : has
+  profiles ||--o{ center_memberships : has
+  centers ||--o{ center_memberships : has
+  profiles ||--o{ user_permission_grants : has
+  permissions ||--o{ role_permissions : in
+  permissions ||--o{ user_permission_grants : of
+  profiles ||--o{ devices : owns
+  profiles ||--o{ consents : subject
+```
+
+| الجدول | الأعمدة | القيود والملاحظات |
+|---|---|---|
+| `profiles` | `id` (= auth.users.id)، و `full_name` NN، و `full_name_search` (مولَّد)، و `username citext` U، و `phone` (E.164)، و `email`، و `gender` CK(m,f)، و `birth_date`، و `national_id_enc bytea` (مشفر بـ pgcrypto)، و `national_id_last4`، و `photo_path`، و `active bool` NN، و `must_change_password bool`، و `archived_at`، و `pseudonymized_at` | `username` بالصيغة `^[a-z0-9._]{4,30}$`. ومن `phone` و `email` و `username` واحد على الأقل NN. الشخص المُخفى هويته يكون `full_name` له "مستخدم #<قصير>" |
+| `user_global_roles` | `user_id` FK، و `role` CK(admin, general_supervisor, secretary, hifz_supervisor, courses_supervisor, accountant)، و `granted_by`، و `granted_at` | PK(user_id, role) |
+| `center_memberships` | `user_id` FK، و `center_id` FK، و `role` CK(center_supervisor, teacher, staff)، و `active`، و `valid_from date`، و `valid_to date` | U(user_id, center_id, role) where active. IX(center_id, role). CK(valid_to ≥ valid_from) |
+| `permissions` | `code text PK`، و `module`، و `description_ar`، و `sensitive bool` (يتطلب aal2) | كتالوج ثابت عبر migration |
+| `role_permissions` | `role text`، و `permission` FK، و `scope` CK(global, center, circle, self, children) | PK(role, permission). يعدَّل بـ migration فقط |
+| `user_permission_grants` | `user_id`، و `permission` FK، و `center_id` (NULL = الكل)، و `granted_by` NN، و `reason` NN، و `expires_at`، و `revoked_at` | IX(user_id) where revoked_at is null |
+| `devices` | `user_id`، و `platform`، و `app_version`، و `public_key bytea` (Ed25519)، و `fcm_token`، و `last_seen_at`، و `pending_ops_reported int`، و `revoked_at`، و `revoke_reason` | U(public_key) |
+| `consents` | `subject_id` FK profiles، و `type` CK(data_processing, photos, messaging)، و `version`، و `given_by` FK profiles، و `given_at`، و `withdrawn_at` | — |
+
+## 2. الهيكل الإداري
+```mermaid
+erDiagram
+  centers ||--o{ circles : has
+  circles ||--o{ circle_teachers : has
+  circles ||--o| courses : "type=course"
+  centers ||--o{ students : home
+  students ||--o{ enrollments : has
+  circles ||--o{ enrollments : has
+  profiles ||--o{ guardian_students : guardian
+  students ||--o{ guardian_students : child
+```
+
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `centers` | `name` U، و `code` U، و `country_code char(2)`، و `currency char(3)`، و `timezone` NN (افتراضياً `Africa/Cairo`، **قيمة توضيحية تُضبط لكل مركز**)، و `address`، و `phone`، و `active`، و `settings jsonb` | المفاتيح المعروفة في `settings`: `allow_supervisor_manage` (D4)، و `recitation_edit_days` (7)، و `sync_backdate_days` (7)، و `quantity_mismatch_alert` (D5-b)، و `max_quarters` (80) |
+| `circles` | `center_id` FK NN، و `name`، و `type` CK(hifz, course)، و `gender` CK(m, f, mixed)، و `level`، و `schedule jsonb`، و `capacity`، و `active`، و `archived_at` | U(center_id, name) |
+| `circle_teachers` | `circle_id`، و `user_id`، و `kind` CK(main, assistant)، و `valid_from`، و `valid_to` | حلقة نشطة لها معلم رئيسي نشط واحد بالضبط (trigger مؤجَّل). والمعلم يجب أن تكون له عضوية `teacher` نشطة في مركز الحلقة |
+| `courses` | `circle_id` U FK، و `title`، و `subject`، و `start_date`، و `end_date`، و `syllabus`، و `pass_mark numeric` | الحلقة يجب أن تكون من نوع course |
+| `students` | `profile_id` U FK، و `home_center_id` FK NN، و `joined_at`، و `status` CK(active, suspended, left, graduated)، و `left_at`، و `initial_level text` | — |
+| `guardian_students` | `guardian_id` FK profiles، و `student_id` FK، و `relation` CK(father, mother, other)، و `is_primary` | PK(guardian_id, student_id). لكل طالب ولي أساسي واحد على الأكثر |
+| `enrollments` | `student_id`، و `circle_id`، و `center_id` (منسوخ من الحلقة بـ trigger)، و `start_date`، و `end_date`، و `status` CK(active, ended, transferred) | trigger يتحقق أن الحلقة من مركز الطالب الأساسي، **أو** أن المُنشئ يملك `enrollments.cross_center` (D3). وتسجيل نشط واحد لكل (student, circle). وحد أقصى للتسجيلات النشطة لكل نوع حسب الإعداد |
+
+## 3. المرجع القرآني (المخطط `ref`، للقراءة فقط)
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `ref.surahs` | `number smallint PK` (1–114)، و `name_ar`، و `ayah_count`، و `first_index`، و `last_index`، و `revelation` | — |
+| `ref.ayahs` | `idx smallint PK` (1–6236)، و `surah`، و `ayah`، و `page`، و `juz`، و `hizb`، و `rub` | U(surah, ayah) |
+| `ref.juz` | `number PK`، و `first_index`، و `last_index` | — |
+| `ref.words` | `word_id int PK`، و `ayah_idx` FK، و `position` | — |
+| `ref.mushaf_lines` | `page`، و `line_no`، و `line_type` CK(ayah, surah_name, basmalah)، و `first_word_id`، و `last_word_id` | PK(page, line_no) |
+| `ref.page_ayah_lines` | `page`، و `ayah_idx`، و `line_weight numeric(6,4)` | **مشتق** في migration: حصة كل آية من أسطر صفحتها، ويُستخدم لتسريع `suggest_quarters` |
+| `ref.mushaf_meta` | `edition`، و `source`، و `license`، و `checksum` | لتوثيق D5-a |
+
+## 4. الحضور والتسميع والتقدم
+```mermaid
+erDiagram
+  students ||--o{ attendance : has
+  students ||--o{ recitation_records : has
+  recitation_records }o--|| circles : in
+  students ||--o{ student_coverage : derived
+  students ||--o{ student_surah_progress : derived
+  students ||--o{ student_juz_progress : derived
+  students ||--o{ student_plans : has
+```
+
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `attendance` | `student_id`، و `circle_id`، و `center_id`، و `date`، و `status` CK(present, absent, late, excused)، و `note`، و `client_op_id`، و `client_recorded_at`، و `server_received_at` | U(student_id, circle_id, date) |
+| `recitation_records` | `student_id`، و `circle_id`، و `center_id`، و `teacher_id`، و `date`، و `type` CK(new, consolidation, minor_review, major_review, prior)، و `start_idx`، و `end_idx`، و `quarters smallint`، و `suggested_quarters smallint`، و `quantity_source` CK(suggested, edited, manual)، و `mistakes`، و `hesitations`، و `grade` CK(excellent, very_good, good, acceptable, weak)، و `note`، و `voided_at`، و `void_reason`، و `voided_by`، و `import_job_id`، و `client_op_id`، و `client_recorded_at`، و `server_received_at`، و `observed_by`، و `source_rejection_id` U | CK(1 ≤ start_idx ≤ end_idx ≤ 6236). CK(quarters > 0). وحد `quarters ≤ max_quarters` بـ trigger من إعداد المركز. CK(void_reason NN إذا كان voided_at NN). IX(student_id, date). IX(center_id, date) |
+| `student_coverage` | `student_id`، و `kind` CK(memorized, consolidated)، و `start_idx`، و `end_idx` | نطاقات مدمجة غير متداخلة. **مشتق، لا يُكتب إلا من `recompute_student_progress`** |
+| `student_surah_progress` | `student_id`، و `surah`، و `status` CK(none, partial, memorized, consolidated)، و `covered_ayahs`، و `last_review_date` | PK(student_id, surah). مشتق |
+| `student_juz_progress` | `student_id`، و `juz`، و `status`، و `covered_ayahs` | مشتق |
+| `student_plans` | `student_id`، و `circle_id`، و `daily_new_quarters`، و `daily_review_quarters`، و `direction` CK(forward, backward)، و `target_juz`، و `valid_from`، و `valid_to` | خطة نشطة واحدة لكل طالب وحلقة |
+
+## 5. الاختبارات والتقييم
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `evaluation_templates` | `name`، و `kind`، و `version int`، و `criteria jsonb`، و `grade_bands jsonb`، و `active` | U(name, version). `criteria` يُتحقق منه بـ JSON Schema في trigger |
+| `exams` | `title`، و `kind` CK(juz_test, monthly, recital, khatm, course_final, course_test)، و `template_snapshot jsonb` NN، و `circle_id` أو `center_id` (واحد منهما NN)، و `center_id` (مشتق)، و `scope_start_idx`، و `scope_end_idx`، و `course_id`، و `scheduled_at`، و `examiner_id`، و `status` CK(draft, scheduled, scoring, scored, approved, reopened)، و `approved_by`، و `approved_at` | CK(approved_by ≠ examiner_id) — تعارض مهام (انظر 03) |
+| `exam_results` | `exam_id`، و `student_id`، و `scores jsonb`، و `total numeric(5,2)`، و `grade`، و `passed bool`، و `notes`، و `client_op_id` | U(exam_id, student_id). `total` و `grade` و `passed` يكتبها الخادم فقط |
+| `exam_reopen_log` | `exam_id`، و `reason` NN، و `by`، و `at` | — |
+| `course_assessments` | `course_id`، و `title`، و `weight numeric(5,2)`، و `max_score` | مجموع الأوزان لكل دورة = 100 (يُفحص عند الاعتماد) |
+| `course_grades` | `assessment_id`، و `student_id`، و `score` | U(assessment_id, student_id). CK(0 ≤ score ≤ max_score) |
+| `course_results` | `course_id`، و `student_id`، و `final_score`، و `grade`، و `passed`، و `status` CK(computed, approved)، و `approved_by` | مشتق ثم معتمد |
+| `course_feedback` | `course_id`، و `student_id`، و `rating smallint` CK(1..5)، و `comment` | U(course_id, student_id) |
+
+## 6. محرك الاعتماد
+```mermaid
+erDiagram
+  workflow_definitions ||--o{ workflow_steps : has
+  workflow_definitions ||--o{ workflow_instances : instantiates
+  workflow_instances ||--o{ workflow_actions : has
+```
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `workflow_definitions` | `entity_type` CK(request, expense, payroll_run, student_reward, certificate, data_request)، و `name`، و `conditions jsonb` (مثل `{"min_amount":0,"max_amount":5000,"currency":"EGP"}`)، و `priority`، و `active`، و `version` | يُختار تعريف واحد بالأولوية والشروط |
+| `workflow_steps` | `definition_id`، و `step_no`، و `approver_permission` NN، و `scope` CK(entity_center, academy)، و `can_edit bool`، و `sla_hours`، و `allow_same_actor_as_previous bool` | U(definition_id, step_no) |
+| `workflow_instances` | `entity_type`، و `entity_id`، و `center_id`، و `requester_id`، و `definition_snapshot jsonb` NN، و `current_step`، و `cycle`، و `status` CK(in_progress, approved, rejected, returned, cancelled)، و `version` | U(entity_type, entity_id) where status in (in_progress, returned) |
+| `workflow_actions` | `instance_id`، و `step_no`، و `cycle`، و `actor_id`، و `action` CK(approve, reject, return)، و `comment`، و `at` | U(instance_id, step_no, cycle). **للإضافة فقط** |
+
+## 7. الطلبيات
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `request_types` | `name`، و `has_financial_value bool`، و `active` | — |
+| `requests` | `number` U (مثل `REQ-2026-000123`)، و `type_id`، و `center_id` NN، و `requester_id`، و `title`، و `justification`، و `needed_by`، و `currency`، و `estimated_total`، و `status` CK(draft, submitted, in_review, returned, approved, rejected, in_execution, done, closed, cancelled) | التعديل مسموح فقط في الحالتين draft و returned (trigger). `currency` = عملة المركز |
+| `request_items` | `request_id`، و `item`، و `qty numeric`، و `unit`، و `est_unit_price` | CK(qty > 0) |
+| `request_attachments` | `request_id`، و `path`، و `mime`، و `size` | — |
+
+## 8. الشهادات
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `certificate_templates` | `name`، و `kind` CK(course_completion, khatm, juz_pass, honor, ijazah)، و `layout jsonb`، و `background_path`، و `required_signatory_ids uuid[]`، و `eligibility_rule jsonb`، و `active`، و `version` | — |
+| `signatories` | `user_id` U، و `title`، و `signature_path` (bucket `signatures`)، و `active`، و `deactivated_at` | — |
+| `certificates` | `serial` U (`SQA-2026-000123`)، و `template_id`، و `template_version`، و `student_id`، و `center_id`، و `related_entity_type`، و `related_entity_id`، و `data_snapshot jsonb`، و `status` CK(pending_signatures, issued, revoked)، و `verify_code` U (128 بت base32)، و `pdf_path`، و `pdf_sha256`، و `seal_signature bytea`، و `key_id`، و `issued_by`، و `issued_at`، و `revoked_at`، و `revoked_by`، و `revoke_reason`، و `replaces_id` FK، و `public_name_hidden bool` | U(student_id, template_id, related_entity_id) where status ≠ revoked. CK(revoke_reason NN إذا كان revoked) |
+| `seal_keys` | `key_id PK`، و `public_key bytea`، و `active_from`، و `retired_at` | المفتاح الخاص **ليس** في القاعدة |
+
+## 9. المالية (قيد مزدوج مبسط)
+```mermaid
+erDiagram
+  accounts ||--o{ journal_lines : posts
+  journal_entries ||--|{ journal_lines : has
+  journal_entries ||--o| journal_entries : reverses
+  payments }o--|| journal_entries : posted_as
+  expenses ||--o| payments : paid_by
+  payroll_items ||--o| payments : paid_by
+  student_rewards ||--o| payments : paid_by
+  donations ||--|| journal_entries : posted_as
+```
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `accounts` | `code` U، و `name`، و `type` CK(asset, liability, income, expense, equity)، و `subtype` CK(treasury, bank, fx_clearing, payable_salaries, payable_rewards, advances, general)، و `currency char(3)` NN، و `center_id`، و `parent_id`، و `active` | الخزينة = `asset/treasury` بعملة واحدة |
+| `fiscal_periods` | `country_code`، و `year`، و `month`، و `status` CK(open, closed)، و `closed_by`، و `closed_at` | U(country_code, year, month) |
+| `journal_entries` | `number` U، و `date`، و `currency` NN، و `description`، و `source_type`، و `source_id`، و `status` CK(draft, posted)، و `posted_by`، و `posted_at`، و `reverses_id` U FK، و `fx_rate_id` | trigger: المرحَّل لا يُعدَّل ولا يُحذف. وفترة مقفلة ترفض القيد. U(reverses_id) يمنع العكس المزدوج |
+| `journal_lines` | `entry_id`، و `account_id`، و `debit numeric(14,2)`، و `credit numeric(14,2)`، و `memo` | CK(debit ≥ 0 AND credit ≥ 0 AND (debit = 0) ≠ (credit = 0)). trigger: عملة الحساب = عملة القيد. trigger مؤجَّل: Σ مدين = Σ دائن لكل قيد |
+| `payments` | `source_type`، و `source_id`، و `treasury_account_id`، و `amount`، و `currency`، و `entry_id`، و `reversed bool`، و `client_op_id` | **U(source_type, source_id) where not reversed** يمنع الصرف المزدوج |
+| `fx_rates` | `from_ccy`، و `to_ccy`، و `rate numeric(18,8)`، و `date`، و `source` NN، و `entered_by` | CK(rate > 0) |
+| `expenses` | `number` U، و `center_id`، و `account_id` (مصروف)، و `amount`، و `currency`، و `vendor`، و `invoice_path`، و `request_id` FK، و `status` CK(draft, submitted, approved, rejected, paid, cancelled)، و `created_by` | U(request_id) where status ≠ cancelled |
+| `donors` | `name`، و `phone`، و `type` CK(person, org)، و `anonymous_in_reports bool` | — |
+| `donations` | `receipt_no` U، و `donor_id`، و `kind` CK(cash, in_kind)، و `amount`، و `currency`، و `in_kind_description`، و `estimated_value`، و `purpose`، و `center_id`، و `treasury_account_id`، و `date`، و `entry_id` | cash ⇒ amount NN و treasury NN |
+| `reward_rules` | `name`، و `event` CK(juz_completed, khatm, exam_excellent, attendance_month)، و `amount`، و `currency`، و `center_id`، و `active` | — |
+| `student_rewards` | `student_id`، و `rule_id`، و `event_ref`، و `reason`، و `amount`، و `currency`، و `status` CK(proposed, approved, rejected, paid)، و `proposed_by` | U(rule_id, student_id, event_ref) where rule_id NN |
+| `employee_compensation` | `user_id`، و `center_id`، و `currency`، و `base_salary`، و `allowances jsonb`، و `valid_from`، و `valid_to` | عدم تداخل الفترات لنفس الموظف |
+| `employee_advances` | `user_id`، و `amount`، و `currency`، و `installments`، و `remaining`، و `status`، و `entry_id` | — |
+| `payroll_runs` | `center_id`، و `year`، و `month`، و `currency`، و `status` CK(draft, submitted, approved, posted, paid)، و `prepared_by` | U(center_id, year, month) |
+| `payroll_items` | `run_id`، و `user_id`، و `base`، و `allowances`، و `bonuses`، و `deductions`، و `advance_installment`، و `net` (مولَّد)، و `status` CK(pending, paid) | U(run_id, user_id) |
+| `budgets` | `center_id`، و `account_id`، و `year`، و `month`، و `amount`، و `currency` | U(center_id, account_id, year, month) |
+
+## 10. المراسلات والإشعارات والأرشيف
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `conversations` | `type` CK(direct, circular)، و `subject`، و `center_id`، و `audience jsonb` (للتعميم) | — |
+| `conversation_participants` | `conversation_id`، و `user_id`، و `can_reply bool`، و `last_read_at` | PK(conversation_id, user_id) |
+| `messages` | `conversation_id`، و `sender_id`، و `body` CK(طول ≤ 10000)، و `created_at`، و `edited_at`، و `deleted_at` | — |
+| `message_attachments` | `message_id`، و `path`، و `mime`، و `size` | — |
+| `messaging_rules` | `from_role`، و `to_role`، و `scope` CK(same_circle, same_center, any)، و `active` | — |
+| `notifications` | `user_id`، و `type`، و `payload jsonb`، و `read_at`، و `created_at` | IX(user_id, read_at) |
+| `archive_documents` | `ref_number` U، و `category` CK(outgoing, incoming, decision, minutes, contract, other)، و `title`، و `date`، و `center_id`، و `tags text[]`، و `confidentiality` CK(public, restricted)، و `related_entity_type`، و `related_entity_id`، و `path`، و `search tsvector` (مولَّد)، و `retention_class` | IX GIN(search)، و IX GIN(title gin_trgm_ops) |
+
+## 11. الاستيراد والمزامنة
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `import_jobs` | `template` CK(...)، و `template_version`، و `file_path`، و `file_sha256`، و `center_id`، و `status` CK(uploaded, validated, executed, failed, voided)، و `rows_total`، و `rows_ok`، و `errors jsonb`، و `uploaded_by`، و `voided_by`، و `void_reason` | — |
+| `private.sync_ops` | `op_id uuid PK`، و `user_id`، و `device_id`، و `op_type`، و `result jsonb`، و `status`، و `applied_at` | المصدر الوحيد لعدم تكرار التنفيذ |
+| `sync_rejections` | `op_id` U، و `user_id` (المرسل الأصلي)، و `device_id`، و `center_id`، و `op_type`، و `payload jsonb`، و `reason` CK(forbidden, invalid, handover)، و `details`، و `received_at`، و `resubmitted_at`، و `resubmitted_by`، و `resulting_record_id`، و `expires_at` | يُحذف بعد 90 يوماً |
+| `private.sync_seq` | تسلسل `bigserial`. كل جدول قابل للمزامنة له عمود `sync_seq` يحدَّث بـ trigger | — |
+| `sync_tombstones` | `table_name`، و `row_id`، و `center_id`، و `sync_seq`، و `at` | يُنظَّف بعد 30 يوماً |
+| `handover_packages` | `id`، و `original_user_id`، و `device_id`، و `uploaded_by`، و `sha256` U، و `ops_count`، و `received_at` | — |
+
+## 12. النظام والتدقيق والخصوصية
+| الجدول | الأعمدة | القيود |
+|---|---|---|
+| `private.admin_intents` | انظر الخطة 3.4 | U(actor_id, idempotency_key, attempt) |
+| `private.counters` | `scope`، و `year`، و `value` | PK(scope, year) |
+| `audit.audit_log` (مقسَّم شهرياً) | `id bigserial`، و `at`، و `actor_id`، و `action`، و `entity_type`، و `entity_id`، و `center_id`، و `changed_fields text[]`، و `meta jsonb` (بلا قيم حساسة)، و `prev_hash`، و `row_hash` | للإضافة فقط |
+| `audit.audit_partition_seals` | `partition`، و `period`، و `last_hash`، و `row_count`، و `sealed_at` | دائم |
+| `audit.audit_retention_log` | `partition`، و `period`، و `seal_hash`، و `action` CK(archived, dropped)، و `archive_uri`، و `at` | دائم |
+| `legal_holds` | `scope_type`، و `scope_id`، و `period_from`، و `period_to`، و `reason`، و `by`، و `released_at` | — |
+| `erasure_ledger` | `subject_id`، و `action` CK(pseudonymize, delete)، و `scope`، و `request_id`، و `at` | يُنسخ خارجياً بعد كل إضافة (انظر 08) |
+| `data_requests` | `subject_id`، و `requested_by`، و `type` CK(export, pseudonymize, delete)، و `status`، و `result_path` | يمر بمحرك الاعتماد |
+| `settings` | `key PK`، و `value jsonb`، و `updated_by` | إعدادات عامة |
+| `retention_policies` | `country_code`، و `data_class`، و `retain_days`، و `action` CK(archive, pseudonymize, delete, cold_archive) | PK(country_code, data_class). القيم في 08 §3 |
+
+## 13. الـ triggers الأساسية
+| trigger | الجداول | الوظيفة |
+|---|---|---|
+| `trg_stamp` | كل الجداول التشغيلية | تعبئة الأعمدة القياسية وزيادة `version` |
+| `trg_center_id` | enrollments، و attendance، و recitation_records، و exams، و ... | نسخ `center_id` من الحلقة، ومنع تغييره |
+| `trg_recompute_progress` | recitation_records (AFTER INSERT/UPDATE) | استدعاء `recompute_student_progress(student_id)` |
+| `trg_suggest_quarters` | recitation_records (BEFORE) | حساب `suggested_quarters` في الخادم |
+| `trg_journal_immutable` | journal_entries و journal_lines | منع تعديل المرحَّل وحذفه |
+| `trg_journal_balanced` | journal_lines (CONSTRAINT DEFERRABLE) | التوازن لكل قيد |
+| `trg_audit` | الجداول الحساسة | إضافة سطر تدقيق بسلسلة الهاش |
+| `trg_sync_seq` | الجداول القابلة للمزامنة | تحديث `sync_seq`، وإنشاء tombstone عند الإلغاء |
+| `trg_request_editable` | requests و request_items | التعديل في حالتي draft و returned فقط |
+
+## سجل التغييرات
+- v0.1: المسودة الأولى للمراجعة. **إضافات لم تُذكر صراحة في الخطة**: `centers.timezone` (أ1)، و `ref.page_ayah_lines` (تسريع)، و `exam_reopen_log`، و `course_results`، و `fiscal_periods` لكل بلد، و `handover_packages`، و `legal_holds`، و `data_requests`. كلها تخدم متطلبات في الخطة ولا تغير سلوكها.

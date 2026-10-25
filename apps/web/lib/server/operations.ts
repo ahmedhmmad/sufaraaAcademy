@@ -1,0 +1,173 @@
+// الأثر الخارجي لكل عملية في Admin API (بعد التفويض والحجز).
+// كل دالة تُكمل النية بنفسها (finish أو apply) وتعوّض عند الفشل الجزئي.
+import { AppError, mapPgError } from '@/lib/errors';
+import { phoneToLoginEmail, usernameToLoginEmail } from '@/lib/identity';
+import { generateTempPassword } from './passwords';
+import type { Json, OperationContext, OperationOutcome } from './admin-operation';
+import type { AdminClient } from './admin-client';
+
+export interface Services {
+  admin: AdminClient;
+  academyDomain: string;
+}
+
+const PERMANENT_BAN = '876000h'; // ~100 سنة
+
+interface AuthIdentity {
+  email?: string;
+  phone?: string;
+}
+
+/** كيف يُخزَّن الحساب في Supabase Auth حسب نوعه (spec/11 §2). */
+export function buildAuthIdentity(payload: Json, academyDomain: string): AuthIdentity {
+  const kind = payload.kind;
+  const username = typeof payload.username === 'string' ? payload.username : undefined;
+  const email = typeof payload.email === 'string' ? payload.email : undefined;
+  const phone = typeof payload.phone === 'string' ? payload.phone : undefined;
+  // ولي الأمر: بريد اصطناعي مشتق من جوّاله (لا مزوّد SMS، انظر lib/identity.ts)
+  if (kind === 'guardian') return { email: phoneToLoginEmail(phone ?? '', academyDomain) };
+  if (kind === 'student') return { email: usernameToLoginEmail(username ?? '', academyDomain) };
+  // staff: بريد حقيقي إن وُجد، وإلا بريد اصطناعي من اسم المستخدم
+  return { email: email ?? usernameToLoginEmail(username ?? '', academyDomain) };
+}
+
+function isAlreadyRegistered(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === 'email_exists' ||
+    error.code === 'phone_exists' ||
+    error.code === 'user_already_exists' ||
+    /already (been )?registered|already exists/i.test(error.message ?? '')
+  );
+}
+
+/** يجد مستخدم Auth أنشأته محاولة سابقة بنفس مفتاح التكرار (انقطاع بين الإنشاء والإكمال). */
+async function findOrphanByKey(admin: AdminClient, idempotencyKey: string): Promise<string | null> {
+  for (let page = 1; page <= 10; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) return null;
+    const hit = data.users.find((u) => u.app_metadata?.idempotency_key === idempotencyKey);
+    if (hit) return hit.id;
+    if (data.users.length < 200) break;
+  }
+  return null;
+}
+
+export async function executeCreateUser(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const identity = buildAuthIdentity(ctx.payload, s.academyDomain);
+  if (!identity.email && !identity.phone) throw new AppError('validation_failed', { reason: 'identifier' });
+
+  const password = generateTempPassword();
+  const appMetadata = { idempotency_key: ctx.idempotencyKey, intent_id: ctx.intentId };
+
+  let userId: string;
+  const created = await s.admin.auth.admin.createUser({
+    ...identity,
+    password,
+    email_confirm: true,
+    app_metadata: appMetadata,
+  });
+
+  if (created.error) {
+    if (!isAlreadyRegistered(created.error)) throw new AppError('internal', { stage: 'auth_create' });
+    // محاولة سابقة لنفس الطلب أنشأت الحساب ثم انقطعت؟ نعيد استخدامه ونضبط كلمة مرور جديدة.
+    const orphan = await findOrphanByKey(s.admin, ctx.idempotencyKey);
+    if (!orphan) throw new AppError('conflict', { field: identity.email ? 'username_or_email' : 'phone' });
+    const reset = await s.admin.auth.admin.updateUserById(orphan, { password });
+    if (reset.error) throw new AppError('internal', { stage: 'auth_reuse' });
+    userId = orphan;
+  } else {
+    userId = created.data.user.id;
+  }
+
+  const applied = await s.admin.rpc('admin_apply_user_create', { p_intent: ctx.intentId, p_user_id: userId });
+  if (applied.error) {
+    // تعويض: لا نترك مستخدم Auth بلا profile
+    await s.admin.auth.admin.deleteUser(userId).catch(() => {
+      /* المصالحة تلتقط اليتيم عبر app_metadata.idempotency_key */
+    });
+    const mapped = mapPgError(applied.error);
+    // انتهاك فريد (اسم مستخدم أو جوال مكرر) يظهر كتعارض لا كخطأ داخلي
+    if (applied.error.code === '23505') throw new AppError('conflict', { field: 'unique' });
+    throw mapped;
+  }
+
+  return {
+    response: {
+      user_id: userId,
+      temporary_password: password, // تُعرض مرة واحدة
+      must_change_password: true,
+    },
+  };
+}
+
+async function revokeSessions(admin: AdminClient, userId: string): Promise<void> {
+  const { error } = await admin.rpc('admin_revoke_sessions', { p_user: userId });
+  if (error) throw new AppError('internal', { stage: 'revoke_sessions' });
+}
+
+function targetUserId(ctx: OperationContext): string {
+  const id = ctx.payload.user_id;
+  if (typeof id !== 'string') throw new AppError('validation_failed', { fields: ['user_id'] });
+  return id;
+}
+
+export async function executeDisableUser(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  const ban = await s.admin.auth.admin.updateUserById(userId, { ban_duration: PERMANENT_BAN });
+  if (ban.error) throw new AppError('internal', { stage: 'auth_ban' });
+  await ctx.finish({ user_id: userId }); // profiles.active = false (RLS يرفضه فوراً)
+  await revokeSessions(s.admin, userId);
+  return { response: { user_id: userId, disabled: true } };
+}
+
+export async function executeResetPassword(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  const password = generateTempPassword();
+  const upd = await s.admin.auth.admin.updateUserById(userId, { password });
+  if (upd.error) throw new AppError('internal', { stage: 'auth_password' });
+  await ctx.finish({ user_id: userId }); // must_change_password = true
+  await revokeSessions(s.admin, userId);
+  return { response: { user_id: userId, temporary_password: password, must_change_password: true } };
+}
+
+export async function executeChangeUsername(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  const username = String(ctx.payload.username);
+  const current = await s.admin.auth.admin.getUserById(userId);
+  if (current.error || !current.data.user) throw new AppError('not_found');
+  const email = current.data.user.email ?? '';
+  const synthetic = `@users.${s.academyDomain}`;
+  if (email.endsWith(synthetic)) {
+    // حساب بريده اصطناعي: يتبع البريد اسم المستخدم الجديد
+    const upd = await s.admin.auth.admin.updateUserById(userId, {
+      email: usernameToLoginEmail(username, s.academyDomain),
+      email_confirm: true,
+    });
+    if (upd.error) {
+      if (isAlreadyRegistered(upd.error)) throw new AppError('conflict', { field: 'username' });
+      throw new AppError('internal', { stage: 'auth_email' });
+    }
+  }
+  await ctx.finish({ user_id: userId, username });
+  return { response: { user_id: userId, username } };
+}
+
+export async function executeResetMfa(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  const factors = await s.admin.auth.admin.mfa.listFactors({ userId });
+  if (factors.error) throw new AppError('internal', { stage: 'mfa_list' });
+  for (const factor of factors.data.factors) {
+    const del = await s.admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId });
+    if (del.error) throw new AppError('internal', { stage: 'mfa_delete' });
+  }
+  await ctx.finish({ user_id: userId, factors_removed: factors.data.factors.length });
+  await revokeSessions(s.admin, userId);
+  return { response: { user_id: userId, factors_removed: factors.data.factors.length } };
+}
+
+export async function executeRevokeDevice(_s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const deviceId = String(ctx.payload.device_id);
+  await ctx.finish({ device_id: deviceId });
+  return { response: { device_id: deviceId, revoked: true } };
+}

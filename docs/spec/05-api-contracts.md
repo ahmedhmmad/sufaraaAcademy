@@ -1,0 +1,149 @@
+# 05: عقود الـ API (v0، تُجمَّد إلى v1 عند بوابة كل مرحلة)
+
+## 1. اصطلاحات مشتركة
+- **الاستدعاء**: `POST /rest/v1/rpc/<fn>` بجسم JSON بأسماء المعاملات، وترويسة `Authorization: Bearer <jwt>`.
+- **التكرار**: كل RPC تكتب بيانات تقبل `p_client_op_id uuid`. إذا تكرر المعرف لنفس المستخدم، تُرجع نفس النتيجة دون تنفيذ ثانٍ.
+- **التزامن**: كل RPC تعدّل كياناً قائماً تتطلب `p_expected_version int`، وعند الاختلاف ترجع `stale_version`.
+- **الأخطاء**: الرموز في [01 §5](01-architecture.md#5-صيغة-الأخطاء).
+- **الحالات المرجعة**: كل RPC كتابة ترجع `{id, version, ...}` للكيان الناتج.
+- **الترقيم والفرز** في دوال القوائم: `p_limit` (افتراضياً 50، وأقصى 500) و `p_cursor`.
+- **الرموز في الجداول**: P = الصلاحية المطلوبة، I = يقبل `client_op_id`، V = يتطلب `expected_version`.
+
+## 2. الهوية والهيكل الإداري
+| RPC | المعاملات | P | I | V | المخرجات وأخطاء خاصة |
+|---|---|---|---|---|---|
+| `me()` | — | مصادَق | | | `{profile, global_roles[], memberships[], grants[], circles[], children[], effective_permissions[], mfa_required, must_change_password}` |
+| `register_device` | `p_platform, p_app_version, p_public_key, p_fcm_token` | مصادَق | ✓ | | `{device_id}` |
+| `heartbeat` | `p_device_id, p_pending_ops, p_app_version` | مالك الجهاز | | | `{min_app_version, revoked}` |
+| `upsert_center` | `p_id?, p_name, p_code, p_country, p_currency, p_timezone, p_settings` | `centers.manage` | ✓ | ✓ (تعديل) | `validation_failed` إذا كانت العملة لا تطابق البلد إلا بتأكيد |
+| `set_center_membership` | `p_user, p_center, p_role, p_active, p_valid_from, p_valid_to` | `staff.manage` أو `centers.assign_supervisor` (لـ center_supervisor) | ✓ | ✓ | — |
+| `upsert_circle` | `p_id?, p_center, p_name, p_type, p_gender, p_level, p_schedule, p_capacity` | `circles.manage` (مع h أو c) | ✓ | ✓ | — |
+| `assign_circle_teacher` | `p_circle, p_user, p_kind, p_from, p_to?` | `circles.manage` | ✓ | | `invalid_state` إذا لم يكن المعلم عضواً في المركز |
+| `upsert_course` | `p_circle, p_title, p_subject, p_dates, p_syllabus, p_pass_mark` | `courses.manage` | ✓ | ✓ | — |
+| `upsert_student` | `p_profile_id, p_home_center, p_joined_at, p_status, p_initial_level` | `students.manage` | ✓ | ✓ | — |
+| `enroll_student` | `p_student, p_circle, p_start_date` | `enrollments.manage` (+`cross_center`) | ✓ | | `forbidden` عند D3 |
+| `end_enrollment` | `p_enrollment, p_end_date, p_status` | `enrollments.manage` | ✓ | ✓ | — |
+| `link_guardian` | `p_guardian, p_student, p_relation, p_is_primary` | `guardians.link` | ✓ | | — |
+| `record_consent` | `p_subject, p_type, p_version` | `consents.record` | ✓ | | — |
+| `get_pii` | `p_profile` | `students.read_pii` | | | `{national_id}`، مع تسجيل تدقيق |
+
+## 3. الحضور والتسميع والتقدم
+| RPC | المعاملات | P | I | V | المخرجات وأخطاء خاصة |
+|---|---|---|---|---|---|
+| `record_attendance` | `p_circle, p_date, p_items: [{student_id, status, note, client_op_id, client_recorded_at, base_version?}]` | `attendance.write` | ✓ لكل عنصر | ✓ لكل عنصر | `[{student_id, result: applied/duplicate/conflict/rejected, row}]`. يرفض التاريخ خارج النافذة (`recitation.backdate`) |
+| `suggest_quarters` | `p_start_idx, p_end_idx` | مصادَق | | | `{suggested_quarters, pages_touched[], detail[]}` |
+| `record_recitation` | `p_student, p_circle, p_date, p_type, p_start_idx, p_end_idx, p_quarters, p_quantity_source, p_mistakes, p_hesitations, p_grade, p_note, p_client_op_id, p_client_recorded_at, p_client_suggested?` | `recitation.write` | ✓ | | `{id, version, suggested_quarters}`. أخطاء: `validation_failed` (نطاق أو أرباع)، `forbidden`، تاريخ خارج النافذة |
+| `update_recitation` | `p_id, p_expected_version, p_changes{...}` | `recitation.edit_own` (صاحبه وخلال المدة) أو `edit_any` | ✓ | ✓ | — |
+| `void_recitation` | `p_id, p_expected_version, p_reason` | `recitation.void` | ✓ | ✓ | — |
+| `get_student_progress` | `p_student` | `recitation.read` | | | `{surahs[], juz[], coverage[], totals:{new_q, consolidation_q, review_q}, plan_vs_actual}` |
+| `upsert_plan` | `p_student, p_circle, p_daily_new_quarters, p_daily_review_quarters, p_direction, p_target_juz, p_from, p_to` | `plans.manage` | ✓ | ✓ | — |
+| `list_circle_day` | `p_circle, p_date` | `attendance.read` | | | شاشة المعلم اليومية: الطلاب، والحضور، وآخر تسميع، والخطة |
+
+## 4. الاختبارات والتقييم
+| RPC | المعاملات | P | I | V | ملاحظات |
+|---|---|---|---|---|---|
+| `upsert_evaluation_template` | `p_name, p_kind, p_criteria, p_grade_bands` | `evaluation_templates.manage` | ✓ | | كل تعديل يُنشئ إصداراً جديداً |
+| `create_exam` | `p_title, p_kind, p_template_id, p_circle?, p_center?, p_scope_start_idx?, p_scope_end_idx?, p_course?, p_scheduled_at, p_examiner` | `exams.create` | ✓ | | ينسخ القالب إلى `template_snapshot` |
+| `set_exam_status` | `p_exam, p_status, p_expected_version` | `exams.create` | ✓ | ✓ | الانتقالات المسموحة في 06 |
+| `submit_exam_scores` | `p_exam, p_items:[{student_id, scores, notes, client_op_id, base_version?}]` | `exams.score` | ✓ | ✓ | الخادم يحسب `total` و `grade` و `passed`، ويرفض بعد `approved` |
+| `approve_exam` | `p_exam, p_expected_version` | `exams.approve` (SoD-5) | ✓ | ✓ | يطلق قواعد المكافآت والأهلية للشهادات |
+| `reopen_exam` | `p_exam, p_reason, p_expected_version` | `exams.reopen` | ✓ | ✓ | — |
+| `set_course_assessments` | `p_course, p_items[{title, weight, max_score}]` | `courses.manage` | ✓ | ✓ | مجموع الأوزان = 100 |
+| `submit_course_grades` | `p_assessment, p_items[]` | `course_grades.write` | ✓ | ✓ | — |
+| `approve_course_results` | `p_course, p_expected_version` | `course_results.approve` | ✓ | ✓ | — |
+| `submit_course_feedback` | `p_course, p_rating, p_comment` | `course_feedback.submit` | ✓ | | — |
+
+## 5. محرك الاعتماد
+| RPC | المعاملات | P | I | V | ملاحظات |
+|---|---|---|---|---|---|
+| `submit_for_approval` | `p_entity_type, p_entity_id, p_expected_version` | صاحب الكيان | ✓ | ✓ | يختار التعريف بالشروط، وينسخه إلى `definition_snapshot`، ويُخطر معتمِدي الخطوة 1 |
+| `act_on_approval` | `p_instance, p_step_no, p_action, p_comment, p_expected_version` | صلاحية الخطوة في النطاق، مع SoD-1 و SoD-2 و SoD-3 | ✓ | ✓ | أخطاء: `invalid_state` (خطوة غير حالية)، و `forbidden`، و `stale_version` |
+| `cancel_approval` | `p_instance, p_reason` | صاحب الطلب (قبل أي اعتماد) | ✓ | ✓ | — |
+| `my_pending_approvals` | `p_limit, p_cursor` | مصادَق | | | — |
+| `upsert_workflow_definition` | `p_entity_type, p_name, p_conditions, p_steps[]` | `workflows.manage` | ✓ | | ينشئ إصداراً جديداً، ولا يغير الطلبات الجارية |
+
+## 6. الطلبيات
+| RPC | P | ملاحظات |
+|---|---|---|
+| `save_request(p_id?, p_type, p_center, p_title, p_justification, p_needed_by, p_items[], p_expected_version?)` | `requests.create` | draft و returned فقط |
+| `submit_request(p_id, p_expected_version)` | صاحبه | يستدعي `submit_for_approval` |
+| `start_request_execution(p_id)` و `complete_request(p_id, p_note)` | `requests.execute` | الطلب ذو القيمة المالية يُنشئ `expense` مرتبطاً |
+| `close_request(p_id, p_reason)` | `requests.execute` | — |
+
+## 7. الشهادات
+| RPC أو endpoint | P | ملاحظات |
+|---|---|---|
+| `request_certificate(p_template, p_student, p_related_type, p_related_id, p_client_op_id)` | `certificates.grant:<kind>` في مركز الطالب، مع SoD-6 | يفحص الأهلية والتكرار. إذا تعدد الموقّعون → `pending_signatures` عبر المسار |
+| `POST /api/v1/certificates/{id}/render` | Admin API (رمز تفويض `certificates.render`) | يولّد PDF ويختمه، ثم يُكمل `issued` |
+| `revoke_certificate(p_id, p_reason, p_expected_version)` | `certificates.revoke` | — |
+| `replace_certificate(p_id, p_reason, p_changes)` | `certificates.revoke` + grant | إلغاء الأصلية وإصدار بديلة (`replaces_id`) |
+| `verify_certificate(p_code)` | **anon** | `{status, serial, kind, display_name?, issued_at, center, revoked_reason?, sha256, key_id, seal_valid}` |
+| `POST /api/v1/certificates/verify-file` | anon (مع rate limit) | رفع PDF ومطابقة الهاش |
+
+## 8. المالية
+| RPC | P | I | V | ملاحظات |
+|---|---|---|---|---|
+| `post_journal_entry(p_date, p_currency, p_description, p_lines[{account, debit, credit, memo}])` | `finance.post_entry` | ✓ | | توازن، وعملة واحدة، وفترة مفتوحة |
+| `reverse_entry(p_entry, p_reason)` | `finance.reverse` | ✓ | | U(reverses_id). يُخطر المشرف العام |
+| `save_expense(...)` و `submit_expense(p_id)` | `expenses.create` | ✓ | ✓ | — |
+| `pay(p_source_type, p_source_id, p_treasury_account, p_expected_version)` | `finance.pay`، مع SoD-4 | ✓ | ✓ | قفل المصدر، وحالة `approved`، و U(payments)، وكفاية الرصيد |
+| `record_donation(p_donor, p_kind, p_amount?, p_currency, p_in_kind_description?, p_estimated_value?, p_purpose, p_center?, p_treasury?, p_date)` | `donations.record` | ✓ | | قيد إيراد، ورقم إيصال |
+| `propose_reward(...)` و `approve_reward` عبر المسار | `rewards.propose` | ✓ | | — |
+| `prepare_payroll(p_center, p_year, p_month)` | `payroll.prepare` | ✓ | | U(center, year, month) |
+| `update_payroll_item(p_item, p_changes, p_expected_version)` | `payroll.prepare` | ✓ | ✓ | draft فقط |
+| `post_payroll(p_run)` | `finance.post_entry` (بعد `approved`) | ✓ | ✓ | قيد استحقاق |
+| `pay_payroll_item(p_item, p_treasury)` | `finance.pay` | ✓ | ✓ | عبر `pay()` |
+| `record_fx_rate(p_from, p_to, p_rate, p_date, p_source)` | `fx.manage` | ✓ | | — |
+| `fx_transfer(p_from_account, p_to_account, p_amount_from, p_rate_id)` | `finance.post_entry` | ✓ | | قيدان مرتبطان |
+| `close_period(p_country, p_year, p_month)` | `finance.close_period` | ✓ | | — |
+| `finance_report(p_kind, p_scope, p_period, p_currency?, p_convert_to?, p_rate_date?)` | `finance.read` | | | المجاميع لكل عملة. التحويل للعرض فقط |
+
+## 9. المراسلات والإشعارات والأرشيف
+| RPC | P | ملاحظات |
+|---|---|---|
+| `allowed_recipients(p_query, p_limit)` | مصادَق | حسب `messaging_rules` |
+| `start_conversation(p_subject, p_participant_ids[], p_first_message, p_client_op_id)` | `messages.send` | كل مشارك يُفحص |
+| (INSERT مباشر في `messages`) | مشارك و `can_reply` | Realtime |
+| `send_circular(p_subject, p_body, p_audience{roles[], center?, circle?}, p_allow_replies)` | `circulars.send` في نطاق الجمهور | التوسيع وقت الإرسال |
+| `mark_read(p_conversation)` | مشارك | — |
+| `archive_document(p_category, p_title, p_date, p_center?, p_tags, p_confidentiality, p_path, p_related?)` | `archive.manage` | `ref_number` تلقائي |
+| `archive_entity(p_entity_type, p_entity_id, p_category)` | `archive.manage` | ينسخ ملف الكيان |
+| `search_archive(p_q, p_filters, p_limit, p_cursor)` | `archive.read` | — |
+
+## 10. الاستيراد والإحصاءات
+| RPC | P | ملاحظات |
+|---|---|---|
+| `import_<template>(p_job, p_rows jsonb, p_dry_run bool)` | `imports.use` + صلاحية الوحدة | القوالب: students، و teachers، و enrollments، و attendance، و recitation، و exam_results، و course_grades، و donations، و expenses. المخرج `[{row, status: ok/error/duplicate_suspect, errors[]}]` |
+| `void_import(p_job, p_reason)` | `imports.use` + صلاحية الإلغاء للوحدة | — |
+| `get_stats(p_scope_type, p_scope_id, p_period, p_metrics[])` | `stats.read` | المقاييس: `new_quarters`، و `consolidation_quarters`، و `review_quarters`، و `surahs_memorized`، و `juz_memorized`، و `khatm_count`، و `plan_completion`، و `attendance_rate`، و `exam_pass_rate`، و `pages_fully_covered` (D5-c) |
+
+## 11. المزامنة
+| RPC أو endpoint | ملاحظات |
+|---|---|
+| `sync_push(p_device_id, p_schema_version, p_ops[{op_id, op_type, payload, base_version?, client_recorded_at, signature}])` | النتائج لكل عملية: `applied` / `duplicate` / `conflict` / `rejected_forbidden` / `rejected_invalid` / `retry_later`. انظر [07](07-offline-sync.md) |
+| `sync_pull(p_cursor, p_tables[], p_limit)` | `{rows_by_table, tombstones, revoked_scopes, next_cursor, has_more}` |
+| `list_sync_rejections(p_center?, p_status?)` | `sync.review` أو المرسل |
+| `resubmit_rejection(p_rejection, p_edits, p_client_op_id)` | انظر 06 §2.6 و 07 |
+| `POST /api/v1/sync/handover` | Admin API: رفع حزمة التسليم الآمن |
+
+## 12. Admin API
+التعريف الكامل في [openapi.yaml](openapi.yaml). كل endpoint يتطلب `Authorization` و `Idempotency-Key`، ويمر بمسار رموز التفويض (الخطة 3.4).
+
+| Endpoint | العملية (`operation`) | P |
+|---|---|---|
+| `GET /api/v1/config` | — (عام) | — |
+| `POST /api/v1/users` | `users.create` | حسب نوع الحساب (staff أو student أو guardian) |
+| `POST /api/v1/users/{id}/disable` | `users.disable` | `users.disable` |
+| `POST /api/v1/users/{id}/reset-password` | `users.reset_password` | حسب نوع المستهدف |
+| `POST /api/v1/users/{id}/reset-mfa` | `users.reset_mfa` | `users.reset_mfa` (مع dual control لمدير) |
+| `POST /api/v1/users/{id}/username` | `users.change_username` | `students.manage` |
+| `POST /api/v1/devices/{id}/revoke` | `devices.revoke` | `devices.revoke` |
+| `POST /api/v1/certificates/{id}/render` | `certificates.render` | grant أو موقّع |
+| `POST /api/v1/certificates/verify-file` | — (عام، rate limited) | — |
+| `POST /api/v1/imports/{job}/execute` | `imports.execute` | كما RPC الاستيراد (للملفات الكبيرة) |
+| `POST /api/v1/sync/handover` | `sync.handover` | مصادَق على الجهاز |
+| `POST /api/v1/exports` | `exports.create` | صلاحية القراءة المعنية + `pii.export` إذا شمل بيانات شخصية |
+| `POST /api/v1/dual-control/{intent}/approve` | الموافقة الثانية | حسب العملية |
+
+## سجل التغييرات
+- v0.1: المسودة الأولى للمراجعة.

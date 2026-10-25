@@ -1,0 +1,12 @@
+{
+  "name": "sufraa",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "gen:permissions": "node scripts/gen-permissions.mjs",
+    "check:permissions": "node scripts/gen-permissions.mjs --check"
+  },
+  "devDependencies": {
+    "yaml": "2.6.1"
+  }
+}

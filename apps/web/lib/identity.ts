@@ -1,0 +1,47 @@
+// معرّفات الدخول (docs/spec/11-authentication.md)
+export const USERNAME_RE = /^[a-z0-9._]{4,30}$/;
+export const E164_RE = /^\+[1-9][0-9]{6,14}$/;
+
+/** البادئة المحجوزة للبريد الاصطناعي المشتق من الجوال: لا يُسمح بها في أسماء المستخدمين. */
+export const PHONE_LOGIN_PREFIX = 'tel.';
+
+export function normalizeUsername(input: string): string {
+  return input.trim().toLowerCase();
+}
+
+export function isValidUsername(username: string): boolean {
+  return USERNAME_RE.test(username) && !username.startsWith(PHONE_LOGIN_PREFIX);
+}
+
+/**
+ * البريد الاصطناعي لأسماء المستخدمين (طلاب وطاقم بلا بريد حقيقي).
+ * نطاق فرعي واحد للجميع حتى يحوّل العميل الاسم إلى بريد دون معرفة نوع الحساب.
+ * بلا سجل MX، ولا يُرسل النظام أي بريد (D31).
+ */
+export function usernameToLoginEmail(username: string, academyDomain: string): string {
+  return `${normalizeUsername(username)}@users.${academyDomain}`;
+}
+
+/**
+ * ولي الأمر يدخل بجوّاله، لكنه يُخزَّن في Auth ببريد اصطناعي مشتق منه.
+ * السبب: Supabase تعطّل دخول الهاتف إن لم يُضبط مزوّد SMS، والنظام لا يعتمد على جهة خارجية (D31).
+ * الجوال الحقيقي يبقى في profiles.phone. (OTP عبر SMS لاحقاً، D19، يضيف الجوال لحساب Auth حينها.)
+ */
+export function phoneToLoginEmail(phone: string, academyDomain: string): string {
+  return `${PHONE_LOGIN_PREFIX}${phone.replace(/\D/g, '')}@users.${academyDomain}`;
+}
+
+export interface LoginCredentials {
+  email: string;
+}
+
+/** يحدد كيف يدخل المستخدم: بريد حقيقي، أو جوال E.164، أو اسم مستخدم. كلها تنتهي ببريد دخول. */
+export function resolveLoginIdentifier(input: string, academyDomain: string): LoginCredentials | null {
+  const value = input.trim();
+  if (!value) return null;
+  if (value.includes('@')) return { email: value.toLowerCase() };
+  if (E164_RE.test(value)) return { email: phoneToLoginEmail(value, academyDomain) };
+  const username = normalizeUsername(value);
+  if (isValidUsername(username)) return { email: usernameToLoginEmail(username, academyDomain) };
+  return null;
+}

@@ -1,0 +1,123 @@
+# المصدر الآلي لمصفوفة الصلاحيات (v0.1، مسودة للمراجعة)
+# النطاقات: G = كل المراكز | C = مراكز العضوية | C* = C مع شرط allow_supervisor_manage
+#           O = حلقاته | S = نفسه | K = أبناؤه | + = منحة فردية فقط
+# المؤهلات: h = حلقات التحفيظ فقط | c = حلقات الدورات فقط | R = قراءة
+# الأدوار: AD admin, GS general_supervisor, SE secretary, HS hifz_supervisor,
+#          CS courses_supervisor, AC accountant, CSup center_supervisor, T teacher,
+#          St student, Gu guardian
+version: 0.1
+mfa_required_roles: [admin, general_supervisor, secretary, hifz_supervisor, courses_supervisor, accountant]
+
+permissions:
+  # --- الحسابات والإدارة ---
+  - {code: users.create_staff,        sensitive: true,  AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: users.create_student,      sensitive: false, AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: users.create_guardian,     sensitive: false, AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: users.disable,             sensitive: true,  AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: staff.reset_password,      sensitive: true,  AD: G, GS: G}  # D33 (معتمد): المدير والمشرف العام
+  - {code: students.reset_password,   sensitive: false, AD: G, GS: G, SE: G, CSup: C, T: O, Gu: K}
+  - {code: guardians.reset_password,  sensitive: false, AD: G, GS: G, SE: G, CSup: C}
+  - {code: users.reset_mfa,           sensitive: true,  AD: G, dual_control_when_target: admin}
+  - {code: roles.assign_global,       sensitive: true,  AD: G}
+  - {code: centers.assign_supervisor, sensitive: true,  AD: G, GS: G, SE: G}
+  - {code: permissions.grant,         sensitive: true,  AD: G}
+  - {code: settings.manage,           sensitive: true,  AD: G}
+  - {code: center_settings.manage,    sensitive: true,  AD: G, GS: G}
+  - {code: devices.revoke,            sensitive: true,  AD: G, GS: G, CSup: C}
+  - {code: audit.read,                sensitive: true,  AD: G, GS: G}
+
+  # --- الهيكل الإداري ---
+  - {code: centers.manage,            sensitive: true,  AD: G, GS: G, SE: G}
+  - {code: centers.read,              AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: C}
+  - {code: staff.read,                AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C}  # مضافة في المرحلة 1: قراءة الطاقم دون إدارتهم
+  - {code: staff.manage,              AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: circles.manage,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: "C*"}
+  - {code: courses.manage,            AD: G, GS: G, SE: G, CS: G, CSup: "C*"}
+  - {code: circles.read,              AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: students.manage,           AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: students.read,             AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: students.read_pii,         sensitive: true, AD: G, SE: G, CSup: C, St: S, Gu: K}
+  - {code: pii.export,                sensitive: true, AD: G, SE: G}
+  - {code: enrollments.manage,        AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C}
+  - {code: enrollments.cross_center,  AD: G, GS: G, SE: G}
+  - {code: guardians.link,            AD: G, GS: G, SE: G, CSup: C}
+  - {code: consents.record,           AD: G, GS: G, SE: G, CSup: C, Gu: K}
+
+  # --- الحضور والتسميع ---
+  - {code: attendance.write,          AD: G, HS: "G h", CS: "G c", CSup: C, T: O}
+  - {code: attendance.read,           AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: recitation.write,          AD: G, HS: G, CSup: C, T: O}
+  - {code: recitation.edit_own,       T: O}
+  - {code: recitation.edit_any,       AD: G, HS: G, CSup: C}
+  - {code: recitation.void,           AD: G, HS: G, CSup: C, T: O}
+  - {code: recitation.backdate,       AD: G, HS: G, CSup: C}
+  - {code: recitation.read,           AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: plans.manage,              AD: G, HS: G, CSup: C, T: O}
+  - {code: plans.read,                AD: G, GS: G, SE: G, HS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: sync.review,               AD: G, HS: G, CS: G, CSup: C}
+
+  # --- الاختبارات والتقييم ---
+  - {code: evaluation_templates.manage, AD: G, HS: "G h", CS: "G c"}
+  - {code: exams.create,              AD: G, HS: "G h", CS: "G c", CSup: C}
+  - {code: exams.score,               AD: G, HS: "G h", CS: "G c", CSup: C, T: O, note: "والمختبِر المعيَّن"}
+  - {code: exams.approve,             AD: G, GS: G, HS: "G h", CS: "G c"}
+  - {code: exams.reopen,              AD: G, HS: "G h", CS: "G c"}
+  - {code: exams.read,                AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}
+  - {code: course_grades.write,       AD: G, CS: G, CSup: C, T: O}
+  - {code: course_results.approve,    AD: G, GS: G, CS: G}
+  - {code: course_feedback.submit,    St: S}
+  - {code: course_feedback.read,      AD: G, GS: G, CS: G, CSup: C}
+
+  # --- الاعتماد والطلبيات ---
+  - {code: workflows.manage,          sensitive: true, AD: G}
+  - {code: requests.create,           AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: C}
+  - {code: requests.read,             AD: G, GS: G, SE: G, AC: G, CSup: C, note: "وصاحب الطلب دائماً"}
+  - {code: "requests.approve:center", CSup: C}
+  - {code: "requests.approve:secretary", SE: G}
+  - {code: "requests.approve:general", GS: G}
+  - {code: requests.execute,          SE: G, AC: G}
+  - {code: approvals.escalated,       GS: G}
+
+  # --- الشهادات ---
+  - {code: certificates.templates.manage, AD: G, GS: G}
+  - {code: "certificates.grant:hifz",   AD: "+", GS: G, HS: G, CSup: "+"}
+  - {code: "certificates.grant:course", AD: "+", GS: G, CS: G, CSup: "+"}
+  - {code: "certificates.grant:honor",  AD: "+", GS: G, CSup: "+"}
+  - {code: certificates.revoke,       sensitive: true, AD: G, GS: G}
+  - {code: certificates.read,         AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: signatories.manage,        sensitive: true, AD: G, GS: G}
+
+  # --- المالية (كلها sensitive) ---
+  - {code: finance.read,              sensitive: true, AD: "R G", GS: "R G", AC: G, CSup: "R C"}
+  - {code: finance.post_entry,        sensitive: true, AC: G}
+  - {code: finance.reverse,           sensitive: true, AC: G}
+  - {code: finance.pay,               sensitive: true, AC: G}
+  - {code: finance.close_period,      sensitive: true, GS: G}
+  - {code: finance.reopen_period,     sensitive: true, AD: G, GS: G, dual_control: true}
+  - {code: fx.manage,                 sensitive: true, AC: G}
+  - {code: expenses.create,           sensitive: true, AC: G, CSup: C}
+  - {code: expenses.approve,          sensitive: true, GS: G, CSup: C}
+  - {code: donations.record,          sensitive: true, SE: G, AC: G}
+  - {code: donations.read,            sensitive: true, AD: "R G", GS: G, SE: G, AC: G}
+  - {code: rewards.propose,           HS: G, CS: G, CSup: C, T: O}
+  - {code: rewards.approve,           sensitive: true, GS: G}
+  - {code: rewards.read,              AD: G, GS: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: payroll.prepare,           sensitive: true, AC: G}
+  - {code: payroll.approve,           sensitive: true, GS: G}
+  - {code: payroll.read,              sensitive: true, AD: "R G", GS: G, AC: G}
+  - {code: payslip.read_own,          AD: S, GS: S, SE: S, HS: S, CS: S, AC: S, CSup: S, T: S}
+  - {code: budgets.manage,            sensitive: true, GS: G, AC: G}
+  - {code: compensation.manage,       sensitive: true, GS: G, AC: G}
+
+  # --- المراسلات والأرشيف والخصوصية والإحصاءات ---
+  - {code: circulars.send,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O}
+  - {code: archive.manage,            AD: G, SE: G}
+  - {code: archive.read,              AD: G, GS: G, SE: G, HS: "G public", CS: "G public", AC: "G finance+public", CSup: "C public"}
+  - {code: archive.read_restricted,   sensitive: true, AD: G, GS: G, SE: G}
+  - {code: messages.investigate,      sensitive: true, AD: G, GS: G, dual_control: true}
+  - {code: data_requests.create,      AD: G, SE: G, Gu: K}
+  - {code: data_requests.approve,     sensitive: true, GS: G}
+  - {code: imports.use,               AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O}
+  - {code: stats.read,                AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: "G finance", CSup: C, T: O, St: S, Gu: K}
+
+separation_of_duties: [SoD-1, SoD-2, SoD-3, SoD-4, SoD-5, SoD-6, SoD-7, SoD-8, SoD-9]

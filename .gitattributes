@@ -1,0 +1,4 @@
+# نهايات أسطر موحدة: السكربتات (.sh) و SQL لا تعمل على Linux/CI إن صارت CRLF
+* text=auto eol=lf
+*.jpg binary
+*.png binary

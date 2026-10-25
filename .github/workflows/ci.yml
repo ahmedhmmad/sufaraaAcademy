@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+      NEXT_PUBLIC_ACADEMY_DOMAIN: academy.local
+      NEXT_OUTPUT: standalone
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: الأنواع
+        run: pnpm --filter @sufraa/web typecheck
+      - name: اختبارات الوحدة (تشمل حارس service_role)
+        run: pnpm --filter @sufraa/web test
+      - name: بناء الإنتاج
+        run: pnpm --filter @sufraa/web build
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund yaml@2.6.1
+      - name: كتالوج الصلاحيات محدَّث (مولَّد من permissions.yaml)
+        run: node scripts/gen-permissions.mjs --check
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: تشغيل Supabase المحلية
+        run: supabase start
+      - name: لا فرق بين القاعدة والـ migrations
+        run: |
+          supabase db reset
+          supabase db diff --schema public,private,audit,ref | tee diff.out
+          test ! -s diff.out
+      - name: اختبارات pgTAP (RLS، الصلاحيات، التدقيق، رموز التفويض)
+        run: supabase test db
+      - name: لا أسرار في المستودع
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

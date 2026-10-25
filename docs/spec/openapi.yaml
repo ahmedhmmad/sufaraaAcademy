@@ -1,0 +1,196 @@
+openapi: 3.1.0
+info:
+  title: Sufraa Admin API
+  version: 0.1.0
+  description: |
+    Admin API لأكاديمية سفراء القرآن. يُستخدم فقط للعمليات التي تحتاج service_role
+    أو مفاتيح سرية. كل عملية تمر بمسار رموز التفويض أحادية الاستخدام:
+    authorize (بصفة المستخدم) ← claim (ذري مع إعادة فحص الصلاحية) ← execute ← complete.
+    رمز التفويض لا يُعاد إلى العميل أبداً.
+servers:
+  - url: https://{academy-domain}/api/v1
+    variables:
+      academy-domain: {default: app.example.org}
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+      description: إلزامي. نفس المفتاح مع بيانات مختلفة يعيد 422 idempotency_key_reused.
+  schemas:
+    Error:
+      type: object
+      required: [code, message_ar]
+      properties:
+        code:
+          type: string
+          enum: [unauthenticated, mfa_required, forbidden, not_found, validation_failed,
+                 invalid_state, stale_version, conflict, duplicate, in_progress,
+                 idempotency_key_reused, rate_limited, app_version_unsupported, device_revoked]
+        message_ar: {type: string}
+        details: {type: object}
+    Config:
+      type: object
+      properties:
+        supabase_url: {type: string, format: uri}
+        supabase_anon_key: {type: string}
+        api_version: {type: string}
+        min_app_version: {type: string}
+        offline_max_days: {type: integer}
+        handover_public_key: {type: string, description: "X25519 public key (base64) لتشفير حزم التسليم"}
+        features: {type: object}
+    CreateUser:
+      type: object
+      required: [kind, full_name, center_id]
+      properties:
+        kind: {type: string, enum: [staff, student, guardian]}
+        full_name: {type: string, maxLength: 120}
+        center_id: {type: string, format: uuid}
+        username: {type: string, pattern: "^[a-z0-9._]{4,30}$", description: "للطلاب"}
+        phone: {type: string, description: "E.164، لأولياء الأمور"}
+        email: {type: string, format: email, description: "للطاقم"}
+        membership_role: {type: string, enum: [center_supervisor, teacher, staff]}
+        global_roles: {type: array, items: {type: string}, description: "admin فقط يستطيع منحها"}
+        guardian_of: {type: array, items: {type: string, format: uuid}}
+        gender: {type: string, enum: [m, f]}
+        birth_date: {type: string, format: date}
+    CreatedUser:
+      type: object
+      properties:
+        user_id: {type: string, format: uuid}
+        temporary_password: {type: string, description: "يُعرض مرة واحدة فقط"}
+        must_change_password: {type: boolean}
+    ResetPasswordResult:
+      type: object
+      properties:
+        temporary_password: {type: string}
+        sessions_revoked: {type: boolean}
+    HandoverReceipt:
+      type: object
+      properties:
+        receipt_id: {type: string, format: uuid}
+        ops_received: {type: integer}
+        ops_duplicate: {type: integer}
+        rejections_created: {type: integer}
+        processed_as: {type: string, enum: [normal_sync, handover_review]}
+  responses:
+    Problem:
+      description: خطأ
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+paths:
+  /config:
+    get:
+      security: []
+      summary: إعداد العميل (عنوان Supabase، الحد الأدنى للإصدار، مفتاح التسليم)
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Config'}}}}
+  /users:
+    post:
+      summary: إنشاء حساب (موظف أو طالب أو ولي أمر)
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/CreateUser'}}}}
+      responses:
+        '201': {description: أُنشئ, content: {application/json: {schema: {$ref: '#/components/schemas/CreatedUser'}}}}
+        '200': {description: "نفس المفتاح والبيانات: النتيجة المخزنة", content: {application/json: {schema: {$ref: '#/components/schemas/CreatedUser'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /users/{id}/disable:
+    post:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}}}}}}
+      responses:
+        '200': {description: OK}
+        '403': {$ref: '#/components/responses/Problem'}
+  /users/{id}/reset-password:
+    post:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/ResetPasswordResult'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /users/{id}/reset-mfa:
+    post:
+      description: لمستهدف بدور admin يتطلب موافقة مدير ثانٍ عبر /dual-control.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {content: {application/json: {schema: {type: object, required: [reason, identity_verified_by], properties: {reason: {type: string}, identity_verified_by: {type: string}}}}}}
+      responses:
+        '200': {description: نُفذ}
+        '202': {description: بانتظار الموافقة الثانية}
+        '403': {$ref: '#/components/responses/Problem'}
+  /users/{id}/username:
+    post:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {content: {application/json: {schema: {type: object, required: [username], properties: {username: {type: string}}}}}}
+      responses:
+        '200': {description: OK}
+        '409': {$ref: '#/components/responses/Problem'}
+  /devices/{id}/revoke:
+    post:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody: {content: {application/json: {schema: {type: object, required: [reason, wipe], properties: {reason: {type: string, enum: [lost, stolen, left_academy, other]}, wipe: {type: boolean}, note: {type: string}}}}}}
+      responses:
+        '200': {description: "OK. الاستجابة تتضمن pending_ops_last_reported و last_seen_at"}
+  /certificates/{id}/render:
+    post:
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200': {description: "{serial, verify_url, pdf_sha256, key_id}"}
+        '409': {$ref: '#/components/responses/Problem'}
+  /certificates/verify-file:
+    post:
+      security: []
+      requestBody: {content: {multipart/form-data: {schema: {type: object, properties: {file: {type: string, format: binary}}}}}}
+      responses:
+        '200': {description: "{match: bool, serial?, status?}"}
+        '429': {$ref: '#/components/responses/Problem'}
+  /imports/{job}/execute:
+    post:
+      parameters:
+        - {name: job, in: path, required: true, schema: {type: string, format: uuid}}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200': {description: "{rows_ok, rows_failed, report_path}"}
+  /sync/handover:
+    post:
+      description: |
+        رفع حزمة تسليم آمن، مشفرة بـ handover_public_key وموقعة بمفتاح الجهاز.
+        إذا كان الرافع هو صاحب العمليات، تُعالج كمزامنة عادية. وإلا تُوضع كلها في
+        sync_rejections بسبب handover، ولا تُنفذ أي عملية.
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+      responses:
+        '200': {description: إيصال, content: {application/json: {schema: {$ref: '#/components/schemas/HandoverReceipt'}}}}
+        '422': {$ref: '#/components/responses/Problem'}
+  /exports:
+    post:
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody: {content: {application/json: {schema: {type: object, required: [kind, scope], properties: {kind: {type: string}, scope: {type: object}, format: {type: string, enum: [xlsx, pdf]}}}}}}
+      responses:
+        '202': {description: "{export_id}. الملف في bucket exports، وينتهي بعد 24 ساعة"}
+  /dual-control/{intent}/approve:
+    post:
+      parameters:
+        - {name: intent, in: path, required: true, schema: {type: string, format: uuid}, description: "معرف طلب الموافقة الثانية (ليس رمز التفويض)"}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200': {description: نُفذت العملية}
+        '403': {$ref: '#/components/responses/Problem'}

@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --navy: #13284f;
+  --gold: #b48a2c;
+  --paper: #f7f6f2;
+  --ink: #17213a;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-body), 'Segoe UI', Tahoma, sans-serif;
+  line-height: 1.8;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
