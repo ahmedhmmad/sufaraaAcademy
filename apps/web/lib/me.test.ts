@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { can, centersWith } from './me';
+
+const A = 'c0000000-0000-4000-8000-00000000000a';
+const B = 'c0000000-0000-4000-8000-00000000000b';
+
+describe('can', () => {
+  const global = { effective_permissions: [{ permission: 'centers.read', center_id: null }] };
+  const scoped = { effective_permissions: [{ permission: 'circles.manage', center_id: A }] };
+
+  it('صلاحية عامة تسري على أي مركز', () => {
+    expect(can(global, 'centers.read')).toBe(true);
+    expect(can(global, 'centers.read', B)).toBe(true);
+  });
+  it('صلاحية مركز تسري عليه فقط', () => {
+    expect(can(scoped, 'circles.manage', A)).toBe(true);
+    expect(can(scoped, 'circles.manage', B)).toBe(false);
+  });
+  it('بلا مركز: تكفي أي صلاحية في أي مركز (لإظهار الأزرار)', () => {
+    expect(can(scoped, 'circles.manage')).toBe(true);
+  });
+  it('صلاحية غير موجودة', () => {
+    expect(can(scoped, 'finance.pay')).toBe(false);
+  });
+});
+
+describe('centersWith', () => {
+  it('all للعامة', () => {
+    expect(centersWith({ effective_permissions: [{ permission: 'p', center_id: null }] }, 'p')).toBe('all');
+  });
+  it('قائمة المراكز بلا تكرار', () => {
+    const me = {
+      effective_permissions: [
+        { permission: 'p', center_id: A },
+        { permission: 'p', center_id: A },
+        { permission: 'p', center_id: B },
+      ],
+    };
+    expect(centersWith(me, 'p')).toEqual([A, B]);
+  });
+  it('لا مراكز', () => {
+    expect(centersWith({ effective_permissions: [] }, 'p')).toEqual([]);
+  });
+});

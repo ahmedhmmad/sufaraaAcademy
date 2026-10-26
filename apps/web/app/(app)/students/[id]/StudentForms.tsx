@@ -1,0 +1,162 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { ConfirmButton } from '@/components/ConfirmButton';
+import { CredentialsBox } from '@/components/CredentialsBox';
+import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
+import { adminApi, rpc } from '@/lib/client-api';
+import { STUDENT_STATUS } from '@/lib/labels';
+import { useAction } from '@/lib/use-action';
+
+export function StatusForm({ studentId, status, version }: { studentId: string; status: string; version: number }) {
+  const { busy, error, done, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(() => rpc('update_student', { p_student: studentId, p_status: String(f.get('status')), p_expected_version: version }), {
+      success: 'حُدِّثت الحالة',
+    });
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      <Field label="حالة الطالب" htmlFor="ss-status" hint="المغادرة والتخرج والإيقاف تُنهي تسجيلاته النشطة">
+        <select id="ss-status" name="status" defaultValue={status} className={inputCls}>
+          {Object.entries(STUDENT_STATUS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+        {busy ? '…' : 'تحديث'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+      {done ? <Notice kind="success">{done}</Notice> : null}
+    </form>
+  );
+}
+
+export function ResetPassword({ profileId, login }: { profileId: string; login: string }) {
+  const { busy, error, ready, run } = useAction();
+  const [creds, setCreds] = useState<string | null>(null);
+  if (creds) return <CredentialsBox title="كلمة مرور مؤقتة جديدة" login={login} password={creds} onClose={() => setCreds(null)} />;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        className={btnGhost}
+        disabled={busy || !ready}
+        onClick={() => run(() => adminApi<{ temporary_password: string }>(`/users/${profileId}/reset-password`, {}), { onOk: (d) => setCreds(d.temporary_password) })}
+      >
+        {busy ? 'جارٍ…' : 'إعادة تعيين كلمة المرور'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
+export function GuardianCreate({ studentId, centerId }: { studentId: string; centerId: string }) {
+  const { busy, error, ready, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [creds, setCreds] = useState<{ login: string; password: string } | null>(null);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const f = new FormData(form);
+    const phone = String(f.get('phone')).trim();
+    await run(
+      () =>
+        adminApi<{ temporary_password: string }>('/users', {
+          kind: 'guardian',
+          full_name: String(f.get('full_name')),
+          phone,
+          center_id: centerId,
+          guardian_of: [studentId],
+        }),
+      {
+        onOk: (d) => {
+          setCreds({ login: phone, password: d.temporary_password });
+          form.reset();
+        },
+      },
+    );
+  }
+
+  if (creds) return <CredentialsBox title="أُنشئ حساب ولي الأمر" login={creds.login} password={creds.password} onClose={() => setCreds(null)} />;
+  if (!open) {
+    return (
+      <button type="button" className={btnGhost} onClick={() => setOpen(true)}>
+        إضافة ولي أمر
+      </button>
+    );
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2" noValidate>
+      <Field label="اسم ولي الأمر" htmlFor="g-name">
+        <input id="g-name" name="full_name" required minLength={2} className={inputCls} />
+      </Field>
+      <Field label="رقم الجوال (بصيغة دولية)" htmlFor="g-phone" hint="يدخل به ولي الأمر. مثال: +201012345678">
+        <input id="g-phone" name="phone" required dir="ltr" pattern="\+[1-9][0-9]{6,14}" className={`${inputCls} text-left`} />
+      </Field>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+          {busy ? 'جارٍ الإنشاء…' : 'إنشاء وربط بالطالب'}
+        </button>
+        <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
+          إغلاق
+        </button>
+        {error ? <Notice kind="error">{error}</Notice> : null}
+      </div>
+    </form>
+  );
+}
+
+export function UnlinkGuardian({ guardianId, studentId }: { guardianId: string; studentId: string }) {
+  return <ConfirmButton label="فك الربط" action={() => rpc('unlink_guardian', { p_guardian: guardianId, p_student: studentId })} />;
+}
+
+export function SetPrimaryGuardian({ guardianId, studentId, relation }: { guardianId: string; studentId: string; relation: string }) {
+  const { busy, ready, run } = useAction();
+  return (
+    <button
+      type="button"
+      className={btnGhost}
+      disabled={busy || !ready}
+      onClick={() => run(() => rpc('link_guardian', { p_guardian: guardianId, p_student: studentId, p_relation: relation, p_is_primary: true }))}
+    >
+      جعله الأساسي
+    </button>
+  );
+}
+
+export function EnrollInCircle({ studentId, circles }: { studentId: string; circles: { id: string; name: string }[] }) {
+  const { busy, error, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(() => rpc('enroll_student', { p_student: studentId, p_circle: String(f.get('circle')), p_client_op_id: crypto.randomUUID() }));
+  }
+  if (!circles.length) return <p className="text-sm text-slate-500">لا حلقات متاحة للتسجيل في مركزه.</p>;
+  return (
+    <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      <Field label="تسجيل في حلقة" htmlFor="ec-circle">
+        <select id="ec-circle" name="circle" required defaultValue="" className={`${inputCls} min-w-52`}>
+          <option value="" disabled>
+            اختر حلقة
+          </option>
+          {circles.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+        {busy ? '…' : 'تسجيل'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </form>
+  );
+}

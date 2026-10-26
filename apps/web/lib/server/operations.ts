@@ -92,9 +92,11 @@ export async function executeCreateUser(s: Services, ctx: OperationContext): Pro
     throw mapped;
   }
 
+  const studentId = (applied.data as { student_id?: string | null } | null)?.student_id ?? null;
   return {
     response: {
       user_id: userId,
+      ...(studentId ? { student_id: studentId } : {}),
       temporary_password: password, // تُعرض مرة واحدة
       must_change_password: true,
     },

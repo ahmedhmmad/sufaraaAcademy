@@ -1,0 +1,205 @@
+'use client';
+
+import type { FormEvent } from 'react';
+import { btnPrimary, Field, inputCls, Notice } from '@/components/ui';
+import { rpc } from '@/lib/client-api';
+import { useAction } from '@/lib/use-action';
+
+function Status({ error, done }: { error: string | null; done: string | null }) {
+  return (
+    <>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+      {done ? <Notice kind="success">{done}</Notice> : null}
+    </>
+  );
+}
+
+export interface CircleRow {
+  id: string;
+  name: string;
+  type: 'hifz' | 'course';
+  gender: string;
+  level: string | null;
+  capacity: number | null;
+  active: boolean;
+  version: number;
+}
+
+export function CircleEditForm({ circle }: { circle: CircleRow }) {
+  const { busy, error, done, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const capacity = String(f.get('capacity') ?? '').trim();
+    await run(
+      () =>
+        rpc('upsert_circle', {
+          p_id: circle.id,
+          p_name: String(f.get('name')),
+          p_gender: String(f.get('gender')),
+          p_level: String(f.get('level') ?? ''),
+          p_capacity: capacity ? Number(capacity) : null,
+          p_active: f.get('active') === 'on',
+          p_expected_version: circle.version,
+        }),
+      { success: 'حُفظت التعديلات' },
+    );
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" noValidate>
+      <Field label="الاسم" htmlFor="ce-name">
+        <input id="ce-name" name="name" defaultValue={circle.name} required className={inputCls} />
+      </Field>
+      <Field label="الجنس" htmlFor="ce-gender">
+        <select id="ce-gender" name="gender" defaultValue={circle.gender} className={inputCls}>
+          <option value="mixed">مختلطة</option>
+          <option value="m">ذكور</option>
+          <option value="f">إناث</option>
+        </select>
+      </Field>
+      <Field label="المستوى" htmlFor="ce-level">
+        <input id="ce-level" name="level" defaultValue={circle.level ?? ''} className={inputCls} />
+      </Field>
+      <Field label="السعة القصوى" htmlFor="ce-cap">
+        <input id="ce-cap" name="capacity" type="number" min={1} max={500} defaultValue={circle.capacity ?? ''} className={inputCls} />
+      </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="active" defaultChecked={circle.active} /> الحلقة نشطة
+      </label>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+          {busy ? 'جارٍ الحفظ…' : 'حفظ'}
+        </button>
+        <Status error={error} done={done} />
+      </div>
+    </form>
+  );
+}
+
+export function AssignTeacherForm({ circleId, teachers }: { circleId: string; teachers: { user_id: string; name: string }[] }) {
+  const { busy, error, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(() => rpc('assign_circle_teacher', { p_circle: circleId, p_user: String(f.get('user')), p_kind: String(f.get('kind')) }));
+  }
+  if (!teachers.length) return <p className="text-sm text-slate-500">لا معلمين متاحين في هذا المركز. أضف معلماً من صفحة المركز أولاً.</p>;
+  return (
+    <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      <Field label="المعلم" htmlFor="at-user">
+        <select id="at-user" name="user" required defaultValue="" className={`${inputCls} min-w-44`}>
+          <option value="" disabled>
+            اختر معلماً
+          </option>
+          {teachers.map((t) => (
+            <option key={t.user_id} value={t.user_id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="الصفة" htmlFor="at-kind">
+        <select id="at-kind" name="kind" defaultValue="main" className={inputCls}>
+          <option value="main">رئيسي (يحل محل الحالي)</option>
+          <option value="assistant">مساعد</option>
+        </select>
+      </Field>
+      <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+        {busy ? '…' : 'تعيين'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </form>
+  );
+}
+
+export interface CourseRow {
+  title: string;
+  subject: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  syllabus: string | null;
+  pass_mark: number;
+  version: number;
+}
+
+export function CourseForm({ circleId, course }: { circleId: string; course: CourseRow | null }) {
+  const { busy, error, done, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(
+      () =>
+        rpc('upsert_course', {
+          p_circle: circleId,
+          p_title: String(f.get('title')),
+          p_subject: String(f.get('subject') ?? ''),
+          p_start_date: String(f.get('start') ?? '') || null,
+          p_end_date: String(f.get('end') ?? '') || null,
+          p_syllabus: String(f.get('syllabus') ?? '') || null,
+          p_pass_mark: Number(f.get('pass') || 60),
+          ...(course ? { p_expected_version: course.version } : {}),
+        }),
+      { success: 'حُفظت الدورة' },
+    );
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" noValidate>
+      <Field label="عنوان الدورة" htmlFor="co-title">
+        <input id="co-title" name="title" defaultValue={course?.title ?? ''} required className={inputCls} />
+      </Field>
+      <Field label="المادة" htmlFor="co-subject">
+        <input id="co-subject" name="subject" defaultValue={course?.subject ?? ''} placeholder="تجويد، تفسير، متون…" className={inputCls} />
+      </Field>
+      <Field label="تاريخ البدء" htmlFor="co-start">
+        <input id="co-start" name="start" type="date" defaultValue={course?.start_date ?? ''} className={inputCls} />
+      </Field>
+      <Field label="تاريخ الانتهاء" htmlFor="co-end">
+        <input id="co-end" name="end" type="date" defaultValue={course?.end_date ?? ''} className={inputCls} />
+      </Field>
+      <Field label="درجة النجاح (من 100)" htmlFor="co-pass">
+        <input id="co-pass" name="pass" type="number" min={0} max={100} step="0.5" defaultValue={course?.pass_mark ?? 60} className={inputCls} />
+      </Field>
+      <div className="sm:col-span-2">
+        <Field label="المنهج" htmlFor="co-syllabus">
+          <textarea id="co-syllabus" name="syllabus" rows={3} defaultValue={course?.syllabus ?? ''} className={inputCls} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+          {busy ? 'جارٍ الحفظ…' : course ? 'حفظ الدورة' : 'إنشاء الدورة'}
+        </button>
+        <Status error={error} done={done} />
+      </div>
+    </form>
+  );
+}
+
+export function EnrollForm({ circleId, students }: { circleId: string; students: { id: string; name: string }[] }) {
+  const { busy, error, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(() => rpc('enroll_student', { p_student: String(f.get('student')), p_circle: circleId, p_client_op_id: crypto.randomUUID() }));
+  }
+  if (!students.length) return <p className="text-sm text-slate-500">لا طلاب متاحون للتسجيل (كل طلاب المركز مسجَّلون هنا، أو لا يوجد طلاب بعد).</p>;
+  return (
+    <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      <Field label="تسجيل طالب" htmlFor="en-student">
+        <select id="en-student" name="student" required defaultValue="" className={`${inputCls} min-w-52`}>
+          <option value="" disabled>
+            اختر طالباً
+          </option>
+          {students.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+        {busy ? '…' : 'تسجيل'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </form>
+  );
+}

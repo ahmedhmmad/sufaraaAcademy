@@ -164,3 +164,18 @@ describe('حمولات المسارات ذات المعرف', () => {
     expect(disableUserSpec.bodySchema.safeParse({ reason: 'سبب كافٍ', user_id: USER }).success).toBe(false);
   });
 });
+
+describe('guardian_of في إنشاء ولي أمر', () => {
+  const guardian = { kind: 'guardian', full_name: 'ولي أمر', phone: '+201012345678', center_id: '40000000-0000-4000-8000-000000000001' };
+  it('يقبل معرّفات طلاب صالحة وحدّاً أقصى 10', () => {
+    expect(createUserBody.safeParse({ ...guardian, guardian_of: ['51000000-0000-4000-8000-000000000001'] }).success).toBe(true);
+    expect(createUserBody.safeParse({ ...guardian, guardian_of: Array(11).fill('51000000-0000-4000-8000-000000000001') }).success).toBe(false);
+  });
+  it('يرفض معرفاً غير uuid', () => {
+    expect(createUserBody.safeParse({ ...guardian, guardian_of: ['not-a-uuid'] }).success).toBe(false);
+  });
+  it('تدخل في الحمولة المربوطة بالتفويض', () => {
+    const body = createUserBody.parse({ ...guardian, guardian_of: ['51000000-0000-4000-8000-000000000001'] });
+    expect(createUserSpec.payload(body, {}).guardian_of).toEqual(['51000000-0000-4000-8000-000000000001']);
+  });
+});

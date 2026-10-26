@@ -14,7 +14,11 @@ revoke all on schema private, audit, ref from public, anon, authenticated;
 grant usage on schema private to authenticated, service_role;
 grant usage on schema ref to authenticated;
 
--- لا امتيازات افتراضية على أي كائن جديد: كل منح صريح في migration.
+-- الامتيازات الافتراضية لـ anon و authenticated على الجداول والتسلسلات تُسحب هنا (تعمل فعلاً لأن صورة
+-- Supabase تمنحها بأمر مماثل داخل المخطط). **تنبيه**: سحب EXECUTE على الدوال من PUBLIC بهذه الطريقة
+-- لا يعمل: PostgreSQL يمنح PUBLIC تنفيذ كل دالة جديدة افتراضياً، وأمر داخل المخطط يضيف إلى الافتراض ولا يزيله.
+-- لذلك **كل دالة جديدة يجب أن تنتهي بـ REVOKE صريح** من public و anon و authenticated، ثم GRANT لما يلزم.
+-- الحارس: supabase/tests/database/01_rls_coverage.test.sql يفشل إن بقيت دالة قابلة للتنفيذ من anon.
 alter default privileges for role postgres in schema public
   revoke all on tables from public, anon, authenticated;
 alter default privileges for role postgres in schema public

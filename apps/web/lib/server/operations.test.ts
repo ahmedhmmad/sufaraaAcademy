@@ -226,3 +226,21 @@ describe('executeResetMfa', () => {
     expect(finish).toHaveBeenCalledOnce();
   });
 });
+
+describe('executeCreateUser: الطالب وولي الأمر', () => {
+  it('يعيد student_id من إكمال النية عند إنشاء طالب', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: USER } }, error: null });
+    admin.rpc.mockResolvedValue({ data: { user_id: USER, student_id: '51000000-0000-4000-8000-000000000001' }, error: null });
+    const out = await executeCreateUser(services, ctx({ kind: 'student', full_name: 'أحمد', username: 'ahmad.k23' }));
+    expect(out.response.student_id).toBe('51000000-0000-4000-8000-000000000001');
+  });
+
+  it('لا يضيف student_id لغير الطلاب', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: USER } }, error: null });
+    admin.rpc.mockResolvedValue({ data: { user_id: USER, student_id: null }, error: null });
+    const out = await executeCreateUser(services, ctx({ kind: 'staff', full_name: 'معلم', username: 'teacher.a' }));
+    expect(out.response).not.toHaveProperty('student_id');
+  });
+});

@@ -34,6 +34,8 @@ export const createUserBody = z
     birth_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     membership_role: z.enum(['center_supervisor', 'teacher', 'staff']).optional(),
     global_roles: z.array(z.enum(GLOBAL_ROLES)).max(6).optional(),
+    // ولي أمر: معرّفات الطلاب (جدول students) الذين يُربط بهم عند الإنشاء
+    guardian_of: z.array(z.string().uuid()).max(10).optional(),
   })
   .strict();
 export type CreateUserBody = z.infer<typeof createUserBody>;

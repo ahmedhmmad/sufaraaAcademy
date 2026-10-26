@@ -1,0 +1,105 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { StaffCreateForm } from '@/components/StaffCreateForm';
+import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { countryName } from '@/lib/countries';
+import { ROLE_LABELS_AR } from '@/lib/gate';
+import { can } from '@/lib/me';
+import { requireSession } from '@/lib/server/session';
+import { CenterEditForm } from './CenterEditForm';
+import { MembershipEnd } from './MembershipEnd';
+
+export default async function CenterPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { supabase, me } = await requireSession();
+
+  const { data: center } = await supabase.from('centers').select('*').eq('id', id).maybeSingle();
+  if (!center) notFound();
+
+  const [{ data: staff }, { data: circles }, { count: studentCount }] = await Promise.all([
+    supabase
+      .from('center_memberships')
+      .select('id, user_id, role, profiles(full_name, username, email)')
+      .eq('center_id', id)
+      .eq('active', true)
+      .order('role'),
+    supabase.from('circles').select('id, name, type, active').eq('center_id', id).order('name'),
+    supabase.from('students').select('id', { count: 'exact', head: true }).eq('home_center_id', id).eq('status', 'active'),
+  ]);
+
+  const staffRoles: ('teacher' | 'center_supervisor' | 'staff')[] = [];
+  if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
+  if (can(me, 'centers.assign_supervisor', id)) staffRoles.push('center_supervisor');
+
+  return (
+    <>
+      <PageHeader
+        title={center.name}
+        subtitle={`${countryName(center.country_code)} · ${center.currency} · ${studentCount ?? 0} طالباً نشطاً`}
+        actions={
+          <Link href="/centers" className="text-sm text-navy underline-offset-2 hover:underline">
+            كل المراكز
+          </Link>
+        }
+      />
+      <div className="space-y-5">
+        <CenterEditForm
+          center={center}
+          canManage={can(me, 'centers.manage', id)}
+          canSettings={can(me, 'center_settings.manage', id)}
+        />
+
+        <Card title="الطاقم">
+          <div className="mb-3">
+            {staffRoles.length ? <StaffCreateForm centers={[{ id, name: center.name }]} roles={staffRoles} defaultCenterId={id} /> : null}
+          </div>
+          {staff?.length ? (
+            <Table head={['الاسم', 'الدخول', 'الدور', '']}>
+              {staff.map((m) => {
+                const p = m.profiles as unknown as { full_name: string; username: string | null; email: string | null } | null;
+                return (
+                  <tr key={m.id}>
+                    <td className={td}>{p?.full_name ?? '—'}</td>
+                    <td className={td} dir="ltr">
+                      <span className="font-mono text-xs">{p?.username ?? p?.email ?? '—'}</span>
+                    </td>
+                    <td className={td}>
+                      <Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{ROLE_LABELS_AR[m.role] ?? m.role}</Badge>
+                    </td>
+                    <td className={td}>
+                      {can(me, m.role === 'center_supervisor' ? 'centers.assign_supervisor' : 'staff.manage', id) ? (
+                        <MembershipEnd userId={m.user_id} centerId={id} role={m.role} />
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          ) : (
+            <Empty>لا طاقم في هذا المركز بعد.</Empty>
+          )}
+        </Card>
+
+        <Card title="الحلقات والدورات">
+          {circles?.length ? (
+            <ul className="divide-y divide-slate-100 text-sm">
+              {circles.map((c) => (
+                <li key={c.id} className="flex items-center justify-between py-2">
+                  <Link href={`/circles/${c.id}`} className="font-medium text-navy hover:underline">
+                    {c.name}
+                  </Link>
+                  <span className="flex gap-1.5">
+                    <Badge tone={c.type === 'hifz' ? 'gold' : 'navy'}>{c.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge>
+                    {c.active ? null : <Badge>موقوفة</Badge>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty>لا حلقات في هذا المركز بعد.</Empty>
+          )}
+        </Card>
+      </div>
+    </>
+  );
+}
