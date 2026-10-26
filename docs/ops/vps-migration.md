@@ -16,29 +16,38 @@
 
 ## 2. التصدير من السحابة
 ```bash
-supabase db dump --db-url "$CLOUD_DB_URL" -f roles.sql --role-only
-supabase db dump --db-url "$CLOUD_DB_URL" -f schema.sql
-supabase db dump --db-url "$CLOUD_DB_URL" -f data.sql --use-copy --data-only
-scripts/catalog-snapshot.sh "$CLOUD_DB_URL" > catalog.source.json
-scripts/row-checksums.sh "$CLOUD_DB_URL" > rows.source.json
+SUPABASE_DB_URL="$CLOUD_DB_URL" AGE_RECIPIENTS="age1... age1..." bash scripts/backup.sh
 ```
+ينتج أرشيفاً مشفراً فيه: `roles.sql` و `schema.sql` و `data.sql` (بالطريقة الرسمية: `supabase db dump`)، و `catalog.json` و `rows.json` (بنية وبصمات بيانات وقت النسخ)، و `manifest.json` (هاشات الملفات، **و commit الـ git، وبصمة `supabase/migrations`**). يحتاج `psql` على المضيف لأخذ اللقطتين.
+
 **في الانتقال الفعلي**: قبل التصدير، وضع الصيانة (Next.js يعرض صفحة صيانة، و `/config` يعيد `maintenance: true`، والكتابة تُغلق بإعداد `settings.read_only = true` تفحصه كل RPC).
 
-## 3. معالجة التوافق والاستعادة
+## 3. الاستعادة (مُجرَّبة فعلياً، انظر §7)
+**المخطط من الـ migrations لا من `schema.sql`، والبيانات من النسخة.** هذا قرار فرضته البروفة الأولى: `pg_dump` لا يعبّر عن *سحب* الامتيازات الافتراضية التي تمنحها صورة Supabase لـ `anon` و `authenticated` عند إنشاء الجداول، ويفقد `ALTER DEFAULT PRIVILEGES` لمخططَي `private` و `audit`. فخرجت الاستعادة من `schema.sql` بوضع امتيازات **أضعف** من المصدر (`anon` بـ 118 امتيازاً على الجداول و `EXECUTE` على دوال `admin_*`). RLS كانت ما زالت تحجب البيانات، لكن طبقة الامتيازات انكسرت، وقد كشفها `restore-verify` فقط.
+
 ```bash
-# أوامر خاصة بـ PG17 إذا كان الهدف أقدم (يُفترض ألا يحدث مع D21)
-sed -i 's/^SET transaction_timeout/-- &/' data.sql
-# تشغيل تجريبي لكشف كل الأخطاء دفعة واحدة
-psql --variable ON_ERROR_STOP=0 --file roles.sql --file schema.sql \
-     --command 'SET session_replication_role = replica' --file data.sql \
-     --dbname "$VPS_DB_URL" 2> dryrun.err
-# بعد معالجة موثقة لكل خطأ في dryrun.err، وعلى قاعدة نظيفة:
-psql --single-transaction --variable ON_ERROR_STOP=1 \
-     --file roles.sql --file schema.sql \
-     --command 'SET session_replication_role = replica' \
-     --file data.sql --dbname "$VPS_DB_URL"
+# الهدف: Supabase تعمل بإصدارات متوافقة، بلا migrations، و PostgREST مضبوط على كشف public فقط
+TARGET_DB_URL="$VPS_DB_URL" BACKUP_PASSPHRASE_FILE=... bash scripts/restore.sh <النسخة> --dry-run   # يغيّر الهدف!
+# أعد إنشاء الهدف نظيفاً، ثم:
+TARGET_DB_URL="$VPS_DB_URL" EXPECTED_DIR=./expected bash scripts/restore.sh <النسخة>               # معاملة واحدة
+# أضف ref إلى مخططات PostgREST (PGRST_DB_SCHEMAS=public,ref) وأعد تشغيله، ثم:
+TARGET_DB_URL="$VPS_DB_URL" EXPECTED_DIR=./expected node scripts/restore-verify.mjs
 ```
-كل تعديل على ملفات الـ dump يُسجَّل في سجل البروفة (§7) مع سببه.
+ما يفعله `restore.sh`:
+1. يتحقق من هاش الأرشيف وهاشات ملفاته مقابل البيان.
+2. **يرفض إن اختلفت بصمة `supabase/migrations` الحالية عن وقت النسخة** (يجلب المشغّل نفس الـ commit المكتوب في البيان).
+3. يطبّق `roles.sql` ثم الـ migrations، ويسجّلها في `supabase_migrations.schema_migrations` حتى لا يعيدها `supabase db push`.
+4. يفرّغ الجداول التي تملؤها الـ migrations ببيانات أولية (`user_permission_grants`, `role_permissions`, `permissions`, `audit.chain_head`) ثم يحمّل `data.sql` والـ triggers معطلة (`session_replication_role = replica`).
+5. معالجات توافق المنصة، **كل واحدة تُطبع**: حذف سطر `GRANT SET ON PARAMETER` من `roles.sql` (يتطلب superuser وتأتي به صورة الهدف)، وتخطي كتلتَي COPY لـ `storage.buckets_vectors` و `storage.vector_indexes` **فقط إن كانتا فارغتين** (وإلا يرفض)، لأن `postgres` لا يملك الكتابة عليهما.
+
+**اكتشافات البروفة التي تغيّر الإجراء:**
+- `data.sql` الرسمي يحمل جداول `auth.*` (المستخدمون وكلمات المرور المجزأة والهويات وعوامل MFA) و `storage.*` (البيانات الوصفية) و `private` و `audit`، **لكنه لا يحمل تعريفات (DDL) مخططَي `auth` و `storage`**. يجب أن تكون GoTrue و Storage شغالتين في الهدف أولاً، بإصدار متوافق.
+- PostgREST في الهدف الفارغ لا يقلع إن كان مضبوطاً على كشف `ref` (غير موجود قبل الاستعادة): `PGRST_DB_SCHEMAS=public` أثناء الإقلاع الأول، ثم إضافة `ref` بعد الاستعادة وإعادة التشغيل.
+- التشغيل التجريبي يغيّر الهدف فعلاً (بلا معاملة واحدة): **أعد إنشاء الهدف نظيفاً بعده** قبل الاستعادة النهائية.
+- بصمة `specific_name` للدوال في `information_schema` تحمل OID يختلف بين القواعد: لقطة catalog تقارن `proacl` النصية بدلاً منها.
+- في ويندوز (Git-Bash)، برامج مثل `openssl` و `node` و Supabase CLI تحتاج مسارات بصيغة ويندوز؛ السكربتات تحوّلها بـ `cygpath`.
+
+للتمرين الكامل المؤتمت على جهاز التطوير: `bash scripts/restore-drill.sh` (انظر `ops/local-dev.md`).
 
 ## 4. ما يُنقل أو يُعَد منفصلاً (جرد كامل)
 | # | العنصر | الإجراء |
@@ -71,7 +80,7 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
 | الدوال | md5(`pg_get_functiondef`)، و `prosecdef`، و `proconfig` (search_path)، والمالك |
 | الـ triggers | `pg_trigger` (الاسم، والتعريف، و `tgenabled`) |
 | RLS | `relrowsecurity` و `relforcerowsecurity`، و `pg_policies` (الأوامر، والأدوار، و qual، و with_check) |
-| الامتيازات | `information_schema.role_table_grants` و `column_privileges` و `routine_privileges` و `usage_privileges`، و `pg_default_acl`، و `pg_auth_members` |
+| الامتيازات | `role_table_grants` و `column_privileges`، و **`relacl` و `proacl` النصية** (تشمل PUBLIC)، واستخدام المخططات، و `pg_default_acl`، والأدوار |
 | الإضافات | `pg_extension` |
 | الـ views | التعريف، و `security_invoker` |
 | Realtime | `pg_publication_tables` |
@@ -125,4 +134,7 @@ psql --single-transaction --variable ON_ERROR_STOP=1 \
 ## 7. سجل البروفات
 | التاريخ | النوع (بروفة 1 / كاملة / فعلي) | الإصدارات | تعديلات على الـ dump | نتيجة restore-verify | زمن التوقف | ملاحظات |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — |
+| 2026-10-26 | **بروفة 1 (محلية)**: Supabase محلية (مصدر) ← مشروع Supabase محلي ثانٍ فارغ (هدف)، Podman على WSL. **ليست VPS حقيقياً** | Postgres 17.11، GoTrue v2.197.0، Storage v1.84.19، PostgREST v16.5 (الصور نفسها في الطرفين) | حذف `GRANT SET ON PARAMETER`، وتخطي كتلتَي COPY فارغتين لـ storage vector. **المخطط من migrations لا من schema.sql** (انظر §3) | **نجح كل شيء** (`scripts/restore-drill.sh` من الصفر، 0 أخطاء في التشغيل التجريبي): بنية 18 قسماً متطابقاً، بيانات 36 جدولاً متطابقة (بما فيها `auth.users`)، سلسلة التدقيق سليمة، الدخول بكلمة المرور القديمة و `me()` عبر PostgREST يعملان، `anon` محروم | لا ينطبق (لا مستخدمين) | **اختبار سلبي أُجري**: منح `anon` قراءة جدول، وتعطيل trigger، وتعديل بيانات: اكتُشفت كلها. المحاولة الأولى بـ `schema.sql` **فشلت** (امتيازات أضعف)، وهي سبب القرار أعلاه |
+| — | بروفة كاملة (VPS حقيقي + نسخة إنتاج) | — | — | — | — | المرحلة 11 |
+
+**ما لم تغطّه البروفة 1**: ملفات Storage (لا ملفات بعد)، ورفض توكن المصدر في الهدف (المفتاحان متطابقان محلياً)، و MFA بعد الاستعادة، وإصدارات Postgres/GoTrue مختلفة بين الطرفين، وSMTP/DNS/SSL/Caddy، والنسخ المشفر بـ `age` (استُخدم openssl لعدم توفر age)، والزمن تحت بيانات حقيقية.

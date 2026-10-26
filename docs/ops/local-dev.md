@@ -14,7 +14,7 @@ CONTAINER_RT=docker bash scripts/db-test.sh
 ```bash
 cd apps/web
 npx pnpm@9.15.0 install        # مرة واحدة (أو pnpm إن ثبّتّه)
-npx pnpm@9.15.0 test           # 84 اختبار وحدة (Vitest)
+npx pnpm@9.15.0 test           # 93 اختبار وحدة (Vitest)
 npx pnpm@9.15.0 typecheck
 npx pnpm@9.15.0 build
 ```
@@ -40,3 +40,14 @@ bash scripts/e2e.sh                     # اختبار التكامل الفعل
 
 ## 3. اختبار التكامل الفعلي (`scripts/e2e.sh`)
 يشغّل خادم Next.js ضد Supabase المحلية، ثم `apps/web/e2e/*.e2e.test.ts` (Vitest) بجلسات حقيقية: إنشاء المدير بالسكربت، وتغيير كلمة المرور، وTOTP برمز محسوب، وAdmin API (إنشاء/تكرار/تعارض/إعادة تعيين/تعطيل)، وعزل المراكز عبر REST، وفحص سلسلة التدقيق.
+
+## 4. النسخ الاحتياطي وتمرين الاستعادة
+```bash
+export DOCKER_HOST=npipe:////./pipe/docker_engine CONTAINER_CONNECTION=sufraa   # Podman: اسم الاتصال
+node scripts/loopback-bridge.mjs 58321 58322 &       # جسر منافذ مشروع الهدف (54321/54322 للمصدر)
+bash scripts/restore-drill.sh                        # نسخة، هدف نظيف، تشغيل تجريبي، استعادة، تحقق
+```
+- أضف `VERIFY_EMAIL` و `VERIFY_PASSWORD` لمستخدم موجود في المصدر ليتحقق التمرين من الدخول في الهدف.
+- الهدف مشروع Supabase ثانٍ في `.rehearsal/` (خارج git) على المنافذ 58321 وما حولها. **لا تستخدم المنافذ 55224–55323 و55931–56030**: يحجزها ويندوز (Hyper-V).
+- النسخ والاستعادة منفردين: `scripts/backup.sh` و `scripts/restore.sh` و `scripts/restore-verify.mjs` (التفاصيل في `ops/backup-restore.md` و `ops/vps-migration.md`).
+- سكربتات bash تحوّل المسارات بـ `cygpath` للأدوات الأصلية في ويندوز (openssl، node، supabase CLI).

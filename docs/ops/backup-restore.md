@@ -14,31 +14,28 @@
 
 **الوجهة**: Backblaze B2 أو Cloudflare R2 (حساب منفصل عن الاستضافة، وبمفاتيح للكتابة فقط في سكربت النسخ).
 
-## 2. سكربت النسخ `scripts/backup.sh`
+## 2. سكربت النسخ `scripts/backup.sh` (مبنيّ ومُجرَّب)
 ```bash
-set -euo pipefail
-TS=$(date -u +%Y%m%dT%H%M%SZ)
-supabase db dump --db-url "$DB_URL" -f roles.sql --role-only
-supabase db dump --db-url "$DB_URL" -f schema.sql
-supabase db dump --db-url "$DB_URL" -f data.sql --use-copy --data-only
-psql "$DB_URL" -Atc "select now()" > taken_at.txt
-scripts/catalog-snapshot.sh "$DB_URL" > catalog.json
-tar czf - roles.sql schema.sql data.sql taken_at.txt catalog.json \
-  | age -r "$AGE_RECIPIENT_1" -r "$AGE_RECIPIENT_2" \
-  | rclone rcat "backup:sufraa-db/$TS.tar.gz.age"
-rclone sync "storage:" "backup:sufraa-storage" --backup-dir "backup:sufraa-storage-history/$TS"
+# إنتاج (سحابة أو VPS): المصدر عبر رابط، والتشفير بمفتاحَي age لشخصين
+SUPABASE_DB_URL="postgresql://..." AGE_RECIPIENTS="age1... age1..." \
+  RCLONE_REMOTE="backup:sufraa-db" BACKUP_HEARTBEAT_URL="https://..." bash scripts/backup.sh
 ```
-النجاح أو الفشل يُرسل إلى المراقبة (heartbeat للمهمة). عدم وصول إشارة نجاح خلال 26 ساعة يطلق تنبيهاً.
+الخطوات: (1) `supabase db dump` للأجزاء الثلاثة بالطريقة الرسمية، (2) لقطة `catalog.json` وبصمات `rows.json` ووقت النسخة، (3) `manifest.json` بهاشات الملفات وعنوان الـ commit وبصمة الـ migrations، (4) ضغط وتشفير، (5) رفع بـ rclone ونبضة مراقبة.
+- **يرفض العمل بلا تشفير** (إلا `ALLOW_UNENCRYPTED=1` للتجارب). بديل `age`: `BACKUP_PASSPHRASE_FILE` (openssl AES-256-CBC مع PBKDF2). التجربة الأولى استخدمت هذا البديل لعدم توفر `age` على جهاز التطوير، **فلم يُختبر مسار age فعلياً بعد**.
+- يتطلب `psql` على المضيف (أو `DB_CONTAINER` محلياً) للقطتين.
+- **ملفات Storage خارج هذا السكربت**: `rclone sync storage: backup:sufraa-storage --backup-dir ...` يومياً بمهمة منفصلة (لا ملفات بعد).
+- النجاح أو الفشل يُرسل إلى المراقبة (heartbeat). عدم وصول إشارة نجاح خلال 26 ساعة يطلق تنبيهاً.
 
-## 3. تمرين الاستعادة `scripts/restore-drill.sh`
-1. تنزيل آخر نسخة وفك تشفيرها (بمفتاح أحد الشخصين، **مع تسجيل الاستخدام** في §5).
-2. `supabase start` في بيئة معزولة (حاوية مؤقتة).
-3. استعادة بنفس أمر `psql` الوارد في الترحيل (vps-migration.md §3).
-4. نسخ عينة من الملفات (أو الكل في التمرين الربعي).
-5. **`reapply_erasures(since => taken_at)`** من الدفتر الخارجي.
-6. `restore-verify` بكل أقسامه (vps-migration.md §5)، ومقارنة `catalog.json` المحفوظ مع النسخة.
-7. تدمير البيئة.
-8. تسجيل النتيجة في §5.
+## 3. تمرين الاستعادة `scripts/restore-drill.sh` (مبنيّ ومُجرَّب)
+مؤتمت بالكامل على جهاز التطوير (يتطلب مشروع Supabase المحلي يعمل):
+1. نسخة جديدة من المصدر (`backup.sh`).
+2. إنشاء هدف نظيف (مشروع Supabase ثانٍ في `.rehearsal`، بمنافذ وأسماء مختلفة، بلا migrations).
+3. **تشغيل تجريبي** (`restore.sh --dry-run`): يجب 0 أخطاء، وإلا يفشل التمرين.
+4. إعادة إنشاء هدف نظيف ثم **استعادة نهائية** (معاملة واحدة).
+5. كشف مخطط `ref` وإعادة تشغيل PostgREST.
+6. `restore-verify`: بنية (18 قسماً)، وبيانات (عدد ومحتوى لكل جدول، بما فيها `auth.users`)، وسلسلة التدقيق، ودخول بكلمة المرور القديمة و `me()` و`anon` محروم.
+
+على الإنتاج يُضاف (لم يُبنَ بعد): تنزيل آخر نسخة من التخزين الخارجي، وتسجيل استخدام المفتاح في §5، ونسخ عينة الملفات، و **`reapply_erasures(since => taken_at)`** من الدفتر الخارجي (يتطلب دفتر المحو، المرحلة 11).
 
 **التكرار**: نهاية كل مرحلة تطوير، ثم شهرياً بعد الإطلاق، وتمرين كامل بكل الملفات ربع سنوياً.
 
@@ -48,9 +45,9 @@ rclone sync "storage:" "backup:sufraa-storage" --backup-dir "backup:sufraa-stora
 | RPO (أقصى فقد) | 24 ساعة (أو دقائق مع PITR) | دقائق (WAL) |
 | RTO (زمن العودة) | 4 ساعات | 4 ساعات |
 
-**قيم مقترحة تحتاج موافقتك (D28).**
+**قيم معتمدة (D28).** (لم تُقَس فعلياً بعد: لا بيانات حقيقية. تُقاس في المرحلة 11.)
 
 ## 5. سجل التمارين واستخدام المفاتيح
 | التاريخ | النوع | النسخة | المنفذ | المفتاح المستخدم | النتيجة | ملاحظات |
 |---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — |
+| 2026-10-26 | محلي مؤتمت (`restore-drill.sh`) | نسخة بيانات اختبار (44KB، openssl) | Claude Code في جلسة الاختبار | عبارة مرور عشوائية مؤقتة (تُحذف بنهاية السكربت) | **نجح** | أول تمرين فعلي. التفاصيل واكتشافاته في `vps-migration.md` §7 |

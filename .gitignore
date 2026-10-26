@@ -8,3 +8,8 @@ node_modules/
 supabase/.temp/
 supabase/.branches/
 coverage/
+
+# بروفة الانتقال/الاستعادة المحلية (مشروع Supabase ثانٍ مؤقت)
+.rehearsal/
+backups/
+*.tsbuildinfo
