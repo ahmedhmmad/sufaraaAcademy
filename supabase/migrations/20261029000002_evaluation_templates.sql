@@ -113,7 +113,7 @@ end
 $$;
 
 create function private.evaluation_templates_guard() returns trigger
-language plpgsql set search_path = ''
+language plpgsql security definer set search_path = ''
 as $$
 begin
   if tg_op = 'INSERT' then
