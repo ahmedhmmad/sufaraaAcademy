@@ -30,7 +30,43 @@
 | `record_consent` | `p_subject, p_type, p_version` | `consents.record` | ✓ | | — |
 | `get_pii` | `p_profile` | `students.read_pii` | | | `{national_id}`، مع تسجيل تدقيق |
 
-## 3. الحضور والتسميع والتقدم
+## 3. الحضور والتسميع والتقدم (v1 وفق خطة المرحلة 3 v2)
+> **حالة**: الدوال التالية **v1** (مجمَّدة عند إغلاق المرحلة 3). ما أُجِّل تحتها (القسم 3-ب) كان في v0 ولم يُنفَّذ، وهو مؤجل بقرارات D35 وD36.
+> كل المخرجات `jsonb`. أخطاء الصلاحية `forbidden{permission}`، والحالة `invalid_state{reason}`.
+
+| RPC | المعاملات | P | I | V | المخرجات وأخطاء خاصة |
+|---|---|---|---|---|---|
+| `set_circle_schedule` **v1** | `p_circle, p_weekdays int[] (1=الإثنين..7=الأحد), p_valid_from?` | `circles.manage` | | | `{circle_id, weekdays[]}` |
+| `cancel_circle_day` **v1** | `p_circle, p_work_date, p_reason` | `circles.manage` | | | `invalid_state{work_exists_on_day}`، `conflict{already_cancelled}` |
+| `restore_circle_day` **v1** | `p_circle, p_work_date` | `circles.manage` | | | — |
+| `record_teacher_attendance` **v1** | `p_client_op_id?` | معلم (إقرار ذاتي) | ✓ (سجل واحد/يوم) | | `{...attendance, already_recorded}`. `invalid_state{not_a_work_day, day_closed}` |
+| `correct_teacher_attendance` **v1** | `p_user, p_center, p_work_date, p_status (present/absent/excused), p_reason, p_expected_version?` | `teacher_attendance.correct` | | ✓ (إن وُجد سجل) | يكتب سجل تصحيح صريحاً |
+| `list_teacher_attendance` **v1** | `p_user, p_from, p_to (≤ 92 يوماً)` | ذاتي أو `teacher_attendance.read` | | | `[{date, due, status, source, derived_absence}]`، الغياب مشتق |
+| `list_teacher_day` **v1** | — | معلم | | | `{date, attendance, work_enabled, circles[], cancelled_circles[]}` |
+| `record_student_attendance` **v1** | `p_circle, p_items[{student_id, status (present/absent/late/excused), note?}] (≤500), p_work_date?` | `attendance.write` (+`work.record_past_day` ليوم سابق) | (تحديث idempotent) | | `{circle_id, work_date, count}`. كقواعد `create_work` للجدولة والإغلاق وإقرار المعلم؛ لا يمنع الأعمال |
+| `get_student_attendance_summary` **v1** | `p_student` | `attendance.read` | | | `{days:30, present, late, absent, excused}` |
+| `create_work` **v1** | `p_student, p_circle, p_kind (new_memorization/review/new_assignment), p_quarters, p_work_date?, p_start_idx?, p_end_idx?, p_note?, p_fulfills?, p_teacher?, p_client_op_id?` | `recitation.write` (+`work.record_past_day` ليوم سابق) | ✓ | | `{...work, progress}`. `invalid_state{teacher_attendance_required, circle_not_scheduled, circle_cancelled, student_not_enrolled_on_date, teacher_not_assigned_to_circle, invalid_assignment_reference}`، `forbidden{work.correct_closed_day}` لليوم المغلق |
+| `update_work` **v1** | `p_work, p_expected_version, p_quarters?, p_start_idx?, p_end_idx?, p_clear_position?, p_note?` | `recitation.edit_own` (سجلاته) أو `recitation.edit_any` | | ✓ | يدقَّق بالقيمتين في `student_work_revisions` |
+| `void_work` **v1** | `p_work, p_reason, p_expected_version` | `recitation.void` (سجلاته) أو `recitation.edit_any` | | ✓ | `invalid_state{work_is_voided}` |
+| `confirm_juz_completion` **v1** | `p_student, p_carry_quarters` | `juz.confirm_completion` | | | `invalid_state{juz_not_complete}`، `validation_failed{carry_quarters, max}` |
+| `set_student_start_juz` **v1** | `p_student, p_juz` | `plans.manage` | | | `invalid_state{juz_completions_exist}` |
+| `close_day` **v1** | `p_center, p_work_date, p_reason, p_circle?` | `work.close_day` (حساسة) | | | `conflict{day_already_closed}` |
+| `reopen_day` **v1** | `p_closure, p_reason` | `work.close_day` | | | `invalid_state{day_already_open}` |
+| `list_circle_day` **v1** | `p_circle, p_work_date?` | `recitation.write` (طاقم الحلقة فقط) | | | `{circle, date, scheduled, cancelled, closed, students[{progress, work[], open_assignments[]}]}` |
+| `get_student_progress` **v1** | `p_student` | `recitation.read` | | | `{progress, completions[], last_7_days, last_review_date, open_assignments[]}` |
+| `import_student_work` **v1** | `p_center, p_file_sha256, p_rows[{row, username, circle, work_date, kind, quarters, note}], p_dry_run=true, p_allow_duplicate_file=false` | `work.record_past_day` | | | `{applied, errors[{row, code, reason}], job_id?, count}`. تطبيق ذري |
+| `import_teacher_attendance` **v1** | `p_center, p_file_sha256, p_rows[{row, username, work_date, status}], p_dry_run=true, p_allow_duplicate_file=false` | `teacher_attendance.correct` | | | كما سبق |
+| `void_import` **v1** | `p_job, p_reason` | صلاحية نوع الاستيراد | | | `{...job, affected_rows}` |
+
+### 3-ب. مؤجل (v0 لم يُنفَّذ، لا يُحذف)
+| RPC | سبب التأجيل |
+|---|---|
+| `record_attendance` (حضور الطلاب، شكل v0 بـ client_op_id لكل عنصر وbase_version) | استُبدل بـ `record_student_attendance` (D43)؛ تعارض الإدخال المتزامن (آخر إدخال يفوز مع تدقيق) وbase_version مؤجلان لمرحلة الهاتف |
+| `suggest_quarters` و`record_recitation` و`update_recitation` و`void_recitation` | استُبدلت بـ `create_work` و`update_work` و`void_work`؛ الاقتراح التلقائي مؤجل بـ D36 |
+| `upsert_plan` | الخطط خارج 3C (v2)، تعود لاحقاً |
+| `sync_push` / `sync_pull` وما يتبعهما | مرحلة الهاتف (D35) |
+
+### 3-ج. العقود القديمة (v0) كما كُتبت للمرجع
 | RPC | المعاملات | P | I | V | المخرجات وأخطاء خاصة |
 |---|---|---|---|---|---|
 | `record_attendance` | `p_circle, p_date, p_items: [{student_id, status, note, client_op_id, client_recorded_at, base_version?}]` | `attendance.write` | ✓ لكل عنصر | ✓ لكل عنصر | `[{student_id, result: applied/duplicate/conflict/rejected, row}]`. يرفض التاريخ خارج النافذة (`recitation.backdate`) |

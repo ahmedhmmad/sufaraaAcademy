@@ -282,9 +282,10 @@ as $$
   select to_jsonb(w) || jsonb_build_object('progress', (select to_jsonb(sp) from public.student_progress sp where sp.student_id = w.student_id))
 $$;
 
-create function private.create_work(
+-- نواة التسجيل: تُستدعى من create_work (إدخال مباشر) ومن الاستيراد (import_job_id) بالتحققات نفسها
+create function private.create_work_core(
   p_student uuid, p_circle uuid, p_work_date date, p_kind text, p_quarters int,
-  p_start_idx int, p_end_idx int, p_note text, p_fulfills uuid, p_teacher uuid, p_client_op_id uuid
+  p_start_idx int, p_end_idx int, p_note text, p_fulfills uuid, p_teacher uuid, p_client_op_id uuid, p_import_job uuid
 ) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -375,9 +376,9 @@ begin
 
   begin
     insert into public.student_work (student_id, circle_id, center_id, teacher_id, entered_by, work_date, kind, quarters,
-                                     start_idx, end_idx, note, fulfills_id, client_op_id)
+                                     start_idx, end_idx, note, fulfills_id, client_op_id, import_job_id)
     values (p_student, p_circle, c.center_id, v_teacher, v_actor, v_date, p_kind, p_quarters, p_start_idx, p_end_idx,
-            nullif(btrim(p_note), ''), p_fulfills, p_client_op_id)
+            nullif(btrim(p_note), ''), p_fulfills, p_client_op_id, p_import_job)
     returning * into w;
   exception when check_violation then
     perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('quarters', 'start_idx', 'end_idx', 'note')));
@@ -385,6 +386,13 @@ begin
   return private.work_with_progress(w);
 end
 $$;
+
+create function private.create_work(
+  p_student uuid, p_circle uuid, p_work_date date, p_kind text, p_quarters int,
+  p_start_idx int, p_end_idx int, p_note text, p_fulfills uuid, p_teacher uuid, p_client_op_id uuid
+) returns jsonb
+language sql security definer set search_path = ''
+as $$ select private.create_work_core(p_student, p_circle, p_work_date, p_kind, p_quarters, p_start_idx, p_end_idx, p_note, p_fulfills, p_teacher, p_client_op_id, null) $$;
 
 -- من يعدّل/يلغي سجلاً: المشرف (edit_any) في أي سجل، والمعلم سجلاته هو فقط (أدخلها أو نُسبت إليه)
 create function private.authorize_work_change(w public.student_work, p_perm text) returns void
@@ -675,6 +683,7 @@ returns jsonb language sql security invoker set search_path = '' as $$ select pr
 revoke all on function
   private.validate_center_settings(jsonb), private.require_circle_perm(text, uuid), private.teacher_home_center(uuid),
   private.work_with_progress(public.student_work), private.authorize_work_change(public.student_work, text),
+  private.create_work_core(uuid, uuid, date, text, int, int, int, text, uuid, uuid, uuid, uuid),
   private.set_circle_schedule(uuid, int[], date), private.cancel_circle_day(uuid, date, text), private.restore_circle_day(uuid, date),
   private.record_teacher_attendance(uuid), private.correct_teacher_attendance(uuid, uuid, date, text, text, int),
   private.list_teacher_attendance(uuid, date, date), private.list_teacher_day(),

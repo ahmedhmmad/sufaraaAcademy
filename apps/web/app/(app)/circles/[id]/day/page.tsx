@@ -5,6 +5,7 @@ import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { DayAdmin } from './DayAdmin';
+import { MarkAllPresent } from './MarkAllPresent';
 import { StudentWork, type DayStudent } from './StudentWork';
 
 interface CircleDay {
@@ -79,6 +80,10 @@ export default async function CircleDayPage({
 
         {!open ? <Notice>لا تُسجَّل أعمال: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
         {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
+
+        {open && day.students.some((s) => !s.attendance) ? (
+          <MarkAllPresent circleId={id} date={day.date} studentIds={day.students.filter((s) => !s.attendance).map((s) => s.student_id)} />
+        ) : null}
 
         {day.students.length ? (
           day.students.map((s) => <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz={canConfirmJuz} disabled={!open} />)

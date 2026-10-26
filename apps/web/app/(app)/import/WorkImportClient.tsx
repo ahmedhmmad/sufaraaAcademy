@@ -1,0 +1,259 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice, Table, td } from '@/components/ui';
+import { useHydrated } from '@/components/useHydrated';
+import { describe, rpc } from '@/lib/client-api';
+import { convertWorkRows, type RowIssue, type WorkImportKind } from '@/lib/import/work-rows';
+import { buildWorkTemplate, parseWorkWorkbook } from '@/lib/import/work-xlsx';
+import { useAction } from '@/lib/use-action';
+
+interface Center {
+  id: string;
+  name: string;
+}
+export interface ImportJob {
+  id: string;
+  kind: WorkImportKind;
+  center_name: string;
+  row_count: number;
+  status: 'applied' | 'voided';
+  created_at: string;
+}
+interface ServerError {
+  row: number;
+  code: string;
+  reason: string | null;
+}
+interface ImportResult {
+  applied: boolean;
+  dry_run?: boolean;
+  job_id?: string;
+  errors: ServerError[];
+  count: number;
+}
+
+const ROW_REASON_AR: Record<string, string> = {
+  student_not_found: 'الطالب غير موجود في هذا المركز',
+  circle_not_found: 'الحلقة غير موجودة في هذا المركز',
+  teacher_not_found: 'المعلم غير موجود في هذا المركز',
+  duplicate_row_in_file: 'صف مكرر داخل الملف',
+  duplicate_suspect: 'سجل مطابق موجود مسبقاً',
+  bad_status_or_date: 'الحالة أو التاريخ غير صالح',
+  bad_value: 'قيمة غير صالحة (تاريخ أو رقم)',
+};
+const rowMessage = (e: ServerError) => (e.reason && ROW_REASON_AR[e.reason]) || describe(e.code, e.reason ? { reason: e.reason } : undefined);
+
+const KIND_AR: Record<WorkImportKind, string> = { student_work: 'أعمال الطلاب', teacher_attendance: 'حضور المعلمين' };
+
+export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { workCenters: Center[]; attendanceCenters: Center[]; jobs: ImportJob[] }) {
+  const ready = useHydrated();
+  const [kind, setKind] = useState<WorkImportKind>(workCenters.length ? 'student_work' : 'teacher_attendance');
+  const centers = kind === 'student_work' ? workCenters : attendanceCenters;
+  const [centerId, setCenterId] = useState('');
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [parsed, setParsed] = useState<{ rows: Record<string, unknown>[]; sha: string } | null>(null);
+  const [clientIssues, setClientIssues] = useState<RowIssue[]>([]);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const check = useAction();
+  const apply = useAction();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function reset() {
+    setFileError(null);
+    setParsed(null);
+    setClientIssues([]);
+    setResult(null);
+    if (fileRef.current) fileRef.current.value = '';
+  }
+  const fn = kind === 'student_work' ? 'import_student_work' : 'import_teacher_attendance';
+
+  async function onFile(file: File | undefined) {
+    reset();
+    if (!file || !centerId) return;
+    const p = await parseWorkWorkbook(file, kind);
+    if ('error' in p) return setFileError(p.error);
+    const { rows, issues } = convertWorkRows(kind, p.rows);
+    setClientIssues(issues);
+    setParsed({ rows, sha: p.sha256 });
+    if (issues.length || !rows.length) return;
+    await check.run(() => rpc<ImportResult>(fn, { p_center: centerId, p_file_sha256: p.sha256, p_rows: rows, p_dry_run: true }), {
+      onOk: setResult,
+      refresh: false,
+    });
+  }
+
+  async function onApply() {
+    if (!parsed) return;
+    await apply.run(() => rpc<ImportResult>(fn, { p_center: centerId, p_file_sha256: parsed.sha, p_rows: parsed.rows, p_dry_run: false }), {
+      onOk: (r) => {
+        setResult(r);
+        setParsed(null);
+      },
+    });
+  }
+
+  async function downloadTemplate() {
+    const wb = await buildWorkTemplate(kind);
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = kind === 'student_work' ? 'قالب-أعمال-الطلاب.xlsx' : 'قالب-حضور-المعلمين.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const canApply = parsed && result && !result.applied && result.errors.length === 0 && clientIssues.length === 0;
+
+  return (
+    <div className="space-y-5">
+      <Card title="استيراد سجلات سابقة (أعمال الطلاب وحضور المعلمين)">
+        <p className="mb-3 text-sm text-slate-600">
+          يُرفض الملف كله إن وُجد فيه صف خاطئ، ويمرّ كل صف بقواعد الإدخال اليدوي نفسها. الملف نفسه لا يُطبَّق مرتين، ويمكن إلغاء استيراد كامل لاحقاً.
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="ما الذي تستورده؟" htmlFor="wi-kind">
+            <select
+              id="wi-kind"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as WorkImportKind);
+                setCenterId('');
+                reset();
+              }}
+              className={inputCls}
+            >
+              {workCenters.length ? <option value="student_work">أعمال الطلاب</option> : null}
+              {attendanceCenters.length ? <option value="teacher_attendance">حضور المعلمين</option> : null}
+            </select>
+          </Field>
+          <Field label="المركز" htmlFor="wi-center">
+            <select
+              id="wi-center"
+              value={centerId}
+              onChange={(e) => {
+                setCenterId(e.target.value);
+                reset();
+              }}
+              className={`${inputCls} min-w-48`}
+            >
+              <option value="" disabled>
+                اختر المركز
+              </option>
+              {centers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <button type="button" className={btnGhost} disabled={!ready} onClick={downloadTemplate}>
+            تنزيل القالب (Excel)
+          </button>
+        </div>
+        <div className="mt-4">
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx"
+            disabled={!ready || !centerId || check.busy || apply.busy}
+            onChange={(e) => onFile(e.target.files?.[0])}
+            className="block text-sm file:me-3 file:rounded-lg file:border-0 file:bg-navy file:px-3 file:py-2 file:text-white disabled:opacity-50"
+          />
+          {!centerId ? <p className="mt-2 text-sm text-slate-500">اختر المركز لتفعيل الرفع.</p> : null}
+        </div>
+        {fileError ? <div className="mt-3"><Notice kind="error">{fileError}</Notice></div> : null}
+        {check.error ? <div className="mt-3"><Notice kind="error">{check.error}</Notice></div> : null}
+      </Card>
+
+      {clientIssues.length || (result && result.errors.length) ? (
+        <Card title="أخطاء في الملف">
+          <Table head={['الصف', 'المشكلة']}>
+            {clientIssues.map((i) => (
+              <tr key={`c${i.rowNumber}`}>
+                <td className={`${td} tabular-nums`}>{i.rowNumber}</td>
+                <td className={td}>{i.messages.join('، ')}</td>
+              </tr>
+            ))}
+            {(result?.errors ?? []).map((e, idx) => (
+              <tr key={`s${idx}`}>
+                <td className={`${td} tabular-nums`}>{e.row}</td>
+                <td className={td}>{rowMessage(e)}</td>
+              </tr>
+            ))}
+          </Table>
+          <p className="mt-3 text-sm text-slate-600">لم يُطبَّق شيء. صحّح الملف وأعد رفعه.</p>
+        </Card>
+      ) : null}
+
+      {canApply ? (
+        <Card title="جاهز للتطبيق">
+          <p className="mb-3 text-sm">
+            <Badge tone="green">{result!.count} صف صالح</Badge> اجتاز التحقق الكامل. التطبيق ذرّي: إما كلها أو لا شيء.
+          </p>
+          <button type="button" className={btnPrimary} disabled={apply.busy} onClick={onApply}>
+            {apply.busy ? 'جارٍ التطبيق…' : `تطبيق ${result!.count} صف`}
+          </button>
+          {apply.error ? <div className="mt-3"><Notice kind="error">{apply.error}</Notice></div> : null}
+        </Card>
+      ) : null}
+
+      {result?.applied ? <Notice kind="success">تم الاستيراد: {result.count} صف. يمكنك إلغاء هذا الاستيراد كاملاً من القائمة أدناه.</Notice> : null}
+
+      <Card title="عمليات الاستيراد السابقة">
+        {jobs.length ? (
+          <Table head={['النوع', 'المركز', 'الصفوف', 'التاريخ', 'الحالة', '']}>
+            {jobs.map((j) => (
+              <tr key={j.id}>
+                <td className={td}>{KIND_AR[j.kind]}</td>
+                <td className={td}>{j.center_name}</td>
+                <td className={`${td} tabular-nums`}>{j.row_count}</td>
+                <td className={`${td} tabular-nums`}>{j.created_at.slice(0, 10)}</td>
+                <td className={td}>
+                  <Badge tone={j.status === 'applied' ? 'green' : 'gray'}>{j.status === 'applied' ? 'مطبَّق' : 'ملغى'}</Badge>
+                </td>
+                <td className={td}>{j.status === 'applied' ? <VoidImport jobId={j.id} /> : null}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : (
+          <p className="text-sm text-slate-500">لا عمليات استيراد بعد.</p>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function VoidImport({ jobId }: { jobId: string }) {
+  const [open, setOpen] = useState(false);
+  const { busy, error, ready, run } = useAction();
+  if (!open) {
+    return (
+      <button type="button" className={btnGhost} disabled={!ready} onClick={() => setOpen(true)}>
+        إلغاء الاستيراد
+      </button>
+    );
+  }
+  return (
+    <form
+      method="post"
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const reason = String(new FormData(e.currentTarget).get('reason') ?? '');
+        const ok = await run(() => rpc('void_import', { p_job: jobId, p_reason: reason }));
+        if (ok !== null) setOpen(false);
+      }}
+    >
+      <input name="reason" required minLength={3} maxLength={500} placeholder="سبب الإلغاء" className={`${inputCls} w-48`} aria-label="سبب الإلغاء" />
+      <button type="submit" className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-50" disabled={busy}>
+        تأكيد
+      </button>
+      <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
+        تراجع
+      </button>
+      {error ? <span className="text-xs text-red-700">{error}</span> : null}
+    </form>
+  );
+}

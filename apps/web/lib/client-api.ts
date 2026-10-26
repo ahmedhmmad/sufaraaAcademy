@@ -62,7 +62,7 @@ const PERMISSION_AR: Record<string, string> = {
   'circles.manage': 'لا تملك إدارة هذه الحلقة',
 };
 
-function describe(code: string, details: Record<string, unknown> | undefined): string {
+export function describe(code: string, details: Record<string, unknown> | undefined): string {
   const reason = typeof details?.reason === 'string' ? details.reason : undefined;
   if (reason && REASON_AR[reason]) return REASON_AR[reason];
   const permission = typeof details?.permission === 'string' ? details.permission : undefined;

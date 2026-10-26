@@ -58,12 +58,14 @@ select ('51000000-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, 'c1000000-0
 
 -- ألفا سجل لكل طالب (60 ألف سجل)، مع تعطيل الـ trigger أثناء التحميل ثم إعادة الحساب مرة واحدة لكل طالب
 alter table public.student_work disable trigger trg_recompute_progress;
+alter table public.student_work disable trigger trg_audit; -- سلسلة التدقيق بالهاش بطيئة لـ 60 ألف صف، وليست موضوع القياس
 insert into public.student_work (student_id, circle_id, center_id, teacher_id, entered_by, work_date, kind, quarters)
 select ('51000000-0000-0000-0000-' || lpad(s::text, 12, '0'))::uuid, 'c1000000-0000-0000-0000-00000000000a',
        'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003',
        current_date - d, (array['new_memorization', 'review'])[1 + (d % 2)], 1 + (d % 4)
 from generate_series(1, 30) s, generate_series(1, 2000) d;
 alter table public.student_work enable trigger trg_recompute_progress;
+alter table public.student_work enable trigger trg_audit;
 select private.recompute_student_progress(('51000000-0000-0000-0000-' || lpad(s::text, 12, '0'))::uuid) from generate_series(1, 30) s;
 analyze public.student_work;
 

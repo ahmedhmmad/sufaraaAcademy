@@ -18,12 +18,28 @@ export interface ProgressData {
   open_assignments: { id: string; work_date: string; quarters: number; note: string | null }[];
 }
 
+export interface AttendanceSummary {
+  days: number;
+  present: number;
+  late: number;
+  absent: number;
+  excused: number;
+}
+
 /** ملخص التقدم التراكمي (للقراءة): كله مشتق من السجلات غير الملغاة في الخادم. */
-export function ProgressSummary({ data }: { data: ProgressData }) {
+export function ProgressSummary({ data, attendance }: { data: ProgressData; attendance?: AttendanceSummary | null }) {
   const p = data.progress;
+  const att = attendance && attendance.present + attendance.late + attendance.absent + attendance.excused > 0 ? attendance : null;
   if (!p) return <p className="text-sm text-slate-500">لا أعمال مسجَّلة بعد.</p>;
   return (
     <div className="space-y-4 text-sm">
+      {att ? (
+        <p>
+          <span className="text-slate-500">الحضور آخر {att.days} يوماً: </span>
+          <Badge tone="green">حاضر {att.present}</Badge> <Badge tone="gold">متأخر {att.late}</Badge> <Badge tone="red">غائب {att.absent}</Badge>{' '}
+          <Badge tone="gray">معذور {att.excused}</Badge>
+        </p>
+      ) : null}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
         <div>
           <dt className="text-slate-500">الجزء الحالي</dt>

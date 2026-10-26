@@ -14,6 +14,9 @@ export interface WorkRecord {
   version: number;
   fulfills_id: string | null;
 }
+export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
+export const ATTENDANCE_AR: Record<AttendanceStatus, string> = { present: 'حاضر', late: 'متأخر', absent: 'غائب', excused: 'معذور' };
+
 export interface DayStudent {
   student_id: string;
   name: string;
@@ -24,6 +27,7 @@ export interface DayStudent {
     juz_completion_pending: boolean;
     total_new_quarters: number;
   } | null;
+  attendance: { status: AttendanceStatus; note: string | null } | null;
   work: WorkRecord[];
   open_assignments: { id: string; work_date: string; quarters: number; note: string | null }[];
 }
@@ -62,6 +66,8 @@ export function StudentWork({
         <div className={`h-full ${p?.juz_completion_pending ? 'bg-gold' : 'bg-navy'}`} style={{ width: `${pct}%` }} />
       </div>
 
+      <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
+
       {p?.juz_completion_pending && canConfirmJuz ? <JuzConfirm studentId={student.student_id} excess={inJuz - limit} /> : null}
 
       {student.work.length ? (
@@ -76,6 +82,29 @@ export function StudentWork({
 
       {!disabled ? <AddWork circleId={circleId} date={date} student={student} /> : null}
     </Card>
+  );
+}
+
+/** حضور الطالب في اليوم: أزرار الحالات الأربع. لا يمنع تسجيل أعماله. */
+function AttendanceButtons({ circleId, date, studentId, current, disabled }: { circleId: string; date: string; studentId: string; current: AttendanceStatus | null; disabled: boolean }) {
+  const { busy, error, ready, run } = useAction();
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="حضور الطالب">
+      <span className="text-sm text-slate-600">الحضور:</span>
+      {(Object.keys(ATTENDANCE_AR) as AttendanceStatus[]).map((s) => (
+        <button
+          key={s}
+          type="button"
+          aria-pressed={current === s}
+          disabled={busy || !ready || disabled}
+          onClick={() => run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: studentId, status: s }] }))}
+          className={`rounded-lg border px-3 py-1 text-sm transition disabled:opacity-60 ${current === s ? 'border-navy bg-navy text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
+        >
+          {ATTENDANCE_AR[s]}
+        </button>
+      ))}
+      {error ? <span role="alert" className="text-xs text-red-700">{error}</span> : null}
+    </div>
   );
 }
 
