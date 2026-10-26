@@ -1,3 +1,4 @@
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { Card, PageHeader } from '@/components/ui';
 import { can } from '@/lib/me';
@@ -14,7 +15,7 @@ export default async function Home() {
   const { supabase, me } = await requireSession();
 
   // الأعداد تأتي من RLS: كل مستخدم يرى أرقام ما يحق له رؤيته فقط
-  const [centers, circles, students, enrollments] = await Promise.all([
+  const [centers, circles, students, enrollments] = await checkedAll([
     can(me, 'centers.read') ? count(supabase, 'centers', (q) => q.eq('active', true)) : null,
     can(me, 'circles.read') || me.memberships.length ? count(supabase, 'circles', (q) => q.eq('active', true)) : null,
     can(me, 'students.read') ? count(supabase, 'students', (q) => q.eq('status', 'active')) : null,

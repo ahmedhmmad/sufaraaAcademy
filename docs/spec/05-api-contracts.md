@@ -10,20 +10,23 @@
 - **الرموز في الجداول**: P = الصلاحية المطلوبة، I = يقبل `client_op_id`، V = يتطلب `expected_version`.
 
 ## 2. الهوية والهيكل الإداري
+> **حالة التجميد**: الدوال الموسومة **v1** مجمّدة عند إغلاق المرحلة 2؛ أي تغيير غير متوافق يتطلب v2. بقية الدوال (`register_device` و `heartbeat` و `record_consent` و `get_pii`) ما زالت v0 إلى مراحلها.
 | RPC | المعاملات | P | I | V | المخرجات وأخطاء خاصة |
 |---|---|---|---|---|---|
 | `me()` | — | مصادَق | | | `{profile, global_roles[], memberships[], grants[], circles[], children[], effective_permissions[], mfa_required, must_change_password}` |
 | `register_device` | `p_platform, p_app_version, p_public_key, p_fcm_token` | مصادَق | ✓ | | `{device_id}` |
 | `heartbeat` | `p_device_id, p_pending_ops, p_app_version` | مالك الجهاز | | | `{min_app_version, revoked}` |
-| `upsert_center` | `p_id?, p_name, p_code, p_country, p_currency, p_timezone, p_settings` | `centers.manage` | ✓ | ✓ (تعديل) | `validation_failed` إذا كانت العملة لا تطابق البلد إلا بتأكيد |
-| `set_center_membership` | `p_user, p_center, p_role, p_active, p_valid_from, p_valid_to` | `staff.manage` أو `centers.assign_supervisor` (لـ center_supervisor) | ✓ | ✓ | — |
-| `upsert_circle` | `p_id?, p_center, p_name, p_type, p_gender, p_level, p_schedule, p_capacity` | `circles.manage` (مع h أو c) | ✓ | ✓ | — |
-| `assign_circle_teacher` | `p_circle, p_user, p_kind, p_from, p_to?` | `circles.manage` | ✓ | | `invalid_state` إذا لم يكن المعلم عضواً في المركز |
-| `upsert_course` | `p_circle, p_title, p_subject, p_dates, p_syllabus, p_pass_mark` | `courses.manage` | ✓ | ✓ | — |
-| `upsert_student` | `p_profile_id, p_home_center, p_joined_at, p_status, p_initial_level` | `students.manage` | ✓ | ✓ | — |
-| `enroll_student` | `p_student, p_circle, p_start_date` | `enrollments.manage` (+`cross_center`) | ✓ | | `forbidden` عند D3 |
-| `end_enrollment` | `p_enrollment, p_end_date, p_status` | `enrollments.manage` | ✓ | ✓ | — |
-| `link_guardian` | `p_guardian, p_student, p_relation, p_is_primary` | `guardians.link` | ✓ | | — |
+| `upsert_center` **v1** | `p_id?, p_name, p_code, p_country, p_currency, p_timezone, p_address, p_phone, p_active, p_settings, p_expected_version` | `centers.manage` | | ✓ (تعديل) | `conflict{field}` للاسم أو الرمز المكرر. البلد والعملة لا يتغيران بعد أول طالب |
+| `set_center_membership` **v1** | `p_user, p_center, p_role, p_active, p_valid_from, p_valid_to` | `staff.manage` أو `centers.assign_supervisor` (لـ center_supervisor) | | | `forbidden{reason}` |
+| `upsert_circle` **v1** | `p_id?, p_center, p_name, p_type, p_gender, p_level, p_schedule, p_capacity, p_active, p_expected_version` | `circles.manage` (حسب النوع) | | ✓ (تعديل) | المركز والنوع ثابتان بعد الإنشاء (N24). السعة لا تقل عن عدد المسجلين |
+| `assign_circle_teacher` **v1** | `p_circle, p_user, p_kind, p_valid_from, p_valid_to` | `circles.manage` | | | `invalid_state` إذا لم يكن المعلم عضواً (teacher) في مركز الحلقة. رئيسي واحد على الأكثر (N23) |
+| `end_circle_teacher` **v1** | `p_circle, p_user, p_end_date` | `circles.manage` | | | — |
+| `upsert_course` **v1** | `p_circle, p_title, p_subject, p_start_date, p_end_date, p_syllabus, p_pass_mark, p_expected_version` | `courses.manage` | | ✓ | `invalid_state` إن لم تكن الحلقة من نوع دورة |
+| `update_student` **v1** (بدل `upsert_student`: الطالب يُنشأ عبر Admin API `users.create`) | `p_student, p_home_center, p_joined_at, p_status, p_initial_level, p_expected_version` | `students.manage` | | ✓ | تغيير الحالة إلى left أو graduated أو suspended يُنهي تسجيلاته النشطة |
+| `enroll_student` **v1** | `p_student, p_circle, p_start_date, p_client_op_id` | `enrollments.manage` (+`enrollments.cross_center` لمركز آخر) | ✓ | | `conflict{already_enrolled}`، `invalid_state{circle_is_full, gender_mismatch, ...}`، `forbidden{cross_center_enrollment}` |
+| `end_enrollment` **v1** | `p_enrollment, p_end_date, p_status (ended أو transferred), p_expected_version` | `enrollments.manage` | | ✓ (إلزامي) | `invalid_state{enrollment_already_ended}` |
+| `link_guardian` **v1** | `p_guardian, p_student, p_relation, p_is_primary` | `guardians.link` | | | ولي أمر أساسي واحد لكل طالب |
+| `unlink_guardian` **v1** | `p_guardian, p_student` | `guardians.link` | | | `not_found` إن لم يكن مربوطاً |
 | `record_consent` | `p_subject, p_type, p_version` | `consents.record` | ✓ | | — |
 | `get_pii` | `p_profile` | `students.read_pii` | | | `{national_id}`، مع تسجيل تدقيق |
 
@@ -147,3 +150,4 @@
 
 ## سجل التغييرات
 - v0.1: المسودة الأولى للمراجعة.
+- v1 (المرحلة 2): تجميد دوال الهيكل الإداري كما نُفِّذت. الفروق عن v0 مفصلة في [13-phase2-notes.md](13-phase2-notes.md).

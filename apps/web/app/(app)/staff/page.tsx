@@ -1,3 +1,4 @@
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
@@ -8,7 +9,7 @@ import { requireSession } from '@/lib/server/session';
 export default async function StaffPage() {
   const { supabase, me } = await requireSession();
 
-  const [{ data: members }, { data: centers }, { data: globals }] = await Promise.all([
+  const [{ data: members }, { data: centers }, { data: globals }] = await checkedAll([
     supabase
       .from('center_memberships')
       .select('id, role, centers(id, name), profiles(full_name, username, email)')

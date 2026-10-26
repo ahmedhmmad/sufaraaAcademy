@@ -1,3 +1,5 @@
+import { UUID_RE } from '@/lib/uuid';
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EndEnrollment } from '@/app/(app)/circles/[id]/Ends';
@@ -9,19 +11,20 @@ import { EnrollInCircle, GuardianCreate, ResetPassword, SetPrimaryGuardian, Stat
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
   const { data: student } = await supabase
     .from('students')
     .select('*, centers(name), profiles!students_profile_id_fkey(id, full_name, username, gender, birth_date)')
     .eq('id', id)
-    .maybeSingle();
+    .maybeSingle().throwOnError();
   if (!student) notFound();
 
   const centerId = student.home_center_id as string;
   const profile = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; birth_date: string | null };
 
-  const [{ data: enrollments }, { data: guardians }, { data: openCircles }] = await Promise.all([
+  const [{ data: enrollments }, { data: guardians }, { data: openCircles }] = await checkedAll([
     supabase
       .from('enrollments')
       .select('id, status, version, start_date, end_date, circles(id, name, type)')

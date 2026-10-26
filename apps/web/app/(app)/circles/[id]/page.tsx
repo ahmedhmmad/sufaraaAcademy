@@ -1,3 +1,5 @@
+import { UUID_RE } from '@/lib/uuid';
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
@@ -13,13 +15,14 @@ interface Named {
 
 export default async function CirclePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
-  const { data: circle } = await supabase.from('circles').select('*, centers(name)').eq('id', id).maybeSingle();
+  const { data: circle } = await supabase.from('circles').select('*, centers(name)').eq('id', id).maybeSingle().throwOnError();
   if (!circle) notFound();
 
   const centerId = circle.center_id as string;
-  const [{ data: teachers }, { data: course }, { data: enrollments }] = await Promise.all([
+  const [{ data: teachers }, { data: course }, { data: enrollments }] = await checkedAll([
     supabase.from('circle_teachers').select('user_id, kind, valid_from, profiles(full_name)').eq('circle_id', id).is('valid_to', null).order('kind'),
     supabase.from('courses').select('*').eq('circle_id', id).maybeSingle(),
     supabase
@@ -34,7 +37,7 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
   const canEnroll = can(me, 'enrollments.manage', centerId);
 
   // خيارات الإسناد والتسجيل (تظهر لمن يملك الصلاحية فقط)
-  const [{ data: centerTeachers }, { data: centerStudents }] = await Promise.all([
+  const [{ data: centerTeachers }, { data: centerStudents }] = await checkedAll([
     manage
       ? supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', centerId).eq('role', 'teacher').eq('active', true)
       : Promise.resolve({ data: [] as { user_id: string; profiles: unknown }[] }),

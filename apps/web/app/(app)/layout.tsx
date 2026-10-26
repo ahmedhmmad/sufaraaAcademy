@@ -14,6 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (can(me, 'circles.read')) items.push({ href: '/circles', label: 'الحلقات' });
   if (can(me, 'students.read')) items.push({ href: '/students', label: 'الطلاب' });
   if (can(me, 'staff.read')) items.push({ href: '/staff', label: 'الطاقم' });
+  if (can(me, 'users.create_student') || can(me, 'users.create_staff')) items.push({ href: '/import', label: 'استيراد Excel' });
 
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r);
 

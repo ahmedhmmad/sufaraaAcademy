@@ -1,3 +1,4 @@
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { countryName } from '@/lib/countries';
@@ -8,7 +9,7 @@ import { CenterCreateForm } from './CenterCreateForm';
 export default async function CentersPage() {
   const { supabase, me } = await requireSession();
 
-  const [{ data: centers }, { data: circles }, { data: students }] = await Promise.all([
+  const [{ data: centers }, { data: circles }, { data: students }] = await checkedAll([
     supabase.from('centers').select('id, name, code, country_code, currency, timezone, active').order('name'),
     supabase.from('circles').select('center_id').eq('active', true),
     supabase.from('students').select('home_center_id').eq('status', 'active'),

@@ -1,3 +1,4 @@
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
 import { can, centersWith } from '@/lib/me';
@@ -19,7 +20,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   if (status && STATUS_AR[status]) q = q.eq('status', status);
   if (search?.trim()) q = q.ilike('profiles.full_name', `%${search.trim().replace(/[%_]/g, '')}%`);
 
-  const [{ data: students }, { data: centers }, { data: enrollments }] = await Promise.all([
+  const [{ data: students }, { data: centers }, { data: enrollments }] = await checkedAll([
     q,
     supabase.from('centers').select('id, name').order('name'),
     supabase.from('enrollments').select('student_id, circles(name)').eq('status', 'active'),

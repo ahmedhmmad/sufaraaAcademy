@@ -1,3 +1,4 @@
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { Badge, Card, Empty, inputCls, btnGhost, PageHeader, Table, td } from '@/components/ui';
 import { can, centersWith } from '@/lib/me';
@@ -14,7 +15,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
   if (center) q = q.eq('center_id', center);
   if (type === 'hifz' || type === 'course') q = q.eq('type', type);
 
-  const [{ data: circles }, { data: centers }, { data: teachers }, { data: enrolled }] = await Promise.all([
+  const [{ data: circles }, { data: centers }, { data: teachers }, { data: enrolled }] = await checkedAll([
     q,
     supabase.from('centers').select('id, name').order('name'),
     supabase.from('circle_teachers').select('circle_id, kind, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),

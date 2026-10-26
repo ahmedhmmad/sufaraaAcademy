@@ -1,3 +1,5 @@
+import { UUID_RE } from '@/lib/uuid';
+import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
@@ -11,12 +13,13 @@ import { MembershipEnd } from './MembershipEnd';
 
 export default async function CenterPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
-  const { data: center } = await supabase.from('centers').select('*').eq('id', id).maybeSingle();
+  const { data: center } = await supabase.from('centers').select('*').eq('id', id).maybeSingle().throwOnError();
   if (!center) notFound();
 
-  const [{ data: staff }, { data: circles }, { count: studentCount }] = await Promise.all([
+  const [{ data: staff }, { data: circles }, { count: studentCount }] = await checkedAll([
     supabase
       .from('center_memberships')
       .select('id, user_id, role, profiles(full_name, username, email)')
