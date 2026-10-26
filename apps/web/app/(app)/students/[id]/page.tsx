@@ -7,6 +7,7 @@ import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { ProgressSummary, type ProgressData } from './ProgressSummary';
 import { EnrollInCircle, GuardianCreate, ResetPassword, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,6 +39,8 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
 
   const activeIds = new Set((enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string } | null)?.id));
   const circleOptions = (openCircles ?? []).filter((c) => !activeIds.has(c.id));
+  const { data: progress, error: progressError } = await supabase.rpc('get_student_progress', { p_student: id });
+  if (progressError && progressError.message !== 'forbidden') throw new Error(progressError.message);
   const st = STUDENT_STATUS[student.status]!;
   const canManage = can(me, 'students.manage', centerId);
 
@@ -75,6 +78,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             </div>
           ) : null}
         </Card>
+
+        {progress ? (
+          <Card title="التقدم">
+            <ProgressSummary data={progress as ProgressData} />
+          </Card>
+        ) : null}
 
         <Card title="التسجيل في الحلقات">
           {enrollments?.length ? (

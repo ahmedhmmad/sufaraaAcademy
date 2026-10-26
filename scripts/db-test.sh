@@ -49,7 +49,7 @@ fail=0
 for t in supabase/tests/database/*.test.sql; do
   if out=$(psql_ -d "$DB" -At < "$t" 2>&1); then
     echo "$out"
-    if echo "$out" | grep -Eq '^not ok|^# Looks like'; then fail=1; echo "FAIL: $t"; else echo "PASS: $t"; fi
+    if echo "$out" | grep -E '^not ok|^# Looks like' | grep -vq '# TODO'; then fail=1; echo "FAIL: $t"; else echo "PASS: $t"; fi
   else
     echo "$out"; fail=1; echo "FAIL (sql error): $t"
   fi

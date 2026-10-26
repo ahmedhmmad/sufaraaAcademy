@@ -594,7 +594,8 @@ begin
                        'total_new_quarters', sp.total_new_quarters) from public.student_progress sp where sp.student_id = s.id),
         'work', (select coalesce(jsonb_agg(to_jsonb(w) order by w.entered_at), '[]') from public.student_work w
                  where w.student_id = s.id and w.circle_id = c.id and w.work_date = v_date and w.voided_at is null),
-        'open_assignments', (select count(*) from public.student_work a where a.student_id = s.id and a.kind = 'new_assignment' and a.voided_at is null
+        'open_assignments', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'work_date', a.work_date, 'quarters', a.quarters, 'note', a.note) order by a.work_date), '[]')
+                             from public.student_work a where a.student_id = s.id and a.kind = 'new_assignment' and a.voided_at is null
                              and not exists (select 1 from public.student_work f where f.fulfills_id = a.id and f.voided_at is null))
       ) order by p.full_name), '[]')
       from public.enrollments e

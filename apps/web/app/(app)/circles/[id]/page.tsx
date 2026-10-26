@@ -3,10 +3,12 @@ import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { WEEKDAY_AR } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { AssignTeacherForm, CircleEditForm, CourseForm, EnrollForm, type CircleRow, type CourseRow } from './CircleForms';
 import { EndEnrollment, EndTeacher } from './Ends';
+import { ScheduleForm } from './ScheduleForm';
 
 interface Named {
   full_name: string;
@@ -33,6 +35,9 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
       .order('start_date'),
   ]);
 
+  const { data: slots } = await supabase.from('circle_schedule_slots').select('weekday').eq('circle_id', id).is('valid_to', null).throwOnError();
+  const weekdays = (slots ?? []).map((s) => s.weekday as number);
+  const canWork = can(me, 'recitation.write', centerId) || me.memberships.some((m) => m.role === 'teacher' && m.center_id === centerId);
   const manage = can(me, 'circles.manage', centerId);
   const canEnroll = can(me, 'enrollments.manage', centerId);
 
@@ -63,9 +68,16 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
         title={row.name}
         subtitle={`${row.centers?.name ?? ''} · ${row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}`}
         actions={
-          <Link href={`/circles?center=${centerId}`} className="text-sm text-navy underline-offset-2 hover:underline">
-            حلقات المركز
-          </Link>
+          <>
+            {canWork ? (
+              <Link href={`/circles/${id}/day`} className="rounded-lg bg-navy px-3 py-1.5 text-sm text-white hover:bg-navy-700">
+                أعمال اليوم
+              </Link>
+            ) : null}
+            <Link href={`/circles?center=${centerId}`} className="text-sm text-navy underline-offset-2 hover:underline">
+              حلقات المركز
+            </Link>
+          </>
         }
       />
       <div className="space-y-5">
@@ -92,6 +104,16 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
             <p className="mb-3 text-sm text-slate-500">لم يُعيَّن معلم بعد.</p>
           )}
           {manage ? <AssignTeacherForm circleId={id} teachers={teacherOptions} /> : null}
+        </Card>
+
+        <Card title="جدول الحلقة">
+          {manage ? (
+            <ScheduleForm circleId={id} weekdays={weekdays} />
+          ) : weekdays.length ? (
+            <p className="text-sm">{[6, 7, 1, 2, 3, 4, 5].filter((d) => weekdays.includes(d)).map((d) => WEEKDAY_AR[d]).join('، ')}</p>
+          ) : (
+            <p className="text-sm text-slate-500">لم يُحدَّد جدول بعد.</p>
+          )}
         </Card>
 
         {row.type === 'course' ? (

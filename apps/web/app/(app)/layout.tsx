@@ -10,10 +10,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   // القائمة للعرض فقط؛ كل صفحة ودالة تفحص الصلاحية في قاعدة البيانات بنفسها
   const items: NavItem[] = [{ href: '/', label: 'الرئيسية' }];
+  if (me.memberships.some((m) => m.role === 'teacher')) items.push({ href: '/today', label: 'يومي' });
   if (can(me, 'centers.read')) items.push({ href: '/centers', label: 'المراكز' });
   if (can(me, 'circles.read')) items.push({ href: '/circles', label: 'الحلقات' });
   if (can(me, 'students.read')) items.push({ href: '/students', label: 'الطلاب' });
   if (can(me, 'staff.read')) items.push({ href: '/staff', label: 'الطاقم' });
+  if (can(me, 'teacher_attendance.read')) items.push({ href: '/attendance', label: 'حضور المعلمين' });
   if (can(me, 'users.create_student') || can(me, 'users.create_staff')) items.push({ href: '/import', label: 'استيراد Excel' });
 
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r);

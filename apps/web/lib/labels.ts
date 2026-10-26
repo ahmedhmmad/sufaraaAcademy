@@ -8,3 +8,15 @@ export const STUDENT_STATUS: Record<string, { label: string; tone: 'green' | 'go
 
 export const GUARDIAN_RELATION: Record<string, string> = { father: 'الأب', mother: 'الأم', other: 'ولي أمر' };
 export const GENDER: Record<string, string> = { m: 'ذكر', f: 'أنثى' };
+
+/** أيام الأسبوع بالترتيب العربي للعمل. القيمة = ISO (1 الإثنين ... 7 الأحد) */
+export const WEEKDAYS_ORDERED: [number, string][] = [
+  [6, 'السبت'],
+  [7, 'الأحد'],
+  [1, 'الإثنين'],
+  [2, 'الثلاثاء'],
+  [3, 'الأربعاء'],
+  [4, 'الخميس'],
+  [5, 'الجمعة'],
+];
+export const WEEKDAY_AR = Object.fromEntries(WEEKDAYS_ORDERED) as Record<number, string>;

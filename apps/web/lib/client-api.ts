@@ -25,6 +25,22 @@ const REASON_AR: Record<string, string> = {
   'forbidden:centers.assign_supervisor': 'تعيين مشرف مركز من صلاحيات الإدارة فقط',
   'forbidden:guardians.link': 'لا تملك صلاحية ربط أولياء الأمور بهذا الطالب',
   'forbidden:students.reset_password': 'لا تملك صلاحية إعادة تعيين كلمة مرور هذا الطالب',
+  teacher_attendance_required: 'سجّل حضورك أولاً: لا تُسجَّل أعمال الطلاب قبل إقرار الحضور',
+  not_a_work_day: 'اليوم ليس يوم عمل مجدولاً لك',
+  circle_not_scheduled: 'الحلقة غير مجدولة في هذا اليوم',
+  circle_cancelled: 'الحلقة لم تنعقد في هذا اليوم',
+  day_closed: 'اليوم مغلق إدارياً',
+  student_not_enrolled_on_date: 'الطالب غير مسجَّل في هذه الحلقة في هذا اليوم',
+  teacher_not_assigned_to_circle: 'المعلم غير مكلَّف بهذه الحلقة',
+  invalid_assignment_reference: 'الواجب المحدد غير صالح لهذا الطالب',
+  work_is_voided: 'السجل ملغى ولا يُعدَّل',
+  work_exists_on_day: 'توجد أعمال مسجَّلة في هذا اليوم لهذه الحلقة',
+  juz_not_complete: 'لم يبلغ الطالب حد إتمام الجزء بعد',
+  juz_already_confirmed: 'أُكِّد إتمام هذا الجزء من قبل',
+  juz_completions_exist: 'لا يتغير جزء البداية بعد تأكيد إتمام جزء',
+  already_cancelled: 'سُجّل عدم انعقاد الحلقة في هذا اليوم من قبل',
+  day_already_closed: 'اليوم مغلق بالفعل',
+  day_already_open: 'اليوم مفتوح بالفعل',
   'forbidden:self': 'لا يمكنك تنفيذ هذا الإجراء على حسابك',
   'forbidden:rank': 'لا تملك صلاحية على هذا الحساب',
 };
@@ -36,9 +52,27 @@ export interface Failure {
 }
 export type Result<T> = { ok: true; data: T } | Failure;
 
+/** صلاحيات يُفهم رفضها: نوضح السبب بدل «لا تملك صلاحية» العامة */
+const PERMISSION_AR: Record<string, string> = {
+  'work.record_past_day': 'تسجيل الأعمال للأيام السابقة صلاحية إدارية مستقلة لا تملكها',
+  'work.correct_closed_day': 'اليوم مغلق إدارياً، وتصحيحه للإدارة',
+  'work.close_day': 'إغلاق الأيام صلاحية إدارية',
+  'teacher_attendance.correct': 'تصحيح حضور المعلمين صلاحية إدارية',
+  'juz.confirm_completion': 'لا تملك تأكيد إتمام الجزء لهذا الطالب',
+  'circles.manage': 'لا تملك إدارة هذه الحلقة',
+};
+
 function describe(code: string, details: Record<string, unknown> | undefined): string {
   const reason = typeof details?.reason === 'string' ? details.reason : undefined;
   if (reason && REASON_AR[reason]) return REASON_AR[reason];
+  const permission = typeof details?.permission === 'string' ? details.permission : undefined;
+  if (code === 'forbidden' && permission && PERMISSION_AR[permission]) return PERMISSION_AR[permission];
+  if (code === 'validation_failed' && Array.isArray(details?.fields) && details.fields.includes('quarters')) {
+    return typeof details?.max === 'number' ? `المقدار يجب أن يكون بين ربع صفحة و${(details.max as number) / 4} صفحة` : 'المقدار غير صالح';
+  }
+  if (code === 'validation_failed' && Array.isArray(details?.fields) && details.fields.includes('carry_quarters')) {
+    return `الفائض المرحَّل لا يتجاوز ${(details.max as number) / 4} صفحة`;
+  }
   if (code === 'conflict') {
     const field = details?.field;
     if (field === 'name' || field === 'name_or_code') return 'الاسم أو الرمز مستخدم بالفعل';
