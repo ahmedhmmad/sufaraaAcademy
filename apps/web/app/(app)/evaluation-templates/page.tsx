@@ -1,4 +1,5 @@
 import { Badge, Card, Empty, PageHeader } from '@/components/ui';
+import { EXAM_KIND_AR } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
@@ -15,15 +16,6 @@ interface TemplateRow {
   criteria: { items: { key: string; label: string; weight: number; max: number }[]; penalties?: { mistake?: number; hesitation?: number }; pass_mark: number };
   grade_bands: { min: number; label: string }[];
 }
-
-export const KIND_AR: Record<string, string> = {
-  juz_test: 'اختبار جزء',
-  monthly: 'اختبار شهري',
-  recital: 'تسميع',
-  khatm: 'ختمة',
-  course_final: 'نهائي دورة',
-  course_test: 'اختبار دورة',
-};
 
 export default async function TemplatesPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const { from } = await searchParams;
@@ -57,7 +49,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                 <li key={t.id} className="space-y-2 py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-navy">
-                      {t.name} <Badge tone="gray">{KIND_AR[t.kind] ?? t.kind}</Badge> <Badge tone="navy">الإصدار {t.version}</Badge>{' '}
+                      {t.name} <Badge tone="gray">{EXAM_KIND_AR[t.kind] ?? t.kind}</Badge> <Badge tone="navy">الإصدار {t.version}</Badge>{' '}
                       {t.active ? <Badge tone="green">نشط</Badge> : <Badge tone="gray">معطَّل</Badge>}
                     </span>
                     {manage ? <TemplateActions id={t.id} active={t.active} /> : null}

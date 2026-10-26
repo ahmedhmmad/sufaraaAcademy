@@ -20,3 +20,12 @@ export const WEEKDAYS_ORDERED: [number, string][] = [
   [5, 'الجمعة'],
 ];
 export const WEEKDAY_AR = Object.fromEntries(WEEKDAYS_ORDERED) as Record<number, string>;
+
+export const EXAM_KIND_AR: Record<string, string> = {
+  juz_test: 'اختبار جزء',
+  monthly: 'اختبار شهري',
+  recital: 'تسميع',
+  khatm: 'ختمة',
+  course_final: 'نهائي دورة',
+  course_test: 'اختبار دورة',
+};
