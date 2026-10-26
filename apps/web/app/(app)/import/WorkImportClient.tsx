@@ -33,16 +33,7 @@ interface ImportResult {
   count: number;
 }
 
-const ROW_REASON_AR: Record<string, string> = {
-  student_not_found: 'الطالب غير موجود في هذا المركز',
-  circle_not_found: 'الحلقة غير موجودة في هذا المركز',
-  teacher_not_found: 'المعلم غير موجود في هذا المركز',
-  duplicate_row_in_file: 'صف مكرر داخل الملف',
-  duplicate_suspect: 'سجل مطابق موجود مسبقاً',
-  bad_status_or_date: 'الحالة أو التاريخ غير صالح',
-  bad_value: 'قيمة غير صالحة (تاريخ أو رقم)',
-};
-const rowMessage = (e: ServerError) => (e.reason && ROW_REASON_AR[e.reason]) || describe(e.code, e.reason ? { reason: e.reason } : undefined);
+const rowMessage = (e: ServerError) => describe(e.code, e.reason ? { reason: e.reason } : undefined);
 
 const KIND_AR: Record<WorkImportKind, string> = { student_work: 'أعمال الطلاب', teacher_attendance: 'حضور المعلمين' };
 

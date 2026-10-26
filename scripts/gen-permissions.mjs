@@ -9,6 +9,7 @@ const SRC = 'docs/spec/permissions.yaml';
 const OUT_BY_PHASE = {
   1: 'supabase/migrations/20261026000004_seed_permissions.sql',
   3: 'supabase/migrations/20261028000001_seed_permissions_phase3.sql',
+  4: 'supabase/migrations/20261029000001_seed_permissions_phase4.sql',
 };
 
 const ROLES = {

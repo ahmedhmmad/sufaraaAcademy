@@ -73,6 +73,10 @@ permissions:
   - {code: exams.read,                AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}
   - {code: course_grades.write,       AD: G, CS: G, CSup: C, T: O}
   - {code: course_results.approve,    AD: G, GS: G, CS: G}
+  # --- المرحلة 4: قراءة درجات الدورات ونتائجها، واستيراد النتائج ---
+  - {code: course_grades.read,        since: 4, AD: G, GS: G, CS: G, CSup: C, T: O}
+  - {code: course_results.read,       since: 4, AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}
+  - {code: exam_results.import,       since: 4, sensitive: true, AD: G, HS: "G h", CS: "G c"}
   - {code: course_feedback.submit,    St: S}
   - {code: course_feedback.read,      AD: G, GS: G, CS: G, CSup: C}
 

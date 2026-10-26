@@ -17,41 +17,13 @@ export type ErrorCode =
   | 'device_revoked'
   | 'internal';
 
-export const HTTP_STATUS: Record<ErrorCode, number> = {
-  unauthenticated: 401,
-  mfa_required: 403,
-  forbidden: 403,
-  not_found: 404,
-  validation_failed: 422,
-  invalid_state: 409,
-  stale_version: 409,
-  conflict: 409,
-  duplicate: 409,
-  in_progress: 409,
-  idempotency_key_reused: 422,
-  rate_limited: 429,
-  app_version_unsupported: 426,
-  device_revoked: 403,
-  internal: 500,
-};
+import dictionary from './error-dictionary.json';
 
-export const MESSAGE_AR: Record<ErrorCode, string> = {
-  unauthenticated: 'يلزم تسجيل الدخول',
-  mfa_required: 'هذه العملية تتطلب التحقق بخطوتين',
-  forbidden: 'لا تملك صلاحية تنفيذ هذه العملية',
-  not_found: 'العنصر غير موجود',
-  validation_failed: 'البيانات المُدخلة غير صالحة',
-  invalid_state: 'الحالة الحالية لا تسمح بهذه العملية',
-  stale_version: 'تغيّر العنصر منذ آخر قراءة، أعد التحميل',
-  conflict: 'يوجد تعارض مع بيانات أخرى',
-  duplicate: 'العملية مكررة',
-  in_progress: 'العملية قيد التنفيذ، أعد المحاولة بعد قليل',
-  idempotency_key_reused: 'مفتاح التكرار استُخدم مع بيانات مختلفة',
-  rate_limited: 'محاولات كثيرة، أعد المحاولة لاحقاً',
-  app_version_unsupported: 'إصدار التطبيق قديم، يلزم التحديث',
-  device_revoked: 'تم إلغاء هذا الجهاز',
-  internal: 'حدث خطأ غير متوقع',
-};
+// الرموز والحالات والرسائل من القاموس المشترك (M6): لا تُكرَّر هنا
+export const HTTP_STATUS = Object.fromEntries(Object.entries(dictionary.codes).map(([k, v]) => [k, v.status])) as Record<ErrorCode, number>;
+export const MESSAGE_AR = Object.fromEntries(Object.entries(dictionary.codes).map(([k, v]) => [k, v.message])) as Record<ErrorCode, string>;
+export const REASON_AR: Record<string, string> = dictionary.reasons;
+export const PERMISSION_AR: Record<string, string> = dictionary.permissions;
 
 export class AppError extends Error {
   readonly code: ErrorCode;
