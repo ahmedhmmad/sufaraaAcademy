@@ -29,3 +29,13 @@ export const EXAM_KIND_AR: Record<string, string> = {
   course_final: 'نهائي دورة',
   course_test: 'اختبار دورة',
 };
+
+export const EXAM_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'gray' | 'navy' | 'red' }> = {
+  draft: { label: 'مسودة', tone: 'gray' },
+  scheduled: { label: 'مجدول', tone: 'navy' },
+  scoring: { label: 'قيد الرصد', tone: 'gold' },
+  scored: { label: 'مرصود', tone: 'gold' },
+  approved: { label: 'معتمد', tone: 'green' },
+  reopened: { label: 'أُعيد فتحه', tone: 'red' },
+  cancelled: { label: 'ملغى', tone: 'gray' },
+};

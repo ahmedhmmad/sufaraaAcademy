@@ -15,6 +15,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (can(me, 'circles.read')) items.push({ href: '/circles', label: 'الحلقات' });
   if (can(me, 'students.read')) items.push({ href: '/students', label: 'الطلاب' });
   if (can(me, 'staff.read')) items.push({ href: '/staff', label: 'الطاقم' });
+  items.push({ href: '/exams', label: 'الاختبارات' });
   if (can(me, 'evaluation_templates.manage') || can(me, 'exams.create')) items.push({ href: '/evaluation-templates', label: 'قوالب التقييم' });
   if (can(me, 'teacher_attendance.read')) items.push({ href: '/attendance', label: 'حضور المعلمين' });
   if (can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct')) items.push({ href: '/import', label: 'استيراد Excel' });
