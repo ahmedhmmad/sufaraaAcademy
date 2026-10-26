@@ -5,7 +5,11 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { parse } from 'yaml';
 
 const SRC = 'docs/spec/permissions.yaml';
-const OUT = 'supabase/migrations/20261026000004_seed_permissions.sql';
+// صلاحيات المرحلة 1 في الملف الأصلي (لا يُعدَّل بعد تطبيقه). كل صلاحية تحمل `since: N` تذهب إلى migration مرحلتها.
+const OUT_BY_PHASE = {
+  1: 'supabase/migrations/20261026000004_seed_permissions.sql',
+  3: 'supabase/migrations/20261028000001_seed_permissions_phase3.sql',
+};
 
 const ROLES = {
   AD: 'admin', GS: 'general_supervisor', SE: 'secretary', HS: 'hifz_supervisor',
@@ -44,34 +48,43 @@ const seen = new Set();
 for (const p of doc.permissions) {
   if (seen.has(p.code)) throw new Error(`صلاحية مكررة: ${p.code}`);
   seen.add(p.code);
-  perms.push({ code: p.code, module: p.code.split('.')[0], sensitive: !!p.sensitive });
+  const since = p.since ?? 1;
+  if (!OUT_BY_PHASE[since]) throw new Error(`since غير معروف في ${p.code}: ${since}`);
+  perms.push({ code: p.code, module: p.code.split('.')[0], sensitive: !!p.sensitive, since });
   for (const [abbr, role] of Object.entries(ROLES)) {
     if (p[abbr] === undefined) continue;
     const cell = parseCell(p[abbr]);
-    if (cell) rows.push({ role, permission: p.code, ...cell });
+    if (cell) rows.push({ role, permission: p.code, since, ...cell });
   }
 }
 perms.sort((a, b) => a.code.localeCompare(b.code));
 rows.sort((a, b) => (a.permission + a.role).localeCompare(b.permission + b.role));
 
-const sql = `-- 04: كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية
+const check = process.argv.includes('--check');
+let failed = false;
+for (const [phase, out] of Object.entries(OUT_BY_PHASE)) {
+  const ps = perms.filter((p) => p.since === Number(phase));
+  const rs = rows.filter((r) => r.since === Number(phase));
+  if (!ps.length) continue;
+  const title = phase === '1' ? '04: كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية' : `كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية (المرحلة ${phase})`;
+  const sql = `-- ${title}
 -- *** ملف مولَّد: لا يُعدَّل يدوياً. المصدر: ${SRC} ***
 -- التوليد: node scripts/gen-permissions.mjs
 
 insert into public.permissions (code, module, sensitive) values
-${perms.map((p) => `  (${q(p.code)}, ${q(p.module)}, ${p.sensitive})`).join(',\n')};
+${ps.map((p) => `  (${q(p.code)}, ${q(p.module)}, ${p.sensitive})`).join(',\n')};
 
 insert into public.role_permissions (role, permission, scope, qualifier, condition, requires_setting) values
-${rows.map((r) => `  (${q(r.role)}, ${q(r.permission)}, ${q(r.scope)}, ${q(r.qualifier)}, ${q(r.condition)}, ${q(r.requires_setting)})`).join(',\n')};
+${rs.map((r) => `  (${q(r.role)}, ${q(r.permission)}, ${q(r.scope)}, ${q(r.qualifier)}, ${q(r.condition)}, ${q(r.requires_setting)})`).join(',\n')};
 `;
-
-if (process.argv.includes('--check')) {
-  if (!existsSync(OUT) || readFileSync(OUT, 'utf8') !== sql) {
-    console.error(`${OUT} قديم. شغّل: node scripts/gen-permissions.mjs`);
-    process.exit(1);
+  if (check) {
+    if (!existsSync(out) || readFileSync(out, 'utf8') !== sql) {
+      console.error(`${out} قديم. شغّل: node scripts/gen-permissions.mjs`);
+      failed = true;
+    } else console.log(`OK ${out}: ${ps.length} صلاحية، ${rs.length} صفاً`);
+  } else {
+    writeFileSync(out, sql);
+    console.log(`كُتب ${out}: ${ps.length} صلاحية، ${rs.length} صفاً`);
   }
-  console.log(`OK: ${perms.length} صلاحية، ${rows.length} صفاً`);
-} else {
-  writeFileSync(OUT, sql);
-  console.log(`كُتب ${OUT}: ${perms.length} صلاحية، ${rows.length} صفاً`);
 }
+if (failed) process.exit(1);

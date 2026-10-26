@@ -52,7 +52,15 @@ permissions:
   - {code: recitation.void,           AD: G, HS: G, CSup: C, T: O}
   - {code: recitation.backdate,       AD: G, HS: G, CSup: C}
   - {code: recitation.read,           AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
-  - {code: plans.manage,              AD: G, HS: G, CSup: C, T: O}
+  # --- المرحلة 3 (خطة v2): حضور المعلم، جداول الحلقات، تسجيل الأعمال، الإغلاق الإداري ---
+  - {code: teacher_attendance.record,   since: 3, T: S}
+  - {code: teacher_attendance.read,     since: 3, AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: S}
+  - {code: teacher_attendance.correct,  since: 3, sensitive: true, AD: G, GS: G}
+  - {code: work.record_past_day,        since: 3, sensitive: true, AD: G, GS: G}   # «تسجيل الأعمال للأيام السابقة»
+  - {code: work.close_day,              since: 3, sensitive: true, AD: G, GS: G}
+  - {code: work.correct_closed_day,     since: 3, sensitive: true, AD: G, GS: G}
+  - {code: juz.confirm_completion,      since: 3, AD: G, HS: G, CSup: C, T: O}
+  - {code: plans.manage,             AD: G, HS: G, CSup: C, T: O}
   - {code: plans.read,                AD: G, GS: G, SE: G, HS: G, CSup: C, T: O, St: S, Gu: K}
   - {code: sync.review,               AD: G, HS: G, CS: G, CSup: C}
 
