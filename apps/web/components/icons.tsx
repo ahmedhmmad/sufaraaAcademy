@@ -10,6 +10,12 @@ function Svg({ children, className = 'h-5 w-5' }: { children: ReactNode; classNa
 }
 
 export const Icon = {
+  shield: (c?: string) => (
+    <Svg className={c}>
+      <path d="M12 3 5 6v5.5c0 4.2 2.8 7.6 7 9 4.2-1.4 7-4.8 7-9V6l-7-3Z" />
+      <path d="m9 12 2 2 4-4" />
+    </Svg>
+  ),
   home: (c?: string) => (
     <Svg className={c}>
       <path d="M3 11.5 12 4l9 7.5" />

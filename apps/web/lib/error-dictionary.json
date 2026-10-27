@@ -101,6 +101,7 @@
   },
   "internal_reasons": ["already_", "expired", "mismatch", "forbidden", "inactive", "work_date"],
   "permissions": {
+    "settings.manage": "إعدادات النظام للمدير فقط، وتتطلب مصادقة ثنائية مفعّلة في الجلسة",
     "work.record_past_day": "تسجيل الأعمال للأيام السابقة صلاحية إدارية مستقلة لا تملكها",
     "work.correct_closed_day": "اليوم مغلق إدارياً، وتصحيحه للإدارة",
     "work.close_day": "إغلاق الأيام صلاحية إدارية",

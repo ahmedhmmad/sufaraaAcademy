@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Icon } from '@/components/icons';
 import { SignOutButton } from '@/components/SignOutButton';
 
-export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart';
+export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield';
 
 export interface NavEntry {
   href: string;

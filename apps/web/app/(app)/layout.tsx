@@ -30,10 +30,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (isTeacher) teaching.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
   teaching.push({ href: '/exams', label: 'الاختبارات والتقييم', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
 
+  const system: NavGroup['items'] = [];
+  if (can(me, 'settings.manage')) system.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
+
   const groups: NavGroup[] = [
     { items: [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }] },
     ...(academy.length ? [{ title: 'الأكاديمية', items: academy }] : []),
     { title: 'التعليم والقرآن', items: teaching },
+    ...(system.length ? [{ title: 'النظام', items: system }] : []),
   ];
 
   const sections: Section[] = [
