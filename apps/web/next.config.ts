@@ -5,6 +5,16 @@ const config: NextConfig = {
   // محلياً على ويندوز يفشل التجميع بسبب صلاحية الروابط الرمزية (EPERM)، فلا نفعّله افتراضياً.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   poweredByHeader: false,
+  // على الـ VPS بلا نطاق إضافي: واجهات Supabase تُخدَم من أصل التطبيق نفسه (بلا CORS ولا شهادة ثانية). تُقرأ وقت البناء.
+  async rewrites() {
+    const target = process.env.SUPABASE_PROXY_TARGET;
+    return target
+      ? [
+          { source: '/auth/v1/:path*', destination: `${target}/auth/v1/:path*` },
+          { source: '/rest/v1/:path*', destination: `${target}/rest/v1/:path*` },
+        ]
+      : [];
+  },
   reactStrictMode: true,
   async headers() {
     return [

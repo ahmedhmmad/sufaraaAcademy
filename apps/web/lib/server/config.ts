@@ -17,3 +17,15 @@ export function supabasePublicConfig() {
     anonKey: requireEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
   };
 }
+
+/**
+ * عنوان Supabase لكود الخادم: على الـ VPS يمر عبر البوابة المحلية (SUPABASE_INTERNAL_URL) بدل الدوران عبر العنوان العام.
+ * المتصفح والتطبيقات الخارجية يستخدمون NEXT_PUBLIC_SUPABASE_URL.
+ */
+export function supabaseServerUrl(): string {
+  return process.env.SUPABASE_INTERNAL_URL || requireEnv('NEXT_PUBLIC_SUPABASE_URL');
+}
+
+export function supabaseServerConfig() {
+  return { url: supabaseServerUrl(), anonKey: requireEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY') };
+}

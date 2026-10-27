@@ -1,12 +1,14 @@
 // عميل Supabase لمكونات الخادم (يقرأ الجلسة من الكوكيز). بتوكن المستخدم: يخضع لـ RLS.
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
-import { supabasePublicConfig } from '@/lib/server/config';
+import { supabaseServerConfig } from '@/lib/server/config';
+import { AUTH_COOKIE_NAME } from './cookie';
 
 export async function createSupabaseServer() {
   const store = await cookies();
-  const { url, anonKey } = supabasePublicConfig();
+  const { url, anonKey } = supabaseServerConfig();
   return createServerClient(url, anonKey, {
+    cookieOptions: { name: AUTH_COOKIE_NAME },
     cookies: {
       getAll: () => store.getAll(),
       setAll: (list) => {
