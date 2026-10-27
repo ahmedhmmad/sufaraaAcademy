@@ -67,7 +67,16 @@ cp "$SRC/docker-compose.yml" "$SRC/gateway.conf" "$STACK/"
 cd "$STACK"
 
 # ---------------------------------------------------------------- 3) قاعدة البيانات و Auth أولاً (Auth ينشئ مخططه)
-docker compose up -d db auth
+set -a; . "$STACK/.env"; set +a
+docker compose up -d db
+echo "انتظار قاعدة البيانات..."
+for i in $(seq 1 60); do
+  [ "$(docker inspect -f '{{.State.Health.Status}}' sufraa-db-1 2>/dev/null)" = healthy ] && break
+  sleep 3
+done
+# صورة supabase/postgres تنشئ الأدوار بلا كلمات مرور: نضبطها من سرّ الحزمة (لخدمات Auth و PostgREST)
+docker compose exec -T db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -c "alter role authenticator with password '$POSTGRES_PASSWORD'; alter role supabase_auth_admin with password '$POSTGRES_PASSWORD';" >/dev/null
+docker compose up -d auth
 echo "انتظار Auth..."
 for i in $(seq 1 60); do
   [ "$(docker inspect -f '{{.State.Health.Status}}' sufraa-auth-1 2>/dev/null)" = healthy ] && break
