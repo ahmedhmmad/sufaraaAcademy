@@ -32,8 +32,8 @@ export default async function StaffPage() {
       <PageHeader
         title="الطاقم"
         subtitle="المعلمون ومشرفو المراكز والموظفون. لا بريد يُرسل: كلمة المرور المؤقتة تُسلَّم يدوياً"
-        actions={roles.length && creatable.length ? <StaffCreateForm centers={creatable} roles={roles} /> : undefined}
       />
+      {roles.length && creatable.length ? <div className="mb-5"><StaffCreateForm centers={creatable} roles={roles} /></div> : null}
       <div className="space-y-5">
         {globals?.length ? (
           <Card title="أدوار الأكاديمية العامة">

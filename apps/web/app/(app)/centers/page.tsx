@@ -28,8 +28,8 @@ export default async function CentersPage() {
       <PageHeader
         title="المراكز"
         subtitle="كل مركز معزول عن غيره: لا يرى أحد إلا مراكز صلاحياته"
-        actions={can(me, 'centers.manage') ? <CenterCreateForm /> : undefined}
       />
+      {can(me, 'centers.manage') ? <div className="mb-5"><CenterCreateForm /></div> : null}
       <Card>
         {centers?.length ? (
           <Table head={['المركز', 'الرمز', 'البلد والعملة', 'الحلقات', 'الطلاب', 'الحالة']}>

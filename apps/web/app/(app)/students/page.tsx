@@ -40,8 +40,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="الطلاب"
         subtitle="الطلاب في مراكزك. يدخل الطالب باسم المستخدم، وكلمته المؤقتة تُسلَّم يدوياً"
-        actions={can(me, 'users.create_student') && createCenters.length ? <StudentCreateForm centers={createCenters} defaultCenterId={center} /> : undefined}
       />
+      {can(me, 'users.create_student') && createCenters.length ? <div className="mb-5"><StudentCreateForm centers={createCenters} defaultCenterId={center} /></div> : null}
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">

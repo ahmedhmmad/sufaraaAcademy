@@ -35,8 +35,8 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="الحلقات والدورات"
         subtitle="حلقات التحفيظ والدورات في مراكزك"
-        actions={can(me, 'circles.manage') && creatable.length ? <CircleCreateForm centers={creatable} defaultCenterId={center} /> : undefined}
       />
+      {can(me, 'circles.manage') && creatable.length ? <div className="mb-5"><CircleCreateForm centers={creatable} defaultCenterId={center} /></div> : null}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { label: 'إجمالي الحلقات', value: circles?.length ?? 0 },
