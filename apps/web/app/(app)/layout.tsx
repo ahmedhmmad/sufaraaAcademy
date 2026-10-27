@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { AppShell, type NavGroup, type Section } from '@/components/AppShell';
+import { AppShell, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const { me } = await requireSession();
+  const { me, supabase } = await requireSession();
 
   // القائمة للعرض فقط؛ كل صفحة ودالة تفحص الصلاحية في قاعدة البيانات بنفسها.
   // الأقسام المتقاربة مدموجة: عنصر واحد في القائمة وتبويبات داخله.
@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const groups: NavGroup[] = [
     { items: [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }] },
     ...(academy.length ? [{ title: 'الأكاديمية', items: academy }] : []),
-    { title: 'التعليم', items: teaching },
+    { title: 'التعليم والقرآن', items: teaching },
   ];
 
   const sections: Section[] = [
@@ -55,10 +55,29 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     },
   ];
 
+  // المركز الحالي في الشريط العلوي: كل المراكز لمن له دور عام، وإلا مركز عضويته (ومعه العدد إن تعددت)
+  let centerLabel = 'كل المراكز';
+  if (!me.global_roles.length && me.memberships.length) {
+    const { data: centers } = await supabase.from('centers').select('id, name').in('id', me.memberships.map((m) => m.center_id));
+    const names = (centers ?? []).map((c) => c.name);
+    centerLabel = names.length > 1 ? `${names[0]} (+${names.length - 1})` : names[0] ?? 'مركزي';
+  } else if (!me.global_roles.length) {
+    centerLabel = 'مركزي';
+  }
+  const now = new Date();
+  const dateLine = `${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} | ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+  const quick: QuickAction[] = [];
+  if (isTeacher) quick.push({ href: '/today', label: 'تسجيل حضوري وأعمال اليوم' });
+  if (can(me, 'users.create_student')) quick.push({ href: '/students', label: 'إضافة طالب' });
+  if (can(me, 'exams.create')) quick.push({ href: '/exams', label: 'اختبار جديد' });
+  if (can(me, 'circles.manage')) quick.push({ href: '/circles', label: 'إدارة الحلقات' });
+  if (canImport) quick.push({ href: '/import', label: 'استيراد من Excel' });
+
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r).join('، ') || 'طالب أو ولي أمر';
 
   return (
-    <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles}>
+    <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick}>
       {children}
     </AppShell>
   );

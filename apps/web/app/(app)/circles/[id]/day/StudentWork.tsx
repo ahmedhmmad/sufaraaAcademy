@@ -56,17 +56,29 @@ export function StudentWork({
 
   return (
     <Card>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold text-navy">{student.name}</h2>
-        <span className="text-xs text-slate-500">
-          الجزء {p?.current_juz ?? 1}: {formatQuarters(inJuz)} من {formatQuarters(limit)}
-        </span>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient text-xl font-extrabold text-gold-300" aria-hidden="true">
+            {student.name.trim().charAt(0)}
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-extrabold text-primary-container">{student.name}</h2>
+            <p className="text-xs text-ink-muted tabular-nums">الجزء {p?.current_juz ?? 1} · إجمالي الحفظ {formatQuarters(p?.total_new_quarters ?? 0)}</p>
+          </div>
+        </div>
+        <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
       </div>
-      <div className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="تقدم الجزء الحالي">
-        <div className={`h-full ${p?.juz_completion_pending ? 'bg-gold' : 'bg-navy'}`} style={{ width: `${pct}%` }} />
+      <div className={`mb-4 rounded-xl border p-3 ${p?.juz_completion_pending ? 'border-gold/50 bg-gold-50' : 'border-line bg-navy-50/50'}`}>
+        <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
+          <span className="text-primary-container">الجزء {p?.current_juz ?? 1}</span>
+          <span className="tabular-nums text-ink-muted">
+            {formatQuarters(inJuz)} من {formatQuarters(limit)} ({pct}%)
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="تقدم الجزء الحالي">
+          <div className={`h-full rounded-full ${p?.juz_completion_pending ? 'bg-gold-gradient' : 'bg-primary-container'}`} style={{ width: `${pct}%` }} />
+        </div>
       </div>
-
-      <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
 
       {p?.juz_completion_pending && canConfirmJuz ? <JuzConfirm studentId={student.student_id} excess={inJuz - limit} /> : null}
 
@@ -85,25 +97,32 @@ export function StudentWork({
   );
 }
 
-/** حضور الطالب في اليوم: أزرار الحالات الأربع. لا يمنع تسجيل أعماله. */
+/** حضور الطالب في اليوم: مفتاح مقطّع بأربع حالات بألوان الحالات (DESIGN.md). لا يمنع تسجيل أعماله. */
+const ATT_STYLE: Record<AttendanceStatus, string> = {
+  present: 'bg-ok-fg text-white border-ok-fg',
+  late: 'bg-warn-fg text-white border-warn-fg',
+  absent: 'bg-bad-fg text-white border-bad-fg',
+  excused: 'bg-info-fg text-white border-info-fg',
+};
 function AttendanceButtons({ circleId, date, studentId, current, disabled }: { circleId: string; date: string; studentId: string; current: AttendanceStatus | null; disabled: boolean }) {
   const { busy, error, ready, run } = useAction();
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="حضور الطالب">
-      <span className="text-sm text-slate-600">الحضور:</span>
-      {(Object.keys(ATTENDANCE_AR) as AttendanceStatus[]).map((s) => (
-        <button
-          key={s}
-          type="button"
-          aria-pressed={current === s}
-          disabled={busy || !ready || disabled}
-          onClick={() => run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: studentId, status: s }] }))}
-          className={`rounded-lg border px-3 py-1 text-sm transition disabled:opacity-60 ${current === s ? 'border-navy bg-navy text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
-        >
-          {ATTENDANCE_AR[s]}
-        </button>
-      ))}
-      {error ? <span role="alert" className="text-xs text-red-700">{error}</span> : null}
+    <div className="flex flex-col items-end gap-1">
+      <div className="inline-flex overflow-hidden rounded-xl border-[1.5px] border-line bg-white" role="group" aria-label="حضور الطالب">
+        {(Object.keys(ATTENDANCE_AR) as AttendanceStatus[]).map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={current === s}
+            disabled={busy || !ready || disabled}
+            onClick={() => run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: studentId, status: s }] }))}
+            className={`h-9 border-s border-line px-3.5 text-sm font-bold transition first:border-s-0 disabled:opacity-60 ${current === s ? ATT_STYLE[s] : 'text-ink-muted hover:bg-navy-50'}`}
+          >
+            {ATTENDANCE_AR[s]}
+          </button>
+        ))}
+      </div>
+      {error ? <span role="alert" className="text-xs text-bad-fg">{error}</span> : null}
     </div>
   );
 }

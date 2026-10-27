@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+
+<html dir="rtl" lang="ar"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;family=Tajawal:wght@400;500;700;800&amp;family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@100..900&amp;family=Tajawal:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"inverse-primary":"#b4c5fe","on-secondary-fixed":"#271900","primary-container":"#0f2352","on-tertiary-fixed-variant":"#00513a","on-primary":"#ffffff","surface-variant":"#dae2ff","outline":"#757680","on-secondary":"#ffffff","on-secondary-container":"#735200","surface-container-lowest":"#ffffff","on-tertiary-fixed":"#002115","surface-dim":"#d0d9fc","surface-container-high":"#e2e7ff","secondary-fixed-dim":"#f5be4f","primary-fixed-dim":"#b4c5fe","surface":"#faf8ff","primary":"#000e33","secondary":"#7b5800","on-error-container":"#93000a","tertiary-fixed-dim":"#7bd8b1","on-background":"#101b34","tertiary-container":"#002c1e","inverse-surface":"#26304a","on-tertiary":"#ffffff","on-error":"#ffffff","secondary-fixed":"#ffdea6","background":"#faf8ff","outline-variant":"#c5c6d0","secondary-container":"#fec657","on-surface-variant":"#45464f","on-surface":"#101b34","surface-container-low":"#f2f3ff","error":"#ba1a1a","surface-tint":"#4b5d8f","error-container":"#ffdad6","surface-bright":"#faf8ff","inverse-on-surface":"#eef0ff","surface-container":"#eaedff","tertiary":"#00150c","on-primary-fixed-variant":"#334575","on-primary-fixed":"#021847","on-primary-container":"#7a8bc0","on-tertiary-container":"#3e9d79","surface-container-highest":"#dae2ff","primary-fixed":"#dbe1ff","on-secondary-fixed-variant":"#5d4200","tertiary-fixed":"#97f5cc"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"margin":"2rem","space-md":"1rem","space-2xl":"3rem","space-lg":"1.5rem","gutter":"1.25rem","space-sm":"0.5rem","gutter-mobile":"0.75rem","space-xl":"2rem","space-xs":"0.25rem","margin-mobile":"1rem"},fontFamily:{"title-md":["Tajawal"],"label-lg":["Tajawal"],"body-sm":["Tajawal"],"display-ceremonial-mobile":["Amiri"],"headline-lg":["Tajawal"],"label-md":["Tajawal"],"headline-sm":["Tajawal"],"body-lg":["Tajawal"],"body-md":["Tajawal"],"display-ceremonial":["Amiri"],"headline-lg-mobile":["Tajawal"],"label-sm":["Tajawal"],"headline-md":["Tajawal"],"data-number":["Tajawal"]},fontSize:{"title-md":["1.125rem",{lineHeight:"1.75rem",fontWeight:"700"}],"label-lg":["0.875rem",{lineHeight:"1.25rem",fontWeight:"700"}],"body-sm":["0.875rem",{lineHeight:"1.375rem",fontWeight:"400"}],"display-ceremonial-mobile":["2rem",{lineHeight:"2.75rem",fontWeight:"700"}],"headline-lg":["2rem",{lineHeight:"2.75rem",fontWeight:"800"}],"label-md":["0.75rem",{lineHeight:"1.125rem",fontWeight:"700"}],"headline-sm":["1.25rem",{lineHeight:"1.875rem",fontWeight:"700"}],"body-lg":["1.125rem",{lineHeight:"1.875rem",fontWeight:"400"}],"body-md":["1rem",{lineHeight:"1.625rem",fontWeight:"500"}],"display-ceremonial":["2.75rem",{lineHeight:"3.5rem",fontWeight:"700"}],"headline-lg-mobile":["1.5rem",{lineHeight:"2.25rem",fontWeight:"800"}],"label-sm":["0.6875rem",{lineHeight:"1rem",fontWeight:"500"}],"headline-md":["1.5rem",{lineHeight:"2.125rem",fontWeight:"700"}],"data-number":["1rem",{lineHeight:"1.5rem",fontWeight:"700"}]}}}}</script></head><body class="bg-[#F6F3EA] font-body-md text-on-surface antialiased"><aside class="fixed right-0 top-0 h-full w-[280px] bg-primary text-on-primary z-50 flex flex-col justify-between shadow-[0_10px_25px_-4px_rgba(15,35,82,0.18)] select-none"><div class="flex flex-col flex-1 overflow-y-auto px-4 py-5"><div class="flex items-center gap-3 px-2 pb-5 border-b border-white/10 mb-4"><div class="w-10 h-10 rounded-xl bg-secondary-container/20 flex items-center justify-center p-1 border border-secondary-container/30 shrink-0"><span class="material-symbols-outlined text-secondary-container text-2xl">menu_book</span></div><div class="flex flex-col"><span class="font-headline-sm text-headline-sm text-white font-bold leading-tight">سفراء القرآن</span><span class="font-label-sm text-label-sm text-secondary-container">إدارة الحلقات والعلوم الشرعية</span></div></div><nav class="flex flex-col gap-1" data-active-classes="bg-secondary-container text-on-secondary-fixed font-bold shadow-sm"><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="dashboard" href="#"><span class="material-symbols-outlined text-xl">dashboard</span><span>الرئيسية والمشرف العام</span></a><div class="pt-4 pb-1 px-3"><span class="font-label-sm text-label-sm text-secondary-container uppercase tracking-wider font-bold">الأكاديمية</span></div><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="centers-and-circles" href="#"><span class="material-symbols-outlined text-xl">account_balance</span><span>المراكز والحلقات</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="students" href="#"><span class="material-symbols-outlined text-xl">school</span><span>سجل الطلاب والتقدم</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="staff-and-attendance" href="#"><span class="material-symbols-outlined text-xl">badge</span><span>الطاقم وحضور المعلمين</span></a><div class="pt-4 pb-1 px-3"><span class="font-label-sm text-label-sm text-secondary-container uppercase tracking-wider font-bold">التعليم والقرآن</span></div><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="daily-teacher-agenda" href="#"><span class="material-symbols-outlined text-xl">event_note</span><span>يومي للمعلم والحلقات</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="circle-session" href="#"><span class="material-symbols-outlined text-xl">auto_stories</span><span>شاشة الحلقة اليومية</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="exams-and-evaluations" href="#"><span class="material-symbols-outlined text-xl">verified</span><span>الاختبارات والتقييم</span></a><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="evaluation-templates" href="#"><span class="material-symbols-outlined text-xl">assignment</span><span>قوالب التقييم</span></a><div class="pt-4 pb-1 px-3"><span class="font-label-sm text-label-sm text-secondary-container uppercase tracking-wider font-bold">الإدارة والنظام</span></div><a class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-label-lg text-label-lg text-white/80 hover:bg-white/10 hover:text-white transition-all" data-path="settings-and-import" href="#"><span class="material-symbols-outlined text-xl">settings</span><span>الإعدادات والاستيراد</span></a></nav></div><div class="p-3 border-t border-white/10 bg-primary-container/40"><div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white/5"><div class="flex items-center gap-2.5 min-w-0"><div class="w-9 h-9 rounded-full bg-secondary-container/20 border border-secondary-container/40 flex items-center justify-center shrink-0 text-secondary-container font-bold"><span class="material-symbols-outlined text-lg">person</span></div><div class="flex flex-col min-w-0"><span class="font-label-md text-label-md text-white font-bold truncate">الشيخ محمود سعيد</span><span class="font-label-sm text-label-sm text-white/60 truncate">المشرف العام</span></div></div><div class="flex items-center gap-1 shrink-0"><button class="w-7 h-7 flex items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors"><span class="material-symbols-outlined text-base">notifications</span></button><button class="w-7 h-7 flex items-center justify-center rounded-lg text-white/70 hover:bg-error hover:text-white transition-colors"><span class="material-symbols-outlined text-base">logout</span></button></div></div></div></aside><div class="pr-[280px]"><header class="fixed top-0 right-[280px] left-0 h-16 bg-surface/90 backdrop-blur-md shadow-[0_1px_8px_rgba(15,35,82,0.04)] z-40 px-6 flex items-center justify-between"><div class="flex items-center gap-4"><div class="flex items-center gap-2 bg-surface-container-high/60 px-3 py-1.5 rounded-xl"><span class="material-symbols-outlined text-on-surface-variant text-lg">mosque</span><select class="bg-transparent font-label-md text-label-md text-on-surface focus:outline-none cursor-pointer"><option>مركز الفرقان الرئيسي</option><option>مركز الهدى القرآني</option></select></div><div class="hidden md:flex items-center gap-1.5 font-label-sm text-label-sm text-on-surface-variant bg-surface-container-low px-3 py-1.5 rounded-xl"><span class="material-symbols-outlined text-secondary text-base">calendar_month</span><span>الأربعاء 14 شعبان 1446 هـ | 12 فبراير 2025 م</span></div></div><div class="flex items-center gap-3"><div class="relative hidden sm:block"><span class="material-symbols-outlined absolute right-3 top-2.5 text-on-surface-variant text-lg pointer-events-none">search</span><input class="w-56 lg:w-72 h-10 pr-9 pl-3 rounded-xl bg-surface-container-low font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-secondary-container" placeholder="بحث عن طالب أو حلقة..." type="text"/></div><button class="flex items-center gap-1.5 bg-primary text-on-primary px-3.5 h-10 rounded-xl font-label-md text-label-md hover:bg-primary-container transition-all"><span class="material-symbols-outlined text-lg">add_circle</span><span class="hidden sm:inline">إجراء سريع</span></button><img alt="Profile" class="w-8 h-8 rounded-full object-cover border border-outline-variant" src="https://lh3.googleusercontent.com/aida/AEtjO1WIel0Ed_HXmDAPkDPOs_Vzm-9ygaPrICykkQ6lDEqvVQefzMHqVtHcu-bEx0RSdHW114R5ClnGOViPNZkssgpUSFTd1T-KekshGxtxVeacgbhy7wPRyrPZ_v9RVF_fLZ-JpgABDn9RN0DfSmv9nHt6y3wi-tc1d2VPNSWbWM7_iTjR7X2V-cGkzBAs_3tTLvOX86ZF4nH88CnUelU-To8V7ERk899W27kMqpu7QDk"/></div></header><main class="relative pt-16 min-h-screen bg-[#F6F3EA] px-8 py-6"><div class="flex flex-col w-full gap-6">
+<!-- ================= TOP HERO / SESSION BAR ================= -->
+<div class="relative w-full rounded-2xl bg-primary text-on-primary p-6 lg:p-8 shadow-xl overflow-hidden">
+<!-- Subtle Ambient Gold Glow in corner -->
+<div class="absolute -left-20 -top-20 w-80 h-80 rounded-full bg-secondary-container/10 blur-3xl pointer-events-none"></div>
+<div class="absolute -right-24 -bottom-24 w-96 h-96 rounded-full bg-secondary/15 blur-3xl pointer-events-none"></div>
+<div class="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+<!-- Title & Context Meta -->
+<div class="flex flex-col gap-3 max-w-3xl">
+<div class="flex flex-wrap items-center gap-3">
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-tertiary-fixed font-label-md text-label-md">
+<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            الحلقة جارية الآن (نشطة)
+          </span>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high/20 text-surface-container-lowest font-label-md text-label-md">
+<span class="material-symbols-outlined text-base text-secondary-container">group</span>
+            الحضور المباشر: 14 / 15 طالباً (93%)
+          </span>
+<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-white/80 font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-sm">schedule</span>
+            العصر 04:30 م - 06:15 م
+          </span>
+</div>
+<div>
+<h1 class="font-display-ceremonial text-headline-lg lg:text-display-ceremonial text-white tracking-tight leading-snug">
+            حلقة الإمام عاصم بن بهدلة — المتقدمين
+          </h1>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-white/80 font-body-sm text-body-sm mt-1">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-base text-secondary-container">person_celebrate</span>
+              المعلم: فضيلة الشيخ أحمد المنشاوي
+            </span>
+<span class="text-white/30">•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-base text-secondary-container">domain</span>
+              مركز الفرقان الرئيسي — القاعة 1
+            </span>
+<span class="text-white/30">•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-base text-secondary-container">calendar_today</span>
+              الأربعاء 14 شعبان 1446 هـ (12 فبراير 2025 م)
+            </span>
+</div>
+</div>
+</div>
+<!-- Action Button Group -->
+<div class="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full xl:w-auto shrink-0">
+<!-- Quick Batch Present (Primary Golden CTA) -->
+<button class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-secondary-container via-[#E6C373] to-[#C9972B] text-primary font-headline-sm text-label-lg shadow-lg hover:brightness-105 active:scale-95 transition-all" id="quick-attend-all">
+<span class="material-symbols-outlined text-xl">done_all</span>
+<span>تحضير السريع: تسجيل المتبقي (حاضر)</span>
+</button>
+<!-- Finalize Circle / WhatsApp dispatch -->
+<button class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary-container text-white hover:bg-surface-container-high/20 font-label-lg text-label-lg transition-all shadow-md">
+<span class="material-symbols-outlined text-xl text-secondary-container">send_and_archive</span>
+<span class="hidden md:inline">ختم الجلسة وإرسال الملخص</span>
+</button>
+<!-- Layout Toggle -->
+<div class="flex items-center bg-white/10 rounded-xl p-1 gap-1">
+<button class="p-2 rounded-lg bg-white/20 text-white" title="عرض البطاقات">
+<span class="material-symbols-outlined text-lg">grid_view</span>
+</button>
+<button class="p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors" title="عرض الجدول المدمج">
+<span class="material-symbols-outlined text-lg">table_rows</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- ================= CELEBRATION / JUZ COMPLETION BANNER ================= -->
+<div class="relative w-full rounded-2xl bg-gradient-to-r from-[#FFF9E6] via-[#FFF3D1] to-[#FDF0C8] p-5 shadow-sm text-on-surface overflow-hidden">
+<div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+<div class="flex items-center gap-4">
+<div class="w-14 h-14 rounded-2xl bg-secondary-container flex items-center justify-center text-primary shadow-md shrink-0">
+<span class="material-symbols-outlined text-3xl">workspace_premium</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-label-sm text-label-sm">إنجاز قرآني مبارك</span>
+<span class="text-secondary font-label-sm text-label-sm">الآن</span>
+</div>
+<p class="font-headline-sm text-headline-sm text-primary mt-0.5">
+            مبارك! الطالب <span class="font-bold underline decoration-secondary">عبدالرحمن بن خالد السعدي</span> أتم اليوم حفظ الجزء الخامس عشر كاملاً
+          </p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+            أنهى الطالب آخر آية من سورة الإسراء بنجاح وتأهل رسمياً لحجز موعد اختبار الجزء 15 لدى لجنة الاختبارات المركزية.
+          </p>
+</div>
+</div>
+<!-- Action items inside banner -->
+<div class="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full lg:w-auto">
+<div class="flex items-center gap-2 bg-white/80 px-3 py-2 rounded-xl text-on-surface">
+<span class="font-label-sm text-label-sm text-on-surface-variant whitespace-nowrap">الفائض للجزء التالي:</span>
+<span class="font-headline-sm text-label-lg text-primary whitespace-nowrap">نصف صفحة</span>
+</div>
+<button class="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-on-primary font-label-lg text-label-lg shadow-md hover:bg-primary-container transition-all">
+<span class="material-symbols-outlined text-lg text-secondary-container">verified</span>
+<span>تأكيد الإتمام وإصدار استحقاق الاختبار</span>
+</button>
+</div>
+</div>
+</div>
+<!-- ================= MAIN LAYOUT GRID (STUDENT CARDS + REALTIME SUMMARY) ================= -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+<!-- LEFT / MAIN: Student Cards Stream (8 Cols) -->
+<div class="xl:col-span-8 flex flex-col gap-5">
+<!-- ================= CARD 1: عبدالرحمن السعدي (Star Performer) ================= -->
+<div class="w-full bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow relative">
+<div class="flex flex-col gap-5">
+<!-- Student Header Bar -->
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+<div class="flex items-center gap-3.5">
+<div class="relative">
+<img class="w-13 h-13 w-12 h-12 rounded-xl object-cover shadow-inner" data-alt="Warm studio portrait of an Arab young student wearing a white thobe and ghutra, bright warm lighting, shallow depth of field, reverent Quran academy setting, professional photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCbrBsyl4N69XZL0PA20Zar6nGkkInICnBHHeA5YzfdhbguWyyCh-JKBBRogzhJ09IMWyGoQAWwh8ISZnlz6fiv_oD8iI0bSJ0wtsdvIQF_XlguswxUungX3feuouMUJ1ynRLYiaIc1MuWIf6W2_tpbxNeIM8TkBMgDImG3xs11ifKkAi5QwZWucmfJhW9J5UiKZ6S2e8eQ0QNrVX8lzngxWLMm3qvYmLjpZjWrvdQ"/>
+<span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-primary">عبدالرحمن بن خالد السعدي</h3>
+<span class="px-2 py-0.5 rounded-md bg-secondary-container/20 text-secondary font-label-sm text-label-sm">حفظ مكثف</span>
+</div>
+<div class="flex items-center gap-3 text-on-surface-variant font-label-sm text-label-sm mt-0.5">
+<span class="font-mono">STD-2024-089</span>
+<span>•</span>
+<span>المعدل التراكمي: 98.4%</span>
+</div>
+</div>
+</div>
+<!-- Four Attendance State Chips -->
+<div class="flex items-center gap-1.5 p-1 bg-surface-container-low rounded-xl">
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-label-sm text-label-sm shadow-sm transition-all">
+<span class="material-symbols-outlined text-sm">check</span>
+<span>حاضر</span>
+</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">
+                متأخر
+              </button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">
+                غائب
+              </button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">
+                معذور
+              </button>
+</div>
+</div>
+<!-- Juz Progress Meter -->
+<div class="bg-surface-container-low rounded-xl p-3.5 flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-sm text-label-sm">
+<span class="flex items-center gap-1.5 font-bold text-primary">
+<span class="material-symbols-outlined text-secondary text-base">menu_book</span>
+                الجزء 15 (سورة الإسراء والكهف)
+              </span>
+<span class="font-headline-sm text-label-md text-emerald-700 font-bold">20 من 20 صفحة (100% مكتمل) ✨</span>
+</div>
+<div class="w-full h-2.5 bg-white rounded-full overflow-hidden flex flex-row-reverse">
+<div class="h-full bg-gradient-to-l from-emerald-500 to-teal-600 rounded-full w-full transition-all duration-500"></div>
+</div>
+</div>
+<!-- Recited Items History of Today -->
+<div class="flex flex-col gap-2.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">الأعمال المسموعة خلال الجلسة:</span>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+<!-- Item 1: New Memorization -->
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col justify-between gap-2">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-primary font-bold">حفظ جديد: سورة الإسراء (70 - 111)</span>
+<span class="font-body-sm text-label-sm text-on-surface-variant">المقدار: 4 صفحات كامِلة</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-label-sm text-label-sm shrink-0">ممتاز (98)</span>
+</div>
+<div class="flex items-center gap-2 font-label-sm text-label-sm text-emerald-700">
+<span class="material-symbols-outlined text-sm">verified_user</span>
+<span>بدون أخطاء • التجويد متقن ومخارج الحروف دقيقة</span>
+</div>
+</div>
+<!-- Item 2: Revision -->
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col justify-between gap-2">
+<div class="flex items-start justify-between gap-2">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-primary font-bold">مراجعة صغرى: سورة الإسراء (1 - 69)</span>
+<span class="font-body-sm text-label-sm text-on-surface-variant">المقدار: 3.5 صفحات</span>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-label-sm text-label-sm shrink-0">ممتاز (96)</span>
+</div>
+<div class="flex items-center gap-2 font-label-sm text-label-sm text-on-surface-variant">
+<span class="material-symbols-outlined text-sm text-secondary">thumb_up</span>
+<span>تثبيت سلس وترتيل رصين بالمرتبة المستحقة</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Quick Add / Recitation Logger for this student -->
+<div class="p-3.5 rounded-xl bg-surface-container-high/40 flex flex-col lg:flex-row items-center gap-3">
+<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">تسجيل رصد إضافي:</span>
+<div class="flex items-center gap-1.5 flex-wrap flex-1">
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">ربع حزب</button>
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">نصف</button>
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">ثلاثة أرباع</button>
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">صفحة</button>
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">صفحتان</button>
+</div>
+<div class="flex items-center gap-2 w-full lg:w-auto">
+<input class="h-9 px-3 rounded-lg bg-white text-on-surface font-body-sm text-body-sm placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-secondary w-full lg:w-48" placeholder="ملاحظة تجويدية سريعة..." type="text"/>
+<button class="h-9 px-3 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm shrink-0 hover:bg-primary-container transition-colors flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">add</span>
+<span>إضافة</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- ================= CARD 2: محمد بن زياد العتيبي (Late student) ================= -->
+<div class="w-full bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
+<div class="flex flex-col gap-5">
+<!-- Student Header -->
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+<div class="flex items-center gap-3.5">
+<div class="relative">
+<img class="w-12 h-12 rounded-xl object-cover shadow-inner" data-alt="Portrait of an intelligent Middle Eastern teen student sitting attentively in a Quran classroom, soft daylight, warm toned background with wooden bookshelves." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCI5ccqaiVZ6dqW1FsgQQXrsAKQR_hNZCUiVHl9Xl9Pogs9fO4Y37RxNd3HSNGiY2jIeui0_Z1CtLlyPS4lgpgi1WS-K0HKqo8e9Mdwn98ynGbMR4e0CsrU1dWLzLOQxFvo9c3HAUvj19lBE0GBR84fjeKhmM7lsEBa6MVYHOWXZaE2I5pPrXOeDSViXWdaLAge_LzIQmNZc3NbyhU2_b6QDZ9FExLdatRc_LHyO5k"/>
+<span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-amber-500 ring-2 ring-white"></span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-primary">محمد بن زياد العتيبي</h3>
+<span class="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant font-label-sm text-label-sm">مسار الإتقان</span>
+</div>
+<div class="flex items-center gap-3 text-on-surface-variant font-label-sm text-label-sm mt-0.5">
+<span class="font-mono">STD-2024-092</span>
+<span>•</span>
+<span>المعدل التراكمي: 91.2%</span>
+</div>
+</div>
+</div>
+<!-- Attendance buttons: Late Selected -->
+<div class="flex items-center gap-1.5 p-1 bg-surface-container-low rounded-xl">
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">حاضر</button>
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500 text-white font-label-sm text-label-sm shadow-sm transition-all">
+<span class="material-symbols-outlined text-sm">schedule</span>
+<span>متأخر (15 د)</span>
+</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">غائب</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">معذور</button>
+</div>
+</div>
+<!-- Progress -->
+<div class="bg-surface-container-low rounded-xl p-3.5 flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-sm text-label-sm">
+<span class="flex items-center gap-1.5 font-bold text-primary">
+<span class="material-symbols-outlined text-secondary text-base">menu_book</span>
+                الجزء 16 (سورة مريم وطه)
+              </span>
+<span class="font-headline-sm text-label-md text-primary font-bold">14 من 20 صفحة (70%)</span>
+</div>
+<div class="w-full h-2.5 bg-white rounded-full overflow-hidden flex flex-row-reverse">
+<div class="h-full bg-gradient-to-l from-secondary-container to-secondary rounded-full w-[70%] transition-all duration-500"></div>
+</div>
+</div>
+<!-- Logged Today -->
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+<div class="flex flex-col gap-0.5">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-primary font-bold">حفظ جديد: سورة الكهف (45 - 65)</span>
+<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-label-sm text-label-sm">جيد جداً مرتفع (88)</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">المقدار: صفحتان • تنبيه الشيخ: ضبط مقادير المد المتصل وتفخيم الراء</span>
+</div>
+<button class="text-secondary font-label-sm text-label-sm hover:underline shrink-0">تعديل الدرجة</button>
+</div>
+<!-- Rapid Log Strip -->
+<div class="p-3.5 rounded-xl bg-surface-container-high/40 flex flex-col lg:flex-row items-center gap-3">
+<span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">رصد مراجعة:</span>
+<div class="flex items-center gap-1.5 flex-wrap flex-1">
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">ربع حزب</button>
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">نصف</button>
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">صفحة</button>
+<button class="px-2.5 py-1 rounded-lg bg-white text-on-surface font-label-sm text-label-sm hover:bg-secondary-container hover:text-primary transition-colors">حزب كامل</button>
+</div>
+<div class="flex items-center gap-2 w-full lg:w-auto">
+<input class="h-9 px-3 rounded-lg bg-white text-on-surface font-body-sm text-body-sm placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-secondary w-full lg:w-44" placeholder="ملاحظة..." type="text"/>
+<button class="h-9 px-3 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm shrink-0 hover:bg-primary-container transition-colors">تسجيل</button>
+</div>
+</div>
+</div>
+</div>
+<!-- ================= CARD 3: ياسر عبدالمجيد السلمي ================= -->
+<div class="w-full bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
+<div class="flex flex-col gap-5">
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+<div class="flex items-center gap-3.5">
+<div class="relative">
+<img class="w-12 h-12 rounded-xl object-cover shadow-inner" data-alt="Portrait of a diligent young Arabic male student with dark hair, focused expression, holding a holy Quran manuscript in soft golden mosque lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBJL4kllCBk_Un50l0TZk6aRrY-CLurFkl13UE4ElPvS2o5KEZiPwNEwPLt1Dg2BHJvyblQTmgGCs59ulxL0-eWkJaMcaYUWpCVZ9pX4Bxr9xsdAIBAZ78YTQ8mZuc-ObfAs3_eAR1rRmQqGEYQTrRhOYIQbh7CK3l1QmbQ4Cipe565RGGMEABNKAGiiOUYJiujJUtqxBuhG5YqQrhBeTunQn6C7crfNj_9bQU9-zE"/>
+<span class="absolute -bottom-1 -left-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-primary">ياسر عبدالمجيد السلمي</h3>
+<span class="px-2 py-0.5 rounded-md bg-secondary-container/20 text-secondary font-label-sm text-label-sm">المسار الفضي</span>
+</div>
+<div class="flex items-center gap-3 text-on-surface-variant font-label-sm text-label-sm mt-0.5">
+<span class="font-mono">STD-2024-095</span>
+<span>•</span>
+<span>المعدل التراكمي: 95.8%</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 p-1 bg-surface-container-low rounded-xl">
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-label-sm text-label-sm shadow-sm transition-all">
+<span class="material-symbols-outlined text-sm">check</span>
+<span>حاضر</span>
+</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">متأخر</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">غائب</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">معذور</button>
+</div>
+</div>
+<div class="bg-surface-container-low rounded-xl p-3.5 flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-sm text-label-sm">
+<span class="flex items-center gap-1.5 font-bold text-primary">
+<span class="material-symbols-outlined text-secondary text-base">menu_book</span>
+                الجزء 10 (سورة التوبة والأنفال)
+              </span>
+<span class="font-headline-sm text-label-md text-secondary font-bold">18 من 20 صفحة (90% - على وشك الإتمام)</span>
+</div>
+<div class="w-full h-2.5 bg-white rounded-full overflow-hidden flex flex-row-reverse">
+<div class="h-full bg-gradient-to-l from-secondary-container to-secondary rounded-full w-[90%] transition-all duration-500"></div>
+</div>
+</div>
+<div class="p-3 rounded-xl bg-surface-container-low flex items-center justify-between">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-primary font-bold">مراجعة كبرى: الجزء 9 كاملاً</span>
+<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-label-sm text-label-sm">ممتاز (95)</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">استحضار ممتاز لأوائل السور والأرباع، أحكام النون الساكنة منضبطة</span>
+</div>
+<span class="material-symbols-outlined text-emerald-600 text-2xl">task_alt</span>
+</div>
+</div>
+</div>
+<!-- ================= CARD 4: أنس حسام الدين بركات (Absent) ================= -->
+<div class="w-full bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow bg-red-50/10">
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-on-surface-variant font-headline-sm text-headline-sm">
+              أب
+            </div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-primary">أنس حسام الدين بركات</h3>
+<span class="px-2 py-0.5 rounded-md bg-red-100 text-red-800 font-label-sm text-label-sm">غائب بدون عذر</span>
+</div>
+<div class="flex items-center gap-3 text-on-surface-variant font-label-sm text-label-sm mt-0.5">
+<span class="font-mono">STD-2024-101</span>
+<span>•</span>
+<span>الجزء 6 (صفحة 8 من 20)</span>
+</div>
+</div>
+</div>
+<!-- Attendance State (Absent selected) & Instant WhatsApp Action -->
+<div class="flex items-center gap-3">
+<div class="flex items-center gap-1.5 p-1 bg-surface-container-low rounded-xl">
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">حاضر</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">متأخر</button>
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white font-label-sm text-label-sm shadow-sm transition-all">
+<span class="material-symbols-outlined text-sm">close</span>
+<span>غائب</span>
+</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">معذور</button>
+</div>
+<button class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 text-white font-label-sm text-label-sm hover:bg-emerald-700 transition-colors shadow-sm" title="إرسال إشعار غياب فوري لواتساب ولي الأمر">
+<span class="material-symbols-outlined text-base">chat</span>
+<span class="hidden md:inline">إشعار ولي الأمر</span>
+</button>
+</div>
+</div>
+</div>
+<!-- ================= CARD 5: صهيب عمار الزهراني (New Enrollee) ================= -->
+<div class="w-full bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
+<div class="flex flex-col gap-4">
+<div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+<div class="flex items-center gap-3.5">
+<div class="w-12 h-12 rounded-xl bg-secondary-container/30 text-secondary flex items-center justify-center font-bold">
+<span class="material-symbols-outlined text-2xl">school</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<h3 class="font-headline-sm text-headline-sm text-primary">صهيب عمار الزهراني</h3>
+<span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-label-sm text-label-sm">طالب مستجد</span>
+</div>
+<div class="flex items-center gap-3 text-on-surface-variant font-label-sm text-label-sm mt-0.5">
+<span class="font-mono">STD-2025-014</span>
+<span>•</span>
+<span>تاريخ الالتحاق: 1 شعبان 1446 هـ</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5 p-1 bg-surface-container-low rounded-xl">
+<button class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-label-sm text-label-sm shadow-sm transition-all">
+<span class="material-symbols-outlined text-sm">check</span>
+<span>حاضر</span>
+</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">متأخر</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">غائب</button>
+<button class="px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:bg-white font-label-sm text-label-sm transition-all">معذور</button>
+</div>
+</div>
+<div class="bg-surface-container-low rounded-xl p-3.5 flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-sm text-label-sm">
+<span class="flex items-center gap-1.5 font-bold text-primary">
+<span class="material-symbols-outlined text-secondary text-base">menu_book</span>
+                الجزء 1 (سورة البقرة)
+              </span>
+<span class="font-headline-sm text-label-md text-primary font-bold">صفحة 3 من 20 (15%)</span>
+</div>
+<div class="w-full h-2.5 bg-white rounded-full overflow-hidden flex flex-row-reverse">
+<div class="h-full bg-gradient-to-l from-secondary-container to-secondary rounded-full w-[15%] transition-all duration-500"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- RIGHT / SIDEBAR: Real-time Circle Stats & Admin Actions (4 Cols) -->
+<div class="xl:col-span-4 flex flex-col gap-5">
+<!-- Realtime Session Pulse Card -->
+<div class="bg-surface-container-lowest rounded-2xl p-6 shadow-sm flex flex-col gap-5">
+<div class="flex items-center justify-between pb-3 border-b border-surface-container">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-2xl">monitoring</span>
+<h3 class="font-headline-sm text-headline-sm text-primary">نبض الحلقة اللحظي</h3>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">تحديث حي ومباشر</span>
+</div>
+<!-- 3 KPIs in Grid -->
+<div class="grid grid-cols-3 gap-2 text-center">
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col items-center">
+<span class="font-headline-lg text-headline-lg text-emerald-600 font-bold">12</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-1">تم تسميعهم</span>
+</div>
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col items-center">
+<span class="font-headline-lg text-headline-lg text-amber-600 font-bold">2</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-1">في الانتظار</span>
+</div>
+<div class="p-3 rounded-xl bg-surface-container-low flex flex-col items-center">
+<span class="font-headline-lg text-headline-lg text-red-600 font-bold">1</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant mt-1">غائب اليوم</span>
+</div>
+</div>
+<!-- Total Pages Recited Ring / Metric Box -->
+<div class="p-4 rounded-xl bg-primary text-on-primary flex items-center justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-white/70">إجمالي الصفحات المسموعة اليوم:</span>
+<span class="font-headline-lg text-headline-lg text-secondary-container font-bold mt-1">32 صفحة</span>
+<span class="font-label-sm text-label-sm text-white/60">بمعدل 2.6 صفحة لكل طالب</span>
+</div>
+<div class="w-14 h-14 rounded-2xl bg-white/10 flex items-center justify-center text-secondary-container">
+<span class="material-symbols-outlined text-3xl">auto_stories</span>
+</div>
+</div>
+<!-- Progress to Ring Goal (Session Milestone) -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between text-on-surface font-label-sm text-label-sm">
+<span>إنجاز نصاب الحلقة اليومي</span>
+<span class="font-bold text-primary">85% من الهدف</span>
+</div>
+<div class="w-full h-2 bg-surface-container-low rounded-full overflow-hidden flex flex-row-reverse">
+<div class="h-full bg-gradient-to-l from-secondary-container to-secondary rounded-full w-[85%]"></div>
+</div>
+</div>
+</div>
+<!-- Quick Session Admin Tasks -->
+<div class="bg-surface-container-lowest rounded-2xl p-6 shadow-sm flex flex-col gap-4">
+<h4 class="font-headline-sm text-headline-sm text-primary flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-xl">tune</span>
+          الإجراءات الإدارية للحلقة
+        </h4>
+<div class="flex flex-col gap-2.5">
+<!-- WhatsApp auto broadcast -->
+<button class="w-full flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low hover:bg-emerald-50 text-right transition-colors group">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-700 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-xl">mark_chat_read</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-primary font-bold">إرسال تقارير الواتساب التلقائية</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">توليد رسالة تفصيلية لكل ولي أمر بنقرة واحدة</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-emerald-700 transition-colors">arrow_back_ios</span>
+</button>
+<!-- Set Session Standard -->
+<button class="w-full flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-right transition-colors group">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-primary-container/10 text-primary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-xl">fact_check</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-primary font-bold">إقرار نصاب الحفظ والمراجعة</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">تثبيت خطة الغد للطلاب كواجب منزلي</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors">arrow_back_ios</span>
+</button>
+<!-- Request Circle Substitute / Support -->
+<button class="w-full flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-right transition-colors group">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-secondary/10 text-secondary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-xl">support_agent</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md text-primary font-bold">طلب معلّم مساند للتسميع</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">إشعار إدارة المركز بحاجة مساعدة إضافية</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant group-hover:text-secondary transition-colors">arrow_back_ios</span>
+</button>
+</div>
+</div>
+<!-- Quick Guidance Notes for Teacher -->
+<div class="bg-gradient-to-br from-primary-container to-primary rounded-2xl p-5 text-white shadow-md flex flex-col gap-3">
+<div class="flex items-center gap-2 text-secondary-container">
+<span class="material-symbols-outlined text-xl">lightbulb</span>
+<span class="font-label-md text-label-md font-bold">تذكير تربوي للشيخ</span>
+</div>
+<p class="font-body-sm text-body-sm text-white/90 leading-relaxed">
+          «خيركم من تعلم القرآن وعلّمه» — يُرجى التركيز اليوم على تدريب طلاب الحلقة على نبر الهمزات ومراتب الغنن في سور المفصّل قبل اختبار نهاية الأسبوع.
+        </p>
+<span class="font-label-sm text-label-sm text-white/50 text-left">قسم التوجيه التربوي والقرآني</span>
+</div>
+</div>
+</div>
+</div>
+<script>
+  // Simple micro-interaction for rapid batch attendance
+  document.getElementById('quick-attend-all')?.addEventListener('click', function() {
+    const btn = this;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<span class="material-symbols-outlined text-xl animate-spin">refresh</span> <span>جاري تسجيل الحضور...</span>';
+    setTimeout(() => {
+      btn.innerHTML = '<span class="material-symbols-outlined text-xl">check_circle</span> <span>تم تحضير جميع الطلاب بنجاح</span>';
+      btn.classList.add('bg-emerald-500', 'text-white');
+      setTimeout(() => {
+        btn.innerHTML = originalText;
+        btn.classList.remove('bg-emerald-500', 'text-white');
+      }, 2500);
+    }, 600);
+  });
+</script></main></div></body></html>

@@ -80,6 +80,24 @@ export default async function ExamsPage() {
         ) : null}
 
         {isStaff ? (
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {(
+              [
+                ['كل الاختبارات', rows.length, 'text-primary-container'],
+                ['قيد الرصد', rows.filter((e) => e.status === 'scoring').length, 'text-warn-fg'],
+                ['مرصودة بانتظار الاعتماد', rows.filter((e) => e.status === 'scored').length, 'text-info-fg'],
+                ['معتمدة', rows.filter((e) => e.status === 'approved').length, 'text-ok-fg'],
+              ] as const
+            ).map(([label, n, cls]) => (
+              <div key={label} className="rounded-2xl border border-line bg-white p-5 shadow-card">
+                <div className="text-sm font-bold text-ink-muted">{label}</div>
+                <div className={`mt-1 text-3xl font-extrabold tabular-nums ${cls}`}>{n}</div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {isStaff ? (
           <Card title="قائمة الاختبارات">
             {rows.length ? (
               <Table head={['الاختبار', 'النوع', 'الحلقة/المركز', 'الموعد', 'الحالة']}>

@@ -46,8 +46,8 @@ const centers = must(
   await s
     .from('centers')
     .insert([
-      { name: 'مركز النور', code: 'NOOR', country_code: 'EG', currency: 'EGP', timezone: 'Africa/Cairo', settings: {} },
-      { name: 'مركز الفرقان', code: 'FURQAN', country_code: 'EG', currency: 'EGP', timezone: 'Africa/Cairo', settings: {} },
+      { name: 'مركز الرمال', code: 'NOOR', country_code: 'PS', currency: 'ILS', timezone: 'Asia/Gaza', settings: {} },
+      { name: 'مركز دير البلح', code: 'FURQAN', country_code: 'PS', currency: 'ILS', timezone: 'Asia/Gaza', settings: {} },
     ])
     .select('id, code'),
   'centers',
@@ -56,11 +56,11 @@ const noor = centers.find((c) => c.code === 'NOOR').id;
 const furqan = centers.find((c) => c.code === 'FURQAN').id;
 
 // ---------------- الطاقم
-const supNoor = await user('sup.noor', 'الشيخ محمود سعيد', 'staff');
-const supFurqan = await user('sup.furqan', 'الشيخ إبراهيم حسن', 'staff');
-const tAbdullah = await user('t.abdullah', 'المعلم عبد الله علي', 'staff');
-const tYusuf = await user('t.yusuf', 'المعلم يوسف أحمد', 'staff');
-const tOmar = await user('t.omar', 'المعلم عمر خالد', 'staff');
+const supNoor = await user('sup.noor', 'الشيخ محمود أبو شمالة', 'staff');
+const supFurqan = await user('sup.furqan', 'الشيخ إبراهيم النجار', 'staff');
+const tAbdullah = await user('t.abdullah', 'المعلم عبد الله الغول', 'staff');
+const tYusuf = await user('t.yusuf', 'المعلم يوسف البطش', 'staff');
+const tOmar = await user('t.omar', 'المعلم عمر العكلوك', 'staff');
 const member = (user_id, center_id, role) => ({ user_id, center_id, role });
 must(
   await s.from('center_memberships').insert([
@@ -81,7 +81,7 @@ const circles = must(
       { center_id: noor, name: 'حلقة الفاتحة', type: 'hifz', gender: 'mixed', capacity: 15 },
       { center_id: noor, name: 'حلقة البقرة', type: 'hifz', gender: 'mixed', capacity: 15 },
       { center_id: noor, name: 'دورة التجويد', type: 'course', gender: 'mixed', capacity: 25 },
-      { center_id: furqan, name: 'حلقة الفرقان', type: 'hifz', gender: 'mixed', capacity: 15 },
+      { center_id: furqan, name: 'حلقة الأقصى', type: 'hifz', gender: 'mixed', capacity: 15 },
     ])
     .select('id, name'),
   'circles',
@@ -92,7 +92,7 @@ must(
     { circle_id: C['حلقة الفاتحة'], user_id: tAbdullah, kind: 'main', valid_from: day(-60) },
     { circle_id: C['حلقة البقرة'], user_id: tYusuf, kind: 'main', valid_from: day(-60) },
     { circle_id: C['دورة التجويد'], user_id: tYusuf, kind: 'main', valid_from: day(-60) },
-    { circle_id: C['حلقة الفرقان'], user_id: tOmar, kind: 'main', valid_from: day(-60) },
+    { circle_id: C['حلقة الأقصى'], user_id: tOmar, kind: 'main', valid_from: day(-60) },
   ]),
   'circle_teachers',
 );
@@ -109,26 +109,26 @@ must(
 
 // ---------------- الطلاب
 const names = {
-  [C['حلقة الفاتحة']]: ['أحمد خالد', 'محمد إبراهيم', 'يوسف سامي', 'عمر طارق', 'علي حسن'],
-  [C['حلقة البقرة']]: ['زياد ماجد', 'حمزة نبيل', 'بلال رامي'],
-  [C['دورة التجويد']]: ['إلياس هاني', 'مصعب وليد'],
-  [C['حلقة الفرقان']]: ['سلمان فارس', 'أنس جمال', 'عبد الرحمن سليم', 'خالد منير'],
+  [C['حلقة الفاتحة']]: ['أحمد الشوا', 'محمد الفرا', 'يوسف أبو جزر', 'عمر حمدان', 'علي قشطة'],
+  [C['حلقة البقرة']]: ['زياد السقا', 'حمزة المصري', 'بلال الهندي'],
+  [C['دورة التجويد']]: ['إلياس أبو سيف', 'مصعب مطر'],
+  [C['حلقة الأقصى']]: ['سلمان الأغا', 'أنس عاشور', 'عبد الرحمن زقوت', 'خالد اللولو'],
 };
 const studentIds = [];
 let n = 0;
 for (const [circle, list] of Object.entries(names)) {
-  const center = circle === C['حلقة الفرقان'] ? furqan : noor;
+  const center = circle === C['حلقة الأقصى'] ? furqan : noor;
   for (const full of list) {
     n += 1;
     const uname = `stu${String(n).padStart(2, '0')}`;
     const pid = await user(uname, full, 'student', { gender: 'm' });
     const st = must(await s.from('students').insert({ profile_id: pid, home_center_id: center, joined_at: day(-50) }).select('id').single(), 'student');
     must(await s.from('enrollments').insert({ student_id: st.id, circle_id: circle, start_date: day(-45) }), 'enrollment');
-    studentIds.push({ id: st.id, circle, center, teacher: circle === C['حلقة الفرقان'] ? tOmar : circle === C['حلقة الفاتحة'] ? tAbdullah : tYusuf, name: full });
+    studentIds.push({ id: st.id, circle, center, teacher: circle === C['حلقة الأقصى'] ? tOmar : circle === C['حلقة الفاتحة'] ? tAbdullah : tYusuf, name: full });
   }
 }
 // ولي أمر لأول طالبين
-const guardian = await user('g1', 'والد أحمد خالد', 'guardian', { phone: '+201012345601' });
+const guardian = await user('g1', 'والد أحمد الشوا', 'guardian', { phone: '+970599123401' });
 must(await s.from('guardian_students').insert({ guardian_id: guardian, student_id: studentIds[0].id, relation: 'father', is_primary: true }), 'guardian');
 
 // ---------------- حضور المعلمين وأعمال الطلاب (آخر 10 أيام)

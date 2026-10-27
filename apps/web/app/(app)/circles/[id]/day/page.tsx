@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Empty, Notice, PageHeader } from '@/components/ui';
+import { Icon } from '@/components/icons';
+import { Badge, Card, Empty, Notice } from '@/components/ui';
 import { can } from '@/lib/me';
+import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { DayAdmin } from './DayAdmin';
@@ -40,60 +42,115 @@ export default async function CircleDayPage({
   const centerId = day.circle.center_id;
   const canPast = can(me, 'work.record_past_day', centerId);
   const canClose = can(me, 'work.close_day', centerId);
-  const canConfirmJuz = true; // الفرض الفعلي في RPC: الزر يظهر للجميع ويرفض الخادم غير المخوَّل برسالة واضحة
 
-  const { data: closures } = canClose
-    ? await supabase.from('day_closures').select('id, circle_id, reason').eq('center_id', centerId).eq('work_date', day.date).is('reopened_at', null).throwOnError()
-    : { data: [] as { id: string; circle_id: string | null; reason: string }[] };
+  const [{ data: teachers }, { data: center }, closuresRes] = await Promise.all([
+    supabase.from('circle_teachers').select('kind, profiles(full_name)').eq('circle_id', id).is('valid_to', null).order('kind'),
+    supabase.from('centers').select('name').eq('id', centerId).maybeSingle(),
+    canClose
+      ? supabase.from('day_closures').select('id, circle_id, reason').eq('center_id', centerId).eq('work_date', day.date).is('reopened_at', null)
+      : Promise.resolve({ data: [] as { id: string; circle_id: string | null; reason: string }[], error: null }),
+  ]);
+  if (closuresRes.error) throw new Error(closuresRes.error.message);
+  const closures = closuresRes.data ?? [];
+  const main = (teachers ?? []).find((t) => t.kind === 'main');
+  const mainName = (main?.profiles as unknown as { full_name: string } | null)?.full_name;
 
-  // التسجيل متاح: الحلقة منعقدة مجدولة في اليوم. (إقرار حضور المعلم وإغلاق اليوم يفرضهما الخادم برسالة واضحة)
   const open = day.scheduled && !day.cancelled;
+  const count = (s: string) => day.students.filter((x) => x.attendance?.status === s).length;
+  const recorded = day.students.filter((x) => x.attendance).length;
+  const quartersToday = day.students.reduce((sum, s) => sum + s.work.filter((w) => w.kind !== 'new_assignment').reduce((a, w) => a + w.quarters, 0), 0);
+  const unrecorded = day.students.filter((s) => !s.attendance);
+  const live = open && !day.closed;
 
   return (
     <>
-      <PageHeader
-        title={`أعمال الطلاب: ${day.circle.name}`}
-        subtitle={`يوم ${day.date}`}
-        actions={
-          <Link href={`/circles/${id}`} className="text-sm text-navy underline-offset-2 hover:underline">
-            صفحة الحلقة
-          </Link>
-        }
-      />
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center gap-2">
-          {day.scheduled ? <Badge tone="green">مجدولة اليوم</Badge> : <Badge tone="gray">غير مجدولة في هذا اليوم</Badge>}
-          {day.cancelled ? <Badge tone="gold">لم تنعقد</Badge> : null}
-          {day.closed ? <Badge tone="gold">اليوم مغلق إدارياً</Badge> : null}
-          {canPast ? (
-            <form method="get" className="ms-auto flex items-center gap-2">
-              <label className="text-sm text-slate-600" htmlFor="day-date">
-                اليوم
-              </label>
-              <input id="day-date" name="date" type="date" defaultValue={day.date} className="rounded-lg border border-slate-300 px-2 py-1 text-sm" />
-              <button type="submit" className="rounded-lg border border-slate-300 px-3 py-1 text-sm hover:bg-slate-50">
-                عرض
-              </button>
-            </form>
-          ) : null}
+      {/* ترويسة الحلقة */}
+      <section className="relative overflow-hidden rounded-3xl bg-navy-gradient p-6 text-white shadow-lift sm:p-8">
+        <div className="pointer-events-none absolute -left-10 -top-10 h-56 w-56 rounded-full bg-gold/20 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {live ? (
+                <span className="inline-flex h-7 items-center gap-2 rounded-full bg-emerald-500/15 px-3 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/30">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> الحلقة جارية الآن
+                </span>
+              ) : (
+                <span className="inline-flex h-7 items-center rounded-full bg-white/10 px-3 text-xs font-bold text-white/80">{day.cancelled ? 'لم تنعقد' : day.closed ? 'اليوم مغلق إدارياً' : 'غير مجدولة في هذا اليوم'}</span>
+              )}
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold text-white/90">
+                {Icon.user('h-3.5 w-3.5')} الحضور: {recorded} / {day.students.length}
+              </span>
+              <span className="inline-flex h-7 items-center rounded-full bg-white/10 px-3 text-xs tabular-nums text-white/80">{day.date}</span>
+            </div>
+            <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">{day.circle.name}</h1>
+            <p className="mt-3 text-sm text-white/75">
+              {mainName ? `المعلم: ${mainName}` : 'لم يُعيَّن معلم رئيسي'}
+              {center?.name ? ` · ${center.name}` : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {open && unrecorded.length ? <MarkAllPresent circleId={id} date={day.date} studentIds={unrecorded.map((s) => s.student_id)} dark /> : null}
+            <Link href={`/circles/${id}`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/30 px-4 text-sm font-bold text-white hover:bg-white/10">
+              صفحة الحلقة
+            </Link>
+            {canPast ? (
+              <form method="get" className="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5">
+                <label className="sr-only" htmlFor="day-date">
+                  اليوم
+                </label>
+                <input id="day-date" name="date" type="date" defaultValue={day.date} className="h-9 rounded-lg border-0 bg-white px-2 text-sm text-ink" />
+                <button type="submit" className="h-9 rounded-lg bg-gold-gradient px-3 text-sm font-bold text-navy-900">
+                  عرض
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_21rem]">
+        <div className="space-y-5">
+          {!open ? <Notice>لا تُسجَّل أعمال: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
+          {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
+
+          {day.students.length ? (
+            day.students.map((s) => <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz disabled={!open} />)
+          ) : (
+            <Card>
+              <Empty>لا طلاب مسجَّلون في الحلقة في هذا اليوم.</Empty>
+            </Card>
+          )}
         </div>
 
-        {!open ? <Notice>لا تُسجَّل أعمال: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
-        {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
-
-        {open && day.students.some((s) => !s.attendance) ? (
-          <MarkAllPresent circleId={id} date={day.date} studentIds={day.students.filter((s) => !s.attendance).map((s) => s.student_id)} />
-        ) : null}
-
-        {day.students.length ? (
-          day.students.map((s) => <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz={canConfirmJuz} disabled={!open} />)
-        ) : (
-          <Card>
-            <Empty>لا طلاب مسجَّلون في الحلقة في هذا اليوم.</Empty>
+        <aside className="space-y-5 xl:sticky xl:top-20 xl:self-start">
+          <Card title="نبض الحلقة اللحظي">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl border border-ok-bd bg-ok-bg px-3 py-3 text-center">
+                <div className="text-3xl font-extrabold tabular-nums text-ok-fg">{count('present')}</div>
+                <div className="text-xs font-bold text-ok-fg">حاضر</div>
+              </div>
+              <div className="rounded-xl border border-warn-bd bg-warn-bg px-3 py-3 text-center">
+                <div className="text-3xl font-extrabold tabular-nums text-warn-fg">{count('late')}</div>
+                <div className="text-xs font-bold text-warn-fg">متأخر</div>
+              </div>
+              <div className="rounded-xl border border-bad-bd bg-bad-bg px-3 py-3 text-center">
+                <div className="text-3xl font-extrabold tabular-nums text-bad-fg">{count('absent')}</div>
+                <div className="text-xs font-bold text-bad-fg">غائب</div>
+              </div>
+              <div className="rounded-xl border border-info-bd bg-info-bg px-3 py-3 text-center">
+                <div className="text-3xl font-extrabold tabular-nums text-info-fg">{count('excused')}</div>
+                <div className="text-xs font-bold text-info-fg">معذور</div>
+              </div>
+            </div>
+            <div className="mt-4 rounded-2xl bg-primary p-4 text-white">
+              <div className="text-xs text-white/70">إجمالي ما سُجّل اليوم (حفظ ومراجعة)</div>
+              <div className="mt-1 text-3xl font-extrabold text-gold-300">{formatQuarters(quartersToday)}</div>
+            </div>
+            {unrecorded.length ? <p className="mt-3 text-xs text-ink-muted">لم يُسجَّل حضور {unrecorded.length} طالب بعد.</p> : <p className="mt-3 flex items-center gap-1 text-xs font-bold text-ok-fg">{Icon.check('h-4 w-4')} سُجّل حضور كل الطلاب.</p>}
           </Card>
-        )}
-
-        {canClose ? <DayAdmin centerId={centerId} circleId={id} date={day.date} closures={closures ?? []} /> : null}
+          {canClose ? <DayAdmin centerId={centerId} circleId={id} date={day.date} closures={closures} /> : null}
+          <Badge tone="gray">يُحفظ كل تعديل بقيمته السابقة والجديدة في السجل</Badge>
+        </aside>
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 // CommonJS عمداً: يُحمَّل بنفس الطريقة في Node (الأصلي) و jiti وبناء الإنتاج، ويدعم __dirname.
-// الهوية البصرية من الشعار: كحلي عميق وذهبي متدرج وأبيض، مع قوس المحراب.
+// رموز التصميم من stitch_/…/DESIGN.md (نظام «سفراء القرآن»): كحلي عميق وذهبي متدرج وورق دافئ، وخط Tajawal.
 const path = require('node:path');
 
 /** @type {import('tailwindcss').Config} */
@@ -9,6 +9,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // الأساسي: كحلي. primary للشريط الجانبي والأسطح الداكنة، و navy للنصوص والأزرار
+        primary: { DEFAULT: '#000e33', container: '#0f2352' },
         navy: {
           DEFAULT: '#0f2352',
           50: '#eef2fb',
@@ -35,17 +37,26 @@ module.exports = {
           soft: '#f7efd9',
         },
         paper: '#f6f3ea',
+        ink: { DEFAULT: '#16203a', muted: '#5b6478' },
+        line: { DEFAULT: '#e6e2d6', soft: '#f1ece0' },
+        // حالات الحضور والإتقان (DESIGN.md)
+        ok: { fg: '#047857', bg: '#ecfdf5', bd: '#a7f3d0' },
+        warn: { fg: '#b45309', bg: '#fffbeb', bd: '#fde68a' },
+        bad: { fg: '#b91c1c', bg: '#fef2f2', bd: '#fecaca' },
+        info: { fg: '#1d4ed8', bg: '#eff6ff', bd: '#bfdbfe' },
       },
       fontFamily: {
         sans: ['var(--font-ui)', 'Segoe UI', 'Tahoma', 'sans-serif'],
         display: ['var(--font-display)', 'var(--font-ui)', 'serif'],
       },
+      borderRadius: { '2xl': '1rem', '3xl': '1.25rem' },
       boxShadow: {
-        card: '0 1px 2px rgba(15,35,82,0.04), 0 4px 16px rgba(15,35,82,0.06)',
-        lift: '0 2px 4px rgba(15,35,82,0.06), 0 12px 28px rgba(15,35,82,0.12)',
+        card: '0 2px 8px -1px rgba(15,35,82,0.05), 0 1px 3px -1px rgba(15,35,82,0.03)',
+        lift: '0 10px 25px -4px rgba(15,35,82,0.10), 0 4px 10px -2px rgba(15,35,82,0.05)',
+        hover: '0 8px 20px -2px rgba(15,35,82,0.09)',
       },
       backgroundImage: {
-        'gold-gradient': 'linear-gradient(135deg, #e6c373 0%, #c9972b 55%, #a87a1d 100%)',
+        'gold-gradient': 'linear-gradient(135deg, #e6c373 0%, #c9972b 52%, #a87a1d 100%)',
         'navy-gradient': 'linear-gradient(160deg, #132962 0%, #0f2352 55%, #0a1838 100%)',
       },
     },

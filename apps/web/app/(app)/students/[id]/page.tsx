@@ -3,12 +3,20 @@ import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EndEnrollment } from '@/app/(app)/circles/[id]/Ends';
-import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { Icon } from '@/components/icons';
+import { Badge, Card, Empty, Meter, Table, td } from '@/components/ui';
 import { GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
+import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
-import { ProgressSummary, type AttendanceSummary, type ProgressData } from './ProgressSummary';
+import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { EnrollInCircle, GuardianCreate, ResetPassword, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
+
+const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
+  new_memorization: { label: 'حفظ جديد', tone: 'gold' },
+  review: { label: 'مراجعة', tone: 'navy' },
+  new_assignment: { label: 'واجب', tone: 'green' },
+};
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,13 +27,14 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     .from('students')
     .select('*, centers(name), profiles!students_profile_id_fkey(id, full_name, username, gender, birth_date)')
     .eq('id', id)
-    .maybeSingle().throwOnError();
+    .maybeSingle()
+    .throwOnError();
   if (!student) notFound();
 
   const centerId = student.home_center_id as string;
   const profile = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; birth_date: string | null };
 
-  const [{ data: enrollments }, { data: guardians }, { data: openCircles }] = await checkedAll([
+  const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
       .select('id, status, version, start_date, end_date, circles(id, name, type)')
@@ -35,122 +44,272 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     can(me, 'enrollments.manage', centerId)
       ? supabase.from('circles').select('id, name').eq('center_id', centerId).eq('active', true).order('name')
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+    supabase
+      .from('student_work')
+      .select('id, work_date, kind, quarters, note, circles(name)')
+      .eq('student_id', id)
+      .is('voided_at', null)
+      .order('work_date', { ascending: false })
+      .order('entered_at', { ascending: false })
+      .limit(12),
   ]);
 
   const activeIds = new Set((enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string } | null)?.id));
   const circleOptions = (openCircles ?? []).filter((c) => !activeIds.has(c.id));
-  const { data: progress, error: progressError } = await supabase.rpc('get_student_progress', { p_student: id });
+  const { data: progressRaw, error: progressError } = await supabase.rpc('get_student_progress', { p_student: id });
   if (progressError && progressError.message !== 'forbidden') throw new Error(progressError.message);
-  const { data: attendance, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });
+  const { data: attendanceRaw, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });
   if (attendanceError && attendanceError.message !== 'forbidden') throw new Error(attendanceError.message);
+
+  const progress = progressRaw as ProgressData | null;
+  const att = attendanceRaw as AttendanceSummary | null;
+  const p = progress?.progress ?? null;
   const st = STUDENT_STATUS[student.status]!;
   const canManage = can(me, 'students.manage', centerId);
+  const activeCircles = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string; name: string } | null)).filter(Boolean) as { id: string; name: string }[];
+
+  // خريطة الأجزاء الثلاثين: مؤكَّد إتمامه، والجزء الحالي، وما بعده
+  const done = new Set((progress?.completions ?? []).map((c) => c.juz));
+  const current = p?.current_juz ?? 1;
+  const attTotal = att ? att.present + att.late + att.absent + att.excused : 0;
+  const attPct = att && attTotal ? Math.round(((att.present + att.late) / attTotal) * 100) : null;
+  const dailyPages = progress ? progress.last_7_days.new_quarters / 4 / 7 : 0;
 
   return (
-    <>
-      <PageHeader
-        title={profile.full_name}
-        subtitle={`${(student.centers as unknown as { name: string } | null)?.name ?? ''} · انضم في ${student.joined_at}`}
-        actions={
-          <Link href="/students" className="text-sm text-navy underline-offset-2 hover:underline">
+    <div className="space-y-6">
+      {/* ترويسة الطالب */}
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card">
+        <div className="pointer-events-none absolute -start-12 -top-12 h-52 w-52 rounded-full bg-gold/10 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-4">
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{profile.full_name.trim().charAt(0)}</span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">{profile.full_name}</h1>
+                <Badge tone={st.tone === 'navy' ? 'navy' : st.tone}>{st.label}</Badge>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  {Icon.pin('h-4 w-4 text-gold-600')} {(student.centers as unknown as { name: string } | null)?.name}
+                </span>
+                {activeCircles.map((c) => (
+                  <Link key={c.id} href={`/circles/${c.id}`} className="inline-flex items-center gap-1.5 font-bold text-primary-container hover:underline">
+                    {Icon.book('h-4 w-4 text-gold-600')} {c.name}
+                  </Link>
+                ))}
+                <span className="tabular-nums">انضم في {student.joined_at}</span>
+                {profile.username ? (
+                  <span dir="ltr" className="font-mono text-xs">
+                    @{profile.username}
+                  </span>
+                ) : null}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {p && p.juz_completion_pending ? <Badge tone="gold">بلغ حد الجزء: بانتظار تأكيد الإتمام</Badge> : null}
+                {done.size ? <Badge tone="navy">أتمّ {done.size} جزءاً معتمداً</Badge> : null}
+                {profile.gender ? <Badge tone="gray">{GENDER[profile.gender]}</Badge> : null}
+              </div>
+            </div>
+          </div>
+          <Link href="/students" className="inline-flex h-10 items-center gap-2 self-start rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
             كل الطلاب
           </Link>
-        }
-      />
-      <div className="space-y-5">
-        <Card title="البيانات">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[auto_1fr_auto_1fr]">
-            <dt className="text-slate-500">اسم الدخول</dt>
-            <dd dir="ltr" className="text-left font-mono text-xs">{profile.username}</dd>
-            <dt className="text-slate-500">الحالة</dt>
-            <dd><Badge tone={st.tone}>{st.label}</Badge></dd>
-            <dt className="text-slate-500">الجنس</dt>
-            <dd>{profile.gender ? GENDER[profile.gender] : '—'}</dd>
-            <dt className="text-slate-500">تاريخ الميلاد</dt>
-            <dd className="tabular-nums">{profile.birth_date ?? '—'}</dd>
-          </dl>
-          {canManage ? (
-            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-              <StatusForm studentId={id} status={student.status} version={student.version} />
-            </div>
-          ) : null}
-          {profile.username ? (
-            <div className="mt-4 border-t border-slate-100 pt-4">
-              <ResetPassword profileId={profile.id} login={profile.username} />
-            </div>
-          ) : null}
-        </Card>
+        </div>
+      </section>
 
-        {progress ? (
-          <Card title="التقدم">
-            <ProgressSummary data={progress as ProgressData} attendance={attendance as AttendanceSummary | null} />
+      {/* مؤشرات */}
+      {p ? (
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="text-sm font-bold text-ink-muted">الجزء الحالي</div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold tabular-nums text-primary-container">{p.current_juz}</span>
+              <span className="text-xs text-ink-muted tabular-nums">
+                {formatQuarters(p.quarters_in_current_juz)} من {formatQuarters(p.juz_limit_quarters)}
+              </span>
+            </div>
+            <div className="mt-3">
+              <Meter value={p.quarters_in_current_juz} max={p.juz_limit_quarters} label="تقدم الجزء الحالي" />
+            </div>
+          </div>
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="text-sm font-bold text-ink-muted">إجمالي الحفظ</div>
+            <div className="mt-2 text-3xl font-extrabold text-primary-container">{formatQuarters(p.total_new_quarters)}</div>
+            <div className="mt-1 text-xs text-ink-muted">والمراجعة: {formatQuarters(p.total_review_quarters)}</div>
+          </div>
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="text-sm font-bold text-ink-muted">معدل الحفظ اليومي</div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold tabular-nums text-primary-container">{dailyPages.toFixed(1)}</span>
+              <span className="text-sm text-ink-muted">صفحة / يوم</span>
+            </div>
+            <div className="mt-1 text-xs text-ink-muted">آخر 7 أيام: حفظ {formatQuarters(progress!.last_7_days.new_quarters)}</div>
+          </div>
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="text-sm font-bold text-ink-muted">الانضباط (آخر 30 يوماً)</div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-4xl font-extrabold tabular-nums text-ok-fg">{attPct === null ? '—' : `${attPct}%`}</span>
+            </div>
+            <div className="mt-1 text-xs text-ink-muted">{att && attTotal ? `حاضر ${att.present} · متأخر ${att.late} · غائب ${att.absent} · معذور ${att.excused}` : 'لا حضور مسجَّل بعد'}</div>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        <div className="space-y-6">
+          {/* خريطة الأجزاء */}
+          {p ? (
+            <Card title="خريطة المصحف الشريف (30 جزءاً)" action={<span className="flex items-center gap-3 text-xs text-ink-muted"><span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-primary-container" />مؤكَّد</span><span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-gold-gradient" />قيد الحفظ</span><span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded border border-line bg-navy-50" />متبقٍّ</span></span>}>
+              <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+                {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => {
+                  const isDone = done.has(j);
+                  const isCurrent = j === current && !isDone;
+                  const cls = isDone ? 'bg-primary-container text-gold-300' : isCurrent ? 'bg-gold-gradient text-navy-900 ring-2 ring-gold/40' : 'border border-line bg-navy-50 text-ink-muted';
+                  return (
+                    <div key={j} className={`flex aspect-square flex-col items-center justify-center rounded-xl text-center ${cls}`} title={isDone ? `الجزء ${j}: مؤكَّد` : isCurrent ? `الجزء ${j}: قيد الحفظ` : `الجزء ${j}`}>
+                      <span className="text-lg font-extrabold tabular-nums leading-none">{j}</span>
+                      <span className="mt-0.5 text-[10px] font-bold">{isDone ? 'مؤكَّد' : isCurrent ? 'الحالي' : 'جزء'}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-xs text-ink-muted">يُحسب التقدم من الكميات المسجَّلة (بالأرباع) ويُؤكَّد كل جزء بقرار المعلم؛ لا يُشتق من مواضع الآيات.</p>
+            </Card>
+          ) : null}
+
+          {/* سجل الأعمال الأخيرة */}
+          <Card title="سجل الأعمال الأخيرة" action={<Badge tone="gray">آخر {recentWork?.length ?? 0}</Badge>}>
+            {recentWork?.length ? (
+              <Table head={['التاريخ', 'النوع', 'المقدار', 'الحلقة', 'ملاحظة']}>
+                {recentWork.map((w) => {
+                  const k = WORK_KIND[w.kind] ?? { label: w.kind, tone: 'navy' as const };
+                  return (
+                    <tr key={w.id}>
+                      <td className={`${td} tabular-nums`}>{w.work_date}</td>
+                      <td className={td}>
+                        <Badge tone={k.tone}>{k.label}</Badge>
+                      </td>
+                      <td className={`${td} font-bold`}>{formatQuarters(w.quarters)}</td>
+                      <td className={td}>{(w.circles as unknown as { name: string } | null)?.name ?? '—'}</td>
+                      <td className={`${td} text-ink-muted`}>{w.note ?? '—'}</td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            ) : (
+              <Empty>لا أعمال مسجَّلة بعد.</Empty>
+            )}
           </Card>
-        ) : null}
 
-        <Card title="التسجيل في الحلقات">
-          {enrollments?.length ? (
-            <Table head={['الحلقة', 'من', 'إلى', 'الحالة', '']}>
-              {enrollments.map((e) => {
-                const c = e.circles as unknown as { id: string; name: string; type: string } | null;
-                return (
-                  <tr key={e.id}>
-                    <td className={td}>
-                      {c ? (
-                        <Link href={`/circles/${c.id}`} className="text-navy hover:underline">
-                          {c.name}
-                        </Link>
-                      ) : '—'}
-                    </td>
-                    <td className={`${td} tabular-nums`}>{e.start_date}</td>
-                    <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>
-                    <td className={td}>
-                      <Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge>
-                    </td>
-                    <td className={td}>
-                      {e.status === 'active' && can(me, 'enrollments.manage', centerId) ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </Table>
-          ) : (
-            <Empty>غير مسجَّل في أي حلقة.</Empty>
-          )}
-          {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? (
-            <div className="mt-4">
-              <EnrollInCircle studentId={id} circles={circleOptions} />
-            </div>
+          <Card title="التسجيل في الحلقات">
+            {enrollments?.length ? (
+              <Table head={['الحلقة', 'من', 'إلى', 'الحالة', '']}>
+                {enrollments.map((e) => {
+                  const c = e.circles as unknown as { id: string; name: string; type: string } | null;
+                  return (
+                    <tr key={e.id}>
+                      <td className={td}>
+                        {c ? (
+                          <Link href={`/circles/${c.id}`} className="font-bold text-primary-container hover:underline">
+                            {c.name}
+                          </Link>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className={`${td} tabular-nums`}>{e.start_date}</td>
+                      <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>
+                      <td className={td}>
+                        <Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge>
+                      </td>
+                      <td className={td}>{e.status === 'active' && can(me, 'enrollments.manage', centerId) ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : null}</td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            ) : (
+              <Empty>غير مسجَّل في أي حلقة.</Empty>
+            )}
+            {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? (
+              <div className="mt-4">
+                <EnrollInCircle studentId={id} circles={circleOptions} />
+              </div>
+            ) : null}
+          </Card>
+        </div>
+
+        <aside className="space-y-6">
+          {/* استحقاق الإتمام */}
+          {p?.juz_completion_pending ? (
+            <section className="relative overflow-hidden rounded-2xl bg-navy-gradient p-5 text-white shadow-lift">
+              <span className="inline-flex h-7 items-center rounded-full bg-gold/20 px-3 text-xs font-bold text-gold-300">استحقاق رسمي</span>
+              <h3 className="mt-3 text-xl font-extrabold">بلغ حد الجزء {p.current_juz}</h3>
+              <p className="mt-2 text-sm text-white/75">يؤكد المعلم إتمام الجزء من شاشة الحلقة اليومية، ويحدد ما يُرحَّل من الفائض إلى الجزء التالي.</p>
+              {activeCircles[0] ? (
+                <Link href={`/circles/${activeCircles[0].id}/day`} className="mt-4 inline-flex h-11 items-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900">
+                  فتح شاشة الحلقة
+                </Link>
+              ) : null}
+            </section>
           ) : null}
-        </Card>
 
-        <Card title="أولياء الأمور">
-          {guardians?.length ? (
-            <ul className="mb-3 divide-y divide-slate-100 text-sm">
-              {guardians.map((g) => {
-                const p = g.profiles as unknown as { full_name: string; phone: string | null } | null;
-                return (
-                  <li key={g.guardian_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>
-                      {p?.full_name ?? '—'}{' '}
-                      <span dir="ltr" className="font-mono text-xs text-slate-500">{p?.phone}</span>{' '}
-                      <Badge tone={g.is_primary ? 'gold' : 'gray'}>{g.is_primary ? 'الأساسي' : GUARDIAN_RELATION[g.relation]}</Badge>
-                    </span>
-                    {can(me, 'guardians.link', centerId) ? (
-                      <span className="flex gap-1.5">
-                        {g.is_primary ? null : <SetPrimaryGuardian guardianId={g.guardian_id} studentId={id} relation={g.relation} />}
-                        <UnlinkGuardian guardianId={g.guardian_id} studentId={id} />
+          <Card title="أولياء الأمور">
+            {guardians?.length ? (
+              <ul className="mb-3 divide-y divide-line-soft text-sm">
+                {guardians.map((g) => {
+                  const gp = g.profiles as unknown as { full_name: string; phone: string | null } | null;
+                  return (
+                    <li key={g.guardian_id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                      <span>
+                        <span className="font-bold text-primary-container">{gp?.full_name ?? '—'}</span>
+                        <span dir="ltr" className="ms-2 font-mono text-xs text-ink-muted">
+                          {gp?.phone}
+                        </span>{' '}
+                        <Badge tone={g.is_primary ? 'amber' : 'gray'}>{g.is_primary ? 'الأساسي' : GUARDIAN_RELATION[g.relation]}</Badge>
                       </span>
-                    ) : null}
+                      {can(me, 'guardians.link', centerId) ? (
+                        <span className="flex gap-1.5">
+                          {g.is_primary ? null : <SetPrimaryGuardian guardianId={g.guardian_id} studentId={id} relation={g.relation} />}
+                          <UnlinkGuardian guardianId={g.guardian_id} studentId={id} />
+                        </span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mb-3 text-sm text-ink-muted">لم يُربط ولي أمر بعد.</p>
+            )}
+            {can(me, 'users.create_guardian', centerId) && can(me, 'guardians.link', centerId) ? <GuardianCreate studentId={id} centerId={centerId} /> : null}
+          </Card>
+
+          {progress?.open_assignments.length ? (
+            <Card title="الواجبات المفتوحة" action={<Badge tone="gold">{progress.open_assignments.length}</Badge>}>
+              <ul className="space-y-2.5 text-sm">
+                {progress.open_assignments.map((a) => (
+                  <li key={a.id} className="rounded-xl border border-warn-bd bg-warn-bg p-3">
+                    <div className="font-bold text-warn-fg">
+                      {formatQuarters(a.quarters)} <span className="text-xs font-normal tabular-nums text-ink-muted">· {a.work_date}</span>
+                    </div>
+                    {a.note ? <p className="mt-0.5 text-ink-muted">{a.note}</p> : null}
                   </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="mb-3 text-sm text-slate-500">لم يُربط ولي أمر بعد.</p>
-          )}
-          {can(me, 'users.create_guardian', centerId) && can(me, 'guardians.link', centerId) ? <GuardianCreate studentId={id} centerId={centerId} /> : null}
-        </Card>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
+          {canManage || profile.username ? (
+            <Card title="إدارة الحساب">
+              {canManage ? <StatusForm studentId={id} status={student.status} version={student.version} /> : null}
+              {profile.username ? (
+                <div className={canManage ? 'mt-4 border-t border-line-soft pt-4' : ''}>
+                  <ResetPassword profileId={profile.id} login={profile.username} />
+                </div>
+              ) : null}
+            </Card>
+          ) : null}
+        </aside>
       </div>
-    </>
+    </div>
   );
 }

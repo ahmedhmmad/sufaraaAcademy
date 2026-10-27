@@ -107,4 +107,37 @@ export const Icon = {
       <path d="M12 7.5V12l3 2" />
     </Svg>
   ),
+  search: (c?: string) => (
+    <Svg className={c}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m20 20-4.2-4.2" />
+    </Svg>
+  ),
+  check: (c?: string) => (
+    <Svg className={c}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Svg>
+  ),
+  star: (c?: string) => (
+    <Svg className={c}>
+      <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8L3.5 9.7l5.9-.9z" />
+    </Svg>
+  ),
+  user: (c?: string) => (
+    <Svg className={c}>
+      <circle cx="12" cy="8" r="3.6" />
+      <path d="M5 20c.5-3.7 3.3-6 7-6s6.5 2.3 7 6" />
+    </Svg>
+  ),
+  pin: (c?: string) => (
+    <Svg className={c}>
+      <path d="M12 21s6.5-5.7 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5.3 6.5 11 6.5 11z" />
+      <circle cx="12" cy="10" r="2.3" />
+    </Svg>
+  ),
+  filter: (c?: string) => (
+    <Svg className={c}>
+      <path d="M4 6h16M7 12h10M10 18h4" />
+    </Svg>
+  ),
 } as const;

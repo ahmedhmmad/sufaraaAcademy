@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
-import { Badge, btnGold, btnGhost, Card, Empty } from '@/components/ui';
+import { Badge, btnGold, Card, Empty, Meter } from '@/components/ui';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { ROLE_LABELS_AR } from '@/lib/gate';
+import { AttendanceCard } from './AttendanceCard';
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 type Supabase = Session['supabase'];
@@ -20,53 +21,27 @@ async function count(supabase: Supabase, table: string, filter?: (q: any) => any
   return n ?? 0;
 }
 
-const today = () => new Date();
-const gregorian = (d: Date) => d.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const hijri = (d: Date) => d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' });
 const isoDow = (d: Date) => ((d.getUTCDay() + 6) % 7) + 1;
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
-function Hero({ name, roles, actions }: { name: string; roles: string; actions: { href: string; label: string; primary?: boolean }[] }) {
-  const d = today();
+function Kpi({ label, value, unit, hint, icon, tone = 'navy', pct, href }: { label: string; value: number | string; unit?: string; hint?: string; icon: keyof typeof Icon; tone?: 'navy' | 'gold' | 'green'; pct?: number; href: string }) {
+  const bar = { navy: 'bg-primary-container', gold: 'bg-gold-gradient', green: 'bg-emerald-600' }[tone];
   return (
-    <section className="navy-surface relative overflow-hidden rounded-3xl p-6 text-white shadow-lift sm:p-8">
-      <div className="pointer-events-none absolute -left-10 -top-10 h-48 w-48 rounded-full bg-gold/20 blur-3xl" aria-hidden="true" />
-      <p className="text-sm text-gold-300">{gregorian(d)} · {hijri(d)}</p>
-      <h1 className="mt-2 font-display text-3xl font-bold leading-snug sm:text-4xl">السلام عليكم ورحمة الله، {name}</h1>
-      <p className="mt-1 text-sm text-white/75">{roles}</p>
-      {actions.length ? (
-        <div className="mt-5 flex flex-wrap gap-2">
-          {actions.map((a) => (
-            <Link key={a.href + a.label} href={a.href} className={a.primary ? btnGold : 'inline-flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/10'}>
-              {a.label}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-function Kpi({ label, value, href, icon }: { label: string; value: number; href: string; icon: keyof typeof Icon }) {
-  return (
-    <Link href={href} className="group flex items-center gap-4 rounded-2xl border border-navy-100/70 bg-white p-4 shadow-card transition hover:-translate-y-0.5 hover:border-gold hover:shadow-lift">
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy transition group-hover:bg-gold-gradient group-hover:text-navy-900">{Icon[icon]('h-6 w-6')}</span>
-      <span className="min-w-0">
-        <span className="block text-3xl font-extrabold tabular-nums leading-none text-navy">{value}</span>
-        <span className="mt-1 block text-sm text-slate-600">{label}</span>
-      </span>
+    <Link href={href} className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-sm font-bold text-ink-muted">{label}</span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-50 text-primary-container transition group-hover:bg-gold-100 group-hover:text-gold-700">{Icon[icon]('h-5 w-5')}</span>
+      </div>
+      <div className="mt-3 flex items-baseline gap-2">
+        <span className="text-4xl font-extrabold tabular-nums leading-none text-primary-container">{value}</span>
+        {unit ? <span className="text-sm text-ink-muted">{unit}</span> : null}
+      </div>
+      {hint ? <div className="mt-1.5 text-xs text-ink-muted">{hint}</div> : null}
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-navy-50">
+        <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(6, Math.min(100, pct ?? 100))}%` }} />
+      </div>
     </Link>
-  );
-}
-
-function Stat({ label, value, hint, tone = 'navy' }: { label: string; value: string | number; hint?: string; tone?: 'navy' | 'gold' | 'green' | 'red' }) {
-  const color = { navy: 'text-navy', gold: 'text-gold-600', green: 'text-emerald-700', red: 'text-red-700' }[tone];
-  return (
-    <div className="rounded-xl bg-navy-50/60 px-4 py-3">
-      <div className={`text-2xl font-extrabold tabular-nums ${color}`}>{value}</div>
-      <div className="text-sm font-semibold text-navy-700">{label}</div>
-      {hint ? <div className="text-xs text-slate-500">{hint}</div> : null}
-    </div>
   );
 }
 
@@ -74,180 +49,272 @@ export default async function Home() {
   const session = await requireSession();
   const { me } = session;
   const isStaff = me.global_roles.length > 0 || me.memberships.length > 0;
-  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r).join('، ') || 'طالب أو ولي أمر';
-  return isStaff ? <StaffDashboard session={session} roles={roles} /> : <FamilyDashboard session={session} />;
+  return isStaff ? <StaffDashboard session={session} /> : <FamilyDashboard session={session} />;
 }
 
-async function StaffDashboard({ session, roles }: { session: Session; roles: string }) {
-  const { supabase, me } = session;
-  const d = today();
-  const dow = isoDow(d);
-  const dateIso = isoDate(d);
-  const isTeacher = me.memberships.some((m) => m.role === 'teacher');
+interface CircleToday {
+  id: string;
+  name: string;
+  type: string;
+  centers: { name: string } | null;
+  circle_teachers: { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[];
+}
+interface TeacherDay {
+  attendance: { status: string; entered_at: string } | null;
+  circles: { id: string }[];
+}
+interface WeekRow {
+  date: string;
+  status: string;
+}
 
-  const [centers, circles, students, teachers, enrollments, scheduledToday, attendedToday, workToday, examsScheduled, examsScoring, examsScored, pendingJuz] = await checkedAll([
-    count(supabase, 'centers', (q) => q.eq('active', true)),
-    count(supabase, 'circles', (q) => q.eq('active', true)),
+const WEEK_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'info' | 'gray' }> = {
+  present: { label: 'حاضر', tone: 'green' },
+  excused: { label: 'إجازة', tone: 'info' },
+  absent: { label: 'غائب', tone: 'red' },
+  pending: { label: 'اليوم', tone: 'gold' },
+  unrecorded: { label: 'لم يُسجَّل', tone: 'gold' },
+  not_due: { label: 'راحة', tone: 'gray' },
+};
+
+async function StaffDashboard({ session }: { session: Session }) {
+  const { supabase, me } = session;
+  const now = new Date();
+  const dow = isoDow(now);
+  const dateIso = isoDate(now);
+  const isTeacher = me.memberships.some((m) => m.role === 'teacher');
+  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r);
+
+  // إقرار الحضور وجدول الأسبوع للمعلم نفسه
+  let day: TeacherDay | null = null;
+  let week: WeekRow[] = [];
+  if (isTeacher) {
+    const { data: d } = await supabase.rpc('list_teacher_day');
+    day = (d ?? null) as TeacherDay | null;
+    const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
+    const { data: w } = await supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: from, p_to: dateIso });
+    week = (w ?? []) as WeekRow[];
+  }
+
+  const [students, scheduled, attendedToday, workToday, attRows, pendingJuzCount, scoringCount, scoredCount, scheduledExams] = await checkedAll([
     count(supabase, 'students', (q) => q.eq('status', 'active')),
-    count(supabase, 'center_memberships', (q) => q.eq('role', 'teacher').eq('active', true)),
-    count(supabase, 'enrollments', (q) => q.eq('status', 'active')),
     count(supabase, 'circle_schedule_slots', (q) => q.eq('weekday', dow).is('valid_to', null)),
     count(supabase, 'teacher_attendance', (q) => q.eq('work_date', dateIso).in('status', ['present', 'excused'])),
     count(supabase, 'student_work', (q) => q.eq('work_date', dateIso).is('voided_at', null)),
-    count(supabase, 'exams', (q) => q.eq('status', 'scheduled')),
+    supabase.from('student_attendance').select('status').eq('work_date', dateIso).limit(2000),
+    count(supabase, 'student_progress', (q) => q.eq('juz_completion_pending', true)),
     count(supabase, 'exams', (q) => q.eq('status', 'scoring')),
     count(supabase, 'exams', (q) => q.eq('status', 'scored')),
-    count(supabase, 'student_progress', (q) => q.eq('juz_completion_pending', true)),
+    count(supabase, 'exams', (q) => q.eq('status', 'scheduled')),
+  ]);
+  const att = (attRows.data ?? []) as { status: string }[];
+  const attPct = pctOf(att.filter((a) => a.status === 'present' || a.status === 'late').length, att.length);
+
+  // حلقات اليوم (حسب الجداول) وأسماء معلميها وأعداد طلابها وما سُجّل اليوم
+  const { data: slots } = await supabase.from('circle_schedule_slots').select('circle_id').eq('weekday', dow).is('valid_to', null).throwOnError();
+  const circleIds = [...new Set((slots ?? []).map((s) => s.circle_id as string))];
+  let circles: CircleToday[] = [];
+  const enrolled = new Map<string, number>();
+  const worked = new Map<string, Set<string>>();
+  if (circleIds.length) {
+    const [{ data: c }, { data: e }, { data: w }] = await checkedAll([
+      supabase.from('circles').select('id, name, type, centers(name), circle_teachers(kind, valid_to, profiles(full_name))').in('id', circleIds).eq('active', true).order('name'),
+      supabase.from('enrollments').select('circle_id').in('circle_id', circleIds).eq('status', 'active'),
+      supabase.from('student_work').select('circle_id, student_id').in('circle_id', circleIds).eq('work_date', dateIso).is('voided_at', null),
+    ]);
+    circles = (c ?? []) as unknown as CircleToday[];
+    for (const r of e ?? []) enrolled.set(r.circle_id, (enrolled.get(r.circle_id) ?? 0) + 1);
+    for (const r of w ?? []) worked.set(r.circle_id, (worked.get(r.circle_id) ?? new Set()).add(r.student_id));
+  }
+
+  const [{ data: pendingJuz }, { data: liveExams }] = await checkedAll([
+    supabase.from('student_progress').select('student_id, current_juz, quarters_in_current_juz, juz_limit_quarters, students(id, profiles!students_profile_id_fkey(full_name))').eq('juz_completion_pending', true).limit(4),
+    supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']).order('created_at', { ascending: false }).limit(3),
   ]);
 
-  const [{ data: recentExams }, { data: recentStudents }, { data: perCenterRaw }] = await checkedAll([
-    supabase.from('exams').select('id, title, kind, status').order('created_at', { ascending: false }).limit(5),
-    supabase.from('students').select('id, joined_at, profiles!students_profile_id_fkey(full_name), centers(name)').order('created_at', { ascending: false }).limit(5),
-    supabase.from('centers').select('id, name').eq('active', true).order('name').limit(8),
-  ]);
-
-  // توزيع الطلاب على المراكز (حتى 8 مراكز)
-  const perCenter = await Promise.all(
-    (perCenterRaw ?? []).map(async (c) => ({ id: c.id, name: c.name, n: await count(supabase, 'students', (q) => q.eq('home_center_id', c.id).eq('status', 'active')) })),
-  );
-  const maxN = Math.max(1, ...perCenter.map((c) => c.n));
-
-  const actions: { href: string; label: string; primary?: boolean }[] = [];
-  if (isTeacher) actions.push({ href: '/today', label: 'ابدأ يومي', primary: true });
-  if (can(me, 'users.create_student')) actions.push({ href: '/students', label: 'إضافة طالب', primary: !isTeacher });
-  if (can(me, 'exams.create')) actions.push({ href: '/exams', label: 'اختبار جديد' });
-  if (can(me, 'circles.manage')) actions.push({ href: '/circles', label: 'إدارة الحلقات' });
-
-  const needAction = examsScoring + examsScored + pendingJuz;
+  const tasks = pendingJuz?.length || liveExams?.length;
 
   return (
     <div className="space-y-6">
-      <Hero name={me.profile.full_name} roles={roles} actions={actions} />
-
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {can(me, 'centers.read') ? <Kpi label="المراكز النشطة" value={centers} href="/centers" icon="structure" /> : null}
-        <Kpi label="الحلقات والدورات" value={circles} href="/circles" icon="book" />
-        <Kpi label="الطلاب النشطون" value={students} href="/students" icon="students" />
-        {can(me, 'staff.read') ? <Kpi label="المعلمون" value={teachers} href="/staff" icon="staff" /> : null}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="اليوم" accent className="lg:col-span-2">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Stat label="حلقات منعقدة اليوم" value={scheduledToday} hint="حسب جداول الحلقات" />
-            <Stat label="معلمون أقرّوا حضورهم" value={attendedToday} tone="green" />
-            <Stat label="أعمال طلاب سُجّلت" value={workToday} tone="gold" />
+      {/* بطاقة الهوية */}
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card sm:p-8">
+        <div className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full bg-gold/10 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -right-20 top-1/2 h-80 w-80 rounded-full bg-navy-200/30 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-4">
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient font-display text-4xl font-bold text-gold-300 shadow-md">{me.profile.full_name.trim().charAt(0)}</span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">{me.profile.full_name}</h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {roles.map((r) => (
+                  <Badge key={r} tone="amber">
+                    {r}
+                  </Badge>
+                ))}
+              </div>
+              <p className="mt-3 font-display text-xl text-primary-container/80">«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»</p>
+            </div>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {isTeacher ? (
               <Link href="/today" className={btnGold}>
-                {Icon.today('h-4 w-4')} تسجيل حضوري وأعمال اليوم
+                {Icon.today('h-5 w-5')} ابدأ يومي
               </Link>
             ) : null}
-            {can(me, 'teacher_attendance.read') ? (
-              <Link href="/attendance" className={btnGhost}>
-                {Icon.clock('h-4 w-4')} حضور المعلمين
+            {can(me, 'exams.create') ? (
+              <Link href="/exams" className="inline-flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container transition hover:bg-navy-50">
+                {Icon.exams('h-5 w-5')} الاختبارات
               </Link>
             ) : null}
-            <Link href="/circles" className={btnGhost}>
-              {Icon.book('h-4 w-4')} الحلقات
-            </Link>
           </div>
-        </Card>
+        </div>
+      </section>
 
-        <Card title="يحتاج متابعتك" accent>
-          {needAction + examsScheduled > 0 ? (
-            <ul className="space-y-2.5 text-sm">
-              {examsScoring > 0 ? (
-                <li className="flex items-center justify-between gap-2">
-                  <span>اختبارات قيد الرصد</span>
-                  <Link href="/exams" className="font-extrabold text-gold-600 hover:underline">{examsScoring}</Link>
-                </li>
-              ) : null}
-              {examsScored > 0 ? (
-                <li className="flex items-center justify-between gap-2">
-                  <span>نتائج بانتظار الاعتماد</span>
-                  <Link href="/exams" className="font-extrabold text-gold-600 hover:underline">{examsScored}</Link>
-                </li>
-              ) : null}
-              {examsScheduled > 0 ? (
-                <li className="flex items-center justify-between gap-2">
-                  <span>اختبارات مجدولة</span>
-                  <Link href="/exams" className="font-extrabold text-navy hover:underline">{examsScheduled}</Link>
-                </li>
-              ) : null}
-              {pendingJuz > 0 ? (
-                <li className="flex items-center justify-between gap-2">
-                  <span>طلاب بلغوا حد الجزء ويحتاجون تأكيد الإتمام</span>
-                  <span className="font-extrabold text-gold-600">{pendingJuz}</span>
-                </li>
-              ) : null}
-            </ul>
-          ) : (
-            <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-4 text-sm text-emerald-800">لا شيء معلَّق الآن. بارك الله في جهودكم.</p>
-          )}
-        </Card>
+      {isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
+
+      {/* مؤشرات اليوم */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Kpi label="حلقات اليوم" value={scheduled} unit="حلقة" hint={`${attendedToday} معلم أقرّ حضوره`} icon="book" tone="navy" href="/circles" />
+        <Kpi label="الطلاب النشطون" value={students} unit="طالب" hint={att.length ? `نسبة الحضور اليوم ${attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="gold" pct={att.length ? attPct : 100} href="/students" />
+        <Kpi label="أعمال سُجّلت اليوم" value={workToday} unit="سجل" hint="حفظ ومراجعة وواجبات" icon="chart" tone="green" href="/circles" />
+        <Kpi label="اختبارات جارية" value={scoringCount + scoredCount + scheduledExams} unit="اختبار" hint={`${scoringCount} قيد الرصد · ${scoredCount} بانتظار الاعتماد`} icon="exams" tone="navy" href="/exams" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="الطلاب حسب المركز" className="lg:col-span-1">
-          {perCenter.length ? (
-            <ul className="space-y-3">
-              {perCenter.map((c) => (
-                <li key={c.id}>
-                  <div className="mb-1 flex justify-between text-sm">
-                    <span className="truncate font-semibold text-navy-700">{c.name}</span>
-                    <span className="tabular-nums font-extrabold text-navy">{c.n}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-navy-50">
-                    <div className="h-full rounded-full bg-gold-gradient" style={{ width: `${Math.round((c.n / maxN) * 100)}%` }} />
-                  </div>
-                </li>
-              ))}
-              <li className="border-t border-navy-50 pt-2 text-xs text-slate-500">إجمالي التسجيلات القائمة في الحلقات: {enrollments}</li>
-            </ul>
-          ) : (
-            <Empty>لا مراكز بعد.</Empty>
-          )}
-        </Card>
-
-        <Card title="آخر الاختبارات">
-          {recentExams?.length ? (
-            <ul className="divide-y divide-navy-50">
-              {recentExams.map((e) => {
-                const st = EXAM_STATUS[e.status]!;
+      <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+        {/* جدول حلقات اليوم */}
+        <section>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-extrabold text-primary-container">جدول حلقات اليوم</h2>
+              <p className="text-sm text-ink-muted">متابعة الحضور والتسميع ثم الدخول إلى شاشة الحلقة اليومية.</p>
+            </div>
+            <Badge tone="gray">{circles.length} حلقة</Badge>
+          </div>
+          {circles.length ? (
+            <ul className="space-y-4">
+              {circles.map((c) => {
+                const main = c.circle_teachers.find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name;
+                const n = enrolled.get(c.id) ?? 0;
+                const done = worked.get(c.id)?.size ?? 0;
                 return (
-                  <li key={e.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                    <Link href={`/exams/${e.id}`} className="min-w-0 truncate font-semibold text-navy hover:underline">
-                      {e.title}
-                      <span className="ms-2 text-xs font-normal text-slate-500">{EXAM_KIND_AR[e.kind] ?? e.kind}</span>
-                    </Link>
-                    <Badge tone={st.tone}>{st.label}</Badge>
+                  <li key={c.id} className="relative overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
+                    <span className="absolute inset-y-0 start-0 w-1.5 bg-gold-gradient" aria-hidden="true" />
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                          <Badge tone={c.type === 'hifz' ? 'navy' : 'info'}>{c.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</Badge>
+                          {c.centers?.name ? (
+                            <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                              {Icon.pin('h-3.5 w-3.5')} {c.centers.name}
+                            </span>
+                          ) : null}
+                        </div>
+                        <h3 className="text-xl font-extrabold text-primary-container">{c.name}</h3>
+                        <p className="mt-1 text-sm text-ink-muted">{main ? `المعلم: ${main}` : 'لم يُعيَّن معلم رئيسي'}</p>
+                      </div>
+                      <div className="rounded-xl bg-navy-50 px-4 py-3 text-center">
+                        <div className="text-2xl font-extrabold tabular-nums text-primary-container">
+                          {done}
+                          <span className="text-base font-bold text-ink-muted"> / {n}</span>
+                        </div>
+                        <div className="text-xs text-ink-muted">طلاب سُجّلت أعمالهم</div>
+                      </div>
+                    </div>
+                    <div className="mt-4">
+                      <Meter value={done} max={n || 1} label="تقدم تسجيل الأعمال اليوم" />
+                    </div>
+                    <div className="mt-4 flex justify-end">
+                      <Link href={`/circles/${c.id}/day`} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white transition hover:bg-navy-900">
+                        {Icon.book('h-4 w-4')} دخول شاشة الحلقة
+                      </Link>
+                    </div>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <Empty>لا اختبارات بعد.</Empty>
+            <Empty>لا حلقات منعقدة اليوم حسب الجداول.</Empty>
           )}
-        </Card>
+        </section>
 
-        <Card title="آخر الطلاب المضافين">
-          {recentStudents?.length ? (
-            <ul className="divide-y divide-navy-50">
-              {recentStudents.map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
-                  <Link href={`/students/${s.id}`} className="min-w-0 truncate font-semibold text-navy hover:underline">
-                    {(s.profiles as unknown as { full_name: string } | null)?.full_name}
+        {/* مهام وتنبيهات + حضور الأسبوع */}
+        <aside className="space-y-6">
+          <Card title="مهام وتنبيهات" action={tasks ? <Badge tone="gold">{(pendingJuzCount || 0) + (liveExams?.length ?? 0)}</Badge> : undefined}>
+            {tasks ? (
+              <ul className="space-y-3">
+                {pendingJuz?.map((p) => (
+                  <li key={p.student_id} className="rounded-xl border border-warn-bd bg-warn-bg p-3 text-sm">
+                    <div className="font-bold text-warn-fg">متابعة تثبيت: الجزء {p.current_juz}</div>
+                    <p className="mt-1 text-ink-muted">
+                      بلغ <Link href={`/students/${(p.students as unknown as { id: string } | null)?.id}`} className="font-bold text-primary-container hover:underline">{(p.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name}</Link> حد الجزء ({formatQuarters(p.quarters_in_current_juz)} من {formatQuarters(p.juz_limit_quarters)}) ويحتاج تأكيد الإتمام.
+                    </p>
+                  </li>
+                ))}
+                {liveExams?.map((e) => {
+                  const st = EXAM_STATUS[e.status]!;
+                  return (
+                    <li key={e.id} className="rounded-xl border border-line bg-navy-50/60 p-3 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link href={`/exams/${e.id}`} className="min-w-0 truncate font-bold text-primary-container hover:underline">
+                          {e.title}
+                        </Link>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-ink-muted">{EXAM_KIND_AR[e.kind] ?? e.kind}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="rounded-xl bg-ok-bg px-3 py-4 text-sm text-ok-fg">لا شيء معلَّق الآن. بارك الله في جهودكم.</p>
+            )}
+          </Card>
+
+          {isTeacher ? (
+            <Card title="سجل الحضور الأسبوعي">
+              <div className="grid grid-cols-7 gap-1.5">
+                {week.map((w) => {
+                  const st = WEEK_STATUS[w.status] ?? { label: w.status, tone: 'gray' as const };
+                  const weekday = new Date(`${w.date}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'short', timeZone: 'UTC' });
+                  const color = { green: 'bg-ok-bg text-ok-fg', gold: 'bg-warn-bg text-warn-fg', red: 'bg-bad-bg text-bad-fg', info: 'bg-info-bg text-info-fg', gray: 'bg-slate-100 text-slate-500' }[st.tone];
+                  return (
+                    <div key={w.date} className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center ${color}`}>
+                      <span className="text-[11px] font-bold">{weekday}</span>
+                      <span className="text-[10px] leading-tight">{st.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-3 text-xs text-ink-muted">الغياب مشتق: يوم مجدول بلا إقرار يعقبه إقرار في يوم لاحق.</p>
+            </Card>
+          ) : null}
+
+          <section className="relative overflow-hidden rounded-2xl bg-primary p-5 text-white shadow-lift">
+            <div className="pointer-events-none absolute -bottom-10 -start-10 h-40 w-40 rounded-full bg-gold/15 blur-3xl" aria-hidden="true" />
+            <h3 className="text-lg font-extrabold">روابط سريعة</h3>
+            <ul className="mt-3 space-y-2 text-sm font-bold">
+              {can(me, 'users.create_student') ? (
+                <li>
+                  <Link href="/students" className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 hover:bg-white/15">
+                    إضافة طالب جديد {Icon.arrow('h-4 w-4')}
                   </Link>
-                  <span className="shrink-0 text-xs text-slate-500">{(s.centers as unknown as { name: string } | null)?.name}</span>
                 </li>
-              ))}
+              ) : null}
+              {can(me, 'teacher_attendance.read') ? (
+                <li>
+                  <Link href="/attendance" className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 hover:bg-white/15">
+                    حضور المعلمين {Icon.arrow('h-4 w-4')}
+                  </Link>
+                </li>
+              ) : null}
+              <li>
+                <Link href="/exams" className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 hover:bg-white/15">
+                  الاختبارات والتقييم {Icon.arrow('h-4 w-4')}
+                </Link>
+              </li>
             </ul>
-          ) : (
-            <Empty>لا طلاب بعد.</Empty>
-          )}
-        </Card>
+          </section>
+        </aside>
       </div>
     </div>
   );
@@ -274,34 +341,50 @@ async function FamilyDashboard({ session }: { session: Session }) {
 
   return (
     <div className="space-y-6">
-      <Hero name={me.profile.full_name} roles="متابعة الحفظ والاختبارات" actions={[{ href: '/exams', label: 'نتائج الاختبارات', primary: true }]} />
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card sm:p-8">
+        <div className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full bg-gold/10 blur-3xl" aria-hidden="true" />
+        <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">السلام عليكم ورحمة الله، {me.profile.full_name}</h1>
+        <p className="mt-2 font-display text-xl text-primary-container/80">«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»</p>
+        <div className="mt-4">
+          <Link href="/exams" className={btnGold}>
+            {Icon.exams('h-5 w-5')} نتائج الاختبارات
+          </Link>
+        </div>
+      </section>
       {progress.length ? (
         <div className="grid gap-4 md:grid-cols-2">
           {progress.map((k) => {
             const p = k.p?.progress;
-            const pct = p ? Math.min(100, Math.round((p.quarters_in_current_juz / p.juz_limit_quarters) * 100)) : 0;
             return (
               <Card key={k.id} title={k.name} accent>
                 {p ? (
                   <div className="space-y-3 text-sm">
                     <div>
-                      <div className="mb-1 flex justify-between">
-                        <span className="font-semibold text-navy-700">الجزء {p.current_juz}</span>
-                        <span className="tabular-nums text-slate-600">{formatQuarters(p.quarters_in_current_juz)} من {formatQuarters(p.juz_limit_quarters)}</span>
+                      <div className="mb-1.5 flex justify-between">
+                        <span className="font-bold text-primary-container">الجزء {p.current_juz}</span>
+                        <span className="tabular-nums text-ink-muted">
+                          {formatQuarters(p.quarters_in_current_juz)} من {formatQuarters(p.juz_limit_quarters)}
+                        </span>
                       </div>
-                      <div className="h-2.5 overflow-hidden rounded-full bg-navy-50" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                        <div className="h-full rounded-full bg-gold-gradient" style={{ width: `${pct}%` }} />
-                      </div>
+                      <Meter value={p.quarters_in_current_juz} max={p.juz_limit_quarters} label="تقدم الجزء" />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
-                      <Stat label="إجمالي الحفظ" value={formatQuarters(p.total_new_quarters)} tone="green" />
-                      <Stat label="إجمالي المراجعة" value={formatQuarters(p.total_review_quarters)} />
+                      <div className="rounded-xl bg-ok-bg px-3 py-2">
+                        <div className="text-xl font-extrabold text-ok-fg">{formatQuarters(p.total_new_quarters)}</div>
+                        <div className="text-xs text-ink-muted">إجمالي الحفظ</div>
+                      </div>
+                      <div className="rounded-xl bg-navy-50 px-3 py-2">
+                        <div className="text-xl font-extrabold text-primary-container">{formatQuarters(p.total_review_quarters)}</div>
+                        <div className="text-xs text-ink-muted">إجمالي المراجعة</div>
+                      </div>
                     </div>
-                    {k.p!.open_assignments.length ? <p className="text-xs text-gold-700">واجبات مفتوحة: {k.p!.open_assignments.length}</p> : null}
-                    <Link href={`/students/${k.id}`} className="text-sm font-bold text-navy hover:underline">تفاصيل التقدم</Link>
+                    {k.p!.open_assignments.length ? <p className="text-xs font-bold text-warn-fg">واجبات مفتوحة: {k.p!.open_assignments.length}</p> : null}
+                    <Link href={`/students/${k.id}`} className="inline-flex items-center gap-1 text-sm font-bold text-primary-container hover:underline">
+                      تفاصيل التقدم {Icon.arrow('h-4 w-4')}
+                    </Link>
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500">لا أعمال مسجَّلة بعد.</p>
+                  <p className="text-sm text-ink-muted">لا أعمال مسجَّلة بعد.</p>
                 )}
               </Card>
             );
@@ -310,15 +393,15 @@ async function FamilyDashboard({ session }: { session: Session }) {
       ) : null}
       <Card title="آخر النتائج المعتمدة">
         {results?.length ? (
-          <ul className="divide-y divide-navy-50">
+          <ul className="divide-y divide-line-soft">
             {results.map((r, i) => (
-              <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                <span className="font-semibold text-navy">
+              <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <span className="font-bold text-primary-container">
                   {(r.exams as unknown as { title: string } | null)?.title}
-                  <span className="ms-2 text-xs font-normal text-slate-500">{(r.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name}</span>
+                  <span className="ms-2 text-xs font-normal text-ink-muted">{(r.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name}</span>
                 </span>
                 <span className="flex items-center gap-2">
-                  <span className="tabular-nums font-extrabold text-navy">{r.total}</span> {r.grade}
+                  <span className="text-lg font-extrabold tabular-nums text-primary-container">{r.total}</span> {r.grade}
                   <Badge tone={r.passed ? 'green' : 'red'}>{r.passed ? 'ناجح' : 'راسب'}</Badge>
                 </span>
               </li>

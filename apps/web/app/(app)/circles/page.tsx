@@ -1,6 +1,6 @@
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
-import { Badge, Card, Empty, inputCls, btnGhost, PageHeader, Table, td } from '@/components/ui';
+import { Badge, Card, Empty, inputCls, btnGhost, Meter, PageHeader } from '@/components/ui';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleCreateForm } from './CircleCreateForm';
@@ -37,6 +37,19 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
         subtitle="حلقات التحفيظ والدورات في مراكزك"
         actions={can(me, 'circles.manage') && creatable.length ? <CircleCreateForm centers={creatable} defaultCenterId={center} /> : undefined}
       />
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          { label: 'إجمالي الحلقات', value: circles?.length ?? 0 },
+          { label: 'حلقات التحفيظ', value: (circles ?? []).filter((c) => c.type === 'hifz').length },
+          { label: 'الدورات', value: (circles ?? []).filter((c) => c.type === 'course').length },
+          { label: 'الطلاب المسجَّلون', value: (circles ?? []).reduce((n, c) => n + (enrolledCount.get(c.id) ?? 0), 0) },
+        ].map((k) => (
+          <div key={k.label} className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="text-sm font-bold text-ink-muted">{k.label}</div>
+            <div className="mt-1 text-3xl font-extrabold tabular-nums text-primary-container">{k.value}</div>
+          </div>
+        ))}
+      </div>
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
@@ -63,26 +76,55 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
           </button>
         </form>
         {circles?.length ? (
-          <Table head={['الحلقة', 'المركز', 'النوع', 'الجنس', 'المعلم الرئيسي', 'المسجلون', 'الحالة']}>
-            {circles.map((c) => (
-              <tr key={c.id}>
-                <td className={td}>
-                  <Link href={`/circles/${c.id}`} className="font-medium text-navy underline-offset-2 hover:underline">
-                    {c.name}
-                  </Link>
-                </td>
-                <td className={td}>{(c.centers as unknown as { name: string } | null)?.name}</td>
-                <td className={td}><Badge tone={c.type === 'hifz' ? 'gold' : 'navy'}>{c.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge></td>
-                <td className={td}>{GENDER_AR[c.gender]}</td>
-                <td className={td}>{teacherOf.get(c.id) ?? <span className="text-slate-400">لم يُعيَّن</span>}</td>
-                <td className={`${td} tabular-nums`}>
-                  {enrolledCount.get(c.id) ?? 0}
-                  {c.capacity ? <span className="text-slate-400"> / {c.capacity}</span> : null}
-                </td>
-                <td className={td}>{c.active ? <Badge tone="green">نشطة</Badge> : <Badge>موقوفة</Badge>}</td>
-              </tr>
-            ))}
-          </Table>
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {circles.map((c) => {
+              const n = enrolledCount.get(c.id) ?? 0;
+              return (
+                <article key={c.id} className="flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link href={`/circles/${c.id}`} className="block truncate text-lg font-extrabold text-primary-container hover:underline">
+                        {c.name}
+                      </Link>
+                      <div className="mt-0.5 text-sm text-ink-muted">{(c.centers as unknown as { name: string } | null)?.name}</div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <Badge tone={c.type === 'hifz' ? 'gold' : 'navy'}>{c.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge>
+                      {c.active ? null : <Badge>موقوفة</Badge>}
+                    </div>
+                  </div>
+                  <dl className="mt-4 space-y-1.5 text-sm">
+                    <div className="flex justify-between">
+                      <dt className="text-ink-muted">المعلم الرئيسي</dt>
+                      <dd className="font-bold">{teacherOf.get(c.id) ?? <span className="font-normal text-ink-muted">لم يُعيَّن</span>}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-ink-muted">الفئة</dt>
+                      <dd>{GENDER_AR[c.gender]}</dd>
+                    </div>
+                  </dl>
+                  <div className="mt-4">
+                    <div className="mb-1.5 flex justify-between text-xs text-ink-muted">
+                      <span>المسجَّلون</span>
+                      <span className="font-bold tabular-nums text-primary-container">
+                        {n}
+                        {c.capacity ? ` / ${c.capacity}` : ''}
+                      </span>
+                    </div>
+                    <Meter value={n} max={c.capacity ?? Math.max(n, 1)} label="نسبة الامتلاء" />
+                  </div>
+                  <div className="mt-4 flex gap-2 pt-1">
+                    <Link href={`/circles/${c.id}/day`} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gold-gradient text-sm font-bold text-navy-900">
+                      شاشة الحلقة
+                    </Link>
+                    <Link href={`/circles/${c.id}`} className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
+                      التفاصيل
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         ) : (
           <Empty>لا حلقات مطابقة.</Empty>
         )}
