@@ -2,6 +2,16 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME } from '@/lib/supabase/cookie';
 
+/**
+ * عنوان إعادة التوجيه من أصل الطلب الحقيقي (خلف وكيل nginx يرى Next المضيف الداخلي localhost:3000).
+ * الترويستان يضبطهما الوكيل نفسه (يستبدلهما)، والمسار ثابت من الكود فلا إعادة توجيه مفتوحة.
+ */
+function publicUrl(request: NextRequest, pathname: string): URL {
+  const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || request.nextUrl.protocol.replace(':', '');
+  const host = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host') || request.nextUrl.host;
+  return new URL(pathname, `${proto}://${host}`);
+}
+
 // يجدد جلسة Supabase في الكوكيز، ويحوّل غير المسجلين إلى /login.
 // مسارات /api تفحص التوكن بنفسها، فلا يشملها الوسيط.
 export async function middleware(request: NextRequest) {
@@ -27,14 +37,10 @@ export async function middleware(request: NextRequest) {
   const isPublic = path === '/login' || path.startsWith('/verify/');
 
   if (!user && !isPublic) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(publicUrl(request, '/login'));
   }
   if (user && path === '/login') {
-    const url = request.nextUrl.clone();
-    url.pathname = '/';
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(publicUrl(request, '/'));
   }
   return response;
 }
