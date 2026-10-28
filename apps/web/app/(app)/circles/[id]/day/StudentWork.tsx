@@ -60,7 +60,7 @@ export function StudentWork({
     <Card>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient text-xl font-extrabold text-gold-300" aria-hidden="true">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ui-avatar bg-navy-gradient text-xl font-extrabold text-gold-300" aria-hidden="true">
             {student.name.trim().charAt(0)}
           </span>
           <div className="min-w-0">

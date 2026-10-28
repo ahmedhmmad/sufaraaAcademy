@@ -156,7 +156,7 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
                 return (
                   <li key={s.student_id}>
                     <button type="button" onClick={() => open(s.student_id)} className={`grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 text-start transition ${active ? 'bg-gold-50' : 'hover:bg-navy-50/60'}`}>
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-gradient text-lg font-extrabold text-gold-300" aria-hidden="true">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl ui-avatar bg-navy-gradient text-lg font-extrabold text-gold-300" aria-hidden="true">
                         {s.name.trim().charAt(0)}
                       </span>
                       <span className="min-w-0">
@@ -334,7 +334,7 @@ function Drawer({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3 border-b border-line-soft pb-4">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-gradient text-xl font-extrabold text-gold-300" aria-hidden="true">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl ui-avatar bg-navy-gradient text-xl font-extrabold text-gold-300" aria-hidden="true">
           {student.name.trim().charAt(0)}
         </span>
         <div className="min-w-0">

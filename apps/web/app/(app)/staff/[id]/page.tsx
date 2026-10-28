@@ -92,7 +92,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
       <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card">
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{p.full_name.trim().charAt(0)}</span>
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl ui-avatar bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{p.full_name.trim().charAt(0)}</span>
             <div className="min-w-0">
               <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">{p.full_name}</h1>
               <div className="mt-2 flex flex-wrap gap-2">

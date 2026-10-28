@@ -99,7 +99,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         <div className="pointer-events-none absolute -start-12 -top-12 h-52 w-52 rounded-full bg-gold/10 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{profile.full_name.trim().charAt(0)}</span>
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl ui-avatar bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{profile.full_name.trim().charAt(0)}</span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">{profile.full_name}</h1>

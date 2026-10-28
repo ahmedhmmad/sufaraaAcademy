@@ -196,7 +196,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         <div className="pointer-events-none absolute -right-20 top-1/2 h-80 w-80 rounded-full bg-navy-200/30 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient font-display text-4xl font-bold text-gold-300 shadow-md">{me.profile.full_name.trim().charAt(0)}</span>
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl ui-avatar bg-navy-gradient font-display text-4xl font-bold text-gold-300 shadow-md">{me.profile.full_name.trim().charAt(0)}</span>
             <div className="min-w-0">
               <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">{me.profile.full_name}</h1>
               <div className="mt-2 flex flex-wrap items-center gap-2">
