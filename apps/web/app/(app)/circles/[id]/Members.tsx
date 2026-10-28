@@ -198,3 +198,20 @@ export function AssignToCircle({ userId, circles }: { userId: string; circles: {
     </div>
   );
 }
+
+/** إسناد معلم من صفحات الإدارة (قائمة الحلقات وصفحة المركز) دون الدخول لصفحة الحلقة. */
+export function QuickAssign({ circleId, teachers, hasTeacher }: { circleId: string; teachers: Option[]; hasTeacher: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="w-full">
+      <button type="button" className={btnGhost} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {open ? 'إغلاق' : hasTeacher ? 'تغيير المعلم' : 'إسناد معلم'}
+      </button>
+      {open ? (
+        <div className="mt-3 rounded-xl border border-line bg-navy-50/40 p-3 text-start">
+          <AssignTeacher circleId={circleId} teachers={teachers} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

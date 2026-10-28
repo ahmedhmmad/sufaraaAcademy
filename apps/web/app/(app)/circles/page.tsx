@@ -5,6 +5,7 @@ import { DELIVERY_MODE } from '@/lib/labels';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleCreateForm } from './CircleCreateForm';
+import { QuickAssign } from './[id]/Members';
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
 
@@ -29,6 +30,17 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
   for (const e of enrolled ?? []) enrolledCount.set(e.circle_id, (enrolledCount.get(e.circle_id) ?? 0) + 1);
 
   const manage = centersWith(me, 'circles.manage');
+  const manageable = (centerId: string) => manage === 'all' || manage.includes(centerId);
+  // معلمو كل مركز (لإسناد المعلم من القائمة)
+  const teachersByCenter = new Map<string, { id: string; name: string }[]>();
+  if (manage === 'all' || manage.length) {
+    const { data: tm } = await supabase.from('center_memberships').select('user_id, center_id, profiles(full_name)').eq('role', 'teacher').eq('active', true);
+    for (const t of tm ?? []) {
+      const list = teachersByCenter.get(t.center_id) ?? [];
+      list.push({ id: t.user_id, name: (t.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' });
+      teachersByCenter.set(t.center_id, list);
+    }
+  }
   const creatable = (centers ?? []).filter((c) => manage === 'all' || manage.includes(c.id));
 
   return (
@@ -115,6 +127,11 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                     </div>
                     <Meter value={n} max={c.capacity ?? Math.max(n, 1)} label="نسبة الامتلاء" />
                   </div>
+                  {manageable(c.center_id) ? (
+                    <div className="mt-3">
+                      <QuickAssign circleId={c.id} hasTeacher={teacherOf.has(c.id)} teachers={teachersByCenter.get(c.center_id) ?? []} />
+                    </div>
+                  ) : null}
                   <div className="mt-4 flex gap-2 pt-1">
                     <Link href={`/circles/${c.id}/day`} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gold-gradient text-sm font-bold text-navy-900">
                       شاشة الحلقة

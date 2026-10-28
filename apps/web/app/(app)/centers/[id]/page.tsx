@@ -8,6 +8,7 @@ import { countryName } from '@/lib/countries';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { QuickAssign } from '../../circles/[id]/Members';
 import { CenterEditForm } from './CenterEditForm';
 import { MembershipEnd } from './MembershipEnd';
 
@@ -30,6 +31,8 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
     supabase.from('students').select('id', { count: 'exact', head: true }).eq('home_center_id', id).eq('status', 'active'),
   ]);
 
+  const { data: assigned } = await supabase.from('circle_teachers').select('circle_id').eq('kind', 'main').is('valid_to', null).in('circle_id', (circles ?? []).map((c) => c.id));
+  const teacherIds = new Set((assigned ?? []).map((a) => a.circle_id as string));
   const staffRoles: ('teacher' | 'center_supervisor' | 'staff')[] = [];
   if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
   if (can(me, 'centers.assign_supervisor', id)) staffRoles.push('center_supervisor');
@@ -90,7 +93,7 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
               {rows.length ? (
                 <ul className="divide-y divide-line-soft text-sm">
                   {rows.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between py-2.5">
+                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                       <Link href={`/circles/${c.id}`} className="font-bold text-primary-container hover:underline">
                         {c.name}
                       </Link>
@@ -100,6 +103,11 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
                           شاشة الحلقة
                         </Link>
                       </span>
+                      {can(me, 'circles.manage', id) ? (
+                        <div className="basis-full">
+                          <QuickAssign circleId={c.id} hasTeacher={teacherIds.has(c.id)} teachers={(staff ?? []).filter((m) => m.role === 'teacher').map((m) => ({ id: m.user_id as string, name: (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }))} />
+                        </div>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
