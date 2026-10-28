@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AccountActions } from '@/components/AccountActions';
 import { Icon } from '@/components/icons';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
@@ -18,6 +19,7 @@ interface Profile {
   phone: string | null;
   email: string | null;
   gender: string | null;
+  active: boolean;
 }
 
 interface StaffDetails {
@@ -42,7 +44,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const to = monthDays[monthDays.length - 1] ?? month.first;
 
   const [{ data: profile }, { data: memberships }, { data: globals }, { data: circleRows }] = await checkedAll([
-    supabase.from('profiles').select('id, full_name, username, phone, email, gender').eq('id', id).maybeSingle(),
+    supabase.from('profiles').select('id, full_name, username, phone, email, gender, active').eq('id', id).maybeSingle(),
     supabase.from('center_memberships').select('center_id, role, active, centers(id, name)').eq('user_id', id),
     supabase.from('user_global_roles').select('role').eq('user_id', id),
     supabase.from('circle_teachers').select('kind, circles(id, name, type, center_id, centers(name))').eq('user_id', id).is('valid_to', null),
@@ -163,6 +165,11 @@ export default async function StaffMemberPage({ params, searchParams }: { params
         </div>
 
         <div className="space-y-6">
+          {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable')) ? (
+            <Card title="إدارة الحساب">
+              <AccountActions userId={p.id} login={p.username ?? p.email ?? ''} active={p.active} canReset={can(me, 'staff.reset_password')} canToggle={can(me, 'users.disable')} />
+            </Card>
+          ) : null}
           {details ? (
             <Card title="بيانات المعلم">
               <dl className="space-y-2 text-sm">

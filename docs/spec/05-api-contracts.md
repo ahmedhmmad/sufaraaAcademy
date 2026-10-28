@@ -178,6 +178,7 @@
 | `GET /api/v1/config` | — (عام) | — |
 | `POST /api/v1/users` | `users.create` | حسب نوع الحساب (staff أو student أو guardian) |
 | `POST /api/v1/users/{id}/disable` | `users.disable` | `users.disable` |
+| `POST /api/v1/users/{id}/enable` | `users.disable` | `users.enable` (D61) |
 | `POST /api/v1/users/{id}/reset-password` | `users.reset_password` | حسب نوع المستهدف |
 | `POST /api/v1/users/{id}/reset-mfa` | `users.reset_mfa` | `users.reset_mfa` (مع dual control لمدير) |
 | `POST /api/v1/users/{id}/username` | `users.change_username` | `students.manage` |

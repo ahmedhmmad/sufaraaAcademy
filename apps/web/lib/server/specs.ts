@@ -6,6 +6,7 @@ import {
   executeChangeUsername,
   executeCreateUser,
   executeDisableUser,
+  executeEnableUser,
   executeResetMfa,
   executeResetPassword,
   executeRevokeDevice,
@@ -62,6 +63,14 @@ export const disableUserSpec: RouteSpec<z.infer<typeof reasonBody>> = {
   centerId: () => null,
   payload: (b, p) => ({ user_id: p.id ?? '', reason: b.reason }),
   execute: executeDisableUser,
+};
+
+export const enableUserSpec: RouteSpec<z.infer<typeof reasonBody>> = {
+  operation: 'users.enable',
+  bodySchema: reasonBody,
+  centerId: () => null,
+  payload: (b, p) => ({ user_id: p.id ?? '', reason: b.reason }),
+  execute: executeEnableUser,
 };
 
 export const resetPasswordSpec: RouteSpec<z.infer<typeof emptyBody>> = {

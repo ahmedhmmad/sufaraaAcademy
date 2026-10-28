@@ -123,6 +123,14 @@ export async function executeDisableUser(s: Services, ctx: OperationContext): Pr
   return { response: { user_id: userId, disabled: true } };
 }
 
+export async function executeEnableUser(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  const unban = await s.admin.auth.admin.updateUserById(userId, { ban_duration: 'none' });
+  if (unban.error) throw new AppError('internal', { stage: 'auth_unban' });
+  await ctx.finish({ user_id: userId }); // profiles.active = true
+  return { response: { user_id: userId, disabled: false } };
+}
+
 export async function executeResetPassword(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
   const userId = targetUserId(ctx);
   const password = generateTempPassword();

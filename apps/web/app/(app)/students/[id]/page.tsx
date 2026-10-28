@@ -12,7 +12,8 @@ import { formatRange } from '@/lib/quran';
 import { requireSession } from '@/lib/server/session';
 import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
-import { EnrollInCircle, GuardianCreate, ResetPassword, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
+import { AccountActions } from '@/components/AccountActions';
+import { EnrollInCircle, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
   new_memorization: { label: 'حفظ جديد', tone: 'gold' },
@@ -35,14 +36,14 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
 
   const { data: student } = await supabase
     .from('students')
-    .select('*, centers(name), profiles!students_profile_id_fkey(id, full_name, username, gender, birth_date)')
+    .select('*, centers(name), profiles!students_profile_id_fkey(id, full_name, username, gender, birth_date, active)')
     .eq('id', id)
     .maybeSingle()
     .throwOnError();
   if (!student) notFound();
 
   const centerId = student.home_center_id as string;
-  const profile = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; birth_date: string | null };
+  const profile = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; birth_date: string | null; active: boolean };
 
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
@@ -346,7 +347,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
               {canManage ? <StatusForm studentId={id} status={student.status} version={student.version} /> : null}
               {profile.username ? (
                 <div className={canManage ? 'mt-4 border-t border-line-soft pt-4' : ''}>
-                  <ResetPassword profileId={profile.id} login={profile.username} />
+                  <AccountActions userId={profile.id} login={profile.username} active={profile.active} canReset canToggle={can(me, 'users.disable', centerId)} />
                 </div>
               ) : null}
             </Card>
