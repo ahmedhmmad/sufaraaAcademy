@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
+import { CornerOrnament, GoldDivider } from '@/components/Ornament';
 import { SignOutButton } from '@/components/SignOutButton';
 
 export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield';
@@ -39,10 +40,10 @@ function Brand() {
   return (
     <Link href="/" className="flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.jpg" alt="" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl bg-white object-contain p-0.5 ring-2 ring-gold-300/70" />
+      <img src="/logo-96.webp" alt="" width={48} height={48} decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-contain ring-1 ring-gold-300/60" />
       <span className="min-w-0 leading-tight">
-        <span className="block text-xl font-extrabold text-white">سفراء القرآن</span>
-        <span className="block text-[11px] font-bold text-gold-300">إدارة الحلقات والعلوم الشرعية</span>
+        <span className="block text-xl font-extrabold text-primary-container">سفراء القرآن</span>
+        <span className="block text-[11px] font-bold text-gold-600">إدارة الحلقات والعلوم الشرعية</span>
       </span>
     </Link>
   );
@@ -53,7 +54,7 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
     <nav aria-label="التنقل الرئيسي" className="space-y-6">
       {groups.map((g, gi) => (
         <div key={gi}>
-          {g.title ? <div className="mb-2 px-3 text-xs font-bold text-gold-300">{g.title}</div> : null}
+          {g.title ? <div className="mb-2 px-3 text-xs font-bold text-gold-600">{g.title}</div> : null}
           <ul className="space-y-1">
             {g.items.map((it) => {
               const active = isActive(pathname, it.match);
@@ -64,10 +65,10 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
                     onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
                     className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
-                      active ? 'bg-gold-gradient text-navy-900 shadow-md' : 'text-white/85 hover:bg-white/10 hover:text-white'
+                      active ? 'bg-gold-gradient text-navy-900 shadow-md' : 'text-navy-700 hover:bg-navy-50 hover:text-primary-container'
                     }`}
                   >
-                    <span className={active ? 'text-navy-900' : 'text-gold-300 group-hover:text-gold-200'}>{Icon[it.icon]()}</span>
+                    <span className={active ? 'text-navy-900' : 'text-gold-600 group-hover:text-gold-700'}>{Icon[it.icon]()}</span>
                     {it.label}
                   </Link>
                 </li>
@@ -82,17 +83,17 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
 
 function UserCard({ name, roles }: { name: string; roles: string }) {
   return (
-    <div className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/10">
+    <div className="rounded-2xl bg-navy-50/60 p-3 ring-1 ring-line">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-gradient text-lg font-extrabold text-navy-900" aria-hidden="true">
           {name.trim().charAt(0)}
         </span>
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-sm font-bold text-white">{name}</div>
-          <div className="truncate text-[11px] text-white/65">{roles}</div>
+          <div className="truncate text-sm font-bold text-primary-container">{name}</div>
+          <div className="truncate text-[11px] text-ink-muted">{roles}</div>
         </div>
       </div>
-      <SignOutButton className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/25 px-3 py-2 text-sm font-bold text-white transition hover:bg-white/10" />
+      <SignOutButton className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-navy-200 px-3 py-2 text-sm font-bold text-primary-container transition hover:bg-white" />
     </div>
   );
 }
@@ -120,7 +121,7 @@ function TopBar({ centerLabel, dateLine, quick, onMenu }: { centerLabel: string;
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/70 bg-[#faf8ff]/90 px-4 backdrop-blur-md sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/70 bg-white/85 px-4 backdrop-blur-md sm:px-6">
       <button type="button" onClick={onMenu} aria-label="فتح القائمة" className="rounded-xl p-2 text-primary-container hover:bg-navy-50 lg:hidden">
         {Icon.menu('h-6 w-6')}
       </button>
@@ -199,10 +200,10 @@ export function AppShell({
   return (
     <div className="min-h-screen lg:flex">
       {/* الشريط الجانبي (280px) */}
-      <aside className="hidden w-[280px] shrink-0 bg-primary shadow-lift lg:block" aria-label="القائمة">
+      <aside className="hidden w-[280px] shrink-0 border-e border-gold-200/70 bg-white lg:block" aria-label="القائمة">
         <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-5">
           <Brand />
-          <div className="h-px bg-gradient-to-l from-transparent via-gold-300/40 to-transparent" aria-hidden="true" />
+          <GoldDivider />
           <div className="flex-1">
             <NavList groups={groups} pathname={pathname} />
           </div>
@@ -210,16 +211,17 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">
+      <div className="relative min-w-0 flex-1">
+        <CornerOrnament id="orn-app" className="pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
         <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
             <button type="button" aria-label="إغلاق القائمة" className="absolute inset-0 bg-navy-900/65 backdrop-blur-sm" onClick={() => setOpen(false)} />
-            <div className="absolute inset-y-0 start-0 flex w-[280px] max-w-[88vw] flex-col gap-5 overflow-y-auto bg-primary p-5 shadow-lift">
+            <div className="absolute inset-y-0 start-0 flex w-[280px] max-w-[88vw] flex-col gap-5 overflow-y-auto bg-white p-5 shadow-lift">
               <div className="flex items-center justify-between">
                 <Brand />
-                <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-xl p-2 text-white hover:bg-white/10">
+                <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-xl p-2 text-primary-container hover:bg-navy-50">
                   {Icon.close('h-5 w-5')}
                 </button>
               </div>
@@ -231,7 +233,7 @@ export function AppShell({
           </div>
         ) : null}
 
-        <main className="mx-auto max-w-[1536px] px-4 py-6 sm:px-8 lg:py-8">
+        <main className="relative z-10 mx-auto max-w-[1536px] px-4 py-6 sm:px-8 lg:py-8">
           {tabs ? (
             <div className="mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" role="tablist" aria-label="أقسام">
               {tabs.map((t) => {
@@ -244,7 +246,7 @@ export function AppShell({
                     href={t.href}
                     role="tab"
                     aria-selected={active}
-                    className={`whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-primary-container text-white shadow-card' : 'bg-navy-50/70 text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
+                    className={`whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-gold-50 text-primary-container shadow-card ring-1 ring-gold/60' : 'text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
                   >
                     {t.label}
                   </Link>

@@ -36,7 +36,7 @@ module.exports = {
           700: '#845c17',
           soft: '#f7efd9',
         },
-        paper: '#f6f3ea',
+        paper: '#fbfaf6',
         ink: { DEFAULT: '#16203a', muted: '#5b6478' },
         line: { DEFAULT: '#e6e2d6', soft: '#f1ece0' },
         // حالات الحضور والإتقان (DESIGN.md)
@@ -47,7 +47,7 @@ module.exports = {
       },
       fontFamily: {
         sans: ['var(--font-ui)', 'Segoe UI', 'Tahoma', 'sans-serif'],
-        display: ['var(--font-display)', 'var(--font-ui)', 'serif'],
+        display: ['var(--font-ui)', 'Segoe UI', 'Tahoma', 'sans-serif'],
       },
       borderRadius: { '2xl': '1rem', '3xl': '1.25rem' },
       boxShadow: {
@@ -57,7 +57,7 @@ module.exports = {
       },
       backgroundImage: {
         'gold-gradient': 'linear-gradient(135deg, #e6c373 0%, #c9972b 52%, #a87a1d 100%)',
-        'navy-gradient': 'linear-gradient(160deg, #132962 0%, #0f2352 55%, #0a1838 100%)',
+        'navy-gradient': 'linear-gradient(160deg, #2a4a92 0%, #1f3a7c 55%, #172e68 100%)',
       },
     },
   },
