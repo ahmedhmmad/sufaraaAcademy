@@ -7,7 +7,7 @@ import { Icon } from '@/components/icons';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
 import { SignOutButton } from '@/components/SignOutButton';
 
-export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield';
+export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield' | 'mail';
 
 export interface NavEntry {
   href: string;

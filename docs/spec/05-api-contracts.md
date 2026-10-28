@@ -79,6 +79,13 @@
 | `upsert_program` **v1** | `p_id?, p_name, p_type, ...` | `circles.manage` عامة على النوع | | `conflict` (name) | إنشاء/تعديل برنامج في الكتالوج (D65) |
 | `set_center_program` **v1** | `p_center, p_program, p_allowed` | `circles.manage` عامة | | | السماح لمركز بتنفيذ برنامج أو سحبه (D65) |
 | `create_circle_from_program` **v1** | `p_center, p_program, p_name?, p_capacity?` | عامة، أو `circles.manage` للمركز مع برنامج مسموح | | `forbidden` (`program_not_allowed_for_center`) | فتح حلقة/دورة فعلية من برنامج (D65) |
+| `create_document` **v1** | `p_category, p_title, p_doc_date, p_summary, p_tags, p_audience, p_center, p_file_*` | المحاضر: المدير/السكرتير؛ التعاميم والخطط: + المشرف العام | | | تسجيل وثيقة بعد رفع ملفها عبر `POST /api/v1/archive/upload` (D67) |
+| `set_document_status` **v1** | `p_id, p_status` | كما سبق | | | أرشفة وثيقة أو إلغاء أرشفتها (D67) |
+| `create_request` **v1** | `p_center, p_title, p_justification, p_needed_by, p_priority, p_items` | عضو في المركز | | | إنشاء طلبية احتياج (تظهر في الوارد) (D67) |
+| `review_update_items` / `decide_request` / `mark_request_fulfilled` **v1** | `p_id, ...` | الإدارة (مدير/سكرتير/مشرف عام) | | `invalid_state` | مراجعة الطلبية واتخاذ القرار والتنفيذ (D67) |
+| `resubmit_request` **v1** | `p_id, p_title, ..., p_items` | المقدِّم أو مشرف المركز | | `invalid_state` (`request_not_returned`) | إعادة تقديم طلبية أُعيدت للتعديل (D67) |
+| `list_message_recipients` / `start_conversation` / `send_message` / `list_conversations` / `get_conversation` / `unread_message_count` **v1** | | مستخدم نشط | | `forbidden` (`recipient_not_allowed`) | المراسلات الداخلية بقواعد المستلمين المسموحين (D67) |
+| `GET /api/v1/archive/{id}/file` | | قراءة السجل (RLS) | | | عرض أو تنزيل ملف وثيقة (D67) |
 | `suggest_quarters` | `p_start_idx, p_end_idx` | مصادَق | | | `{suggested_quarters, pages_touched[], detail[]}` |
 | `record_recitation` | `p_student, p_circle, p_date, p_type, p_start_idx, p_end_idx, p_quarters, p_quantity_source, p_mistakes, p_hesitations, p_grade, p_note, p_client_op_id, p_client_recorded_at, p_client_suggested?` | `recitation.write` | ✓ | | `{id, version, suggested_quarters}`. أخطاء: `validation_failed` (نطاق أو أرباع)، `forbidden`، تاريخ خارج النافذة |
 | `update_recitation` | `p_id, p_expected_version, p_changes{...}` | `recitation.edit_own` (صاحبه وخلال المدة) أو `edit_any` | ✓ | ✓ | — |

@@ -1,0 +1,238 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { btnDanger, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
+import { rpc } from '@/lib/client-api';
+import { useAction } from '@/lib/use-action';
+
+interface Row {
+  name: string;
+  quantity: string;
+  unit: string;
+  unit_price: string;
+  note: string;
+}
+const EMPTY: Row = { name: '', quantity: '1', unit: '', unit_price: '', note: '' };
+
+export interface RequestInit {
+  id: string;
+  title: string;
+  justification: string | null;
+  needed_by: string | null;
+  items: { name: string; quantity: number; unit: string | null; unit_price: number | null; note: string | null }[];
+}
+
+/** إنشاء طلبية جديدة (احتياج) أو إعادة تقديم طلبية أُعيدت للتعديل. الفرض في الخادم. */
+export function RequestForm({ centers, initial }: { centers: { id: string; name: string }[]; initial?: RequestInit }) {
+  const router = useRouter();
+  const { busy, error, ready, run } = useAction();
+  const [open, setOpen] = useState(!!initial);
+  const [rows, setRows] = useState<Row[]>(
+    initial ? initial.items.map((i) => ({ name: i.name, quantity: String(i.quantity), unit: i.unit ?? '', unit_price: i.unit_price === null ? '' : String(i.unit_price), note: i.note ?? '' })) : [{ ...EMPTY }],
+  );
+  const set = (i: number, patch: Partial<Row>) => setRows((r) => r.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+
+  if (!open)
+    return (
+      <button type="button" className={btnPrimary} onClick={() => setOpen(true)}>
+        طلبية جديدة
+      </button>
+    );
+  return (
+    <Card title={initial ? 'تعديل الطلبية وإعادة تقديمها' : 'طلبية جديدة (احتياج)'} className="w-full">
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          const items = rows
+            .filter((r) => r.name.trim())
+            .map((r) => ({ name: r.name.trim(), quantity: Number(r.quantity), unit: r.unit.trim() || null, unit_price: r.unit_price.trim() === '' ? null : Number(r.unit_price), note: r.note.trim() || null }));
+          const common = { p_title: String(f.get('title')), p_justification: String(f.get('justification') ?? ''), p_needed_by: String(f.get('needed_by') ?? '') || null, p_items: items };
+          if (initial) await run(() => rpc('resubmit_request', { p_id: initial.id, ...common }), { onOk: () => router.refresh() });
+          else
+            await run(() => rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common }), {
+              refresh: false,
+              onOk: (r) => router.push(`/correspondence/needs/${r.id}`),
+            });
+        }}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          {initial ? null : (
+            <Field label="المركز" htmlFor="rq-center">
+              <select id="rq-center" name="center" required defaultValue={centers.length === 1 ? centers[0]!.id : ''} className={inputCls}>
+                <option value="" disabled>
+                  اختر المركز
+                </option>
+                {centers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          <Field label="عنوان الطلبية" htmlFor="rq-title">
+            <input id="rq-title" name="title" required minLength={2} maxLength={200} defaultValue={initial?.title ?? ''} className={inputCls} />
+          </Field>
+          <Field label="مطلوبة قبل" htmlFor="rq-by">
+            <input id="rq-by" name="needed_by" type="date" defaultValue={initial?.needed_by ?? ''} className={inputCls} />
+          </Field>
+          {initial ? null : (
+            <Field label="الأولوية" htmlFor="rq-prio">
+              <select id="rq-prio" name="priority" defaultValue="normal" className={inputCls}>
+                <option value="normal">عادية</option>
+                <option value="urgent">عاجلة</option>
+              </select>
+            </Field>
+          )}
+          <div className="sm:col-span-2">
+            <Field label="المبرر" htmlFor="rq-why">
+              <input id="rq-why" name="justification" maxLength={2000} defaultValue={initial?.justification ?? ''} className={inputCls} />
+            </Field>
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 text-sm font-bold text-primary-container">البنود المطلوبة</div>
+          <div className="space-y-2">
+            {rows.map((r, i) => (
+              <div key={i} className="grid gap-2 rounded-xl border border-line bg-navy-50/40 p-2.5 sm:grid-cols-[1fr_6rem_7rem_7rem_auto]">
+                <input value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="البند (مثل: مصاحف)" aria-label="البند" className={inputCls} />
+                <input value={r.quantity} onChange={(e) => set(i, { quantity: e.target.value })} inputMode="decimal" dir="ltr" placeholder="الكمية" aria-label="الكمية" className={inputCls} />
+                <input value={r.unit} onChange={(e) => set(i, { unit: e.target.value })} placeholder="الوحدة" aria-label="الوحدة" className={inputCls} />
+                <input value={r.unit_price} onChange={(e) => set(i, { unit_price: e.target.value })} inputMode="decimal" dir="ltr" placeholder="السعر التقديري" aria-label="السعر التقديري للوحدة" className={inputCls} />
+                <button type="button" className={btnGhost} onClick={() => setRows((x) => (x.length > 1 ? x.filter((_, k) => k !== i) : x))} disabled={rows.length === 1} aria-label="حذف البند">
+                  حذف
+                </button>
+                <input value={r.note} onChange={(e) => set(i, { note: e.target.value })} placeholder="ملاحظة (اختيارية)" aria-label="ملاحظة" className={`${inputCls} sm:col-span-5`} />
+              </div>
+            ))}
+          </div>
+          <button type="button" className={`${btnGhost} mt-2`} onClick={() => setRows((r) => [...r, { ...EMPTY }])} disabled={rows.length >= 40}>
+            إضافة بند
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+            {busy ? 'جارٍ الإرسال…' : initial ? 'إعادة التقديم' : 'إرسال الطلبية'}
+          </button>
+          {initial ? null : (
+            <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
+              إلغاء
+            </button>
+          )}
+          {error ? <Notice kind="error">{error}</Notice> : null}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export interface ReviewItem {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string | null;
+  unit_price: number | null;
+  note: string | null;
+  approved_quantity: number | null;
+  approved_unit_price: number | null;
+  approved_note: string | null;
+}
+
+/** مراجعة الإدارة: تعديل الكمية والسعر المعتمدين قبل القرار، ثم اعتماد أو إعادة للتعديل أو رفض (بملاحظة) */
+export function ReviewPanel({ requestId, items }: { requestId: string; items: ReviewItem[] }) {
+  const router = useRouter();
+  const { busy, error, ready, run, setError } = useAction();
+  const [rows, setRows] = useState(
+    items.map((i) => ({ id: i.id, q: String(i.approved_quantity ?? i.quantity), p: String(i.approved_unit_price ?? i.unit_price ?? ''), n: i.approved_note ?? '' })),
+  );
+  const [note, setNote] = useState('');
+  const set = (k: number, patch: Partial<(typeof rows)[number]>) => setRows((r) => r.map((x, i) => (i === k ? { ...x, ...patch } : x)));
+  const payload = () => rows.map((r) => ({ id: r.id, approved_quantity: Number(r.q), approved_unit_price: r.p.trim() === '' ? null : Number(r.p), approved_note: r.n }));
+
+  async function decide(decision: 'approved' | 'returned' | 'rejected') {
+    if (decision !== 'approved' && note.trim().length < 3) {
+      setError('اكتب ملاحظة القرار (3 أحرف فأكثر)');
+      return;
+    }
+    await run(async () => {
+      const u = await rpc('review_update_items', { p_id: requestId, p_items: payload() });
+      if (!u.ok) return u;
+      return rpc('decide_request', { p_id: requestId, p_decision: decision, p_note: note });
+    }, { onOk: () => router.refresh() });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-x-auto rounded-xl border border-line">
+        <table className="w-full min-w-[40rem] border-collapse text-sm">
+          <thead className="bg-navy-50 text-primary-container">
+            <tr>
+              {['البند', 'طلب المركز', 'الكمية المعتمدة', 'السعر المعتمد', 'ملاحظة الإدارة'].map((h) => (
+                <th key={h} className="whitespace-nowrap px-3 py-2.5 text-right text-xs font-bold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line-soft">
+            {items.map((it, k) => (
+              <tr key={it.id}>
+                <td className="px-3 py-2.5 font-bold">{it.name}</td>
+                <td className="px-3 py-2.5 text-xs text-ink-muted tabular-nums">
+                  {it.quantity} {it.unit ?? ''}
+                  {it.unit_price !== null ? ` × ${it.unit_price}` : ''}
+                  {it.note ? <div>{it.note}</div> : null}
+                </td>
+                <td className="px-3 py-2">
+                  <input value={rows[k]!.q} onChange={(e) => set(k, { q: e.target.value })} inputMode="decimal" dir="ltr" aria-label={`الكمية المعتمدة لـ ${it.name}`} className={`${inputCls} w-24`} />
+                </td>
+                <td className="px-3 py-2">
+                  <input value={rows[k]!.p} onChange={(e) => set(k, { p: e.target.value })} inputMode="decimal" dir="ltr" aria-label={`السعر المعتمد لـ ${it.name}`} className={`${inputCls} w-28`} />
+                </td>
+                <td className="px-3 py-2">
+                  <input value={rows[k]!.n} onChange={(e) => set(k, { n: e.target.value })} maxLength={500} aria-label={`ملاحظة ${it.name}`} className={`${inputCls} min-w-40`} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-ink-muted">الكمية 0 تعني حذف البند من المعتمد. الأصل الذي طلبه المركز يبقى ظاهراً له بجانب المعتمد.</p>
+      <Field label="ملاحظة القرار" htmlFor="rv-note" hint="إلزامية عند الإعادة للتعديل أو الرفض، وتظهر للمركز">
+        <input id="rv-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} className={`${inputCls} w-full`} />
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => decide('approved')}>
+          {busy ? '…' : 'اعتماد ونقل إلى الصادر'}
+        </button>
+        <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => decide('returned')}>
+          إعادة للتعديل
+        </button>
+        <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => decide('rejected')}>
+          رفض
+        </button>
+        <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => run(() => rpc('review_update_items', { p_id: requestId, p_items: payload() }), { success: 'حُفظت التعديلات' })}>
+          حفظ التعديلات فقط
+        </button>
+      </div>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
+export function FulfillButton({ requestId }: { requestId: string }) {
+  const { busy, error, ready, run } = useAction();
+  return (
+    <div className="space-y-2">
+      <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('mark_request_fulfilled', { p_id: requestId }))}>
+        {busy ? '…' : 'تأكيد تنفيذ الطلبية'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}

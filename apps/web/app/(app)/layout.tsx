@@ -47,14 +47,31 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const system: NavGroup['items'] = [];
   if (can(me, 'settings.manage')) system.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
 
+  const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
+  const { data: unreadRaw } = await supabase.rpc('unread_message_count');
+  const unread = typeof unreadRaw === 'number' ? unreadRaw : 0;
+
   const groups: NavGroup[] = [
-    { items: [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }] },
+    { items: [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }, { href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] }] },
     ...(academy.length ? [{ title: 'الأكاديمية', items: academy }] : []),
     { title: 'التعليم والقرآن', items: teaching },
     ...(system.length ? [{ title: 'النظام', items: system }] : []),
   ];
 
   const sections: Section[] = [
+    {
+      match: ['/correspondence'],
+      tabs: [
+        { href: '/correspondence', label: unread ? `الرسائل (${unread})` : 'الرسائل' },
+        ...(isStaffUser
+          ? [
+              { href: '/correspondence/minutes', label: 'محاضر الاجتماعات' },
+              { href: '/correspondence/circulars', label: 'التعاميم والخطط' },
+              { href: '/correspondence/needs', label: 'الاحتياجات' },
+            ]
+          : []),
+      ],
+    },
     {
       match: ['/students', '/import', '/student-attendance'],
       tabs: [

@@ -130,6 +130,11 @@ systemctl daemon-reload
 systemctl enable sufraa-web >/dev/null 2>&1
 
 # ---------------------------------------------------------------- 7) ملف بيئة التطبيق (من أسرار الحزمة)
+# ملفات الأرشيف (المحاضر والتعاميم والخطط): مجلد دائم خارج الإصدارات، ويدخل في النسخ الاحتياطي
+mkdir -p "$ROOT/data/archive"
+chown -R sufraa:sufraa "$ROOT/data"
+chmod 750 "$ROOT/data" "$ROOT/data/archive"
+
 set -a; . "$STACK/.env"; set +a
 umask 077
 cat > "$ROOT/app.env" <<ENV
@@ -138,6 +143,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY
 NEXT_PUBLIC_ACADEMY_DOMAIN=academy.local
 SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY
 SUPABASE_INTERNAL_URL=http://127.0.0.1:8000
+ARCHIVE_DIR=$ROOT/data/archive
 ENV
 chown sufraa:sufraa "$ROOT/app.env"; chmod 600 "$ROOT/app.env"
 echo "تم التجهيز. الخطوة التالية: release.sh لنشر الكود."

@@ -64,6 +64,12 @@ export const Icon = {
       <path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17" />
     </Svg>
   ),
+  mail: (c?: string) => (
+    <Svg className={c}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3.5 7 8.5 6 8.5-6" />
+    </Svg>
+  ),
   plus: (c?: string) => (
     <Svg className={c}>
       <path d="M12 5v14M5 12h14" />

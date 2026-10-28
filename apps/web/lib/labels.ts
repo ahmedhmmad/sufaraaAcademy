@@ -46,3 +46,22 @@ export const DELIVERY_MODE: Record<string, { label: string; tone: 'green' | 'nav
   online: { label: 'أونلاين', tone: 'navy' },
   hybrid: { label: 'وجاهي وأونلاين', tone: 'gold' },
 };
+
+/** حالات الطلبية (الاحتياجات) */
+export const REQUEST_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'navy' | 'gray' }> = {
+  submitted: { label: 'جديدة (بالوارد)', tone: 'navy' },
+  under_review: { label: 'قيد المراجعة', tone: 'gold' },
+  returned: { label: 'أُعيدت للتعديل', tone: 'gold' },
+  approved: { label: 'موافق عليها', tone: 'green' },
+  rejected: { label: 'مرفوضة', tone: 'red' },
+  fulfilled: { label: 'تم التنفيذ', tone: 'green' },
+};
+
+/** جمهور وثائق الأرشيف */
+export const DOC_AUDIENCE: Record<string, string> = {
+  management: 'الإدارة فقط',
+  supervisors: 'الإدارة والمشرفون',
+  all_staff: 'كل الطاقم',
+};
+
+export const DOC_CATEGORY: Record<string, string> = { minutes: 'محضر اجتماع', circular: 'تعميم', plan: 'خطة' };
