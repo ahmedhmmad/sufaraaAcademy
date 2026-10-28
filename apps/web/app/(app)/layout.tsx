@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can, isAttendanceManager } from '@/lib/me';
@@ -116,6 +117,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick}>
       {children}
     </AppShell>
+    <LiveMessages />
     </div>
   );
 }
