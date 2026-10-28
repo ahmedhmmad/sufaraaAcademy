@@ -10,6 +10,7 @@ import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { formatRange } from '@/lib/quran';
 import { requireSession } from '@/lib/server/session';
+import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { EnrollInCircle, GuardianCreate, ResetPassword, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
@@ -26,8 +27,9 @@ const ATT: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'gra
   excused: { label: 'معذور', tone: 'gray' },
 };
 
-export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
   const { id } = await params;
+  const attMonth = monthOf((await searchParams).m);
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
@@ -73,8 +75,9 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     .from('student_attendance')
     .select('id, work_date, status, note, circles(name)')
     .eq('student_id', id)
-    .order('work_date', { ascending: false })
-    .limit(60);
+    .gte('work_date', attMonth.first)
+    .lte('work_date', `${attMonth.key}-${String(new Date(Date.UTC(Number(attMonth.key.slice(0, 4)), Number(attMonth.key.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`)
+    .order('work_date', { ascending: false });
   const progress = progressRaw as ProgressData | null;
   const att = attendanceRaw as AttendanceSummary | null;
   const p = progress?.progress ?? null;
@@ -216,7 +219,10 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             )}
           </Card>
 
-          <Card title="سجل الحضور" action={<Badge tone="gray">آخر {attRows?.length ?? 0} يوماً مرصوداً</Badge>}>
+          <Card title={`حضور ${attMonth.label}`} action={<Badge tone="gray">{attRows?.length ?? 0} يوماً مرصوداً</Badge>}>
+            <div className="mb-4">
+              <MonthBar month={attMonth} base={`/students/${id}`} keep={{}} />
+            </div>
             {attRows?.length ? (
               <Table head={['التاريخ', 'الحلقة', 'الحالة', 'ملاحظة']}>
                 {attRows.map((a) => {
@@ -234,7 +240,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                 })}
               </Table>
             ) : (
-              <Empty>لا حضور مرصود بعد.</Empty>
+              <Empty>لا حضور مرصود في هذا الشهر.</Empty>
             )}
           </Card>
 

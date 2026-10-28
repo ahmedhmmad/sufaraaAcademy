@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
-import { Badge, btnGhost, Card, Empty, inputCls, Table, td } from '@/components/ui';
+import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
@@ -9,7 +9,7 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
-import { type DayRow, Kpi, pct, pctLabel, rangeOf, STATUS_AR } from '../../attendance/parts';
+import { type DayRow, daysOfMonth, iso, Kpi, MonthBar, monthOf, pct, pctLabel, STATUS_AR } from '../../attendance/parts';
 
 interface Profile {
   id: string;
@@ -20,12 +20,15 @@ interface Profile {
   gender: string | null;
 }
 
-export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; to?: string }> }) {
+export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
-  const { from, to } = rangeOf(sp);
+  const month = monthOf(sp.m);
+  const monthDays = daysOfMonth(month, iso(new Date()));
+  const from = month.first;
+  const to = monthDays[monthDays.length - 1] ?? month.first;
 
   const [{ data: profile }, { data: memberships }, { data: globals }, { data: circleRows }] = await checkedAll([
     supabase.from('profiles').select('id, full_name, username, phone, email, gender').eq('id', id).maybeSingle(),
@@ -45,7 +48,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   // الحضور (للمعلم فقط) والأعمال والطلاب
   let days: DayRow[] = [];
   let attendanceVisible = false;
-  if (teacherMembership) {
+  if (teacherMembership && monthDays.length) {
     const res = await supabase.rpc('list_teacher_attendance', { p_user: id, p_from: from, p_to: to });
     if (!res.error) {
       attendanceVisible = true;
@@ -109,7 +112,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
 
       {teacherMembership ? (
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <Kpi label="نسبة الحضور" value={attendanceVisible ? pctLabel(n('present') + n('excused'), decided) : '—'} tone={rate === null ? 'text-ink-muted' : rate >= 90 ? 'text-ok-fg' : rate >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint={`${from} ← ${to}`} />
+          <Kpi label="نسبة الحضور" value={attendanceVisible ? pctLabel(n('present') + n('excused'), decided) : '—'} tone={rate === null ? 'text-ink-muted' : rate >= 90 ? 'text-ok-fg' : rate >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint={month.label} />
           <Kpi label="أيام الغياب" value={attendanceVisible ? n('absent') : '—'} tone="text-bad-fg" />
           <Kpi label="حفظ مرصود (30 يوماً)" value={formatQuarters(sumQ('new_memorization'))} />
           <Kpi label="مراجعة مرصودة (30 يوماً)" value={formatQuarters(sumQ('review'))} />
@@ -119,20 +122,10 @@ export default async function StaffMemberPage({ params, searchParams }: { params
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
           {teacherMembership && attendanceVisible ? (
-            <Card title="سجل حضور المعلم">
-              <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
-                <label className="text-sm">
-                  <span className="mb-1 block text-slate-600">من</span>
-                  <input name="from" type="date" defaultValue={from} className={inputCls} />
-                </label>
-                <label className="text-sm">
-                  <span className="mb-1 block text-slate-600">إلى</span>
-                  <input name="to" type="date" defaultValue={to} className={inputCls} />
-                </label>
-                <button type="submit" className={btnGhost}>
-                  عرض
-                </button>
-              </form>
+            <Card title={`حضور ${month.label}`}>
+              <div className="mb-4">
+                <MonthBar month={month} base={`/staff/${id}`} keep={{}} />
+              </div>
               {days.length ? (
                 <Table head={['التاريخ', 'الحالة', canCorrect ? 'تصحيح إداري' : '']}>
                   {days.map((r) => {
@@ -150,7 +143,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
                   })}
                 </Table>
               ) : (
-                <Empty>لا أيام في الفترة.</Empty>
+                <Empty>لا أيام في هذا الشهر.</Empty>
               )}
             </Card>
           ) : null}
