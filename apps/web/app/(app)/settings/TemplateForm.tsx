@@ -7,7 +7,7 @@ import { useAction } from '@/lib/use-action';
 
 const TEMPLATES = [
   { id: 'classic', title: 'القالب الكلاسيكي', note: 'الشكل الحالي: قائمة جانبية زرقاء، أزرار كحلية، خلفية ورقية فاتحة.', side: 'linear-gradient(170deg,#284a94,#1b3571)', brand: '#0f2352', paper: '#fbfaf6' },
-  { id: 'figma', title: 'قالب Figma الجديد', note: 'قائمة جانبية كحلية داكنة بنقش خفيف، أزرار وبنرات خضراء، خلفية كريمية.', side: 'linear-gradient(180deg,#0e1d4d,#0a1740)', brand: '#0b5a46', paper: '#f6f4ed' },
+  { id: 'figma', title: 'قالب Figma الجديد', note: 'قائمة جانبية كحلية داكنة بنقش خفيف، أزرار ذهبية، بنرات خضراء، خلفية كريمية.', side: 'linear-gradient(180deg,#0e1d4d,#0a1740)', brand: '#c9972b', paper: '#f6f4ed' },
 ] as const;
 
 export function TemplateForm({ current }: { current: string }) {

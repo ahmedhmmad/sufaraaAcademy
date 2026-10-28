@@ -5,23 +5,24 @@ import type { ReactNode } from 'react';
 export const inputCls =
   'h-11 w-full rounded-xl border-[1.5px] border-line bg-white px-3.5 text-sm text-ink shadow-sm placeholder:text-ink-muted transition focus:border-gold focus:outline-none focus:ring-[3px] focus:ring-gold/20 disabled:bg-slate-100 disabled:text-slate-500';
 export const btnPrimary =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover hover:shadow-md focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60';
+  'ui-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover hover:shadow-md focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60';
 export const btnGold =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900 shadow-sm transition hover:brightness-105 hover:shadow-[0_0_0_4px_rgba(201,151,43,0.18)] disabled:cursor-not-allowed disabled:opacity-60';
+  'ui-btn-gold inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900 shadow-sm transition hover:brightness-105 hover:shadow-[0_0_0_4px_rgba(201,151,43,0.18)] disabled:cursor-not-allowed disabled:opacity-60';
 export const btnGhost =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-xl border-[1.5px] border-primary-container bg-transparent px-3.5 text-sm font-bold text-primary-container transition hover:bg-navy-50 disabled:cursor-not-allowed disabled:opacity-60';
+  'ui-btn-ghost inline-flex h-10 items-center justify-center gap-2 rounded-xl border-[1.5px] border-primary-container bg-transparent px-3.5 text-sm font-bold text-primary-container transition hover:bg-navy-50 disabled:cursor-not-allowed disabled:opacity-60';
 export const btnDanger =
   'inline-flex h-10 items-center justify-center gap-2 rounded-xl border-[1.5px] border-bad-bd bg-white px-3.5 text-sm font-bold text-bad-fg transition hover:bg-bad-bg disabled:cursor-not-allowed disabled:opacity-60';
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="ui-title mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <div className="flex items-center gap-3">
-          <span className="h-9 w-1.5 shrink-0 rounded-full bg-gold-gradient" aria-hidden="true" />
+          <span className="ui-titlebar h-9 w-1.5 shrink-0 rounded-full bg-gold-gradient" aria-hidden="true" />
           <h1 className="text-2xl font-extrabold leading-tight text-primary-container sm:text-[2rem] sm:leading-[2.75rem]">{title}</h1>
         </div>
-        {subtitle ? <p className="mt-1 ps-[1.125rem] text-sm text-ink-muted">{subtitle}</p> : null}
+        <span className="ui-goldline mt-2 hidden h-[3px] w-[42px] rounded bg-gold-gradient" aria-hidden="true" />
+        {subtitle ? <p className="ui-subtitle mt-1 ps-[1.125rem] text-sm text-ink-muted">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
@@ -30,7 +31,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 export function Card({ title, children, className = '', accent = false, action }: { title?: string; children: ReactNode; className?: string; accent?: boolean; action?: ReactNode }) {
   return (
-    <section className={`rounded-2xl border border-line bg-white p-5 shadow-card ${accent ? 'accent-top' : ''} ${className}`}>
+    <section className={`ui-card rounded-2xl border border-line bg-white p-5 shadow-card ${accent ? 'accent-top' : ''} ${className}`}>
       {title || action ? (
         <div className="mb-4 flex items-center justify-between gap-3">
           {title ? <h2 className="text-lg font-bold text-primary-container">{title}</h2> : <span />}
@@ -54,7 +55,7 @@ const TONES = {
 
 /** شارة حالة (pill): ارتفاع 28px، خط 12px بوزن 700 (حاضر/متأخر/غائب/مستأذن وغيرها) */
 export function Badge({ tone = 'gray', children }: { tone?: keyof typeof TONES; children: ReactNode }) {
-  return <span className={`inline-flex h-7 items-center whitespace-nowrap rounded-full border px-3 text-xs font-bold ${TONES[tone]}`}>{children}</span>;
+  return <span className={`ui-badge inline-flex h-7 items-center whitespace-nowrap rounded-full border px-3 text-xs font-bold ${TONES[tone]}`}>{children}</span>;
 }
 
 export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 'success'; children: ReactNode }) {
@@ -100,7 +101,7 @@ export function Meter({ value, max = 100, tone = 'gold', label }: { value: numbe
 /** جدول بتمرير أفقي على الجوال: رأس #EEF2FB وصفوف بارتفاع سخي (لا تُقصّ الحركات) */
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
+    <div className="ui-table overflow-x-auto rounded-xl border border-line">
       <table className="w-full min-w-[32rem] border-collapse text-sm">
         <thead className="bg-navy-50 text-primary-container">
           <tr>

@@ -68,7 +68,32 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-5">
-      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-card lg:flex-row lg:items-center lg:justify-between">
+      {/* قالب Figma: بنر أخضر لرأس الصفحة مع بطاقة المعلم (يظهر في ذلك القالب فقط) */}
+      <section className="ui-only-figma relative overflow-hidden rounded-[20px] bg-navy-gradient p-6 text-white shadow-lift sm:p-8">
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <span className="text-xs font-bold text-white/80">متابعة الحلقة اليومية</span>
+            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">سجل الحفظ والمراجعة اليومي</h1>
+            <p className="mt-2 text-sm text-white/80">سجّل حفظ كل طالب ومراجعته في خطوات قليلة، وتُحفظ الأعمال في ملفه مباشرة</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <DayPicker date={day.date} min={day.min_date} max={day.today} circle={active?.id} />
+              <span className="text-xs font-bold text-white/80">{dateLabel}</span>
+              {board && !board.closed ? <Badge tone="green">جلسة مباشرة</Badge> : null}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/20 bg-white/10 p-4">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/90 text-lg font-extrabold text-primary-container" aria-hidden="true">
+              {teacherName.trim().charAt(0)}
+            </span>
+            <div className="leading-tight">
+              <div className="text-[11px] text-white/70">المعلم</div>
+              <div className="text-base font-extrabold">{teacherName}</div>
+              {active ? <div className="text-xs text-white/80">{active.name}</div> : null}
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="ui-classic-only flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-card lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-container text-gold-300">{Icon.book('h-6 w-6')}</span>
           <div>

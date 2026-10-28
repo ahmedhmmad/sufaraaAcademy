@@ -54,7 +54,7 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
     <nav aria-label="التنقل الرئيسي" className="space-y-6">
       {groups.map((g, gi) => (
         <div key={gi}>
-          {g.title ? <div className="mb-2 px-3 text-xs font-bold text-gold-300">{g.title}</div> : null}
+          {g.title ? <div className="ui-navgroup mb-2 px-3 text-xs font-bold text-gold-300">{g.title}</div> : null}
           <ul className="space-y-1">
             {g.items.map((it) => {
               const active = isActive(pathname, it.match);
@@ -64,7 +64,7 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
                     href={it.href}
                     onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
-                    className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
+                    className={`ui-navitem group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
                       active ? 'bg-gold-gradient text-navy-900 shadow-md' : 'text-white/90 hover:bg-white/10 hover:text-white'
                     }`}
                   >
@@ -99,7 +99,7 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
 }
 
 /** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
-function TopBar({ centerLabel, dateLine, quick, onMenu }: { centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void }) {
+function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name }: { centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -121,10 +121,15 @@ function TopBar({ centerLabel, dateLine, quick, onMenu }: { centerLabel: string;
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/70 bg-white/85 px-4 backdrop-blur-md sm:px-6">
+    <header className="ui-topbar sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/70 bg-white/85 px-4 backdrop-blur-md sm:px-6">
       <button type="button" onClick={onMenu} aria-label="فتح القائمة" className="rounded-xl p-2 text-primary-container hover:bg-navy-50 lg:hidden">
         {Icon.menu('h-6 w-6')}
       </button>
+      <span className="ui-crumbs hidden items-center gap-2 text-sm text-ink-muted">
+        <span>أكاديمية سفراء القرآن</span>
+        <span aria-hidden="true">‹</span>
+        <b className="text-ink">{crumb}</b>
+      </span>
       <span className="hidden items-center gap-2 rounded-xl bg-navy-50 px-3 py-2 text-sm font-bold text-primary-container md:inline-flex">
         {Icon.structure('h-4 w-4 text-gold-600')} {centerLabel}
       </span>
@@ -167,6 +172,9 @@ function TopBar({ centerLabel, dateLine, quick, onMenu }: { centerLabel: string;
           ) : null}
         </div>
       ) : null}
+      <span className="ui-topavatar hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-gradient text-sm font-extrabold text-navy-900" aria-hidden="true">
+        {name.trim().charAt(0)}
+      </span>
     </header>
   );
 }
@@ -195,6 +203,7 @@ export function AppShell({
   useEffect(() => setOpen(false), [pathname]);
 
   const section = sections.find((s) => isActive(pathname, s.match));
+  const crumb = groups.flatMap((g) => g.items).find((it) => isActive(pathname, it.match))?.label ?? '';
   const tabs = section && section.tabs.length > 1 ? section.tabs : null;
 
   return (
@@ -212,8 +221,8 @@ export function AppShell({
       </aside>
 
       <div className="relative min-w-0 flex-1">
-        <CornerOrnament id="orn-app" className="pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
-        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} />
+        <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
+        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
@@ -235,7 +244,7 @@ export function AppShell({
 
         <main className="relative z-10 mx-auto max-w-[1536px] px-4 py-6 sm:px-8 lg:py-8">
           {tabs ? (
-            <div className="mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" role="tablist" aria-label="أقسام">
+            <div className="ui-tabs mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" role="tablist" aria-label="أقسام">
               {tabs.map((t) => {
                 // أطول تبويب يطابق المسار يغلب (حضور الطلاب تحت /attendance)
                 const best = tabs.filter((x) => isActive(pathname, [x.href])).sort((a, b) => b.href.length - a.href.length)[0];
@@ -246,7 +255,7 @@ export function AppShell({
                     href={t.href}
                     role="tab"
                     aria-selected={active}
-                    className={`whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-gold-50 text-primary-container shadow-card ring-1 ring-gold/60' : 'text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
+                    className={`ui-tab whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-gold-50 text-primary-container shadow-card ring-1 ring-gold/60' : 'text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
                   >
                     {t.label}
                   </Link>

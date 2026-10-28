@@ -20,8 +20,8 @@
 }
 [data-theme='figma'] {
   --c-paper: 246 244 237;
-  --c-brand: 11 90 70;
-  --c-brand-hover: 8 70 55;
+  --c-brand: 15 35 82;
+  --c-brand-hover: 10 24 56;
   --side-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M-10 130L130 -10M-40 130L100 -10M20 130L160 -10' stroke='%23ffffff' stroke-opacity='0.05' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"), linear-gradient(180deg, #0e1d4d 0%, #0a1740 100%);
   --hero-bg: linear-gradient(135deg, #0f6048 0%, #0b4d3b 100%);
 }
@@ -84,4 +84,144 @@ h3 {
     animation: none !important;
     transition: none !important;
   }
+}
+
+
+.ui-only-figma {
+  display: none;
+}
+/* ===================== قالب Figma: الشكل فقط ===================== */
+[data-theme='figma'] .ui-only-figma {
+  display: block;
+}
+[data-theme='figma'] .ui-classic-only {
+  display: none;
+}
+[data-theme='figma'] .ui-card,
+[data-theme='figma'] .shadow-card {
+  box-shadow: 0 8px 28px rgba(15, 35, 82, 0.07);
+}
+[data-theme='figma'] .ui-card {
+  border-color: rgba(15, 35, 82, 0.08);
+  border-radius: 16px;
+}
+[data-theme='figma'] :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='range']) {
+  border-color: #d6dbe5;
+}
+/* عنوان الصفحة: خط ذهبي قصير تحته بدل الشريط الرأسي */
+[data-theme='figma'] .ui-titlebar {
+  display: none;
+}
+[data-theme='figma'] .ui-goldline {
+  display: block;
+}
+[data-theme='figma'] .ui-title h1 {
+  font-size: 1.8rem;
+  letter-spacing: -0.5px;
+}
+[data-theme='figma'] .ui-subtitle {
+  padding-inline-start: 0;
+}
+/* الشريط العلوي: فتات الخبز والصورة الرمزية الذهبية */
+[data-theme='figma'] .ui-crumbs {
+  display: flex;
+}
+[data-theme='figma'] .ui-topavatar {
+  display: inline-flex;
+}
+[data-theme='figma'] .ui-topbar {
+  height: 4.4rem;
+  border-bottom-color: rgba(15, 35, 82, 0.08);
+  background: rgba(255, 255, 255, 0.88);
+}
+/* القائمة الجانبية */
+[data-theme='figma'] .ui-navgroup {
+  color: #7f8ba6;
+  font-size: 11px;
+  padding-block: 0.7rem 0.3rem;
+}
+[data-theme='figma'] .ui-navitem {
+  min-height: 2.9rem;
+  font-weight: 500;
+}
+[data-theme='figma'] .ui-navitem[aria-current='page'] {
+  font-weight: 800;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
+}
+/* التبويبات: خط سفلي ذهبي للنشط */
+[data-theme='figma'] .ui-tabs {
+  gap: 1.5rem;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  border-color: #d9dde6;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+[data-theme='figma'] .ui-tab {
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  padding: 0.7rem 0.25rem;
+  color: #5b6478;
+}
+[data-theme='figma'] .ui-tab[aria-selected='true'] {
+  color: #0f2352;
+  border-bottom-color: #c9972b;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-color: transparent;
+  background: transparent;
+}
+/* الأزرار: الذهبي للإجراء الأساسي، والأبيض المحدَّد للثانوي */
+[data-theme='figma'] .ui-btn-primary {
+  background-image: linear-gradient(120deg, #e6c373, #c9972b, #a87a1d);
+  background-color: #c9972b;
+  color: #0a1838;
+  border: 1px solid rgba(201, 151, 43, 0.4);
+  box-shadow: 0 5px 12px rgba(168, 122, 29, 0.2);
+}
+[data-theme='figma'] .ui-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  background-color: #c9972b;
+}
+[data-theme='figma'] .ui-btn-ghost {
+  background: #fff;
+  border: 1px solid #cbd2e1;
+  color: #0f2352;
+}
+/* الشارات: نقطة لونية قبل النص */
+[data-theme='figma'] .ui-badge {
+  height: 1.65rem;
+  font-weight: 700;
+}
+[data-theme='figma'] .ui-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+/* الجداول: رأس رمادي فاتح وصفوف مرنة */
+[data-theme='figma'] .ui-table {
+  border-radius: 12px;
+  border-color: rgba(15, 35, 82, 0.08);
+}
+[data-theme='figma'] .ui-table thead {
+  background: #f7f8fb;
+  color: #5b6478;
+}
+[data-theme='figma'] .ui-table th {
+  font-size: 11px;
+  font-weight: 700;
+}
+[data-theme='figma'] .ui-table td {
+  font-size: 12.5px;
+}
+[data-theme='figma'] .ui-table tbody tr:hover {
+  background: #fcfcfd;
+}
+[data-theme='figma'] .ui-ornament {
+  display: none;
 }

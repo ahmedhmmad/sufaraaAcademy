@@ -1,6 +1,7 @@
 import { Badge, Card, Notice, PageHeader } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { getTemplate } from '@/lib/server/template';
 import { MfaPolicyForm } from './MfaPolicyForm';
 import { TemplateForm } from './TemplateForm';
 
@@ -23,8 +24,7 @@ export default async function SettingsPage() {
   const { data, error } = await supabase.rpc('get_security_policy');
   if (error) throw new Error(error.message);
   const policy = data as Policy;
-  const { data: tpl } = await supabase.rpc('get_ui_template');
-  const template = tpl === 'figma' ? 'figma' : 'classic';
+  const template = await getTemplate();
 
   return (
     <>

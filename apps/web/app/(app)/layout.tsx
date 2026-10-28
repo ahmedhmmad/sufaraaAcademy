@@ -3,11 +3,11 @@ import { AppShell, type NavGroup, type QuickAction, type Section } from '@/compo
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can, isAttendanceManager } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { getTemplate } from '@/lib/server/template';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { me, supabase } = await requireSession();
-  const { data: tpl } = await supabase.rpc('get_ui_template');
-  const template = tpl === 'figma' ? 'figma' : 'classic';
+  const template = await getTemplate();
 
   // القائمة للعرض فقط؛ كل صفحة ودالة تفحص الصلاحية في قاعدة البيانات بنفسها.
   // الأقسام المتقاربة مدموجة: عنصر واحد في القائمة وتبويبات داخله.
