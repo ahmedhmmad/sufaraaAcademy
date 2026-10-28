@@ -53,8 +53,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
     can(me, 'enrollments.manage', centerId)
-      ? supabase.from('circles').select('id, name').eq('center_id', centerId).eq('active', true).order('name')
-      : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+      ? supabase.from('circles').select('id, name, type, capacity, circle_teachers(kind, valid_to, profiles(full_name)), enrollments(status)').eq('center_id', centerId).eq('active', true).order('name')
+      : Promise.resolve({ data: [] as { id: string; name: string; type: string; capacity: number | null; circle_teachers: unknown; enrollments: unknown }[] }),
     supabase
       .from('student_work')
       .select('id, work_date, kind, quarters, note, start_idx, end_idx, circles(name)')
@@ -66,7 +66,16 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   ]);
 
   const activeIds = new Set((enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string } | null)?.id));
-  const circleOptions = (openCircles ?? []).filter((c) => !activeIds.has(c.id));
+  const circleOptions = (openCircles ?? [])
+    .filter((c) => !activeIds.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      type: c.type,
+      capacity: c.capacity,
+      teacher: ((c.circle_teachers as { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[] | null) ?? []).find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null,
+      enrolled: ((c.enrollments as { status: string }[] | null) ?? []).filter((e) => e.status === 'active').length,
+    }));
   const { data: progressRaw, error: progressError } = await supabase.rpc('get_student_progress', { p_student: id });
   if (progressError && progressError.message !== 'forbidden') throw new Error(progressError.message);
   const { data: attendanceRaw, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });

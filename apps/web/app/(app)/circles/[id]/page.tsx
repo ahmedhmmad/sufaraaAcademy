@@ -6,7 +6,8 @@ import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { DELIVERY_MODE, WEEKDAY_AR } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
-import { AssignTeacherForm, CircleDetailsForm, CircleEditForm, CourseForm, EnrollForm, type CircleRow, type CourseRow } from './CircleForms';
+import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
+import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm } from './ScheduleForm';
 
@@ -133,7 +134,11 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
           ) : (
             <p className="mb-3 text-sm text-slate-500">لم يُعيَّن معلم بعد.</p>
           )}
-          {manage ? <AssignTeacherForm circleId={id} teachers={teacherOptions} /> : null}
+          {manage ? (
+            <div className="mt-4 border-t border-line-soft pt-4">
+              <AssignTeacher circleId={id} teachers={teacherOptions.map((t) => ({ id: t.user_id, name: t.name }))} />
+            </div>
+          ) : null}
         </Card>
 
         <Card title="جدول الحلقة">
@@ -185,7 +190,7 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
           )}
           {canEnroll ? (
             <div className="mt-4">
-              <EnrollForm circleId={id} students={studentOptions} />
+              <EnrollMany circleId={id} students={studentOptions} capacityLeft={row.capacity ? Math.max(0, row.capacity - (enrollments?.length ?? 0)) : null} />
             </div>
           ) : null}
         </Card>

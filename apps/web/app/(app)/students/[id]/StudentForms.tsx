@@ -131,7 +131,16 @@ export function SetPrimaryGuardian({ guardianId, studentId, relation }: { guardi
   );
 }
 
-export function EnrollInCircle({ studentId, circles }: { studentId: string; circles: { id: string; name: string }[] }) {
+export interface EnrollOption {
+  id: string;
+  name: string;
+  type: string;
+  teacher: string | null;
+  enrolled: number;
+  capacity: number | null;
+}
+
+export function EnrollInCircle({ studentId, circles }: { studentId: string; circles: EnrollOption[] }) {
   const { busy, error, ready, run } = useAction();
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -141,16 +150,32 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
   if (!circles.length) return <p className="text-sm text-slate-500">لا حلقات متاحة للتسجيل في مركزه.</p>;
   return (
     <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
-      <Field label="تسجيل في حلقة" htmlFor="ec-circle">
-        <select id="ec-circle" name="circle" required defaultValue="" className={`${inputCls} min-w-52`}>
+      <Field label="تسجيل في حلقة أو دورة" htmlFor="ec-circle" hint="المعلم والمسجَّلون/السعة بجانب كل اسم؛ الممتلئة لا تُختار">
+        <select id="ec-circle" name="circle" required defaultValue="" className={`${inputCls} min-w-72`}>
           <option value="" disabled>
-            اختر حلقة
+            اختر حلقة أو دورة
           </option>
-          {circles.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
+          {(
+            [
+              ['حلقات التحفيظ', circles.filter((c) => c.type === 'hifz')],
+              ['الدورات', circles.filter((c) => c.type === 'course')],
+            ] as const
+          ).map(([label, list]) =>
+            list.length ? (
+              <optgroup key={label} label={label}>
+                {list.map((c) => {
+                  const full = c.capacity !== null && c.enrolled >= c.capacity;
+                  return (
+                    <option key={c.id} value={c.id} disabled={full}>
+                      {c.name} — {c.teacher ?? 'بلا معلم'} — {c.enrolled}
+                      {c.capacity ? ` / ${c.capacity}` : ''}
+                      {full ? ' (ممتلئة)' : ''}
+                    </option>
+                  );
+                })}
+              </optgroup>
+            ) : null,
+          )}
         </select>
       </Field>
       <button type="submit" className={btnPrimary} disabled={busy || !ready}>

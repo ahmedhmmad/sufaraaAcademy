@@ -9,6 +9,7 @@ import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
+import { AssignToCircle } from '../../circles/[id]/Members';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
 import { type DayRow, daysOfMonth, iso, Kpi, MonthBar, monthOf, pct, pctLabel, STATUS_AR } from '../../attendance/parts';
 
@@ -68,6 +69,16 @@ export default async function StaffMemberPage({ params, searchParams }: { params
       days = (res.data as DayRow[]).slice().reverse();
     } else if (res.error.message !== 'forbidden') throw new Error(res.error.message);
   }
+  // حلقات ودورات مراكزه التي لم يُسند إليها بعد (للإسناد من صفحته)
+  const centerIds = [...new Set((memberships ?? []).filter((m) => m.role === 'teacher' && m.active).map((m) => m.center_id as string))];
+  const assignable =
+    teacherMembership && can(me, 'circles.manage')
+      ? ((
+          await supabase.from('circles').select('id, name, type, center_id, centers(name)').in('center_id', centerIds).eq('active', true).order('name')
+        ).data ?? [])
+          .filter((c) => !circleIds.includes(c.id))
+          .map((c) => ({ id: c.id, name: c.name, type: c.type, center: (c.centers as unknown as { name: string } | null)?.name ?? '' }))
+      : [];
   const detailsRes = await supabase.rpc('get_staff_details', { p_user: id });
   const details = detailsRes.error ? null : (detailsRes.data as StaffDetails | null);
   const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
@@ -196,6 +207,11 @@ export default async function StaffMemberPage({ params, searchParams }: { params
                   </div>
                 ) : null}
               </dl>
+            </Card>
+          ) : null}
+          {teacherMembership && can(me, 'circles.manage') ? (
+            <Card title="إسناد إلى حلقة أو دورة">
+              <AssignToCircle userId={id} circles={assignable} />
             </Card>
           ) : null}
           <Card title="حلقاته">
