@@ -1,0 +1,203 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Icon } from '@/components/icons';
+import { Badge, btnGhost, Card, Empty, inputCls, Table, td } from '@/components/ui';
+import { ROLE_LABELS_AR } from '@/lib/gate';
+import { can } from '@/lib/me';
+import { formatQuarters } from '@/lib/quarters';
+import { checkedAll } from '@/lib/server/query';
+import { requireSession } from '@/lib/server/session';
+import { UUID_RE } from '@/lib/uuid';
+import { CorrectAttendance } from '../../attendance/CorrectAttendance';
+import { type DayRow, Kpi, pct, pctLabel, rangeOf, STATUS_AR } from '../../attendance/parts';
+
+interface Profile {
+  id: string;
+  full_name: string;
+  username: string | null;
+  phone: string | null;
+  email: string | null;
+  gender: string | null;
+}
+
+export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string; to?: string }> }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  if (!UUID_RE.test(id)) notFound();
+  const { supabase, me } = await requireSession();
+  const { from, to } = rangeOf(sp);
+
+  const [{ data: profile }, { data: memberships }, { data: globals }, { data: circleRows }] = await checkedAll([
+    supabase.from('profiles').select('id, full_name, username, phone, email, gender').eq('id', id).maybeSingle(),
+    supabase.from('center_memberships').select('center_id, role, active, centers(id, name)').eq('user_id', id),
+    supabase.from('user_global_roles').select('role').eq('user_id', id),
+    supabase.from('circle_teachers').select('kind, circles(id, name, type, center_id, centers(name))').eq('user_id', id).is('valid_to', null),
+  ]);
+  const p = profile as Profile | null;
+  if (!p) notFound();
+
+  const teacherMembership = (memberships ?? []).find((m) => m.role === 'teacher' && m.active);
+  const circles = (circleRows ?? [])
+    .map((r) => ({ kind: r.kind as string, c: r.circles as unknown as { id: string; name: string; type: string; centers: { name: string } | null } | null }))
+    .filter((x) => x.c);
+  const circleIds = circles.map((x) => x.c!.id);
+
+  // الحضور (للمعلم فقط) والأعمال والطلاب
+  let days: DayRow[] = [];
+  let attendanceVisible = false;
+  if (teacherMembership) {
+    const res = await supabase.rpc('list_teacher_attendance', { p_user: id, p_from: from, p_to: to });
+    if (!res.error) {
+      attendanceVisible = true;
+      days = (res.data as DayRow[]).slice().reverse();
+    } else if (res.error.message !== 'forbidden') throw new Error(res.error.message);
+  }
+  const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+  const [{ data: work }, { data: roster }] = circleIds.length
+    ? await checkedAll([
+        supabase.from('student_work').select('kind, quarters').eq('teacher_id', id).is('voided_at', null).gte('work_date', since).limit(5000),
+        supabase
+          .from('enrollments')
+          .select('circle_id, students(id, profiles!students_profile_id_fkey(full_name))')
+          .in('circle_id', circleIds)
+          .eq('status', 'active'),
+      ])
+    : [{ data: [] as { kind: string; quarters: number }[] }, { data: [] as { circle_id: string; students: unknown }[] }];
+
+  const sumQ = (kind: string) => (work ?? []).filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
+  const n = (st: DayRow['status']) => days.filter((d) => d.status === st).length;
+  const decided = n('present') + n('excused') + n('absent') + n('unrecorded');
+  const rate = pct(n('present') + n('excused'), decided);
+  const canCorrect = teacherMembership ? can(me, 'teacher_attendance.correct', teacherMembership.center_id) : false;
+  const roleLabels = [...(globals ?? []).map((g) => g.role), ...(memberships ?? []).filter((m) => m.active).map((m) => m.role)];
+
+  return (
+    <div className="space-y-6">
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card">
+        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-4">
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{p.full_name.trim().charAt(0)}</span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">{p.full_name}</h1>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[...new Set(roleLabels)].map((r) => (
+                  <Badge key={r} tone={r === 'center_supervisor' ? 'gold' : 'navy'}>
+                    {ROLE_LABELS_AR[r] ?? r}
+                  </Badge>
+                ))}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+                {(memberships ?? []).filter((m) => m.active).map((m) => {
+                  const c = m.centers as unknown as { id: string; name: string } | null;
+                  return c ? (
+                    <Link key={`${m.center_id}-${m.role}`} href={`/centers/${c.id}`} className="inline-flex items-center gap-1.5 font-bold text-primary-container hover:underline">
+                      {Icon.pin('h-4 w-4 text-gold-600')} {c.name}
+                    </Link>
+                  ) : null;
+                })}
+                {p.username ? <span dir="ltr" className="font-mono text-xs">@{p.username}</span> : null}
+                {p.phone ? <span dir="ltr" className="tabular-nums">{p.phone}</span> : null}
+                {p.email ? <span dir="ltr">{p.email}</span> : null}
+              </div>
+            </div>
+          </div>
+          <Link href="/staff" className="inline-flex h-10 items-center gap-2 self-start rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
+            كل الطاقم
+          </Link>
+        </div>
+      </section>
+
+      {teacherMembership ? (
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <Kpi label="نسبة الحضور" value={attendanceVisible ? pctLabel(n('present') + n('excused'), decided) : '—'} tone={rate === null ? 'text-ink-muted' : rate >= 90 ? 'text-ok-fg' : rate >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint={`${from} ← ${to}`} />
+          <Kpi label="أيام الغياب" value={attendanceVisible ? n('absent') : '—'} tone="text-bad-fg" />
+          <Kpi label="حفظ مرصود (30 يوماً)" value={formatQuarters(sumQ('new_memorization'))} />
+          <Kpi label="مراجعة مرصودة (30 يوماً)" value={formatQuarters(sumQ('review'))} />
+        </div>
+      ) : null}
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <div className="space-y-6 xl:col-span-2">
+          {teacherMembership && attendanceVisible ? (
+            <Card title="سجل حضور المعلم">
+              <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+                <label className="text-sm">
+                  <span className="mb-1 block text-slate-600">من</span>
+                  <input name="from" type="date" defaultValue={from} className={inputCls} />
+                </label>
+                <label className="text-sm">
+                  <span className="mb-1 block text-slate-600">إلى</span>
+                  <input name="to" type="date" defaultValue={to} className={inputCls} />
+                </label>
+                <button type="submit" className={btnGhost}>
+                  عرض
+                </button>
+              </form>
+              {days.length ? (
+                <Table head={['التاريخ', 'الحالة', canCorrect ? 'تصحيح إداري' : '']}>
+                  {days.map((r) => {
+                    const st = STATUS_AR[r.status];
+                    return (
+                      <tr key={r.date}>
+                        <td className={`${td} tabular-nums`}>{r.date}</td>
+                        <td className={td}>
+                          <Badge tone={st.tone}>{st.label}</Badge>
+                          {r.derived_absence ? <span className="ms-2 text-xs text-slate-500">مشتق: يوم مجدول بلا إقرار</span> : null}
+                        </td>
+                        <td className={td}>{canCorrect && r.status !== 'not_due' ? <CorrectAttendance teacherId={id} centerId={teacherMembership.center_id} date={r.date} /> : null}</td>
+                      </tr>
+                    );
+                  })}
+                </Table>
+              ) : (
+                <Empty>لا أيام في الفترة.</Empty>
+              )}
+            </Card>
+          ) : null}
+        </div>
+
+        <div className="space-y-6">
+          <Card title="حلقاته">
+            {circles.length ? (
+              <ul className="space-y-2">
+                {circles.map(({ kind, c }) => (
+                  <li key={c!.id} className="flex items-center justify-between gap-2">
+                    <Link href={`/circles/${c!.id}`} className="font-bold text-primary-container hover:underline">
+                      {c!.name}
+                    </Link>
+                    <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+                      {c!.type === 'hifz' ? 'تحفيظ' : 'دورة'}
+                      {kind === 'main' ? <Badge tone="gold">رئيسي</Badge> : <Badge tone="gray">مساعد</Badge>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>لا حلقات مسندة.</Empty>
+            )}
+          </Card>
+          {circles.length ? (
+            <Card title="طلابه">
+              {(roster ?? []).length ? (
+                <ul className="space-y-1.5 text-sm">
+                  {(roster ?? []).map((e, i) => {
+                    const s = e.students as unknown as { id: string; profiles: { full_name: string } | null } | null;
+                    return s ? (
+                      <li key={`${s.id}-${i}`}>
+                        <Link href={`/students/${s.id}`} className="font-bold text-primary-container hover:underline">
+                          {s.profiles?.full_name ?? '—'}
+                        </Link>
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
+              ) : (
+                <Empty>لا طلاب مسجَّلون.</Empty>
+              )}
+            </Card>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}

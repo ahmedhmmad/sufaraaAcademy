@@ -5,7 +5,7 @@ import { can, isAttendanceManager, sectionTypeOf } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { CorrectAttendance } from './CorrectAttendance';
-import { Kpi, pct, pctLabel, rangeOf, rateTone } from './parts';
+import { type DayRow, Kpi, pct, pctLabel, rangeOf, rateTone, STATUS_AR } from './parts';
 
 interface TeacherRow {
   user_id: string;
@@ -20,22 +20,6 @@ interface TeacherRow {
   unrecorded: number;
   pending: number;
 }
-interface DayRow {
-  date: string;
-  due: boolean;
-  status: 'present' | 'absent' | 'excused' | 'not_due' | 'pending' | 'unrecorded';
-  source: string | null;
-  derived_absence: boolean;
-}
-
-const STATUS_AR: Record<DayRow['status'], { label: string; tone: 'green' | 'red' | 'gold' | 'gray' | 'navy' }> = {
-  present: { label: 'حاضر', tone: 'green' },
-  absent: { label: 'غائب', tone: 'red' },
-  excused: { label: 'معذور (تصحيح إداري)', tone: 'gold' },
-  not_due: { label: 'ليس يوم عمل', tone: 'gray' },
-  pending: { label: 'لم يُسجَّل بعد', tone: 'navy' },
-  unrecorded: { label: 'بلا تسجيل (لم يُحسم)', tone: 'gold' },
-};
 
 export default async function TeacherAttendancePage({
   searchParams,
@@ -189,7 +173,11 @@ export default async function TeacherAttendancePage({
             <Table head={['المعلم', 'المركز', 'حلقاته', 'أيام العمل', 'حاضر', 'غائب', 'لم يُحسم', 'النسبة', '']}>
               {rows.map((r) => (
                 <tr key={r.user_id} className={r.user_id === teacher?.user_id ? 'bg-navy-50/60' : ''}>
-                  <td className={`${td} font-bold text-primary-container`}>{r.name}</td>
+                  <td className={td}>
+                    <Link href={`/staff/${r.user_id}`} className="font-bold text-primary-container hover:underline">
+                      {r.name}
+                    </Link>
+                  </td>
                   <td className={td}>{r.center_name}</td>
                   <td className={`${td} text-xs text-ink-muted`}>{r.circles.join('، ') || '—'}</td>
                   <td className={`${td} tabular-nums`}>{r.due}</td>

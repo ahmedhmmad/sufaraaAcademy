@@ -13,7 +13,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const [{ data: members }, { data: centers }, { data: globals }] = await checkedAll([
     supabase
       .from('center_memberships')
-      .select('id, role, centers(id, name), profiles(full_name, username, email)')
+      .select('id, user_id, role, centers(id, name), profiles(full_name, username, email)')
       .eq('active', true)
       .order('role'),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
@@ -113,7 +113,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 const c = m.centers as unknown as { id: string; name: string } | null;
                 return (
                   <tr key={m.id}>
-                    <td className={td}>{p?.full_name ?? '—'}</td>
+                    <td className={td}>
+                      <Link href={`/staff/${m.user_id}`} className="font-bold text-primary-container hover:underline">
+                        {p?.full_name ?? '—'}
+                      </Link>
+                    </td>
                     <td className={td} dir="ltr"><span className="font-mono text-xs">{p?.username ?? p?.email ?? '—'}</span></td>
                     <td className={td}><Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{ROLE_LABELS_AR[m.role] ?? m.role}</Badge></td>
                     <td className={td}>

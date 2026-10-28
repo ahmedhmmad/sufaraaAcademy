@@ -28,3 +28,20 @@ export const pctLabel = (n: number, d: number) => {
   return v === null ? '—' : `${v}%`;
 };
 export const rateTone = (v: number | null): 'green' | 'gold' | 'red' | 'gray' => (v === null ? 'gray' : v >= 90 ? 'green' : v >= 75 ? 'gold' : 'red');
+
+export interface DayRow {
+  date: string;
+  due: boolean;
+  status: 'present' | 'absent' | 'excused' | 'not_due' | 'pending' | 'unrecorded';
+  source: string | null;
+  derived_absence: boolean;
+}
+
+export const STATUS_AR: Record<DayRow['status'], { label: string; tone: 'green' | 'red' | 'gold' | 'gray' | 'navy' }> = {
+  present: { label: 'حاضر', tone: 'green' },
+  absent: { label: 'غائب', tone: 'red' },
+  excused: { label: 'معذور (تصحيح إداري)', tone: 'gold' },
+  not_due: { label: 'ليس يوم عمل', tone: 'gray' },
+  pending: { label: 'لم يُسجَّل بعد', tone: 'navy' },
+  unrecorded: { label: 'بلا تسجيل (لم يُحسم)', tone: 'gold' },
+};

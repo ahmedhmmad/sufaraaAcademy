@@ -8,6 +8,7 @@ import { Badge, Card, Empty, Meter, Table, td } from '@/components/ui';
 import { GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
+import { formatRange } from '@/lib/quran';
 import { requireSession } from '@/lib/server/session';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { EnrollInCircle, GuardianCreate, ResetPassword, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
@@ -16,6 +17,13 @@ const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold'
   new_memorization: { label: 'حفظ جديد', tone: 'gold' },
   review: { label: 'مراجعة', tone: 'navy' },
   new_assignment: { label: 'واجب', tone: 'green' },
+};
+
+const ATT: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'gray' }> = {
+  present: { label: 'حاضر', tone: 'green' },
+  late: { label: 'متأخر', tone: 'gold' },
+  absent: { label: 'غائب', tone: 'red' },
+  excused: { label: 'معذور', tone: 'gray' },
 };
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -46,7 +54,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     supabase
       .from('student_work')
-      .select('id, work_date, kind, quarters, note, circles(name)')
+      .select('id, work_date, kind, quarters, note, start_idx, end_idx, circles(name)')
       .eq('student_id', id)
       .is('voided_at', null)
       .order('work_date', { ascending: false })
@@ -61,6 +69,12 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   const { data: attendanceRaw, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });
   if (attendanceError && attendanceError.message !== 'forbidden') throw new Error(attendanceError.message);
 
+  const { data: attRows } = await supabase
+    .from('student_attendance')
+    .select('id, work_date, status, note, circles(name)')
+    .eq('student_id', id)
+    .order('work_date', { ascending: false })
+    .limit(60);
   const progress = progressRaw as ProgressData | null;
   const att = attendanceRaw as AttendanceSummary | null;
   const p = progress?.progress ?? null;
@@ -180,7 +194,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           {/* سجل الأعمال الأخيرة */}
           <Card title="سجل الأعمال الأخيرة" action={<Badge tone="gray">آخر {recentWork?.length ?? 0}</Badge>}>
             {recentWork?.length ? (
-              <Table head={['التاريخ', 'النوع', 'المقدار', 'الحلقة', 'ملاحظة']}>
+              <Table head={['التاريخ', 'النوع', 'المقدار', 'الموضع', 'الحلقة', 'ملاحظة']}>
                 {recentWork.map((w) => {
                   const k = WORK_KIND[w.kind] ?? { label: w.kind, tone: 'navy' as const };
                   return (
@@ -190,6 +204,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                         <Badge tone={k.tone}>{k.label}</Badge>
                       </td>
                       <td className={`${td} font-bold`}>{formatQuarters(w.quarters)}</td>
+                      <td className={`${td} text-sm`}>{formatRange(w.start_idx, w.end_idx) ?? '—'}</td>
                       <td className={td}>{(w.circles as unknown as { name: string } | null)?.name ?? '—'}</td>
                       <td className={`${td} text-ink-muted`}>{w.note ?? '—'}</td>
                     </tr>
@@ -198,6 +213,28 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               </Table>
             ) : (
               <Empty>لا أعمال مسجَّلة بعد.</Empty>
+            )}
+          </Card>
+
+          <Card title="سجل الحضور" action={<Badge tone="gray">آخر {attRows?.length ?? 0} يوماً مرصوداً</Badge>}>
+            {attRows?.length ? (
+              <Table head={['التاريخ', 'الحلقة', 'الحالة', 'ملاحظة']}>
+                {attRows.map((a) => {
+                  const t = ATT[a.status] ?? { label: a.status, tone: 'gray' as const };
+                  return (
+                    <tr key={a.id}>
+                      <td className={`${td} tabular-nums`}>{a.work_date}</td>
+                      <td className={td}>{(a.circles as unknown as { name: string } | null)?.name ?? '—'}</td>
+                      <td className={td}>
+                        <Badge tone={t.tone}>{t.label}</Badge>
+                      </td>
+                      <td className={`${td} text-ink-muted`}>{a.note ?? '—'}</td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            ) : (
+              <Empty>لا حضور مرصود بعد.</Empty>
             )}
           </Card>
 

@@ -28,11 +28,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (canCenters || canCircles) {
     academy.push({ href: canCenters ? '/centers' : '/circles', label: 'مراكز الأكاديمية', icon: 'structure', match: ['/centers', '/circles'] });
   }
-  if (canStudents) academy.push({ href: '/students', label: 'الطلاب', icon: 'students', match: ['/students', '/import'] });
-  else if (canImport) academy.push({ href: '/import', label: 'الاستيراد', icon: 'import', match: ['/import'] });
-  if (canStaff) academy.push({ href: '/staff', label: 'الطاقم', icon: 'staff', match: ['/staff'] });
-  if (canAttendance) academy.push({ href: '/attendance', label: 'سجل حضور المعلمين', icon: 'today', match: ['/attendance'] });
-  if (canStudentAttendance) academy.push({ href: '/student-attendance', label: 'سجل حضور الطلاب', icon: 'students', match: ['/student-attendance'] });
+  // المعلمون وكل ما يخصهم تحت عنصر واحد، والطلاب وكل ما يخصهم تحت عنصر واحد (التبويبات داخل الصفحة)
+  if (canStaff || canAttendance) academy.push({ href: canStaff ? '/staff' : '/attendance', label: 'المعلمون والطاقم', icon: 'staff', match: ['/staff', '/attendance'] });
+  if (canStudents || canStudentAttendance || canImport) academy.push({ href: canStudents ? '/students' : canStudentAttendance ? '/student-attendance' : '/import', label: 'الطلاب', icon: 'students', match: ['/students', '/import', '/student-attendance'] });
 
   const teaching: NavGroup['items'] = [];
   if (isTeacher) teaching.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
@@ -54,12 +52,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const sections: Section[] = [
     {
-      match: ['/students', '/import'],
-      tabs: [...(canStudents ? [{ href: '/students', label: 'الطلاب' }] : []), ...(canImport ? [{ href: '/import', label: 'استيراد من Excel' }] : [])],
+      match: ['/students', '/import', '/student-attendance'],
+      tabs: [
+        ...(canStudents ? [{ href: '/students', label: 'الطلاب' }] : []),
+        ...(canStudentAttendance ? [{ href: '/student-attendance', label: 'سجل الحضور' }] : []),
+        ...(canImport ? [{ href: '/import', label: 'استيراد من Excel' }] : []),
+      ],
     },
     {
-      match: ['/staff', '/attendance', '/student-attendance'],
-      tabs: [...(canStaff ? [{ href: '/staff', label: 'الطاقم' }] : []), ...(canAttendance ? [{ href: '/attendance', label: 'حضور المعلمين' }] : []), ...(canStudentAttendance ? [{ href: '/student-attendance', label: 'حضور الطلاب' }] : [])],
+      match: ['/staff', '/attendance'],
+      tabs: [...(canStaff ? [{ href: '/staff', label: 'المعلمون والطاقم' }] : []), ...(canAttendance ? [{ href: '/attendance', label: 'سجل الحضور' }] : [])],
     },
     {
       match: ['/exams', '/evaluation-templates'],
