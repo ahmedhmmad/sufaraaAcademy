@@ -41,7 +41,7 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
         subtitle={`${countryName(center.country_code)} · ${center.currency} · ${studentCount ?? 0} طالباً نشطاً`}
         actions={
           <Link href="/centers" className="text-sm text-navy underline-offset-2 hover:underline">
-            كل المراكز
+            مراكز الأكاديمية
           </Link>
         }
       />
@@ -83,25 +83,32 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
           )}
         </Card>
 
-        <Card title="الحلقات والدورات">
-          {circles?.length ? (
-            <ul className="divide-y divide-slate-100 text-sm">
-              {circles.map((c) => (
-                <li key={c.id} className="flex items-center justify-between py-2">
-                  <Link href={`/circles/${c.id}`} className="font-medium text-navy hover:underline">
-                    {c.name}
-                  </Link>
-                  <span className="flex gap-1.5">
-                    <Badge tone={c.type === 'hifz' ? 'gold' : 'navy'}>{c.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge>
-                    {c.active ? null : <Badge>موقوفة</Badge>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>لا حلقات في هذا المركز بعد.</Empty>
-          )}
-        </Card>
+        {(['hifz', 'course'] as const).map((type) => {
+          const rows = (circles ?? []).filter((c) => c.type === type);
+          return (
+            <Card key={type} title={type === 'hifz' ? 'حلقات التحفيظ' : 'حلقات الدورات'}>
+              {rows.length ? (
+                <ul className="divide-y divide-line-soft text-sm">
+                  {rows.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between py-2.5">
+                      <Link href={`/circles/${c.id}`} className="font-bold text-primary-container hover:underline">
+                        {c.name}
+                      </Link>
+                      <span className="flex items-center gap-2">
+                        {c.active ? null : <Badge>موقوفة</Badge>}
+                        <Link href={`/circles/${c.id}/day`} className="text-xs font-bold text-gold-600 hover:underline">
+                          شاشة الحلقة
+                        </Link>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>{type === 'hifz' ? 'لا حلقات تحفيظ في هذا المركز بعد.' : 'لا دورات في هذا المركز بعد.'}</Empty>
+              )}
+            </Card>
+          );
+        })}
       </div>
     </>
   );

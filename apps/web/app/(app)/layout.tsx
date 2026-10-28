@@ -19,8 +19,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canImport = can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct');
 
   const academy: NavGroup['items'] = [];
+  if (canCircles) {
+    academy.push({ href: '/sections/hifz', label: 'قسم التحفيظ', icon: 'book', match: ['/sections/hifz'] });
+    academy.push({ href: '/sections/courses', label: 'قسم الدورات', icon: 'exams', match: ['/sections/courses'] });
+  }
   if (canCenters || canCircles) {
-    academy.push({ href: canCenters ? '/centers' : '/circles', label: 'المراكز والحلقات', icon: 'structure', match: ['/centers', '/circles'] });
+    academy.push({ href: canCenters ? '/centers' : '/circles', label: 'مراكز الأكاديمية', icon: 'structure', match: ['/centers', '/circles'] });
   }
   if (canStudents) academy.push({ href: '/students', label: 'الطلاب', icon: 'students', match: ['/students', '/import'] });
   else if (canImport) academy.push({ href: '/import', label: 'الاستيراد', icon: 'import', match: ['/import'] });
@@ -41,10 +45,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ];
 
   const sections: Section[] = [
-    {
-      match: ['/centers', '/circles'],
-      tabs: [...(canCenters ? [{ href: '/centers', label: 'المراكز' }] : []), ...(canCircles ? [{ href: '/circles', label: 'الحلقات والدورات' }] : [])],
-    },
     {
       match: ['/students', '/import'],
       tabs: [...(canStudents ? [{ href: '/students', label: 'الطلاب' }] : []), ...(canImport ? [{ href: '/import', label: 'استيراد من Excel' }] : [])],

@@ -1,0 +1,107 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { Badge, Card, Empty, PageHeader } from '@/components/ui';
+import { ROLE_LABELS_AR } from '@/lib/gate';
+import { requireSession } from '@/lib/server/session';
+import { checkedAll } from '@/lib/server/query';
+
+const KINDS = {
+  hifz: { type: 'hifz', title: 'قسم التحفيظ', sub: 'يشرف على مراكز التحفيظ وحلقاتها', role: 'hifz_supervisor', circleWord: 'حلقة تحفيظ' },
+  courses: { type: 'course', title: 'قسم الدورات', sub: 'يشرف على الدورات في المراكز', role: 'courses_supervisor', circleWord: 'دورة' },
+} as const;
+
+export default async function SectionPage({ params }: { params: Promise<{ kind: string }> }) {
+  const { kind } = await params;
+  const k = KINDS[kind as keyof typeof KINDS];
+  if (!k) notFound();
+  const { supabase } = await requireSession();
+
+  const [{ data: centers }, { data: circles }, { data: teachers }, { data: enrolled }] = await checkedAll([
+    supabase.from('centers').select('id, name').order('name'),
+    supabase.from('circles').select('id, name, capacity, active, center_id').eq('type', k.type).order('name'),
+    supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
+    supabase.from('enrollments').select('circle_id').eq('status', 'active'),
+  ]);
+  // مشرفو القسم: قد لا تسمح الصلاحيات بقراءتهم فتُعرض القائمة فارغة
+  const { data: sup } = await supabase.from('user_global_roles').select('user_id, role, profiles(full_name)').eq('role', k.role);
+
+  const teacherOf = new Map<string, string>();
+  for (const t of teachers ?? []) teacherOf.set(t.circle_id, (t.profiles as unknown as { full_name: string } | null)?.full_name ?? '—');
+  const count = new Map<string, number>();
+  for (const e of enrolled ?? []) count.set(e.circle_id, (count.get(e.circle_id) ?? 0) + 1);
+
+  const byCenter = (centers ?? []).map((c) => ({ ...c, circles: (circles ?? []).filter((x) => x.center_id === c.id) })).filter((c) => c.circles.length);
+  const students = (circles ?? []).reduce((n, c) => n + (count.get(c.id) ?? 0), 0);
+
+  return (
+    <>
+      <PageHeader title={k.title} subtitle={k.sub} />
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          ['المراكز', byCenter.length],
+          [kind === 'hifz' ? 'حلقات التحفيظ' : 'الدورات', circles?.length ?? 0],
+          ['الطلاب المسجَّلون', students],
+          ['المشرفون', sup?.length ?? 0],
+        ].map(([label, v]) => (
+          <div key={label as string} className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="text-sm font-bold text-ink-muted">{label}</div>
+            <div className="mt-1 text-3xl font-extrabold tabular-nums text-primary-container">{v}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[1fr_20rem]">
+        <div className="space-y-5">
+          {byCenter.length ? (
+            byCenter.map((c) => (
+              <Card key={c.id} title={c.name} action={<Link href={`/centers/${c.id}`} className="text-sm font-bold text-primary-container hover:underline">صفحة المركز</Link>}>
+                <ul className="divide-y divide-line-soft">
+                  {c.circles.map((x) => (
+                    <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div className="min-w-0">
+                        <Link href={`/circles/${x.id}`} className="font-bold text-primary-container hover:underline">
+                          {x.name}
+                        </Link>
+                        <div className="text-xs text-ink-muted">{teacherOf.get(x.id) ?? 'لم يُعيَّن معلم'}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge tone="gray">
+                          {count.get(x.id) ?? 0}
+                          {x.capacity ? ` / ${x.capacity}` : ''} طالباً
+                        </Badge>
+                        {x.active ? null : <Badge>موقوفة</Badge>}
+                        <Link href={`/circles/${x.id}/day`} className="inline-flex h-9 items-center rounded-xl bg-gold-gradient px-3 text-xs font-bold text-navy-900">
+                          شاشة الحلقة
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))
+          ) : (
+            <Card>
+              <Empty>لا {k.circleWord === 'دورة' ? 'دورات' : 'حلقات تحفيظ'} بعد.</Empty>
+            </Card>
+          )}
+        </div>
+        <aside>
+          <Card title={`المشرفون على ${k.title}`}>
+            {sup?.length ? (
+              <ul className="space-y-2 text-sm">
+                {sup.map((s) => (
+                  <li key={s.user_id} className="flex items-center justify-between">
+                    <span className="font-bold text-primary-container">{(s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—'}</span>
+                    <Badge tone="gold">{ROLE_LABELS_AR[s.role] ?? s.role}</Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-ink-muted">لا مشرف معيَّن للقسم بعد، أو لا تملك صلاحية عرضه.</p>
+            )}
+          </Card>
+        </aside>
+      </div>
+    </>
+  );
+}
