@@ -4,6 +4,8 @@ import { Badge, Card, Empty, PageHeader } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { requireSession } from '@/lib/server/session';
 import { checkedAll } from '@/lib/server/query';
+import { getTemplate } from '@/lib/server/template';
+import { FigmaSection } from './FigmaSection';
 
 const KINDS = {
   hifz: { type: 'hifz', title: 'قسم التحفيظ', sub: 'يشرف على مراكز التحفيظ وحلقاتها', role: 'hifz_supervisor', circleWord: 'حلقة تحفيظ' },
@@ -32,6 +34,39 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
 
   const byCenter = (centers ?? []).map((c) => ({ ...c, circles: (circles ?? []).filter((x) => x.center_id === c.id) })).filter((c) => c.circles.length);
   const students = (circles ?? []).reduce((n, c) => n + (count.get(c.id) ?? 0), 0);
+
+  // قالب Figma: نفس البيانات بشكل آخر (D60)
+  if ((await getTemplate()) === 'figma') {
+    const { data: cs } = await supabase.from('center_memberships').select('center_id, profiles(full_name)').eq('role', 'center_supervisor').eq('active', true);
+    const supOf = new Map<string, string>();
+    for (const m of cs ?? []) if (!supOf.has(m.center_id)) supOf.set(m.center_id, (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '');
+    const list = circles ?? [];
+    const capacity = list.reduce((n, c) => n + (c.capacity ?? 0), 0);
+    const isHifz = kind === 'hifz';
+    return (
+      <>
+        <PageHeader title={k.title} subtitle={k.sub} />
+        <FigmaSection
+          isHifz={isHifz}
+          stats={[
+            ['المراكز', byCenter.length, 'structure', isHifz ? 'تضم حلقات تحفيظ' : 'تستضيف دورات', 'navy'],
+            [isHifz ? 'حلقات التحفيظ' : 'الدورات', list.length, 'book', `${list.filter((c) => c.active).length} نشطة`, 'gold'],
+            ['الطلاب المسجَّلون', students, 'students', capacity ? `من سعة ${capacity} طالباً` : 'سعة مفتوحة', 'green'],
+            [isHifz ? 'معلمو التحفيظ' : 'المدربون', new Set(list.map((c) => teacherOf.get(c.id)).filter(Boolean)).size, 'staff', `${sup?.length ?? 0} مشرف على القسم`, 'amber'],
+          ]}
+          centers={byCenter.map((c) => ({
+            id: c.id,
+            name: c.name,
+            supervisor: supOf.get(c.id) || null,
+            enrolled: c.circles.reduce((n, x) => n + (count.get(x.id) ?? 0), 0),
+            capacity: c.circles.reduce((n, x) => n + (x.capacity ?? 0), 0),
+            circles: c.circles.map((x) => ({ id: x.id, name: x.name, teacher: teacherOf.get(x.id) ?? null, enrolled: count.get(x.id) ?? 0, capacity: x.capacity, active: x.active })),
+          }))}
+          emptyText={`لا ${k.circleWord === 'دورة' ? 'دورات' : 'حلقات تحفيظ'} بعد.`}
+        />
+      </>
+    );
+  }
 
   return (
     <>

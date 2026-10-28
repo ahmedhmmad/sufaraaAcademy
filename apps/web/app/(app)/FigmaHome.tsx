@@ -1,0 +1,197 @@
+// الرئيسية بأسلوب قالب Figma (D60): نفس بيانات لوحة الطاقم تماماً، والاختلاف في الشكل فقط. لا يُحمَّل إلا حين يكون القالب figma.
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Icon } from '@/components/icons';
+import { Badge, Card, Empty, Meter } from '@/components/ui';
+import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
+import { formatQuarters } from '@/lib/quarters';
+
+export interface FigmaCircle {
+  id: string;
+  name: string;
+  type: string;
+  center: string | null;
+  teacher: string | null;
+  enrolled: number;
+  done: number;
+}
+export interface FigmaHomeProps {
+  name: string;
+  isTeacher: boolean;
+  canStudents: boolean;
+  dateLine: string;
+  stats: { circlesToday: number; teachersAttended: number; students: number; attPct: number; hasAtt: boolean; workToday: number; examsLive: number; scoring: number; scored: number };
+  circles: FigmaCircle[];
+  pendingJuz: { student_id: string; current_juz: number; quarters_in_current_juz: number; juz_limit_quarters: number; studentId: string | null; studentName: string | null }[];
+  pendingJuzCount: number;
+  liveExams: { id: string; title: string; kind: string; status: string }[];
+  attendanceCard: ReactNode;
+  weekCard: ReactNode;
+}
+
+const TILE = {
+  navy: 'bg-navy-50 text-primary-container',
+  gold: 'bg-gold-100 text-gold-700',
+  green: 'bg-ok-bg text-ok-fg',
+  amber: 'bg-warn-bg text-warn-fg',
+} as const;
+
+function Stat({ label, value, note, icon, tone, href }: { label: string; value: number | string; note: string; icon: keyof typeof Icon; tone: keyof typeof TILE; href: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-3.5 rounded-2xl border border-[rgba(15,35,82,.07)] bg-white p-4 shadow-card transition hover:border-gold">
+      <span className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] ${TILE[tone]}`}>{Icon[icon]('h-5 w-5')}</span>
+      <span className="min-w-0">
+        <span className="block text-[11px] text-ink-muted">{label}</span>
+        <strong className="block text-[1.65rem] font-extrabold leading-tight tabular-nums">{value}</strong>
+        <small className="block text-[10px] text-ok-fg">{note}</small>
+      </span>
+    </Link>
+  );
+}
+
+export function FigmaHome(p: FigmaHomeProps) {
+  const heroStyle = p.isTeacher ? undefined : { background: 'linear-gradient(125deg,#0a1838,#0f2352 68%,#17356f)' };
+  const s = p.stats;
+  return (
+    <div className="space-y-5">
+      <section className={`relative flex min-h-[210px] items-center justify-between overflow-hidden rounded-[20px] p-6 text-white shadow-lift sm:p-9 ${p.isTeacher ? 'bg-navy-gradient' : ''}`} style={heroStyle}>
+        <div className="pointer-events-none absolute inset-0 opacity-[.065] [background-image:repeating-linear-gradient(135deg,transparent_0_32px,#fff_33px,transparent_34px_66px)]" aria-hidden="true" />
+        <div className="relative">
+          <span className="text-[11px] text-white/80">{p.dateLine}</span>
+          <h1 className="mt-2 text-2xl font-normal leading-snug sm:text-[1.7rem]">
+            السلام عليكم ورحمة الله، <b className="font-extrabold text-gold-300">{p.name}</b>
+          </h1>
+          <p className="mt-1 text-sm text-white/75">{p.isTeacher ? 'نسأل الله لك يوماً مباركاً مع طلابك' : 'إليك ملخص أداء الأكاديمية لهذا اليوم'}</p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            {p.isTeacher ? (
+              <Link href="/today" className="ui-btn-gold inline-flex h-10 items-center gap-2 rounded-[11px] border border-gold/40 bg-gold-gradient px-4 text-xs font-bold text-navy-900 shadow-sm">
+                {Icon.today('h-4 w-4')} ابدأ يومي
+              </Link>
+            ) : (
+              <Link href="/circles" className="inline-flex h-10 items-center gap-2 rounded-[11px] border border-gold/40 bg-gold-gradient px-4 text-xs font-bold text-navy-900 shadow-sm">
+                {Icon.today('h-4 w-4')} متابعة أعمال اليوم
+              </Link>
+            )}
+            {p.canStudents ? (
+              <Link href="/students" className="inline-flex h-10 items-center gap-2 rounded-[11px] border border-white/30 bg-white/10 px-4 text-xs font-bold text-white">
+                {Icon.students('h-4 w-4')} عرض الطلاب
+              </Link>
+            ) : null}
+          </div>
+        </div>
+        <div className="relative hidden min-w-[260px] text-center text-gold-300 lg:block">
+          <span className="text-2xl">﴿</span>
+          <p className="my-1 text-[1.35rem] font-bold text-[#f4e3b8]">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</p>
+          <span className="text-2xl">﴾</span>
+          <small className="block text-[10px] text-white/60">سورة المزمل · 4</small>
+        </div>
+      </section>
+
+      {p.attendanceCard}
+
+      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+        <Stat label="حلقات اليوم" value={s.circlesToday} note={`${s.teachersAttended} معلم أقرّ حضوره`} icon="book" tone="gold" href="/circles" />
+        <Stat label="الطلاب النشطون" value={s.students} note={s.hasAtt ? `نسبة الحضور اليوم ${s.attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="green" href="/students" />
+        <Stat label="أعمال سُجّلت اليوم" value={s.workToday} note="حفظ ومراجعة وواجبات" icon="chart" tone="navy" href="/circles" />
+        <Stat label="اختبارات جارية" value={s.examsLive} note={`${s.scoring} قيد الرصد · ${s.scored} بانتظار الاعتماد`} icon="exams" tone="amber" href="/exams" />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
+        <Card title="ملخص اليوم" action={<span className="text-xs text-ink-muted">نظرة سريعة على سير العمل</span>}>
+          <div className="grid grid-cols-3 divide-x divide-x-reverse divide-line">
+            {[
+              [s.circlesToday, 'حلقة منعقدة', 'حسب جداول اليوم', ''],
+              [s.teachersAttended, 'معلماً أقرّ حضوره', 'إقرار ذاتي', ''],
+              [s.workToday, 'عملاً سُجّل', 'حفظ ومراجعة وواجبات', 'حتى الآن'],
+            ].map(([n, t, d, e]) => (
+              <div key={t as string} className="flex items-center gap-2.5 px-3 first:ps-0 last:pe-0">
+                <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border-4 border-[#dce4f4] border-t-gold text-xs font-extrabold tabular-nums">{n}</span>
+                <p className="min-w-0 text-xs">
+                  <b className="block">{t}</b>
+                  <small className="block text-[10px] text-ink-muted">{d}</small>
+                  {e ? <small className="block text-[10px] font-bold text-ok-fg">{e}</small> : null}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card title="يحتاج متابعتك" action={p.pendingJuzCount + p.liveExams.length ? <Badge tone="gold">{p.pendingJuzCount + p.liveExams.length}</Badge> : undefined}>
+          {p.pendingJuz.length || p.liveExams.length ? (
+            <ul className="divide-y divide-line">
+              {p.pendingJuz.map((j) => (
+                <li key={j.student_id} className="flex items-center gap-2.5 py-2.5">
+                  <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-warn-bg text-warn-fg">{Icon.alert('h-4 w-4')}</span>
+                  <p className="min-w-0 flex-1 text-xs">
+                    <b className="block">متابعة تثبيت: الجزء {j.current_juz}</b>
+                    <small className="block text-[10px] text-ink-muted">
+                      بلغ{' '}
+                      <Link href={`/students/${j.studentId}`} className="font-bold text-primary-container hover:underline">
+                        {j.studentName}
+                      </Link>{' '}
+                      حد الجزء ({formatQuarters(j.quarters_in_current_juz)} من {formatQuarters(j.juz_limit_quarters)})
+                    </small>
+                  </p>
+                </li>
+              ))}
+              {p.liveExams.map((e) => {
+                const st = EXAM_STATUS[e.status]!;
+                return (
+                  <li key={e.id} className="flex items-center gap-2.5 py-2.5">
+                    <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-navy-50 text-primary-container">{Icon.exams('h-4 w-4')}</span>
+                    <p className="min-w-0 flex-1 text-xs">
+                      <Link href={`/exams/${e.id}`} className="block truncate font-bold hover:underline">
+                        {e.title}
+                      </Link>
+                      <small className="block text-[10px] text-ink-muted">{EXAM_KIND_AR[e.kind] ?? e.kind}</small>
+                    </p>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-ok-bg px-3 py-4 text-sm text-ok-fg">لا شيء معلَّق الآن. بارك الله في جهودكم.</p>
+          )}
+        </Card>
+
+        <div className="xl:col-span-2">
+          <Card title="جدول حلقات اليوم" action={<Badge tone="gray">{p.circles.length} حلقة</Badge>}>
+            {p.circles.length ? (
+              <ul className="divide-y divide-line">
+                {p.circles.map((c) => (
+                  <li key={c.id} className="grid grid-cols-[2.6rem_1fr_auto] items-center gap-3 py-3 md:grid-cols-[2.6rem_1fr_12rem_auto]">
+                    <span className="flex h-[38px] w-[38px] items-center justify-center rounded-[10px] bg-gold-100 text-gold-700">{Icon.book('h-4 w-4')}</span>
+                    <div className="min-w-0">
+                      <b className="block truncate text-sm">{c.name}</b>
+                      <small className="block text-[11px] text-ink-muted">
+                        {c.type === 'hifz' ? 'تحفيظ' : 'دورة'}
+                        {c.center ? ` · ${c.center}` : ''}
+                        {` · ${c.teacher ? `المعلم: ${c.teacher}` : 'لم يُعيَّن معلم'}`}
+                      </small>
+                    </div>
+                    <div className="hidden md:block">
+                      <div className="mb-1 flex justify-between text-[10px] text-ink-muted">
+                        <span>سُجّلت أعمالهم</span>
+                        <b className="tabular-nums text-ink">
+                          {c.done} / {c.enrolled}
+                        </b>
+                      </div>
+                      <Meter value={c.done} max={c.enrolled || 1} label="تقدم تسجيل الأعمال اليوم" />
+                    </div>
+                    <Link href={`/circles/${c.id}/day`} className="ui-btn-ghost inline-flex h-9 items-center gap-1.5 rounded-[11px] border border-[#cbd2e1] bg-white px-3 text-xs font-bold text-primary-container">
+                      دخول الحلقة
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>لا حلقات منعقدة اليوم حسب الجداول.</Empty>
+            )}
+          </Card>
+        </div>
+        {p.weekCard}
+      </div>
+    </div>
+  );
+}

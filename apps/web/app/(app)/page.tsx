@@ -6,8 +6,10 @@ import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
+import { getTemplate } from '@/lib/server/template';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { AttendanceCard } from './AttendanceCard';
+import { FigmaHome } from './FigmaHome';
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 type Supabase = Session['supabase'];
@@ -133,6 +135,58 @@ async function StaffDashboard({ session }: { session: Session }) {
   ]);
 
   const tasks = pendingJuz?.length || liveExams?.length;
+
+  // قالب Figma: نفس البيانات بشكل آخر (D60)
+  if ((await getTemplate()) === 'figma') {
+    const weekCard = isTeacher ? (
+      <Card title="سجل الحضور الأسبوعي">
+        <div className="grid grid-cols-7 gap-1.5">
+          {week.map((w) => {
+            const st = WEEK_STATUS[w.status] ?? { label: w.status, tone: 'gray' as const };
+            const weekday = new Date(`${w.date}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'short', timeZone: 'UTC' });
+            const color = { green: 'bg-ok-bg text-ok-fg', gold: 'bg-warn-bg text-warn-fg', red: 'bg-bad-bg text-bad-fg', info: 'bg-info-bg text-info-fg', gray: 'bg-slate-100 text-slate-500' }[st.tone];
+            return (
+              <div key={w.date} className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center ${color}`}>
+                <span className="text-[11px] font-bold">{weekday}</span>
+                <span className="text-[10px] leading-tight">{st.label}</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-xs text-ink-muted">الغياب مشتق: يوم مجدول بلا إقرار يعقبه إقرار في يوم لاحق.</p>
+      </Card>
+    ) : null;
+    return (
+      <FigmaHome
+        name={me.profile.full_name}
+        isTeacher={isTeacher}
+        canStudents={can(me, 'students.read')}
+        dateLine={`${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`}
+        stats={{ circlesToday: scheduled, teachersAttended: attendedToday, students, attPct, hasAtt: att.length > 0, workToday, examsLive: scoringCount + scoredCount + scheduledExams, scoring: scoringCount, scored: scoredCount }}
+        circles={circles.map((c) => ({
+          id: c.id,
+          name: c.name,
+          type: c.type,
+          center: c.centers?.name ?? null,
+          teacher: c.circle_teachers.find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null,
+          enrolled: enrolled.get(c.id) ?? 0,
+          done: worked.get(c.id)?.size ?? 0,
+        }))}
+        pendingJuz={(pendingJuz ?? []).map((j) => ({
+          student_id: j.student_id,
+          current_juz: j.current_juz,
+          quarters_in_current_juz: j.quarters_in_current_juz,
+          juz_limit_quarters: j.juz_limit_quarters,
+          studentId: (j.students as unknown as { id: string } | null)?.id ?? null,
+          studentName: (j.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name ?? null,
+        }))}
+        pendingJuzCount={pendingJuzCount}
+        liveExams={(liveExams ?? []) as { id: string; title: string; kind: string; status: string }[]}
+        attendanceCard={isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
+        weekCard={weekCard}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
