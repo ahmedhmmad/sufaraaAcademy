@@ -19,7 +19,8 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
-  if (!(isAttendanceManager(me) || isTeacher) || !can(me, 'attendance.read')) notFound();
+  // المعلم يرى حلقاته عبر RLS (صلاحيته نطاق حلقة فلا تظهر في قائمة الصلاحيات المركزية)؛ الإدارة تحتاج attendance.read
+  if (!isAttendanceManager(me) ? !isTeacher : !can(me, 'attendance.read')) notFound();
 
   const locked = sectionTypeOf(me);
   const type = locked ?? (sp.type === 'hifz' || sp.type === 'course' ? sp.type : null);
