@@ -9,6 +9,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { AttendanceButton } from '../../../today/AttendanceButton';
 import { DayAdmin } from './DayAdmin';
 import { MarkAllPresent } from './MarkAllPresent';
+import { CourseAttendance } from './CourseStudent';
 import { StudentWork, type DayStudent } from './StudentWork';
 
 interface CircleDay {
@@ -78,6 +79,7 @@ export default async function CircleDayPage({
   const quartersToday = day.students.reduce((sum, s) => sum + s.work.filter((w) => w.kind !== 'new_assignment').reduce((a, w) => a + w.quarters, 0), 0);
   const unrecorded = day.students.filter((s) => !s.attendance);
   const live = open && !day.closed;
+  const isCourse = day.circle.type === 'course';
 
   return (
     <>
@@ -127,11 +129,25 @@ export default async function CircleDayPage({
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_21rem]">
         <div className="space-y-5">
-          {!open ? <Notice>لا تُسجَّل أعمال: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
+          {!open ? <Notice>{isCourse ? 'لا يُسجَّل حضور' : 'لا تُسجَّل أعمال'}: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
           {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
 
           {day.students.length ? (
-            day.students.map((s) => <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz disabled={!open} />)
+            day.students.map((s) =>
+              isCourse ? (
+                <Card key={s.student_id}>
+                  <div className="mb-4 flex items-center gap-3">
+                    <span className="ui-avatar flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-gradient text-lg font-extrabold text-gold-300" aria-hidden="true">
+                      {s.name.trim().charAt(0)}
+                    </span>
+                    <h2 className="min-w-0 truncate text-lg font-extrabold text-primary-container">{s.name}</h2>
+                  </div>
+                  <CourseAttendance circleId={id} date={day.date} student={s} disabled={!open} />
+                </Card>
+              ) : (
+                <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz disabled={!open} />
+              ),
+            )
           ) : (
             <Card>
               <Empty>لا طلاب مسجَّلون في الحلقة في هذا اليوم.</Empty>
@@ -159,10 +175,12 @@ export default async function CircleDayPage({
                 <div className="text-xs font-bold text-info-fg">معذور</div>
               </div>
             </div>
-            <div className="mt-4 rounded-2xl bg-primary p-4 text-white">
-              <div className="text-xs text-white/70">إجمالي ما سُجّل اليوم (حفظ ومراجعة)</div>
-              <div className="mt-1 text-3xl font-extrabold text-gold-300">{formatQuarters(quartersToday)}</div>
-            </div>
+            {isCourse ? null : (
+              <div className="mt-4 rounded-2xl bg-primary p-4 text-white">
+                <div className="text-xs text-white/70">إجمالي ما سُجّل اليوم (حفظ ومراجعة)</div>
+                <div className="mt-1 text-3xl font-extrabold text-gold-300">{formatQuarters(quartersToday)}</div>
+              </div>
+            )}
             {unrecorded.length ? <p className="mt-3 text-xs text-ink-muted">لم يُسجَّل حضور {unrecorded.length} طالب بعد.</p> : <p className="mt-3 flex items-center gap-1 text-xs font-bold text-ok-fg">{Icon.check('h-4 w-4')} سُجّل حضور كل الطلاب.</p>}
           </Card>
           {canClose ? <DayAdmin centerId={centerId} circleId={id} date={day.date} closures={closures} /> : null}

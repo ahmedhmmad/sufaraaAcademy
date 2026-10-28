@@ -5,6 +5,7 @@ import { Icon } from '@/components/icons';
 import { Badge, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
+import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
 import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { ATTENDANCE_AR, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
@@ -46,7 +47,8 @@ const doneRange = (s: DayStudent, kind: string) => {
 };
 const sum = (s: DayStudent, kind: string) => s.work.filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
 
-export function TeacherBoard({ circleId, date, disabled, students, history }: { circleId: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]> }) {
+export function TeacherBoard({ circleId, circleType, date, disabled, students, history }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]> }) {
+  const isCourse = circleType === 'course';
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
   const [selected, setSelected] = useState<string | null>(students[0]?.student_id ?? null);
@@ -55,7 +57,7 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
   const drawerRef = useRef<HTMLElement>(null);
 
   // الغائب والمعذور لا يُرصد لهما شيء؛ تسجيل غيابهما هو إتمام أمرهما
-  const isDone = (s: DayStudent) => s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || s.attendance?.status === 'excused';
+  const isDone = (s: DayStudent) => (isCourse ? s.attendance != null : s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || s.attendance?.status === 'excused');
   const needsFollow = (s: DayStudent) => s.open_assignments.length > 0 || s.attendance?.status === 'absent';
   const counts = {
     all: students.length,
@@ -115,7 +117,7 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           ['طلاب الحلقة', counts.all, 'text-primary-container', 'students'],
-          ['تم تسجيل أدائهم', counts.done, 'text-ok-fg', 'check'],
+          [isCourse ? 'سُجّل حضورهم' : 'تم تسجيل أدائهم', counts.done, 'text-ok-fg', 'check'],
           ['لم يُسجَّل بعد', counts.pending, 'text-warn-fg', 'clock'],
           ['يحتاج متابعة', counts.follow, 'text-bad-fg', 'alert'],
         ].map(([label, n, cls, icon]) => (
@@ -169,7 +171,10 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
                             </span>
                           ) : null}
                         </span>
-                        <span className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-muted">
+                        {isCourse ? (
+                          <span className="mt-1 block truncate text-xs text-ink-muted">{s.attendance?.note ? `ملاحظة: ${s.attendance.note}` : 'لا ملاحظة'}</span>
+                        ) : null}
+                        <span className={`mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-muted ${isCourse ? 'hidden' : ''}`}>
                           <span className="tabular-nums">الجزء {s.progress?.current_juz ?? 1}</span>
                           <span>حفظ: <b className="text-primary-container">{nq ? `${formatQuarters(nq)}${doneRange(s, 'new_memorization') ? ` · ${doneRange(s, 'new_memorization')}` : ''}` : d.newPages ? `${d.newPages} (غير محفوظ)` : '—'}</b></span>
                           <span>مراجعة: <b className="text-primary-container">{rq ? formatQuarters(rq) : d.reviewPages ? `${d.reviewPages} (غير محفوظ)` : '—'}</b></span>
@@ -197,7 +202,17 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
         </section>
 
         <aside ref={drawerRef} className="rounded-2xl border border-line bg-white p-5 shadow-card lg:sticky lg:top-20">
-          {current ? (
+          {current && isCourse ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3 border-b border-line-soft pb-4">
+                <span className="ui-avatar flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-gradient text-xl font-extrabold text-gold-300" aria-hidden="true">
+                  {current.name.trim().charAt(0)}
+                </span>
+                <h2 className="min-w-0 truncate text-lg font-extrabold text-primary-container">{current.name}</h2>
+              </div>
+              <CourseAttendance key={current.student_id} circleId={circleId} date={date} student={current} disabled={disabled} />
+            </div>
+          ) : current ? (
             <Drawer
               key={current.student_id}
               circleId={circleId}

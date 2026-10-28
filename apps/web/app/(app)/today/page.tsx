@@ -63,6 +63,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     }
   }
 
+  const isCourse = active?.type === 'course';
+  const pageTitle = isCourse ? 'سجل الحضور اليومي' : 'سجل الحفظ والمراجعة اليومي';
+  const pageSub = isCourse ? 'سجّل حضور طلاب الدورة وملاحظاتك عليهم، وتُحفظ في سجل الحضور' : 'سجّل حفظ كل طالب ومراجعته في خطوات قليلة، وتُحفظ الأعمال في ملفه مباشرة';
   const dateLabel = new Date(day.date).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const teacherName = me.profile.full_name;
 
@@ -73,8 +76,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <span className="text-xs font-bold text-white/80">متابعة الحلقة اليومية</span>
-            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">سجل الحفظ والمراجعة اليومي</h1>
-            <p className="mt-2 text-sm text-white/80">سجّل حفظ كل طالب ومراجعته في خطوات قليلة، وتُحفظ الأعمال في ملفه مباشرة</p>
+            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{pageTitle}</h1>
+            <p className="mt-2 text-sm text-white/80">{pageSub}</p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <DayPicker date={day.date} min={day.min_date} max={day.today} circle={active?.id} />
               <span className="text-xs font-bold text-white/80">{dateLabel}</span>
@@ -98,10 +101,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-container text-gold-300">{Icon.book('h-6 w-6')}</span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold text-primary-container">سجل الحفظ والمراجعة اليومي</h1>
+              <h1 className="text-2xl font-extrabold text-primary-container">{pageTitle}</h1>
               {board && !board.closed ? <Badge tone="green">جلسة مباشرة</Badge> : null}
             </div>
-            <p className="mt-1 text-sm text-ink-muted">سجّل حفظ كل طالب ومراجعته في خطوات قليلة، وتُحفظ الأعمال في ملفه مباشرة</p>
+            <p className="mt-1 text-sm text-ink-muted">{pageSub}</p>
             <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold text-primary-container">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy-50 px-3 py-1.5">{Icon.user('h-4 w-4 text-gold-600')} {teacherName}</span>
               {active ? <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy-50 px-3 py-1.5">{Icon.students('h-4 w-4 text-gold-600')} {active.name}</span> : null}
@@ -144,8 +147,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <>
           {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
           {!board.scheduled || board.cancelled ? <Notice>لا تُسجَّل أعمال: الحلقة {board.cancelled ? 'لم تنعقد' : 'غير مجدولة'} في هذا اليوم.</Notice> : null}
-          <TeacherBoard key={active!.id} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} />
-          <p className="text-center text-xs text-ink-muted">
+          <TeacherBoard key={active!.id} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} />
+          <p className={`text-center text-xs text-ink-muted ${isCourse ? 'hidden' : ''}`}>
             للتعديل أو إلغاء عمل مسجَّل، أو تأكيد إتمام جزء:{' '}
             <Link href={`/circles/${active!.id}/day`} className="font-bold text-primary-container hover:underline">
               شاشة الحلقة التفصيلية

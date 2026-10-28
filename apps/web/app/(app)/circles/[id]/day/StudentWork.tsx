@@ -269,7 +269,7 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
   const sid = student.student_id;
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3" noValidate>
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,12rem)]">
         <Field label="النوع" htmlFor={`k-${sid}`}>
           <select id={`k-${sid}`} value={kind} onChange={(e) => setKind(e.target.value as WorkRecord['kind'])} className={inputCls}>
             <option value="new_memorization">حفظ جديد</option>
@@ -277,16 +277,16 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
             <option value="new_assignment">واجب جديد</option>
           </select>
         </Field>
-        <Field label="المقدار (صفحات)" htmlFor={`p-${sid}`} hint="بمضاعفات ربع الصفحة">
-          <input id={`p-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={`${inputCls} w-28`} dir="ltr" placeholder="0.5" />
+        <Field label="المقدار (صفحات، بمضاعفات ربع)" htmlFor={`p-${sid}`}>
+          <input id={`p-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={inputCls} dir="ltr" placeholder="0.5" />
         </Field>
-        <div className="flex flex-wrap gap-1 pb-5">
-          {QUICK.map((q) => (
-            <button key={q} type="button" className={btnGhost} onClick={() => setPages(String(q / 4))}>
-              {formatQuarters(q)}
-            </button>
-          ))}
-        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {QUICK.map((q) => (
+          <button key={q} type="button" className={btnGhost} onClick={() => setPages(String(q / 4))}>
+            {formatQuarters(q)}
+          </button>
+        ))}
       </div>
       {kind === 'new_memorization' && student.open_assignments.length ? (
         <Field label="هذا إنجاز لواجب (اختياري)" htmlFor={`f-${sid}`}>
