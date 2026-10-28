@@ -46,7 +46,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     if (ids.length) {
       const { data: rows, error: hErr } = await supabase
         .from('student_work')
-        .select('student_id, work_date, kind, quarters, note')
+        .select('student_id, work_date, kind, quarters, note, start_idx, end_idx')
         .in('student_id', ids)
         .is('voided_at', null)
         .lt('work_date', day.date)
@@ -55,7 +55,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       if (hErr) throw new Error(hErr.message);
       for (const r of rows ?? []) {
         const list = (history[r.student_id] ??= []);
-        if (list.length < 12) list.push({ date: r.work_date, kind: r.kind, quarters: r.quarters, note: r.note });
+        if (list.length < 12) list.push({ date: r.work_date, kind: r.kind, quarters: r.quarters, note: r.note, start: r.start_idx, end: r.end_idx });
       }
     }
   }

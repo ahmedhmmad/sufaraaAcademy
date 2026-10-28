@@ -5,6 +5,7 @@ import { Icon } from '@/components/icons';
 import { Badge, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
+import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfter, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { ATTENDANCE_AR, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 
@@ -13,13 +14,17 @@ export interface HistoryItem {
   kind: 'new_memorization' | 'review' | 'new_assignment';
   quarters: number;
   note: string | null;
+  start: number | null;
+  end: number | null;
 }
 interface Draft {
   newPages: string;
+  newPos: PosInput;
   reviewPages: string;
+  revPos: PosInput;
   note: string;
 }
-const EMPTY: Draft = { newPages: '', reviewPages: '', note: '' };
+const EMPTY: Draft = { newPages: '', newPos: EMPTY_POS, reviewPages: '', revPos: EMPTY_POS, note: '' };
 const QUICK = [0.25, 0.5, 1, 2];
 type Tab = 'all' | 'done' | 'pending' | 'follow';
 
@@ -31,6 +36,11 @@ const ATT_ON: Record<AttendanceStatus, string> = {
 };
 const ATT_DOT: Record<AttendanceStatus, string> = { present: 'bg-ok-fg', late: 'bg-warn-fg', absent: 'bg-bad-fg', excused: 'bg-info-fg' };
 const KIND_AR = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب' } as const;
+const doneRange = (s: DayStudent, kind: string) => {
+  const w = s.work.filter((x) => x.kind === kind && x.start_idx != null);
+  if (!w.length) return null;
+  return formatRange(Math.min(...w.map((x) => x.start_idx as number)), Math.max(...w.map((x) => x.end_idx as number)));
+};
 const sum = (s: DayStudent, kind: string) => s.work.filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
 
 export function TeacherBoard({ circleId, date, disabled, students, history }: { circleId: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]> }) {
@@ -66,8 +76,16 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
   }, [students, query, tab]);
 
   const current = students.find((s) => s.student_id === selected) ?? null;
-  const draftOf = (id: string) => drafts[id] ?? EMPTY;
-  const setDraft = (id: string, patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? EMPTY), ...patch } }));
+  // الحفظ الجديد يبدأ افتراضياً من الآية التي تلي نهاية آخر حفظ للطالب (اليوم أو السابق)
+  const lastEnd = (id: string): number | null => {
+    const st = students.find((x) => x.student_id === id);
+    const today = (st?.work ?? []).filter((w) => w.kind === 'new_memorization' && w.end_idx != null).map((w) => w.end_idx as number);
+    if (today.length) return Math.max(...today);
+    return (history[id] ?? []).find((h) => h.kind === 'new_memorization' && h.end != null)?.end ?? null;
+  };
+  const defaultDraft = (id: string): Draft => ({ ...EMPTY, newPos: posAfter(lastEnd(id)) });
+  const draftOf = (id: string) => drafts[id] ?? defaultDraft(id);
+  const setDraft = (id: string, patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? defaultDraft(id)), ...patch } }));
   const flash = (m: string) => {
     setToast(m);
     setTimeout(() => setToast(null), 3000);
@@ -149,7 +167,7 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
                         </span>
                         <span className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-muted">
                           <span className="tabular-nums">الجزء {s.progress?.current_juz ?? 1}</span>
-                          <span>حفظ: <b className="text-primary-container">{nq ? formatQuarters(nq) : d.newPages ? `${d.newPages} (غير محفوظ)` : '—'}</b></span>
+                          <span>حفظ: <b className="text-primary-container">{nq ? `${formatQuarters(nq)}${doneRange(s, 'new_memorization') ? ` · ${doneRange(s, 'new_memorization')}` : ''}` : d.newPages ? `${d.newPages} (غير محفوظ)` : '—'}</b></span>
                           <span>مراجعة: <b className="text-primary-container">{rq ? formatQuarters(rq) : d.reviewPages ? `${d.reviewPages} (غير محفوظ)` : '—'}</b></span>
                         </span>
                       </span>
@@ -186,7 +204,11 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
               history={history[current.student_id] ?? []}
               onDraft={(p) => setDraft(current.student_id, p)}
               onSaved={(go) => {
-                setDrafts((d) => ({ ...d, [current.student_id]: EMPTY }));
+                setDrafts((d) => {
+                  const rest = { ...d };
+                  delete rest[current.student_id];
+                  return rest;
+                });
                 flash(`حُفظ تسجيل ${current.name}`);
                 const n = go ? nextOf(current.student_id) : null;
                 if (n) setSelected(n);
@@ -231,19 +253,25 @@ function Drawer({
   const attend = useAction();
   const p = student.progress;
   const pct = p ? Math.min(100, Math.round((p.quarters_in_current_juz / p.juz_limit_quarters) * 100)) : 0;
-  const newRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    newRef.current?.focus();
-  }, []);
 
   function save(goNext: boolean) {
     setLocalError(null);
-    const parts: { kind: string; quarters: number }[] = [];
-    for (const [kind, raw] of [['new_memorization', draft.newPages], ['review', draft.reviewPages]] as const) {
-      if (!raw.trim()) continue;
+    const parts: { kind: string; quarters: number; start: number | null; end: number | null }[] = [];
+    for (const [kind, raw, pos] of [['new_memorization', draft.newPages, draft.newPos], ['review', draft.reviewPages, draft.revPos]] as const) {
+      // الحفظ الجديد يُرصد حين تُدخل آية النهاية أو الصفحات؛ مجرد الآية المقترحة للبداية لا تُعدّ إدخالاً
+      const touched = raw.trim() !== '' || pos.to.trim() !== '';
+      if (!touched) continue;
       const q = pagesToQuarters(raw);
-      if (q === null) return setLocalError('المقدار بمضاعفات ربع الصفحة (0.25 أو 0.5 أو 1 أو 2.75)');
-      parts.push({ kind, quarters: q });
+      if (q === null) return setLocalError(raw.trim() ? 'المقدار بمضاعفات ربع الصفحة (0.25 أو 0.5 أو 1 أو 2.75)' : 'أدخل عدد الصفحات');
+      let start: number | null = null;
+      let end: number | null = null;
+      if (kind === 'new_memorization' || !isEmptyPos(pos)) {
+        const r = parsePos(pos);
+        if ('error' in r) return setLocalError(`${kind === 'new_memorization' ? 'الحفظ الجديد' : 'المراجعة'}: ${r.error}`);
+        start = r.start;
+        end = r.end;
+      }
+      parts.push({ kind, quarters: q, start, end });
     }
     if (!parts.length && !draft.note.trim()) return setLocalError('أدخل مقدار الحفظ أو المراجعة أولاً');
     if (!parts.length) return setLocalError('الملاحظة تُسجَّل مع حفظ أو مراجعة');
@@ -255,6 +283,8 @@ function Drawer({
             p_circle: circleId,
             p_kind: part.kind,
             p_quarters: part.quarters,
+            p_start_idx: part.start,
+            p_end_idx: part.end,
             p_work_date: date,
             p_note: draft.note.trim() || null,
             p_fulfills: null,
@@ -337,17 +367,19 @@ function Drawer({
           </fieldset>
 
           <div className="rounded-xl bg-navy-50/70 p-3">
-            <label htmlFor="d-new" className="flex items-center gap-1.5 text-sm font-bold text-primary-container">
-              {Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد (صفحات)
-            </label>
-            <input ref={newRef} id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value })} inputMode="decimal" dir="ltr" placeholder="0.5" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
+            <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">{Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد</div>
+            <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onDraft({ newPos: v })} />
+            <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات</label>
+            <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value })} inputMode="decimal" dir="ltr" placeholder="0.5" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {chips('newPages')}
           </div>
 
           <div className="rounded-xl bg-navy-50/70 p-3">
-            <label htmlFor="d-rev" className="flex items-center gap-1.5 text-sm font-bold text-primary-container">
-              {Icon.chart('h-4 w-4 text-gold-600')} المراجعة (صفحات)
-            </label>
+            <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">
+              {Icon.chart('h-4 w-4 text-gold-600')} المراجعة <span className="text-xs font-normal text-ink-muted">(السورة والآيات اختيارية)</span>
+            </div>
+            <PosFields idp="r" value={draft.revPos} disabled={disabled} onChange={(v) => onDraft({ revPos: v })} />
+            <label htmlFor="d-rev" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات</label>
             <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value })} inputMode="decimal" dir="ltr" placeholder="2" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {chips('reviewPages')}
           </div>
@@ -364,6 +396,7 @@ function Drawer({
                 {student.work.map((w) => (
                   <li key={w.id}>
                     {KIND_AR[w.kind]}: {formatQuarters(w.quarters)}
+                    {formatRange(w.start_idx, w.end_idx) ? ` · ${formatRange(w.start_idx, w.end_idx)}` : ''}
                     {w.note ? ` — ${w.note}` : ''}
                   </li>
                 ))}
@@ -391,13 +424,72 @@ function Drawer({
                 <span className="font-bold tabular-nums text-primary-container">{h.date}</span>
                 <Badge tone={h.kind === 'new_memorization' ? 'gold' : h.kind === 'review' ? 'navy' : 'green'}>{KIND_AR[h.kind]}</Badge>
               </div>
-              <div className="mt-1 text-ink">{formatQuarters(h.quarters)}</div>
+              <div className="mt-1 text-ink">
+                {formatQuarters(h.quarters)}
+                {formatRange(h.start, h.end) ? <span className="text-ink-muted"> · {formatRange(h.start, h.end)}</span> : null}
+              </div>
               {h.note ? <div className="mt-0.5 text-xs text-ink-muted">{h.note}</div> : null}
             </li>
           ))}
         </ul>
       ) : (
         <p className="py-8 text-center text-sm text-ink-muted">لا سجل سابق لهذا الطالب.</p>
+      )}
+    </div>
+  );
+}
+
+function PosFields({ idp, value, onChange, disabled }: { idp: string; value: PosInput; onChange: (v: PosInput) => void; disabled: boolean }) {
+  const [multi, setMulti] = useState(!!value.endSurah);
+  const set = (patch: Partial<PosInput>) => onChange({ ...value, ...patch });
+  const cur = SURAHS[Number(value.surah) - 1];
+  const endCur = SURAHS[Number(value.endSurah || value.surah) - 1];
+  return (
+    <div className="mt-2 space-y-2">
+      <div>
+        <label htmlFor={`${idp}-s`} className="mb-1 block text-xs font-bold text-ink-muted">السورة</label>
+        <select id={`${idp}-s`} value={value.surah} disabled={disabled} onChange={(e) => set({ surah: e.target.value })} className={`${inputCls} w-full`}>
+          <option value="">اختر السورة</option>
+          {SURAHS.map((s) => (
+            <option key={s.number} value={s.number}>
+              {s.number}. {s.name} ({s.count})
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label htmlFor={`${idp}-f`} className="mb-1 block text-xs font-bold text-ink-muted">من الآية</label>
+          <input id={`${idp}-f`} value={value.from} disabled={disabled} onChange={(e) => set({ from: e.target.value })} inputMode="numeric" dir="ltr" placeholder="1" className={`${inputCls} w-full`} />
+        </div>
+        <div>
+          <label htmlFor={`${idp}-t`} className="mb-1 block text-xs font-bold text-ink-muted">إلى الآية{endCur && multi ? ` (${endCur.name})` : ''}</label>
+          <input id={`${idp}-t`} value={value.to} disabled={disabled} onChange={(e) => set({ to: e.target.value })} inputMode="numeric" dir="ltr" placeholder={String((multi ? endCur : cur)?.count ?? '')} className={`${inputCls} w-full`} />
+        </div>
+      </div>
+      {multi ? (
+        <div>
+          <label htmlFor={`${idp}-e`} className="mb-1 block text-xs font-bold text-ink-muted">سورة النهاية</label>
+          <select id={`${idp}-e`} value={value.endSurah} disabled={disabled} onChange={(e) => set({ endSurah: e.target.value })} className={`${inputCls} w-full`}>
+            <option value="">نفس السورة</option>
+            {SURAHS.filter((s) => s.number >= Number(value.surah || 1)).map((s) => (
+              <option key={s.number} value={s.number}>
+                {s.number}. {s.name} ({s.count})
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          {cur ? (
+            <button type="button" disabled={disabled} onClick={() => set({ to: String(cur.count) })} className="font-bold text-primary-container hover:underline">
+              حتى نهاية السورة ({cur.count})
+            </button>
+          ) : null}
+          <button type="button" disabled={disabled} onClick={() => setMulti(true)} className="text-ink-muted hover:underline">
+            يمتد إلى سورة أخرى
+          </button>
+        </div>
       )}
     </div>
   );

@@ -13,6 +13,8 @@ export interface WorkRecord {
   note: string | null;
   version: number;
   fulfills_id: string | null;
+  start_idx: number | null;
+  end_idx: number | null;
 }
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 export const ATTENDANCE_AR: Record<AttendanceStatus, string> = { present: 'حاضر', late: 'متأخر', absent: 'غائب', excused: 'معذور' };

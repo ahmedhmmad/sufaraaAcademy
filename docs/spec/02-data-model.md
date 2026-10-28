@@ -57,7 +57,7 @@ erDiagram
 ## 3. المرجع القرآني (المخطط `ref`، للقراءة فقط)
 | الجدول | الأعمدة | القيود |
 |---|---|---|
-| `ref.surahs` | `number smallint PK` (1–114)، و `name_ar`، و `ayah_count`، و `first_index`، و `last_index`، و `revelation` | — |
+| `ref.surahs` (كامل منذ D52: 114 سورة و6236 آية) | `number smallint PK` (1–114)، و `name_ar`، و `ayah_count`، و `first_index`، و `last_index`، و `revelation` | — |
 | `ref.ayahs` | `idx smallint PK` (1–6236)، و `surah`، و `ayah`، و `page`، و `juz`، و `hizb`، و `rub` | U(surah, ayah) |
 | `ref.juz` | `number PK`، و `first_index`، و `last_index` | — |
 | `ref.words` | `word_id int PK`، و `ayah_idx` FK، و `position` | — |
