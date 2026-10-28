@@ -200,13 +200,18 @@ export function AssignToCircle({ userId, circles }: { userId: string; circles: {
 }
 
 /** إسناد معلم من صفحات الإدارة (قائمة الحلقات وصفحة المركز) دون الدخول لصفحة الحلقة. */
-export function QuickAssign({ circleId, teachers, hasTeacher }: { circleId: string; teachers: Option[]; hasTeacher: boolean }) {
+export function QuickAssign({ circleId, teachers, currentName }: { circleId: string; teachers: Option[]; currentName: string | null }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="w-full">
-      <button type="button" className={btnGhost} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {open ? 'إغلاق' : hasTeacher ? 'تغيير المعلم' : 'إسناد معلم'}
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm text-ink-muted">
+          المعلم الحالي: <b className="text-primary-container">{currentName ?? 'لم يُعيَّن'}</b>
+        </span>
+        <button type="button" className={btnGhost} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? 'إغلاق' : currentName ? 'تغيير المعلم' : 'إسناد معلم'}
+        </button>
+      </div>
       {open ? (
         <div className="mt-3 rounded-xl border border-line bg-navy-50/40 p-3 text-start">
           <AssignTeacher circleId={circleId} teachers={teachers} />

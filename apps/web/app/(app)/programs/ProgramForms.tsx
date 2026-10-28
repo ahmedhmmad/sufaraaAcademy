@@ -1,9 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { DELIVERY_MODE } from '@/lib/labels';
+import { CircleTypeSwitch } from '../circles/[id]/CircleTypeSwitch';
+import { QuickAssign } from '../circles/[id]/Members';
 import { useAction } from '@/lib/use-action';
 
 export interface Program {
@@ -116,7 +119,16 @@ export function ProgramCreate() {
   );
 }
 
-export function ProgramCard({ p, centers, allowed, circles }: { p: Program; centers: { id: string; name: string }[]; allowed: string[]; circles: number }) {
+export interface ProgramCircle {
+  id: string;
+  name: string;
+  type: string;
+  centerId: string;
+  center: string;
+  teacher: string | null;
+}
+
+export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: { p: Program; centers: { id: string; name: string }[]; allowed: string[]; circles: ProgramCircle[]; teachersByCenter: Record<string, { id: string; name: string }[]> }) {
   const edit = useAction();
   const toggle = useAction();
   const act = useAction();
@@ -140,7 +152,7 @@ export function ProgramCard({ p, centers, allowed, circles }: { p: Program; cent
         <div className="flex justify-between gap-3"><dt className="text-ink-muted">الفئة العمرية</dt><dd className="font-bold">{p.age_group ?? '—'}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-ink-muted">الجنس</dt><dd className="font-bold">{GENDER_AR[p.gender]}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-ink-muted">السعة الافتراضية</dt><dd className="font-bold tabular-nums">{p.capacity ?? 'مفتوحة'}</dd></div>
-        <div className="flex justify-between gap-3"><dt className="text-ink-muted">حلقات منفَّذة منه</dt><dd className="font-bold tabular-nums">{circles}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-ink-muted">حلقات منفَّذة منه</dt><dd className="font-bold tabular-nums">{circles.length}</dd></div>
       </dl>
 
       <div className="mt-4 border-t border-line-soft pt-3">
@@ -165,6 +177,30 @@ export function ProgramCard({ p, centers, allowed, circles }: { p: Program; cent
         </div>
         {toggle.error ? <div className="mt-2"><Notice kind="error">{toggle.error}</Notice></div> : null}
       </div>
+
+      {circles.length ? (
+        <div className="mt-4 border-t border-line-soft pt-3">
+          <div className="mb-2 text-xs font-bold text-ink-muted">الحلقات المنفَّذة من هذا البرنامج ({circles.length})</div>
+          <ul className="space-y-2">
+            {circles.map((c) => (
+              <li key={c.id} className="rounded-xl border border-line bg-navy-50/40 p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link href={`/circles/${c.id}`} className="block truncate text-sm font-extrabold text-primary-container hover:underline">
+                      {c.name}
+                    </Link>
+                    <span className="text-xs text-ink-muted">{c.center}</span>
+                  </div>
+                  <CircleTypeSwitch circleId={c.id} type={c.type} />
+                </div>
+                <div className="mt-2.5 border-t border-line-soft pt-2.5">
+                  <QuickAssign circleId={c.id} currentName={c.teacher} teachers={teachersByCenter[c.centerId] ?? []} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" className={btnGhost} onClick={() => setEditing((v) => !v)}>

@@ -1,44 +1,37 @@
 'use client';
 
-import { useState } from 'react';
-import { Badge, btnDanger, btnGhost, btnPrimary, Notice } from '@/components/ui';
+import { Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
-/** تغيير تصنيف الحلقة بين «تحفيظ» و«دورة»: التقييم والمتابعة يختلفان بينهما، فيطلب تأكيداً صريحاً. الفرض والقيود في الخادم. */
-export function CircleTypeSwitch({ circleId, type, compact = false }: { circleId: string; type: string; compact?: boolean }) {
+/**
+ * تصنيف الحلقة: مفتاح تبديل بمربعين (تحفيظ | دورة)؛ الضغط على المربع الآخر يغيّر التصنيف فوراً ويتبعه النظام
+ * (شاشات الرصد والتقييم). تصنيف الحلقة يُدار من «برامج الأكاديمية» فقط. القيود (أعمال حفظ، اختبارات) تُفرض في الخادم وتظهر رسالتها هنا.
+ */
+export function CircleTypeSwitch({ circleId, type }: { circleId: string; type: string }) {
   const { busy, error, ready, run } = useAction();
-  const [open, setOpen] = useState(false);
-  const toCourse = type === 'hifz';
-  const target = toCourse ? 'course' : 'hifz';
+  const options: [string, string][] = [
+    ['hifz', 'تحفيظ'],
+    ['course', 'دورة'],
+  ];
   return (
-    <div className={compact ? 'w-full' : 'space-y-2'}>
-      <div className="flex flex-wrap items-center gap-2">
-        {compact ? null : <Badge tone={type === 'hifz' ? 'gold' : 'navy'}>{type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</Badge>}
-        <button type="button" className={btnGhost} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          {open ? 'إغلاق' : toCourse ? 'تصنيفها دورة' : 'تصنيفها حلقة تحفيظ'}
-        </button>
+    <div className="space-y-1.5">
+      <div className="inline-flex overflow-hidden rounded-xl border-[1.5px] border-line bg-white" role="radiogroup" aria-label="تصنيف الحلقة">
+        {options.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={type === value}
+            disabled={busy || !ready}
+            onClick={() => (type === value ? undefined : run(() => rpc('set_circle_type', { p_circle: circleId, p_type: value })))}
+            className={`h-9 min-w-[4.5rem] px-4 text-sm font-bold transition first:border-e disabled:opacity-60 ${type === value ? 'bg-primary-container text-white' : 'text-ink-muted hover:bg-navy-50'} border-line`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-      {open ? (
-        <div className="space-y-3 rounded-xl border border-gold/40 bg-gold-50 p-3 text-sm">
-          <p className="font-bold text-primary-container">{toCourse ? 'تحويل الحلقة إلى دورة' : 'تحويل الدورة إلى حلقة تحفيظ'}</p>
-          <p className="leading-7 text-ink-muted">
-            {toCourse
-              ? 'الدورة تُتابَع بالحضور وملاحظة المعلم فقط وبتقييم الدورات، بلا حفظ ومراجعة وأجزاء.'
-              : 'حلقة التحفيظ تُتابَع بالحفظ والمراجعة وتقدم الأجزاء وباختبارات الأجزاء.'}{' '}
-            لا يُسمح بالتحويل إن وُجدت فيها {toCourse ? 'أعمال حفظ مسجَّلة' : 'اختبارات دورات'} أو اختبارات من النوع الآخر.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={toCourse ? btnPrimary : btnDanger} disabled={busy || !ready} onClick={() => run(() => rpc('set_circle_type', { p_circle: circleId, p_type: target }), { onOk: () => setOpen(false) })}>
-              {busy ? '…' : 'تأكيد التحويل'}
-            </button>
-            <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
-              تراجع
-            </button>
-          </div>
-          {error ? <Notice kind="error">{error}</Notice> : null}
-        </div>
-      ) : null}
+      {error ? <Notice kind="error">{error}</Notice> : null}
     </div>
   );
 }
