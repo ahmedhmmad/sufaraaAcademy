@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Empty, Notice, PageHeader } from '@/components/ui';
+import { Icon } from '@/components/icons';
+import { Badge, Card, Notice } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
+import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { AttendanceButton } from './AttendanceButton';
+import { TeacherBoard, type HistoryItem } from './TeacherBoard';
 
 interface TeacherDay {
   date: string;
@@ -11,8 +14,17 @@ interface TeacherDay {
   circles: { id: string; name: string; type: string; closed: boolean }[];
   cancelled_circles: { id: string; name: string; reason: string }[];
 }
+interface CircleDay {
+  circle: { id: string; name: string; type: string; center_id: string };
+  date: string;
+  scheduled: boolean;
+  cancelled: boolean;
+  closed: boolean;
+  students: DayStudent[];
+}
 
-export default async function TodayPage() {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ circle?: string }> }) {
+  const { circle } = await searchParams;
   const { supabase, me } = await requireSession();
   if (!me.memberships.some((m) => m.role === 'teacher')) notFound();
   const { data, error } = await supabase.rpc('list_teacher_day');
@@ -21,61 +33,97 @@ export default async function TodayPage() {
     throw new Error(error.message);
   }
   const day = data as TeacherDay;
+  const active = day.circles.find((c) => c.id === circle) ?? day.circles[0] ?? null;
+
+  let board: CircleDay | null = null;
+  const history: Record<string, HistoryItem[]> = {};
+  if (active && day.work_enabled) {
+    const res = await supabase.rpc('list_circle_day', { p_circle: active.id, p_work_date: day.date });
+    if (res.error) throw new Error(res.error.message);
+    board = res.data as CircleDay;
+    // السجل السابق لكل طالب (آخر 5 أيام عمل مسجَّلة، دون اليوم الحالي)
+    const ids = board.students.map((s) => s.student_id);
+    if (ids.length) {
+      const { data: rows, error: hErr } = await supabase
+        .from('student_work')
+        .select('student_id, work_date, kind, quarters, note')
+        .in('student_id', ids)
+        .is('voided_at', null)
+        .lt('work_date', day.date)
+        .order('work_date', { ascending: false })
+        .limit(ids.length * 12);
+      if (hErr) throw new Error(hErr.message);
+      for (const r of rows ?? []) {
+        const list = (history[r.student_id] ??= []);
+        if (list.length < 12) list.push({ date: r.work_date, kind: r.kind, quarters: r.quarters, note: r.note });
+      }
+    }
+  }
+
+  const dateLabel = new Date(day.date).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const teacherName = me.profile.full_name;
 
   return (
-    <>
-      <PageHeader title="يومي" subtitle={`يوم العمل ${day.date}`} />
-      <div className="space-y-5">
-        <Card title="حضوري">
-          {day.attendance ? (
-            <p className="text-sm">
-              <Badge tone="green">{day.attendance.status === 'excused' ? 'معذور (صحّحته الإدارة)' : 'سُجّل حضورك'}</Badge>{' '}
-              <span className="text-slate-500" dir="ltr">
-                {new Date(day.attendance.entered_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}
-              </span>
-            </p>
-          ) : day.circles.length ? (
-            <div className="space-y-3">
-              <p className="text-sm text-slate-600">لا تُفتح أعمال الطلاب قبل إقرارك بالحضور. يُسجَّل مرة واحدة في اليوم مهما تعددت حلقاتك.</p>
-              <AttendanceButton />
+    <div className="space-y-5">
+      <section className="flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-card lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-container text-gold-300">{Icon.book('h-6 w-6')}</span>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-primary-container">سجل الحفظ والمراجعة اليومي</h1>
+              {board && !board.closed ? <Badge tone="green">جلسة مباشرة</Badge> : null}
             </div>
-          ) : (
-            <Notice>ليس لك حلقة منعقدة مجدولة اليوم، فلا يلزم تسجيل حضور.</Notice>
-          )}
-        </Card>
+            <p className="mt-1 text-sm text-ink-muted">سجّل حفظ كل طالب ومراجعته في خطوات قليلة، وتُحفظ الأعمال في ملفه مباشرة</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold text-primary-container">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy-50 px-3 py-1.5">{Icon.user('h-4 w-4 text-gold-600')} {teacherName}</span>
+              {active ? <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy-50 px-3 py-1.5">{Icon.students('h-4 w-4 text-gold-600')} {active.name}</span> : null}
+            </div>
+          </div>
+        </div>
+        <div className="inline-flex items-center gap-2 self-start rounded-xl bg-navy-50 px-4 py-2.5 text-sm font-bold text-primary-container">
+          {Icon.clock('h-4 w-4 text-gold-600')} {dateLabel}
+        </div>
+      </section>
 
-        <Card title="حلقاتي اليوم">
-          {day.circles.length ? (
-            <ul className="divide-y divide-slate-100">
-              {day.circles.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <span>
-                    {c.name} <Badge tone="gray">{c.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge> {c.closed ? <Badge tone="gold">اليوم مغلق إدارياً</Badge> : null}
-                  </span>
-                  {day.work_enabled ? (
-                    <Link href={`/circles/${c.id}/day`} className="rounded-lg bg-navy px-3 py-1.5 text-sm text-white hover:bg-navy-700">
-                      تسجيل أعمال الطلاب
-                    </Link>
-                  ) : (
-                    <span className="text-sm text-slate-400">سجّل حضورك أولاً</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>لا حلقات منعقدة لك اليوم.</Empty>
-          )}
-          {day.cancelled_circles.length ? (
-            <div className="mt-4 space-y-1 text-sm text-slate-600">
-              {day.cancelled_circles.map((c) => (
-                <p key={c.id}>
-                  <Badge tone="gray">لم تنعقد</Badge> {c.name}: {c.reason}. هذا لا يُعدّ غياباً منك.
-                </p>
-              ))}
-            </div>
-          ) : null}
+      {day.circles.length > 1 ? (
+        <nav className="flex gap-1 overflow-x-auto rounded-xl bg-white p-1.5 shadow-card" aria-label="حلقاتي">
+          {day.circles.map((c) => (
+            <Link key={c.id} href={`/today?circle=${c.id}`} aria-current={c.id === active?.id ? 'page' : undefined} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold ${c.id === active?.id ? 'bg-primary-container text-white' : 'text-ink-muted hover:bg-navy-50'}`}>
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
+      {!day.circles.length ? (
+        <Card>
+          <Notice>ليس لك حلقة منعقدة مجدولة اليوم، فلا يلزم تسجيل حضور.</Notice>
+          {day.cancelled_circles.map((c) => (
+            <p key={c.id} className="mt-3 text-sm text-ink-muted">
+              <Badge tone="gray">لم تنعقد</Badge> {c.name}: {c.reason}. هذا لا يُعدّ غياباً منك.
+            </p>
+          ))}
         </Card>
-      </div>
-    </>
+      ) : !day.work_enabled ? (
+        <Card title="حضوري">
+          <div className="space-y-3">
+            <p className="text-sm text-ink-muted">لا يُفتح سجل الطلاب قبل إقرارك بحضورك. يُسجَّل مرة واحدة في اليوم مهما تعددت حلقاتك.</p>
+            <AttendanceButton />
+          </div>
+        </Card>
+      ) : board ? (
+        <>
+          {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
+          {!board.scheduled || board.cancelled ? <Notice>لا تُسجَّل أعمال: الحلقة {board.cancelled ? 'لم تنعقد' : 'غير مجدولة'} في هذا اليوم.</Notice> : null}
+          <TeacherBoard key={active!.id} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} />
+          <p className="text-center text-xs text-ink-muted">
+            للتعديل أو إلغاء عمل مسجَّل، أو تأكيد إتمام جزء:{' '}
+            <Link href={`/circles/${active!.id}/day`} className="font-bold text-primary-container hover:underline">
+              شاشة الحلقة التفصيلية
+            </Link>
+          </p>
+        </>
+      ) : null}
+    </div>
   );
 }
