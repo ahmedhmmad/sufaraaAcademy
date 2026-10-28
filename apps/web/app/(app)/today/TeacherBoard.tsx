@@ -54,7 +54,8 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
   const [toast, setToast] = useState<string | null>(null);
   const drawerRef = useRef<HTMLElement>(null);
 
-  const isDone = (s: DayStudent) => s.work.some((w) => w.kind !== 'new_assignment');
+  // الغائب والمعذور لا يُرصد لهما شيء؛ تسجيل غيابهما هو إتمام أمرهما
+  const isDone = (s: DayStudent) => s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || s.attendance?.status === 'excused';
   const needsFollow = (s: DayStudent) => s.open_assignments.length > 0 || s.attendance?.status === 'absent';
   const counts = {
     all: students.length,
@@ -255,6 +256,7 @@ function Drawer({
   const { busy, error, ready, run } = useAction();
   const attend = useAction();
   const p = student.progress;
+  const off = student.attendance?.status === 'absent' || student.attendance?.status === 'excused';
   const pct = p ? Math.min(100, Math.round((p.quarters_in_current_juz / p.juz_limit_quarters) * 100)) : 0;
 
   // عند اكتمال النطاق يُقترح عدد الصفحات من الآيات (ما لم يكتبه المعلم بنفسه)
@@ -387,6 +389,15 @@ function Drawer({
             {attend.error ? <p role="alert" className="mt-1 text-xs text-bad-fg">{attend.error}</p> : null}
           </fieldset>
 
+          {off ? (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-warn-bd bg-warn-bg p-3 text-sm text-warn-fg">
+                الطالب {student.attendance?.status === 'absent' ? 'غائب' : 'معذور'}: لا يُسجَّل له حفظ ولا مراجعة، ويكفي تسجيل غيابه. لتسجيل أداء له غيّر حالته إلى حاضر أو متأخر.
+              </div>
+              {student.work.length ? <p className="text-xs text-bad-fg">يوجد أداء مسجَّل لهذا اليوم؛ ألغِه من شاشة الحلقة التفصيلية إن كان خطأ.</p> : null}
+            </div>
+          ) : (
+          <>
           <div className="rounded-xl bg-navy-50/70 p-3">
             <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">{Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد</div>
             <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onPos('new', v)} />
@@ -438,6 +449,8 @@ function Drawer({
               حفظ والتالي {Icon.arrow('h-4 w-4')}
             </button>
           </div>
+          </>
+          )}
         </form>
       ) : history.length ? (
         <ul className="max-h-[28rem] space-y-2 overflow-y-auto">
