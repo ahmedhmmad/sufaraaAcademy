@@ -150,7 +150,7 @@ function TopBar({ centerLabel, dateLine, quick, onMenu }: { centerLabel: string;
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-haspopup="menu"
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-sm transition hover:bg-navy-900"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover"
           >
             {Icon.plus('h-4 w-4')} <span className="hidden sm:inline">إجراء سريع</span>
           </button>
@@ -200,7 +200,7 @@ export function AppShell({
   return (
     <div className="min-h-screen lg:flex">
       {/* الشريط الجانبي (280px) */}
-      <aside className="hidden w-[280px] shrink-0 bg-navy-gradient shadow-lift lg:block" aria-label="القائمة">
+      <aside className="hidden w-[280px] shrink-0 bg-side shadow-lift lg:block" aria-label="القائمة">
         <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-5">
           <Brand />
           <GoldDivider />
@@ -218,7 +218,7 @@ export function AppShell({
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
             <button type="button" aria-label="إغلاق القائمة" className="absolute inset-0 bg-navy-900/65 backdrop-blur-sm" onClick={() => setOpen(false)} />
-            <div className="absolute inset-y-0 start-0 flex w-[280px] max-w-[88vw] flex-col gap-5 overflow-y-auto bg-navy-gradient p-5 shadow-lift">
+            <div className="absolute inset-y-0 start-0 flex w-[280px] max-w-[88vw] flex-col gap-5 overflow-y-auto bg-side p-5 shadow-lift">
               <div className="flex items-center justify-between">
                 <Brand />
                 <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-xl p-2 text-white hover:bg-white/10">

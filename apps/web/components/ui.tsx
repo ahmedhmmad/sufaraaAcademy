@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export const inputCls =
   'h-11 w-full rounded-xl border-[1.5px] border-line bg-white px-3.5 text-sm text-ink shadow-sm placeholder:text-ink-muted transition focus:border-gold focus:outline-none focus:ring-[3px] focus:ring-gold/20 disabled:bg-slate-100 disabled:text-slate-500';
 export const btnPrimary =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-container px-5 text-sm font-bold text-white shadow-sm transition hover:bg-navy-900 hover:shadow-md focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover hover:shadow-md focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60';
 export const btnGold =
   'inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900 shadow-sm transition hover:brightness-105 hover:shadow-[0_0_0_4px_rgba(201,151,43,0.18)] disabled:cursor-not-allowed disabled:opacity-60';
 export const btnGhost =

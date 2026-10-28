@@ -6,6 +6,8 @@ import { requireSession } from '@/lib/server/session';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { me, supabase } = await requireSession();
+  const { data: tpl } = await supabase.rpc('get_ui_template');
+  const template = tpl === 'figma' ? 'figma' : 'classic';
 
   // القائمة للعرض فقط؛ كل صفحة ودالة تفحص الصلاحية في قاعدة البيانات بنفسها.
   // الأقسام المتقاربة مدموجة: عنصر واحد في القائمة وتبويبات داخله.
@@ -91,8 +93,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r).join('، ') || 'طالب أو ولي أمر';
 
   return (
+    <div data-theme={template} className="min-h-screen bg-paper">
     <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick}>
       {children}
     </AppShell>
+    </div>
   );
 }

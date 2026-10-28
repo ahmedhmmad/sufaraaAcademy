@@ -2,6 +2,7 @@ import { Badge, Card, Notice, PageHeader } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { MfaPolicyForm } from './MfaPolicyForm';
+import { TemplateForm } from './TemplateForm';
 
 interface Policy {
   mfa_enforced: boolean;
@@ -22,11 +23,17 @@ export default async function SettingsPage() {
   const { data, error } = await supabase.rpc('get_security_policy');
   if (error) throw new Error(error.message);
   const policy = data as Policy;
+  const { data: tpl } = await supabase.rpc('get_ui_template');
+  const template = tpl === 'figma' ? 'figma' : 'classic';
 
   return (
     <>
-      <PageHeader title="الإعدادات" subtitle="سياسات الأمان على مستوى الأكاديمية" />
+      <PageHeader title="الإعدادات" subtitle="القالب وسياسات الأمان على مستوى الأكاديمية" />
       <div className="space-y-5">
+        <Card title="قالب التصميم">
+          <p className="mb-4 text-sm leading-7 text-ink-muted">يغيّر الشكل فقط (الألوان والأسطح)؛ طريقة العمل والصلاحيات والبيانات كما هي. يسري على كل المستخدمين فور الاعتماد، ويمكن الرجوع في أي وقت.</p>
+          <TemplateForm current={template} />
+        </Card>
         <Card title="المصادقة الثنائية (MFA)" action={<Badge tone={policy.mfa_enforced ? 'green' : 'amber'}>{policy.mfa_enforced ? 'مفعّلة' : 'معطّلة'}</Badge>}>
           <p className="mb-4 text-sm leading-7 text-ink-muted">
             عند التفعيل: يُلزَم كل صاحب دور عام (المدير والمشرفون والسكرتير والمحاسب) بتسجيل تطبيق مصادقة، وتتطلب الصلاحيات الحساسة (المالية والإعدادات والصلاحيات) جلسة موثّقة بالرمز.

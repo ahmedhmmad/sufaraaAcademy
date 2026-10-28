@@ -9,6 +9,23 @@
   --ink: #16203a;
 }
 
+/* ===== قوالب التصميم: الشكل فقط. القالب الكلاسيكي هو الأصل، وقالب Figma يبدّل الألوان والأسطح بمتغيرات ===== */
+:root,
+[data-theme='classic'] {
+  --c-paper: 251 250 246;
+  --c-brand: 15 35 82;
+  --c-brand-hover: 10 24 56;
+  --side-bg: linear-gradient(170deg, #284a94 0%, #223f84 55%, #1b3571 100%);
+  --hero-bg: linear-gradient(170deg, #284a94 0%, #223f84 55%, #1b3571 100%);
+}
+[data-theme='figma'] {
+  --c-paper: 246 244 237;
+  --c-brand: 11 90 70;
+  --c-brand-hover: 8 70 55;
+  --side-bg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M-10 130L130 -10M-40 130L100 -10M20 130L160 -10' stroke='%23ffffff' stroke-opacity='0.05' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"), linear-gradient(180deg, #0e1d4d 0%, #0a1740 100%);
+  --hero-bg: linear-gradient(135deg, #0f6048 0%, #0b4d3b 100%);
+}
+
 html {
   background: var(--paper);
   color: var(--ink);

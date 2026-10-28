@@ -445,7 +445,7 @@ function Drawer({
             <button type="submit" disabled={busy || !ready || disabled} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-gradient text-sm font-bold text-navy-900 shadow-card disabled:opacity-60">
               {Icon.check('h-5 w-5')} {busy ? 'جارٍ الحفظ…' : 'حفظ التسجيل'}
             </button>
-            <button type="button" disabled={busy || !ready || disabled} onClick={() => save(true)} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-white hover:bg-primary-container disabled:opacity-60">
+            <button type="button" disabled={busy || !ready || disabled} onClick={() => save(true)} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-60">
               حفظ والتالي {Icon.arrow('h-4 w-4')}
             </button>
           </div>

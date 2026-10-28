@@ -36,7 +36,9 @@ module.exports = {
           700: '#845c17',
           soft: '#f7efd9',
         },
-        paper: '#fbfaf6',
+        paper: 'rgb(var(--c-paper) / <alpha-value>)',
+        // لون الإجراء الأساسي (أزرار): كحلي في القالب الكلاسيكي وأخضر في قالب Figma
+        brand: { DEFAULT: 'rgb(var(--c-brand) / <alpha-value>)', hover: 'rgb(var(--c-brand-hover) / <alpha-value>)' },
         ink: { DEFAULT: '#16203a', muted: '#5b6478' },
         line: { DEFAULT: '#e6e2d6', soft: '#f1ece0' },
         // حالات الحضور والإتقان (DESIGN.md)
@@ -57,7 +59,8 @@ module.exports = {
       },
       backgroundImage: {
         'gold-gradient': 'linear-gradient(135deg, #e6c373 0%, #c9972b 52%, #a87a1d 100%)',
-        'navy-gradient': 'linear-gradient(170deg, #284a94 0%, #223f84 55%, #1b3571 100%)',
+        'navy-gradient': 'var(--hero-bg)',
+        side: 'var(--side-bg)',
       },
     },
   },
