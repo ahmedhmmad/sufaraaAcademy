@@ -40,10 +40,10 @@ function Brand() {
   return (
     <Link href="/" className="flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo-96.webp" alt="" width={48} height={48} decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-contain ring-1 ring-gold-300/60" />
+      <img src="/logo-96.webp" alt="" width={48} height={48} decoding="async" className="h-12 w-12 shrink-0 rounded-xl object-contain ring-2 ring-gold-300/70" />
       <span className="min-w-0 leading-tight">
-        <span className="block text-xl font-extrabold text-primary-container">سفراء القرآن</span>
-        <span className="block text-[11px] font-bold text-gold-600">إدارة الحلقات والعلوم الشرعية</span>
+        <span className="block text-xl font-extrabold text-white">سفراء القرآن</span>
+        <span className="block text-[11px] font-bold text-gold-300">إدارة الحلقات والعلوم الشرعية</span>
       </span>
     </Link>
   );
@@ -54,7 +54,7 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
     <nav aria-label="التنقل الرئيسي" className="space-y-6">
       {groups.map((g, gi) => (
         <div key={gi}>
-          {g.title ? <div className="mb-2 px-3 text-xs font-bold text-gold-600">{g.title}</div> : null}
+          {g.title ? <div className="mb-2 px-3 text-xs font-bold text-gold-300">{g.title}</div> : null}
           <ul className="space-y-1">
             {g.items.map((it) => {
               const active = isActive(pathname, it.match);
@@ -65,10 +65,10 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
                     onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
                     className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
-                      active ? 'bg-gold-gradient text-navy-900 shadow-md' : 'text-navy-700 hover:bg-navy-50 hover:text-primary-container'
+                      active ? 'bg-gold-gradient text-navy-900 shadow-md' : 'text-white/90 hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <span className={active ? 'text-navy-900' : 'text-gold-600 group-hover:text-gold-700'}>{Icon[it.icon]()}</span>
+                    <span className={active ? 'text-navy-900' : 'text-gold-300 group-hover:text-gold-200'}>{Icon[it.icon]()}</span>
                     {it.label}
                   </Link>
                 </li>
@@ -83,17 +83,17 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
 
 function UserCard({ name, roles }: { name: string; roles: string }) {
   return (
-    <div className="rounded-2xl bg-navy-50/60 p-3 ring-1 ring-line">
+    <div className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/10">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-gradient text-lg font-extrabold text-navy-900" aria-hidden="true">
           {name.trim().charAt(0)}
         </span>
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-sm font-bold text-primary-container">{name}</div>
-          <div className="truncate text-[11px] text-ink-muted">{roles}</div>
+          <div className="truncate text-sm font-bold text-white">{name}</div>
+          <div className="truncate text-[11px] text-white/70">{roles}</div>
         </div>
       </div>
-      <SignOutButton className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-navy-200 px-3 py-2 text-sm font-bold text-primary-container transition hover:bg-white" />
+      <SignOutButton className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/30 px-3 py-2 text-sm font-bold text-white transition hover:bg-white/10" />
     </div>
   );
 }
@@ -200,7 +200,7 @@ export function AppShell({
   return (
     <div className="min-h-screen lg:flex">
       {/* الشريط الجانبي (280px) */}
-      <aside className="hidden w-[280px] shrink-0 border-e border-gold-200/70 bg-white lg:block" aria-label="القائمة">
+      <aside className="hidden w-[280px] shrink-0 bg-navy-gradient shadow-lift lg:block" aria-label="القائمة">
         <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-5">
           <Brand />
           <GoldDivider />
@@ -218,10 +218,10 @@ export function AppShell({
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
             <button type="button" aria-label="إغلاق القائمة" className="absolute inset-0 bg-navy-900/65 backdrop-blur-sm" onClick={() => setOpen(false)} />
-            <div className="absolute inset-y-0 start-0 flex w-[280px] max-w-[88vw] flex-col gap-5 overflow-y-auto bg-white p-5 shadow-lift">
+            <div className="absolute inset-y-0 start-0 flex w-[280px] max-w-[88vw] flex-col gap-5 overflow-y-auto bg-navy-gradient p-5 shadow-lift">
               <div className="flex items-center justify-between">
                 <Brand />
-                <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-xl p-2 text-primary-container hover:bg-navy-50">
+                <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="rounded-xl p-2 text-white hover:bg-white/10">
                   {Icon.close('h-5 w-5')}
                 </button>
               </div>

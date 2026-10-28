@@ -57,7 +57,7 @@ module.exports = {
       },
       backgroundImage: {
         'gold-gradient': 'linear-gradient(135deg, #e6c373 0%, #c9972b 52%, #a87a1d 100%)',
-        'navy-gradient': 'linear-gradient(160deg, #2a4a92 0%, #1f3a7c 55%, #172e68 100%)',
+        'navy-gradient': 'linear-gradient(170deg, #284a94 0%, #223f84 55%, #1b3571 100%)',
       },
     },
   },
