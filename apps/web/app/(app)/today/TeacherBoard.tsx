@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
-import { Badge, inputCls } from '@/components/ui';
+import { Badge, btnGhost, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
-import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
+import { EMPTY_POS, formatRange, isEmptyPos, nextPosition, parsePos, positionOf, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { ATTENDANCE_AR, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 
@@ -272,6 +272,8 @@ function Drawer({
   const attend = useAction();
   const p = student.progress;
   const off = student.attendance?.status === 'absent' || student.attendance?.status === 'excused';
+  const hasNew = student.work.some((w) => w.kind === 'new_memorization');
+  const hasRev = student.work.some((w) => w.kind === 'review');
   const pct = p ? Math.min(100, Math.round((p.quarters_in_current_juz / p.juz_limit_quarters) * 100)) : 0;
 
   // عند اكتمال النطاق يُقترح عدد الصفحات من الآيات (ما لم يكتبه المعلم بنفسه)
@@ -294,6 +296,7 @@ function Drawer({
     setLocalError(null);
     const parts: { kind: string; quarters: number; start: number | null; end: number | null }[] = [];
     for (const [kind, raw, pos] of [['new_memorization', draft.newPages, draft.newPos], ['review', draft.reviewPages, draft.revPos]] as const) {
+      if ((kind === 'new_memorization' && hasNew) || (kind === 'review' && hasRev)) continue; // سُجّل اليوم: يُعدَّل لا يُكرَّر
       // الحفظ الجديد يُرصد حين تُدخل آية النهاية أو الصفحات؛ مجرد الآية المقترحة للبداية لا تُعدّ إدخالاً
       const touched = raw.trim() !== '' || pos.to.trim() !== '';
       if (!touched) continue;
@@ -372,6 +375,9 @@ function Drawer({
         ))}
       </div>
 
+      <LastInfo work={student.work} history={history} />
+      <TodayEntries work={student.work} disabled={disabled} />
+
       {view === 'form' ? (
         <form
           className="space-y-4"
@@ -413,50 +419,44 @@ function Drawer({
             </div>
           ) : (
           <>
+          {hasNew ? null : (
           <div className="rounded-xl bg-navy-50/70 p-3">
             <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">{Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد</div>
             <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onPos('new', v)} />
-            <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات</label>
-            <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value, autoNew: '' })} inputMode="decimal" dir="ltr" placeholder="0.5" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
+            <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 0.5 أو 1)</span></label>
+            <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value, autoNew: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {draft.autoNew && draft.newPages === draft.autoNew ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             {chips('newPages')}
           </div>
+          )}
 
+          {hasRev ? null : (
           <div className="rounded-xl bg-navy-50/70 p-3">
             <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">
               {Icon.chart('h-4 w-4 text-gold-600')} المراجعة <span className="text-xs font-normal text-ink-muted">(السورة والآيات اختيارية)</span>
             </div>
             <PosFields idp="r" value={draft.revPos} disabled={disabled} onChange={(v) => onPos('rev', v)} />
-            <label htmlFor="d-rev" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات</label>
-            <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value, autoRev: '' })} inputMode="decimal" dir="ltr" placeholder="2" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
+            <label htmlFor="d-rev" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 2)</span></label>
+            <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value, autoRev: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {draft.autoRev && draft.reviewPages === draft.autoRev ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             {chips('reviewPages')}
           </div>
+          )}
 
+          {hasNew && hasRev ? (
+            <p className="rounded-xl bg-ok-bg p-3 text-xs font-bold text-ok-fg">سُجّل الحفظ الجديد والمراجعة لهذا اليوم. للتغيير استعمل «تعديل» أو «إلغاء» أعلاه.</p>
+          ) : (
           <div>
             <label htmlFor="d-note" className="mb-1 block text-xs font-bold text-ink-muted">ملاحظة المعلم (اختيارية)</label>
             <textarea id="d-note" rows={2} maxLength={1000} value={draft.note} onChange={(e) => onDraft({ note: e.target.value })} disabled={disabled} className={`${inputCls} h-auto w-full resize-none py-2`} placeholder="تنبيه على التجويد أو الوقف…" />
           </div>
+          )}
 
-          {student.work.length ? (
-            <div className="rounded-xl border border-ok-bd bg-ok-bg p-3 text-xs text-ok-fg">
-              <div className="mb-1 font-bold">سُجّل اليوم</div>
-              <ul className="space-y-0.5">
-                {student.work.map((w) => (
-                  <li key={w.id}>
-                    {KIND_AR[w.kind]}: {formatQuarters(w.quarters)}
-                    {formatRange(w.start_idx, w.end_idx) ? ` · ${formatRange(w.start_idx, w.end_idx)}` : ''}
-                    {w.note ? ` — ${w.note}` : ''}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
 
           {localError ? <p role="alert" className="text-sm text-bad-fg">{localError}</p> : null}
           {error ? <p role="alert" className="text-sm text-bad-fg">{error}</p> : null}
 
-          <div className="flex gap-2">
+          <div className={`flex gap-2 ${hasNew && hasRev ? 'hidden' : ''}`}>
             <button type="submit" disabled={busy || !ready || disabled} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-gradient text-sm font-bold text-navy-900 shadow-card disabled:opacity-60">
               {Icon.check('h-5 w-5')} {busy ? 'جارٍ الحفظ…' : 'حفظ التسجيل'}
             </button>
@@ -511,11 +511,14 @@ function PosFields({ idp, value, onChange, disabled }: { idp: string; value: Pos
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label htmlFor={`${idp}-f`} className="mb-1 block text-xs font-bold text-ink-muted">من الآية</label>
-          <input id={`${idp}-f`} value={value.from} disabled={disabled} onChange={(e) => set({ from: e.target.value })} inputMode="numeric" dir="ltr" placeholder="1" className={`${inputCls} w-full`} />
+          <input id={`${idp}-f`} value={value.from} disabled={disabled} onChange={(e) => set({ from: e.target.value })} inputMode="numeric" dir="ltr" className={`${inputCls} w-full`} />
         </div>
         <div>
-          <label htmlFor={`${idp}-t`} className="mb-1 block text-xs font-bold text-ink-muted">إلى الآية{endCur && multi ? ` (${endCur.name})` : ''}</label>
-          <input id={`${idp}-t`} value={value.to} disabled={disabled} onChange={(e) => set({ to: e.target.value })} inputMode="numeric" dir="ltr" placeholder={String((multi ? endCur : cur)?.count ?? '')} className={`${inputCls} w-full`} />
+          <label htmlFor={`${idp}-t`} className="mb-1 block text-xs font-bold text-ink-muted">
+            إلى الآية{endCur && multi ? ` (${endCur.name})` : ''}
+            {(multi ? endCur : cur) ? <span className="font-normal"> · آخر آية في السورة {(multi ? endCur : cur)!.count}</span> : null}
+          </label>
+          <input id={`${idp}-t`} value={value.to} disabled={disabled} onChange={(e) => set({ to: e.target.value })} inputMode="numeric" dir="ltr" className={`${inputCls} w-full`} />
         </div>
       </div>
       {multi ? (
@@ -543,5 +546,149 @@ function PosFields({ idp, value, onChange, disabled }: { idp: string; value: Pos
         </div>
       )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- آخر ما حفظه الطالب وما سُجّل اليوم (عرض وتعديل وإلغاء)
+const toPosInput = (start: number | null, end: number | null): PosInput => {
+  const a = start == null ? null : positionOf(start);
+  const b = end == null ? null : positionOf(end);
+  if (!a || !b) return EMPTY_POS;
+  return { surah: String(a.surah.number), from: String(a.ayah), to: String(b.ayah), endSurah: b.surah.number !== a.surah.number ? String(b.surah.number) : '' };
+};
+
+function LastInfo({ work, history }: { work: DayStudent['work']; history: HistoryItem[] }) {
+  type E = { date: string; start: number | null; end: number | null; quarters: number };
+  const pick = (kind: 'new_memorization' | 'review'): E | null => {
+    const today = work.filter((w) => w.kind === kind && w.start_idx != null).map((w) => ({ date: 'اليوم', start: w.start_idx, end: w.end_idx, quarters: w.quarters }));
+    if (today.length) return today[today.length - 1]!;
+    const h = history.find((x) => x.kind === kind && x.start != null);
+    return h ? { date: h.date, start: h.start, end: h.end, quarters: h.quarters } : null;
+  };
+  const lastNew = pick('new_memorization');
+  const lastRev = pick('review');
+  const next = lastNew?.end != null ? nextPosition(lastNew.end) : null;
+  const nextText = next ? `${SURAHS[next.surah - 1]!.name} ${next.ayah}` : null;
+  if (!lastNew && !lastRev) return <p className="rounded-xl bg-navy-50/60 p-3 text-xs text-ink-muted">لا حفظ ولا مراجعة مسجَّلان سابقاً بموضع.</p>;
+  return (
+    <div className="space-y-1 rounded-xl border border-line bg-navy-50/50 p-3 text-xs">
+      <div className="font-bold text-primary-container">آخر ما سُجّل للطالب</div>
+      {lastNew ? (
+        <div>
+          الحفظ: <b>{formatRange(lastNew.start, lastNew.end)}</b> <span className="text-ink-muted">({formatQuarters(lastNew.quarters)} · {lastNew.date})</span>
+        </div>
+      ) : null}
+      {lastRev ? (
+        <div>
+          المراجعة: <b>{formatRange(lastRev.start, lastRev.end)}</b> <span className="text-ink-muted">({formatQuarters(lastRev.quarters)} · {lastRev.date})</span>
+        </div>
+      ) : null}
+      {nextText ? (
+        <div className="text-ok-fg">
+          الحفظ التالي يبدأ من: <b>{nextText}</b>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function TodayEntries({ work, disabled }: { work: DayStudent['work']; disabled: boolean }) {
+  if (!work.length) return null;
+  return (
+    <div className="space-y-2 rounded-xl border border-ok-bd bg-ok-bg p-3">
+      <div className="text-xs font-bold text-ok-fg">ما سُجّل اليوم ({work.length})</div>
+      <ul className="space-y-2">
+        {work.map((w) => (
+          <EntryRow key={w.id} w={w} disabled={disabled} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function EntryRow({ w, disabled }: { w: DayStudent['work'][number]; disabled: boolean }) {
+  const [mode, setMode] = useState<'view' | 'edit' | 'void'>('view');
+  const { busy, error, ready, run } = useAction();
+  const [pos, setPos] = useState<PosInput>(toPosInput(w.start_idx, w.end_idx));
+  const [pages, setPages] = useState(String(w.quarters / 4));
+  const [note, setNote] = useState(w.note ?? '');
+  const [reason, setReason] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const range = formatRange(w.start_idx, w.end_idx);
+
+  async function onEdit() {
+    setLocalError(null);
+    const q = pagesToQuarters(pages);
+    if (q === null) return setLocalError('المقدار بمضاعفات ربع الصفحة');
+    let start: number | null = null;
+    let end: number | null = null;
+    const clear = isEmptyPos(pos);
+    if (!clear) {
+      const r = parsePos(pos);
+      if ('error' in r) return setLocalError(r.error);
+      start = r.start;
+      end = r.end;
+    } else if (w.kind === 'new_memorization') return setLocalError('الحفظ الجديد يتطلب السورة والآيات');
+    await run(() => rpc('update_work', { p_work: w.id, p_expected_version: w.version, p_quarters: q, p_start_idx: start, p_end_idx: end, p_clear_position: clear && w.start_idx != null, p_note: note }), { onOk: () => setMode('view') });
+  }
+
+  return (
+    <li className="rounded-lg bg-white/80 p-2.5 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="font-extrabold text-primary-container">{KIND_AR[w.kind]}</span>
+          <span className="ms-2 tabular-nums">{formatQuarters(w.quarters)}</span>
+          {range ? <span className="ms-2 font-bold">{range}</span> : null}
+          {w.note ? <div className="text-xs text-ink-muted">{w.note}</div> : null}
+        </div>
+        {mode === 'view' && !disabled ? (
+          <span className="flex gap-1.5">
+            <button type="button" className={btnGhost} onClick={() => setMode('edit')}>
+              تعديل
+            </button>
+            <button type="button" className={btnGhost} onClick={() => setMode('void')}>
+              إلغاء
+            </button>
+          </span>
+        ) : null}
+      </div>
+      {mode === 'edit' ? (
+        <div className="mt-2 space-y-2 border-t border-line-soft pt-2">
+          <PosFields idp={`e-${w.id}`} value={pos} disabled={false} onChange={setPos} />
+          <div>
+            <label htmlFor={`ep-${w.id}`} className="mb-1 block text-xs font-bold text-ink-muted">عدد الصفحات</label>
+            <input id={`ep-${w.id}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" dir="ltr" className={`${inputCls} w-full`} />
+          </div>
+          <div>
+            <label htmlFor={`en-${w.id}`} className="mb-1 block text-xs font-bold text-ink-muted">ملاحظة</label>
+            <input id={`en-${w.id}`} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className={`${inputCls} w-full`} />
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className="inline-flex h-10 items-center rounded-xl bg-gold-gradient px-4 text-sm font-bold text-navy-900" disabled={busy || !ready} onClick={onEdit}>
+              {busy ? '…' : 'حفظ التعديل'}
+            </button>
+            <button type="button" className={btnGhost} onClick={() => setMode('view')}>
+              تراجع
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {mode === 'void' ? (
+        <div className="mt-2 space-y-2 border-t border-line-soft pt-2">
+          <label htmlFor={`ev-${w.id}`} className="block text-xs font-bold text-ink-muted">سبب الإلغاء (يُسجَّل)</label>
+          <input id={`ev-${w.id}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className={`${inputCls} w-full`} />
+          <div className="flex gap-2">
+            <button type="button" className="rounded-xl border border-bad-bd bg-white px-4 py-2 text-sm font-bold text-bad-fg hover:bg-bad-bg disabled:opacity-60" disabled={busy || !ready || reason.trim().length < 3} onClick={() => run(() => rpc('void_work', { p_work: w.id, p_reason: reason, p_expected_version: w.version }), { onOk: () => setMode('view') })}>
+              {busy ? '…' : 'تأكيد الإلغاء'}
+            </button>
+            <button type="button" className={btnGhost} onClick={() => setMode('view')}>
+              تراجع
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {localError ? <p role="alert" className="mt-1 text-xs text-bad-fg">{localError}</p> : null}
+      {error ? <p role="alert" className="mt-1 text-xs text-bad-fg">{error}</p> : null}
+    </li>
   );
 }
