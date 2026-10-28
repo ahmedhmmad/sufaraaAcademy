@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppShell, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { ROLE_LABELS_AR } from '@/lib/gate';
-import { can } from '@/lib/me';
+import { can, isAttendanceManager } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -14,7 +14,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canCircles = can(me, 'circles.read');
   const canStudents = can(me, 'students.read');
   const canStaff = can(me, 'staff.read');
-  const canAttendance = can(me, 'teacher_attendance.read');
+  const manager = isAttendanceManager(me);
+  const canAttendance = manager && can(me, 'teacher_attendance.read');
+  const canStudentAttendance = manager && can(me, 'attendance.read');
   const canTemplates = can(me, 'evaluation_templates.manage') || can(me, 'exams.create');
   const canImport = can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct');
 
@@ -28,7 +30,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
   if (canStudents) academy.push({ href: '/students', label: 'الطلاب', icon: 'students', match: ['/students', '/import'] });
   else if (canImport) academy.push({ href: '/import', label: 'الاستيراد', icon: 'import', match: ['/import'] });
-  if (canStaff || canAttendance) academy.push({ href: canStaff ? '/staff' : '/attendance', label: 'الطاقم والحضور', icon: 'staff', match: ['/staff', '/attendance'] });
+  if (canStaff || canAttendance || canStudentAttendance) academy.push({ href: canStaff ? '/staff' : canAttendance ? '/attendance' : '/attendance/students', label: 'الطاقم والحضور', icon: 'staff', match: ['/staff', '/attendance'] });
 
   const teaching: NavGroup['items'] = [];
   if (isTeacher) teaching.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
@@ -51,7 +53,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     },
     {
       match: ['/staff', '/attendance'],
-      tabs: [...(canStaff ? [{ href: '/staff', label: 'الطاقم' }] : []), ...(canAttendance ? [{ href: '/attendance', label: 'حضور المعلمين' }] : [])],
+      tabs: [...(canStaff ? [{ href: '/staff', label: 'الطاقم' }] : []), ...(canAttendance ? [{ href: '/attendance', label: 'حضور المعلمين' }] : []), ...(canStudentAttendance ? [{ href: '/attendance/students', label: 'حضور الطلاب' }] : [])],
     },
     {
       match: ['/exams', '/evaluation-templates'],

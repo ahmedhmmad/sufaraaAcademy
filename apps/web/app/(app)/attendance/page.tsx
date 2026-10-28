@@ -1,10 +1,25 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
-import { can, centersWith } from '@/lib/me';
+import { can, isAttendanceManager, sectionTypeOf } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { CorrectAttendance } from './CorrectAttendance';
+import { Kpi, pct, pctLabel, rangeOf, rateTone } from './parts';
 
+interface TeacherRow {
+  user_id: string;
+  name: string;
+  center_id: string;
+  center_name: string;
+  circles: string[];
+  due: number;
+  present: number;
+  excused: number;
+  absent: number;
+  unrecorded: number;
+  pending: number;
+}
 interface DayRow {
   date: string;
   due: boolean;
@@ -22,82 +37,128 @@ const STATUS_AR: Record<DayRow['status'], { label: string; tone: 'green' | 'red'
   unrecorded: { label: 'بلا تسجيل (لم يُحسم)', tone: 'gold' },
 };
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ center?: string; teacher?: string; days?: string }> }) {
+export default async function TeacherAttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ center?: string; type?: string; teacher?: string; from?: string; to?: string }>;
+}) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
-  const readable = centersWith(me, 'teacher_attendance.read');
-  if (readable !== 'all' && !readable.length) notFound();
+  if (!isAttendanceManager(me) || !can(me, 'teacher_attendance.read')) notFound();
 
+  const locked = sectionTypeOf(me);
+  const type = locked ?? (sp.type === 'hifz' || sp.type === 'course' ? sp.type : null);
+  const { from, to } = rangeOf(sp);
   const { data: centers } = await supabase.from('centers').select('id, name').order('name').throwOnError();
-  const visible = (centers ?? []).filter((c) => readable === 'all' || readable.includes(c.id));
-  const centerId = sp.center && UUID_RE.test(sp.center) && visible.some((c) => c.id === sp.center) ? sp.center : visible[0]?.id;
+  const centerId = sp.center && UUID_RE.test(sp.center) && (centers ?? []).some((c) => c.id === sp.center) ? sp.center : null;
 
-  const { data: teachers } = centerId
-    ? await supabase
-        .from('center_memberships')
-        .select('user_id, profiles(full_name)')
-        .eq('center_id', centerId)
-        .eq('role', 'teacher')
-        .eq('active', true)
-        .throwOnError()
-    : { data: [] };
-  const teacherId = sp.teacher && UUID_RE.test(sp.teacher) && (teachers ?? []).some((t) => t.user_id === sp.teacher) ? sp.teacher : undefined;
-  const span = Math.min(Math.max(Number(sp.days) || 14, 1), 60);
+  const { data, error } = await supabase.rpc('teacher_attendance_report', { p_center: centerId, p_type: type, p_from: from, p_to: to });
+  if (error) throw new Error(error.message);
+  const rows = (data as TeacherRow[]).map((r) => {
+    const decided = r.present + r.excused + r.absent + r.unrecorded;
+    return { ...r, decided, rate: pct(r.present + r.excused, decided) };
+  });
 
-  let rows: DayRow[] = [];
-  if (teacherId) {
-    const to = new Date();
-    const from = new Date(Date.now() - (span - 1) * 86_400_000);
-    const { data, error } = await supabase.rpc('list_teacher_attendance', { p_user: teacherId, p_from: iso(from), p_to: iso(to) });
-    if (error) throw new Error(error.message);
-    rows = (data as DayRow[]).slice().reverse();
+  const sum = (k: 'present' | 'absent' | 'unrecorded' | 'excused') => rows.reduce((n, r) => n + r[k], 0);
+  const decided = rows.reduce((n, r) => n + r.decided, 0);
+  const overall = pct(sum('present') + sum('excused'), decided);
+
+  const teacher = sp.teacher && UUID_RE.test(sp.teacher) ? rows.find((r) => r.user_id === sp.teacher) : undefined;
+  let days: DayRow[] = [];
+  if (teacher) {
+    const res = await supabase.rpc('list_teacher_attendance', { p_user: teacher.user_id, p_from: from, p_to: to });
+    if (res.error) throw new Error(res.error.message);
+    days = (res.data as DayRow[]).slice().reverse();
   }
-  const canCorrect = centerId ? can(me, 'teacher_attendance.correct', centerId) : false;
+  const canCorrect = teacher ? can(me, 'teacher_attendance.correct', teacher.center_id) : false;
+  const qs = (extra: Record<string, string>) => {
+    const p = new URLSearchParams({ from, to, ...(centerId ? { center: centerId } : {}), ...(type && !locked ? { type } : {}), ...extra });
+    return `/attendance?${p.toString()}`;
+  };
 
   return (
     <>
-      <PageHeader title="حضور المعلمين" subtitle="إقرار المعلم هو السجل الرسمي. الغياب يُشتق من يوم مجدول بلا إقرار يعقبه إقرار في يوم لاحق" />
-      <div className="space-y-5">
-        <Card>
-          <form method="get" className="flex flex-wrap items-end gap-2">
+      <PageHeader title="سجل حضور المعلمين" subtitle="يُبنى من إقرار كل معلم بحضوره. الغياب يُشتق من يوم مجدول بلا إقرار يعقبه إقرار في يوم لاحق" />
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Kpi label="المعلمون" value={rows.length} />
+        <Kpi label="نسبة الحضور" value={overall === null ? '—' : `${overall}%`} tone={overall === null ? 'text-ink-muted' : overall >= 90 ? 'text-ok-fg' : overall >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint="أيام حاضر أو معذور من الأيام المحسومة" />
+        <Kpi label="أيام الغياب" value={sum('absent')} tone="text-bad-fg" />
+        <Kpi label="أيام بلا إقرار لم تُحسم" value={sum('unrecorded')} tone="text-warn-fg" />
+      </div>
+
+      <Card>
+        <form method="get" className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">
+            <span className="mb-1 block text-slate-600">المركز</span>
+            <select name="center" defaultValue={centerId ?? ''} className={`${inputCls} min-w-44`}>
+              <option value="">كل المراكز</option>
+              {(centers ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {locked ? (
+            <span className="pb-2 text-sm font-bold text-primary-container">{locked === 'hifz' ? 'حلقات التحفيظ' : 'حلقات الدورات'}</span>
+          ) : (
             <label className="text-sm">
-              <span className="mb-1 block text-slate-600">المركز</span>
-              <select name="center" defaultValue={centerId} className={`${inputCls} min-w-44`}>
-                {visible.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+              <span className="mb-1 block text-slate-600">القسم</span>
+              <select name="type" defaultValue={type ?? ''} className={`${inputCls} min-w-36`}>
+                <option value="">الكل</option>
+                <option value="hifz">التحفيظ</option>
+                <option value="course">الدورات</option>
               </select>
             </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-slate-600">المعلم</span>
-              <select name="teacher" defaultValue={teacherId ?? ''} className={`${inputCls} min-w-44`}>
-                <option value="">اختر معلماً</option>
-                {(teachers ?? []).map((t) => (
-                  <option key={t.user_id} value={t.user_id}>
-                    {(t.profiles as unknown as { full_name: string } | null)?.full_name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-slate-600">آخر (يوماً)</span>
-              <input name="days" type="number" min={1} max={60} defaultValue={span} className={`${inputCls} w-24`} />
-            </label>
-            <button type="submit" className={btnGhost}>
-              عرض
-            </button>
-          </form>
+          )}
+          <label className="text-sm">
+            <span className="mb-1 block text-slate-600">من</span>
+            <input name="from" type="date" defaultValue={from} className={inputCls} />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-slate-600">إلى</span>
+            <input name="to" type="date" defaultValue={to} className={inputCls} />
+          </label>
+          <button type="submit" className={btnGhost}>
+            عرض
+          </button>
+        </form>
+      </Card>
+
+      <div className="mt-5 space-y-5">
+        <Card title="المعلمون في الفترة" action={<span className="text-xs text-ink-muted">{from} ← {to}</span>}>
+          {rows.length ? (
+            <Table head={['المعلم', 'المركز', 'حلقاته', 'أيام العمل', 'حاضر', 'غائب', 'لم يُحسم', 'النسبة', '']}>
+              {rows.map((r) => (
+                <tr key={r.user_id} className={r.user_id === teacher?.user_id ? 'bg-navy-50/60' : ''}>
+                  <td className={`${td} font-bold text-primary-container`}>{r.name}</td>
+                  <td className={td}>{r.center_name}</td>
+                  <td className={`${td} text-xs text-ink-muted`}>{r.circles.join('، ') || '—'}</td>
+                  <td className={`${td} tabular-nums`}>{r.due}</td>
+                  <td className={`${td} tabular-nums text-ok-fg`}>{r.present + r.excused}</td>
+                  <td className={`${td} tabular-nums ${r.absent ? 'font-bold text-bad-fg' : ''}`}>{r.absent}</td>
+                  <td className={`${td} tabular-nums ${r.unrecorded ? 'text-warn-fg' : ''}`}>{r.unrecorded}</td>
+                  <td className={td}>
+                    <Badge tone={rateTone(r.rate)}>{pctLabel(r.present + r.excused, r.decided)}</Badge>
+                  </td>
+                  <td className={td}>
+                    <Link href={qs({ teacher: r.user_id })} className="text-sm font-bold text-primary-container hover:underline">
+                      الأيام
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <Empty>لا معلمين في هذا النطاق.</Empty>
+          )}
         </Card>
 
-        {teacherId ? (
-          <Card title="الأيام">
-            {rows.length ? (
+        {teacher ? (
+          <Card title={`أيام ${teacher.name}`} action={<Link href={qs({})} className="text-xs font-bold text-primary-container hover:underline">إغلاق</Link>}>
+            {days.length ? (
               <Table head={['التاريخ', 'الحالة', canCorrect ? 'تصحيح إداري' : '']}>
-                {rows.map((r) => {
+                {days.map((r) => {
                   const st = STATUS_AR[r.status];
                   return (
                     <tr key={r.date}>
@@ -106,7 +167,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         <Badge tone={st.tone}>{st.label}</Badge>
                         {r.derived_absence ? <span className="ms-2 text-xs text-slate-500">مشتق: يوم مجدول بلا إقرار</span> : null}
                       </td>
-                      <td className={td}>{canCorrect && centerId && r.status !== 'not_due' ? <CorrectAttendance teacherId={teacherId} centerId={centerId} date={r.date} /> : null}</td>
+                      <td className={td}>{canCorrect && r.status !== 'not_due' ? <CorrectAttendance teacherId={teacher.user_id} centerId={teacher.center_id} date={r.date} /> : null}</td>
                     </tr>
                   );
                 })}
@@ -115,9 +176,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
               <Empty>لا أيام في الفترة.</Empty>
             )}
           </Card>
-        ) : (
-          <Empty>اختر معلماً لعرض أيامه.</Empty>
-        )}
+        ) : null}
       </div>
     </>
   );

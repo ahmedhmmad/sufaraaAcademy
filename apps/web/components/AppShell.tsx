@@ -235,7 +235,9 @@ export function AppShell({
           {tabs ? (
             <div className="mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" role="tablist" aria-label="أقسام">
               {tabs.map((t) => {
-                const active = isActive(pathname, [t.href]);
+                // أطول تبويب يطابق المسار يغلب (حضور الطلاب تحت /attendance)
+                const best = tabs.filter((x) => isActive(pathname, [x.href])).sort((a, b) => b.href.length - a.href.length)[0];
+                const active = best?.href === t.href;
                 return (
                   <Link
                     key={t.href}

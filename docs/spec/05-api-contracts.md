@@ -71,6 +71,8 @@
 |---|---|---|---|---|---|
 | `record_attendance` | `p_circle, p_date, p_items: [{student_id, status, note, client_op_id, client_recorded_at, base_version?}]` | `attendance.write` | ✓ لكل عنصر | ✓ لكل عنصر | `[{student_id, result: applied/duplicate/conflict/rejected, row}]`. يرفض التاريخ خارج النافذة (`recitation.backdate`) |
 | `quran_index` **v1** | `p_surah, p_ayah` | مصادَق | | | الفهرس العام (1–6236) أو null إن كانت الآية خارج السورة (D52) |
+| `teacher_attendance_report` **v1** | `p_center?, p_type?, p_from, p_to` | `teacher_attendance.read` لكل مركز | | | تجميع حضور المعلمين (أيام العمل، حاضر، معذور، غائب مشتق، لم يُحسم) في فترة ≤ 92 يوماً (D56) |
+| `student_attendance_report` **v1** | `p_center?, p_circle?, p_type?, p_from, p_to` | RLS (`attendance.read`) | | | تجميع حضور الطلاب لكل طالب ولكل يوم في فترة ≤ 92 يوماً (D56) |
 | `suggest_quarters` | `p_start_idx, p_end_idx` | مصادَق | | | `{suggested_quarters, pages_touched[], detail[]}` |
 | `record_recitation` | `p_student, p_circle, p_date, p_type, p_start_idx, p_end_idx, p_quarters, p_quantity_source, p_mistakes, p_hesitations, p_grade, p_note, p_client_op_id, p_client_recorded_at, p_client_suggested?` | `recitation.write` | ✓ | | `{id, version, suggested_quarters}`. أخطاء: `validation_failed` (نطاق أو أرباع)، `forbidden`، تاريخ خارج النافذة |
 | `update_recitation` | `p_id, p_expected_version, p_changes{...}` | `recitation.edit_own` (صاحبه وخلال المدة) أو `edit_any` | ✓ | ✓ | — |

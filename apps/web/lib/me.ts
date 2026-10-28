@@ -32,3 +32,19 @@ export function centersWith(me: Pick<MeFull, 'effective_permissions'>, permissio
   if (hits.some((h) => h.center_id === null)) return 'all';
   return [...new Set(hits.map((h) => h.center_id as string))];
 }
+
+const MANAGER_ROLES = ['admin', 'general_supervisor', 'secretary', 'hifz_supervisor', 'courses_supervisor'];
+
+/** من يطّلع على سجلات الحضور الإدارية (لا المعلم ولا الطالب ولا ولي الأمر). العرض فقط؛ الفرض في RLS. */
+export function isAttendanceManager(me: Pick<MeFull, 'global_roles' | 'memberships'>): boolean {
+  return me.global_roles.some((r) => MANAGER_ROLES.includes(r)) || me.memberships.some((m) => m.role === 'center_supervisor');
+}
+
+/** نوع الحلقات الذي تنحصر فيه تبعية القارئ: مشرف التحفيظ وحده يرى التحفيظ، ومشرف الدورات وحده يرى الدورات، والبقية كل شيء */
+export function sectionTypeOf(me: Pick<MeFull, 'global_roles' | 'memberships'>): 'hifz' | 'course' | null {
+  const g = me.global_roles;
+  if (g.some((r) => ['admin', 'general_supervisor', 'secretary'].includes(r)) || me.memberships.some((m) => m.role === 'center_supervisor')) return null;
+  const hifz = g.includes('hifz_supervisor');
+  const courses = g.includes('courses_supervisor');
+  return hifz && !courses ? 'hifz' : courses && !hifz ? 'course' : null;
+}
