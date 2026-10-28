@@ -36,6 +36,7 @@
     "student_cannot_be_own_guardian": "لا يمكن أن يكون الطالب ولي أمر نفسه",
     "country_currency_locked_after_first_student": "لا يمكن تغيير بلد المركز وعملته بعد تسجيل أول طالب",
     "teacher_attendance_required": "سجّل حضورك أولاً: لا تُسجَّل أعمال الطلاب قبل إقرار الحضور",
+    "student_absent_or_excused": "الطالب غائب أو معذور في هذا اليوم: لا يُسجَّل له حفظ ولا مراجعة، يكفي تسجيل غيابه",
     "not_a_work_day": "اليوم ليس يوم عمل مجدولاً لك",
     "circle_not_scheduled": "الحلقة غير مجدولة في هذا اليوم",
     "circle_cancelled": "الحلقة لم تنعقد في هذا اليوم",
