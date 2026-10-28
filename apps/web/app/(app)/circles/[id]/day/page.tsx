@@ -6,6 +6,7 @@ import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
+import { AttendanceButton } from '../../../today/AttendanceButton';
 import { DayAdmin } from './DayAdmin';
 import { MarkAllPresent } from './MarkAllPresent';
 import { StudentWork, type DayStudent } from './StudentWork';
@@ -16,6 +17,7 @@ interface CircleDay {
   scheduled: boolean;
   cancelled: boolean;
   closed: boolean;
+  attendance_required?: boolean;
   students: DayStudent[];
 }
 
@@ -39,6 +41,21 @@ export default async function CircleDayPage({
     throw new Error(error.message);
   }
   const day = data as CircleDay;
+  if (day.attendance_required) {
+    return (
+      <Card title="إقرار الحضور مطلوب">
+        <div className="space-y-3">
+          <p className="text-sm text-ink-muted">
+            لا تظهر لك طلاب حلقة «{day.circle.name}» ولا يُسجَّل تقدمهم قبل إقرارك بحضورك في يوم {day.date}. الإقرار هو الخطوة الأولى.
+          </p>
+          <AttendanceButton date={day.date} label="أُقرّ بحضوري في هذا اليوم" />
+          <Link href={`/today?date=${day.date}`} className="block text-sm font-bold text-primary-container hover:underline">
+            اختيار يوم آخر من شاشة اليوم
+          </Link>
+        </div>
+      </Card>
+    );
+  }
   const centerId = day.circle.center_id;
   const canPast = can(me, 'work.record_past_day', centerId);
   const canClose = can(me, 'work.close_day', centerId);

@@ -5,10 +5,13 @@ import { Badge, Card, Notice } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { AttendanceButton } from './AttendanceButton';
+import { DayPicker } from './DayPicker';
 import { TeacherBoard, type HistoryItem } from './TeacherBoard';
 
 interface TeacherDay {
   date: string;
+  today: string;
+  min_date: string;
   attendance: { status: string; entered_at: string } | null;
   work_enabled: boolean;
   circles: { id: string; name: string; type: string; closed: boolean }[];
@@ -23,13 +26,13 @@ interface CircleDay {
   students: DayStudent[];
 }
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ circle?: string }> }) {
-  const { circle } = await searchParams;
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ circle?: string; date?: string }> }) {
+  const { circle, date } = await searchParams;
   const { supabase, me } = await requireSession();
   if (!me.memberships.some((m) => m.role === 'teacher')) notFound();
-  const { data, error } = await supabase.rpc('list_teacher_day');
+  const { data, error } = await supabase.rpc('list_teacher_day', { p_date: date && /^d{4}-d{2}-d{2}$/.test(date) ? date : null });
   if (error) {
-    if (error.message === 'forbidden') notFound();
+    if (error.message === 'forbidden' || error.message === 'validation_failed') notFound();
     throw new Error(error.message);
   }
   const day = data as TeacherDay;
@@ -80,15 +83,16 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             </div>
           </div>
         </div>
-        <div className="inline-flex items-center gap-2 self-start rounded-xl bg-navy-50 px-4 py-2.5 text-sm font-bold text-primary-container">
-          {Icon.clock('h-4 w-4 text-gold-600')} {dateLabel}
+        <div className="flex flex-col items-start gap-2">
+          <DayPicker date={day.date} min={day.min_date} max={day.today} circle={active?.id} />
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">{Icon.clock('h-4 w-4 text-gold-600')} {dateLabel}</span>
         </div>
       </section>
 
       {day.circles.length > 1 ? (
         <nav className="flex gap-1 overflow-x-auto rounded-xl bg-white p-1.5 shadow-card" aria-label="حلقاتي">
           {day.circles.map((c) => (
-            <Link key={c.id} href={`/today?circle=${c.id}`} aria-current={c.id === active?.id ? 'page' : undefined} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold ${c.id === active?.id ? 'bg-primary-container text-white' : 'text-ink-muted hover:bg-navy-50'}`}>
+            <Link key={c.id} href={`/today?circle=${c.id}&date=${day.date}`} aria-current={c.id === active?.id ? 'page' : undefined} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold ${c.id === active?.id ? 'bg-primary-container text-white' : 'text-ink-muted hover:bg-navy-50'}`}>
               {c.name}
             </Link>
           ))}
@@ -97,7 +101,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       {!day.circles.length ? (
         <Card>
-          <Notice>ليس لك حلقة منعقدة مجدولة اليوم، فلا يلزم تسجيل حضور.</Notice>
+          <Notice>ليس لك حلقة منعقدة مجدولة في هذا اليوم، فلا يلزم إقرار حضور. اختر يوماً آخر من الأعلى إن لزم.</Notice>
           {day.cancelled_circles.map((c) => (
             <p key={c.id} className="mt-3 text-sm text-ink-muted">
               <Badge tone="gray">لم تنعقد</Badge> {c.name}: {c.reason}. هذا لا يُعدّ غياباً منك.
@@ -105,10 +109,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           ))}
         </Card>
       ) : !day.work_enabled ? (
-        <Card title="حضوري">
+        <Card title="الخطوة الأولى: إقرار الحضور">
           <div className="space-y-3">
-            <p className="text-sm text-ink-muted">لا يُفتح سجل الطلاب قبل إقرارك بحضورك. يُسجَّل مرة واحدة في اليوم مهما تعددت حلقاتك.</p>
-            <AttendanceButton />
+            <p className="text-sm text-ink-muted">لا تظهر لك أسماء الطلاب ولا يُسجَّل لهم تقدم قبل إقرارك بحضورك في هذا اليوم ({dateLabel}). يمكنك تغيير اليوم من الأعلى لتسجيل يوم سابق. يُسجَّل مرة واحدة في اليوم مهما تعددت حلقاتك.</p>
+            <AttendanceButton date={day.date} label="أُقرّ بحضوري في هذا اليوم" />
           </div>
         </Card>
       ) : board ? (
