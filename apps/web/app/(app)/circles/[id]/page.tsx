@@ -7,6 +7,7 @@ import { DELIVERY_MODE, WEEKDAY_AR } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
+import { CircleTypeSwitch } from './CircleTypeSwitch';
 import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm } from './ScheduleForm';
@@ -113,7 +114,7 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
           )}
         </Card>
         {manage ? (
-          <Card title="بيانات الحلقة">
+          <Card title="بيانات الحلقة" action={<CircleTypeSwitch circleId={id} type={row.type} />}>
             <CircleEditForm circle={row} />
           </Card>
         ) : null}

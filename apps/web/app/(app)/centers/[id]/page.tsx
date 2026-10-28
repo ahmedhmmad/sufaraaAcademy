@@ -8,6 +8,7 @@ import { countryName } from '@/lib/countries';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { CircleTypeSwitch } from '../../circles/[id]/CircleTypeSwitch';
 import { QuickAssign } from '../../circles/[id]/Members';
 import { CenterEditForm } from './CenterEditForm';
 import { MembershipEnd } from './MembershipEnd';
@@ -105,6 +106,7 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
                       </span>
                       {can(me, 'circles.manage', id) ? (
                         <div className="basis-full">
+                          <div className="mb-2"><CircleTypeSwitch circleId={c.id} type={c.type} compact /></div>
                           <QuickAssign circleId={c.id} hasTeacher={teacherIds.has(c.id)} teachers={(staff ?? []).filter((m) => m.role === 'teacher').map((m) => ({ id: m.user_id as string, name: (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }))} />
                         </div>
                       ) : null}

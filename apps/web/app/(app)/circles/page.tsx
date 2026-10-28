@@ -5,6 +5,7 @@ import { DELIVERY_MODE } from '@/lib/labels';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleCreateForm } from './CircleCreateForm';
+import { CircleTypeSwitch } from './[id]/CircleTypeSwitch';
 import { QuickAssign } from './[id]/Members';
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
@@ -128,9 +129,14 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                     <Meter value={n} max={c.capacity ?? Math.max(n, 1)} label="نسبة الامتلاء" />
                   </div>
                   {manageable(c.center_id) ? (
+                    <>
                     <div className="mt-3">
                       <QuickAssign circleId={c.id} hasTeacher={teacherOf.has(c.id)} teachers={teachersByCenter.get(c.center_id) ?? []} />
                     </div>
+                    <div className="mt-2">
+                      <CircleTypeSwitch circleId={c.id} type={c.type} compact />
+                    </div>
+                    </>
                   ) : null}
                   <div className="mt-4 flex gap-2 pt-1">
                     <Link href={`/circles/${c.id}/day`} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gold-gradient text-sm font-bold text-navy-900">

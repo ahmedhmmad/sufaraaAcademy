@@ -67,7 +67,7 @@ export function CircleCreateForm({ centers, defaultCenterId }: { centers: { id: 
         <Field label="الاسم" htmlFor="ci-name">
           <input id="ci-name" name="name" required minLength={2} maxLength={120} className={inputCls} />
         </Field>
-        <Field label="النوع" htmlFor="ci-type" hint="لا يتغير بعد الإنشاء">
+        <Field label="النوع" htmlFor="ci-type" hint="يمكن تغييره لاحقاً من صفحة الحلقة">
           <select id="ci-type" name="type" className={inputCls} defaultValue="hifz">
             <option value="hifz">حلقة تحفيظ</option>
             <option value="course">دورة</option>
