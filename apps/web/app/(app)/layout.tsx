@@ -32,6 +32,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
   // المعلمون وكل ما يخصهم تحت عنصر واحد، والطلاب وكل ما يخصهم تحت عنصر واحد (التبويبات داخل الصفحة)
   if (canStaff || canAttendance) academy.push({ href: canStaff ? '/staff' : '/attendance', label: 'المعلمون والطاقم', icon: 'staff', match: ['/staff', '/attendance'] });
+  // كتالوج البرامج: للأدوار العامة التي تُنشئ الحلقات والدورات وتسمح بها للمراكز
+  if (me.effective_permissions.some((p) => p.permission === 'circles.manage' && p.center_id === null)) academy.push({ href: '/programs', label: 'البرامج', icon: 'exams', match: ['/programs'] });
   if (canStudents || canStudentAttendance || canImport) academy.push({ href: canStudents ? '/students' : canStudentAttendance ? '/student-attendance' : '/import', label: 'الطلاب', icon: 'students', match: ['/students', '/import', '/student-attendance'] });
 
   const teaching: NavGroup['items'] = [];

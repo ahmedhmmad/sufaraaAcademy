@@ -31,6 +31,12 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
   for (const e of enrolled ?? []) enrolledCount.set(e.circle_id, (enrolledCount.get(e.circle_id) ?? 0) + 1);
 
   const manage = centersWith(me, 'circles.manage');
+  // كتالوج البرامج والمسموح منها لكل مركز (لنموذج الإنشاء)
+  const [{ data: progRows }, { data: allowedRows }] = await checkedAll([
+    supabase.from('programs').select('id, name, type').eq('active', true).order('name'),
+    supabase.from('center_programs').select('center_id, program_id'),
+  ]);
+  const programOptions = (progRows ?? []).map((p) => ({ id: p.id as string, name: p.name as string, type: p.type as string, allowedCenters: (allowedRows ?? []).filter((a) => a.program_id === p.id).map((a) => a.center_id as string) }));
   const manageable = (centerId: string) => manage === 'all' || manage.includes(centerId);
   // معلمو كل مركز (لإسناد المعلم من القائمة)
   const teachersByCenter = new Map<string, { id: string; name: string }[]>();
@@ -50,7 +56,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
         title="الحلقات والدورات"
         subtitle="حلقات التحفيظ والدورات في مراكزك"
       />
-      {can(me, 'circles.manage') && creatable.length ? <div className="mb-5"><CircleCreateForm centers={creatable} defaultCenterId={center} /></div> : null}
+      {can(me, 'circles.manage') && creatable.length ? <div className="mb-5"><CircleCreateForm centers={creatable} defaultCenterId={center} programs={programOptions} isGlobal={manage === 'all'} /></div> : null}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { label: 'إجمالي الحلقات', value: circles?.length ?? 0 },

@@ -76,6 +76,9 @@
 | `get_ui_template` **v1** | — | مصادَق | | | قالب التصميم المعتمد: `classic` أو `figma` (D60) |
 | `set_ui_template` **v1** | `p_template` | `settings.manage` | | | تغيير قالب التصميم، مدقَّق (D60) |
 | `set_circle_type` **v1** | `p_circle, p_type` | `circles.manage` على النوعين | | `invalid_state` (`circle_has_work_records`, `circle_has_exams_of_other_kind`) | تغيير تصنيف الحلقة بين hifz وcourse (D64) |
+| `upsert_program` **v1** | `p_id?, p_name, p_type, ...` | `circles.manage` عامة على النوع | | `conflict` (name) | إنشاء/تعديل برنامج في الكتالوج (D65) |
+| `set_center_program` **v1** | `p_center, p_program, p_allowed` | `circles.manage` عامة | | | السماح لمركز بتنفيذ برنامج أو سحبه (D65) |
+| `create_circle_from_program` **v1** | `p_center, p_program, p_name?, p_capacity?` | عامة، أو `circles.manage` للمركز مع برنامج مسموح | | `forbidden` (`program_not_allowed_for_center`) | فتح حلقة/دورة فعلية من برنامج (D65) |
 | `suggest_quarters` | `p_start_idx, p_end_idx` | مصادَق | | | `{suggested_quarters, pages_touched[], detail[]}` |
 | `record_recitation` | `p_student, p_circle, p_date, p_type, p_start_idx, p_end_idx, p_quarters, p_quantity_source, p_mistakes, p_hesitations, p_grade, p_note, p_client_op_id, p_client_recorded_at, p_client_suggested?` | `recitation.write` | ✓ | | `{id, version, suggested_quarters}`. أخطاء: `validation_failed` (نطاق أو أرباع)، `forbidden`، تاريخ خارج النافذة |
 | `update_recitation` | `p_id, p_expected_version, p_changes{...}` | `recitation.edit_own` (صاحبه وخلال المدة) أو `edit_any` | ✓ | ✓ | — |

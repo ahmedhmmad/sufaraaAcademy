@@ -1,0 +1,203 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
+import { rpc } from '@/lib/client-api';
+import { DELIVERY_MODE } from '@/lib/labels';
+import { useAction } from '@/lib/use-action';
+
+export interface Program {
+  id: string;
+  name: string;
+  type: string;
+  description: string | null;
+  curriculum: string | null;
+  delivery_mode: string;
+  age_group: string | null;
+  gender: string;
+  capacity: number | null;
+  active: boolean;
+  version: number;
+}
+
+const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
+
+function Fields({ p, id }: { p?: Program; id: string }) {
+  return (
+    <>
+      <Field label="اسم البرنامج" htmlFor={`${id}-name`}>
+        <input id={`${id}-name`} name="name" required minLength={2} maxLength={120} defaultValue={p?.name ?? ''} className={inputCls} />
+      </Field>
+      <Field label="النوع" htmlFor={`${id}-type`}>
+        <select id={`${id}-type`} name="type" defaultValue={p?.type ?? 'hifz'} className={inputCls}>
+          <option value="hifz">حلقة تحفيظ</option>
+          <option value="course">دورة</option>
+        </select>
+      </Field>
+      <Field label="المنهج" htmlFor={`${id}-cur`}>
+        <input id={`${id}-cur`} name="curriculum" maxLength={300} defaultValue={p?.curriculum ?? ''} className={inputCls} />
+      </Field>
+      <Field label="طريقة الانعقاد" htmlFor={`${id}-mode`}>
+        <select id={`${id}-mode`} name="delivery_mode" defaultValue={p?.delivery_mode ?? 'in_person'} className={inputCls}>
+          <option value="in_person">وجاهي</option>
+          <option value="online">أونلاين</option>
+          <option value="hybrid">وجاهي وأونلاين</option>
+        </select>
+      </Field>
+      <Field label="الفئة العمرية" htmlFor={`${id}-age`}>
+        <input id={`${id}-age`} name="age_group" maxLength={200} defaultValue={p?.age_group ?? ''} className={inputCls} />
+      </Field>
+      <Field label="الجنس" htmlFor={`${id}-gender`}>
+        <select id={`${id}-gender`} name="gender" defaultValue={p?.gender ?? 'mixed'} className={inputCls}>
+          <option value="mixed">مختلطة</option>
+          <option value="m">ذكور</option>
+          <option value="f">إناث</option>
+        </select>
+      </Field>
+      <Field label="السعة الافتراضية" htmlFor={`${id}-cap`} hint="اتركها فارغة لسعة مفتوحة">
+        <input id={`${id}-cap`} name="capacity" type="number" min={1} max={500} defaultValue={p?.capacity ?? ''} className={inputCls} />
+      </Field>
+      <div className="sm:col-span-2">
+        <Field label="وصف" htmlFor={`${id}-desc`}>
+          <input id={`${id}-desc`} name="description" maxLength={1000} defaultValue={p?.description ?? ''} className={inputCls} />
+        </Field>
+      </div>
+    </>
+  );
+}
+
+function args(f: FormData, p?: Program) {
+  const cap = String(f.get('capacity') ?? '').trim();
+  return {
+    p_id: p?.id ?? null,
+    p_name: String(f.get('name')),
+    p_type: String(f.get('type')),
+    p_description: String(f.get('description') ?? ''),
+    p_curriculum: String(f.get('curriculum') ?? ''),
+    p_delivery_mode: String(f.get('delivery_mode')),
+    p_age_group: String(f.get('age_group') ?? ''),
+    p_gender: String(f.get('gender')),
+    p_capacity: cap ? Number(cap) : null,
+    p_active: p ? p.active : true,
+    p_expected_version: p?.version ?? null,
+  };
+}
+
+export function ProgramCreate() {
+  const { busy, error, ready, run } = useAction();
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <button type="button" className={btnPrimary} onClick={() => setOpen(true)}>
+        برنامج جديد
+      </button>
+    );
+  return (
+    <Card title="برنامج جديد (حلقة تحفيظ أو دورة عامة)" className="w-full">
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={async (e: FormEvent<HTMLFormElement>) => {
+          e.preventDefault();
+          await run(() => rpc('upsert_program', args(new FormData(e.currentTarget))), { onOk: () => setOpen(false) });
+        }}
+      >
+        <Fields id="pc" />
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+            {busy ? 'جارٍ الإنشاء…' : 'إنشاء البرنامج'}
+          </button>
+          <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
+            إلغاء
+          </button>
+          {error ? <Notice kind="error">{error}</Notice> : null}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export function ProgramCard({ p, centers, allowed, circles }: { p: Program; centers: { id: string; name: string }[]; allowed: string[]; circles: number }) {
+  const edit = useAction();
+  const toggle = useAction();
+  const act = useAction();
+  const [editing, setEditing] = useState(false);
+  const allowedSet = new Set(allowed);
+  return (
+    <article className="rounded-2xl border border-line bg-white p-5 shadow-card ui-card">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="text-lg font-extrabold text-primary-container">{p.name}</h3>
+          {p.description ? <p className="mt-0.5 text-sm text-ink-muted">{p.description}</p> : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={p.type === 'hifz' ? 'gold' : 'navy'}>{p.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge>
+          <Badge tone={DELIVERY_MODE[p.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[p.delivery_mode]?.label}</Badge>
+          {p.active ? null : <Badge>موقوف</Badge>}
+        </div>
+      </div>
+      <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <div className="flex justify-between gap-3"><dt className="text-ink-muted">المنهج</dt><dd className="font-bold">{p.curriculum ?? '—'}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-ink-muted">الفئة العمرية</dt><dd className="font-bold">{p.age_group ?? '—'}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-ink-muted">الجنس</dt><dd className="font-bold">{GENDER_AR[p.gender]}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-ink-muted">السعة الافتراضية</dt><dd className="font-bold tabular-nums">{p.capacity ?? 'مفتوحة'}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-ink-muted">حلقات منفَّذة منه</dt><dd className="font-bold tabular-nums">{circles}</dd></div>
+      </dl>
+
+      <div className="mt-4 border-t border-line-soft pt-3">
+        <div className="mb-2 text-xs font-bold text-ink-muted">المراكز المسموح لها بتنفيذ هذا البرنامج</div>
+        <div className="flex flex-wrap gap-2">
+          {centers.map((c) => {
+            const on = allowedSet.has(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={on}
+                disabled={toggle.busy || !toggle.ready}
+                onClick={() => toggle.run(() => rpc('set_center_program', { p_center: c.id, p_program: p.id, p_allowed: !on }))}
+                className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${on ? 'border-gold bg-gold-50 text-primary-container' : 'border-line bg-white text-ink-muted hover:bg-navy-50'}`}
+              >
+                {on ? '✓ ' : ''}
+                {c.name}
+              </button>
+            );
+          })}
+        </div>
+        {toggle.error ? <div className="mt-2"><Notice kind="error">{toggle.error}</Notice></div> : null}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" className={btnGhost} onClick={() => setEditing((v) => !v)}>
+          {editing ? 'إغلاق التعديل' : 'تعديل'}
+        </button>
+        <button
+          type="button"
+          className={btnGhost}
+          disabled={act.busy || !act.ready}
+          onClick={() => act.run(() => rpc('upsert_program', { ...args(new FormData(), p), p_name: p.name, p_type: p.type, p_delivery_mode: p.delivery_mode, p_gender: p.gender, p_description: p.description ?? '', p_curriculum: p.curriculum ?? '', p_age_group: p.age_group ?? '', p_capacity: p.capacity, p_active: !p.active }))}
+        >
+          {p.active ? 'إيقاف البرنامج' : 'تفعيل البرنامج'}
+        </button>
+        {act.error ? <Notice kind="error">{act.error}</Notice> : null}
+      </div>
+      {editing ? (
+        <form
+          className="mt-3 grid gap-3 rounded-xl bg-navy-50/50 p-3 sm:grid-cols-2"
+          onSubmit={async (e: FormEvent<HTMLFormElement>) => {
+            e.preventDefault();
+            await edit.run(() => rpc('upsert_program', args(new FormData(e.currentTarget), p)), { onOk: () => setEditing(false) });
+          }}
+        >
+          <Fields p={p} id={`pe-${p.id}`} />
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <button type="submit" className={btnPrimary} disabled={edit.busy || !edit.ready}>
+              {edit.busy ? '…' : 'حفظ'}
+            </button>
+            <span className="text-xs text-ink-muted">التعديل لا يغيّر الحلقات المنفَّذة سابقاً من البرنامج.</span>
+            {edit.error ? <Notice kind="error">{edit.error}</Notice> : null}
+          </div>
+        </form>
+      ) : null}
+    </article>
+  );
+}
