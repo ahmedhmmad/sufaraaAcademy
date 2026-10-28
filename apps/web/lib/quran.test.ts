@@ -34,3 +34,21 @@ describe('المرجع القرآني', () => {
     expect(posAfter(6236).surah).toBe('');
   });
 });
+
+describe('اقتراح المقدار من الآيات', () => {
+  it('الفاتحة كاملة صفحة (4 أرباع) والبقرة كاملة 48 صفحة', async () => {
+    const { suggestQuarters } = await import('./quran');
+    expect(suggestQuarters(quranIndex(1, 1)!, quranIndex(1, 7)!)).toBe(4);
+    expect(suggestQuarters(quranIndex(2, 1)!, quranIndex(2, 286)!)).toBe(192);
+  });
+  it('نطاق قصير ربع صفحة على الأقل، ونطاق مقلوب null', async () => {
+    const { suggestQuarters } = await import('./quran');
+    expect(suggestQuarters(quranIndex(2, 1)!, quranIndex(2, 1)!)).toBe(1);
+    expect(suggestQuarters(10, 5)).toBeNull();
+  });
+  it('نطاق عابر للسور يُجمع بالتتابع', async () => {
+    const { suggestQuarters } = await import('./quran');
+    const q = suggestQuarters(quranIndex(1, 1)!, quranIndex(2, 286)!)!;
+    expect(q).toBe(4 + 192);
+  });
+});

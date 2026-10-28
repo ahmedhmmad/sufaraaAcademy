@@ -122,15 +122,12 @@ describe('12) أعمال الطلاب والتقدم وإتمام الجزء', (
     expect((p.data as { progress: { total_new_quarters: number } }).progress.total_new_quarters).toBe(6);
   });
 
-  it('بلوغ الحد (8 أرباع) ينبّه، والتأكيد ينقل للجزء التالي مع ترحيل الفائض', async () => {
+  it('بلوغ الحد (8 أرباع) ينقل آلياً إلى الجزء التالي مع ترحيل الفائض', async () => {
     const w = await teacher.rpc('create_work', { p_student: ids.student, p_circle: ids.circle, p_kind: 'new_memorization', p_quarters: 4 });
-    expect((w.data as { progress: { juz_completion_pending: boolean } }).progress.juz_completion_pending).toBe(true);
-    const bad = await teacher.rpc('confirm_juz_completion', { p_student: ids.student, p_carry_quarters: 9 });
-    expect(bad.error?.message).toBe('validation_failed');
-    const ok = await teacher.rpc('confirm_juz_completion', { p_student: ids.student, p_carry_quarters: 2 });
-    expect(ok.error).toBeNull();
-    expect((ok.data as { current_juz: number; quarters_in_current_juz: number }).current_juz).toBe(2);
-    expect((ok.data as { quarters_in_current_juz: number }).quarters_in_current_juz).toBe(2);
+    const prog = (w.data as { progress: { juz_completion_pending: boolean; current_juz: number; quarters_in_current_juz: number } }).progress;
+    expect(prog.juz_completion_pending).toBe(false);
+    expect(prog.current_juz).toBe(2);
+    expect(prog.quarters_in_current_juz).toBe(2);
   });
 
   it('التعديل والإلغاء مدقَّقان بالقيمتين، ومعلم آخر لا يعدّل', async () => {

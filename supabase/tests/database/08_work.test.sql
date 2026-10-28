@@ -156,10 +156,9 @@ set local role authenticated;
 select is(pg_temp.err($$select public.update_work((select id from public.student_work where student_id = '51000000-0000-0000-0000-000000000002' limit 1), 1, p_quarters => 2)$$), 'forbidden', 'المعلم لا يعدّل سجل غيره');
 
 -- ======================= إتمام الجزء (الحد 8 أرباع في هذا المركز) =======================
-select is((public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 10) -> 'progress' ->> 'juz_completion_pending')::boolean, true, 'بلوغ الحد يُنبّه المعلم');
-select is(pg_temp.err($$select public.confirm_juz_completion('51000000-0000-0000-0000-000000000002', 3)$$), 'validation_failed', 'لا يرحَّل أكثر من الفائض');
-select is((public.confirm_juz_completion('51000000-0000-0000-0000-000000000002', 2) ->> 'current_juz')::int, 2, 'المعلم يؤكد الإتمام فينتقل للجزء التالي');
-select is((select quarters_in_current_juz from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), 2, 'ويُضاف ما حدده من الفائض');
+select is((public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 10) -> 'progress' ->> 'juz_completion_pending')::boolean, false, 'بلوغ الحد يُنتقل به آلياً فلا ينتظر تأكيداً');
+select is((select current_juz::int from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), 2, 'ينتقل الطالب آلياً إلى الجزء التالي');
+select is((select quarters_in_current_juz from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), 2, 'ويُرحَّل الفائض كله إلى الجزء الجديد');
 select is(pg_temp.err($$select public.confirm_juz_completion('51000000-0000-0000-0000-000000000002', 0)$$), 'invalid_state|juz_not_complete', 'لا تأكيد دون بلوغ الحد');
 select is((public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 3) -> 'progress' ->> 'quarters_in_current_juz')::int, 5, 'التراكم في الجزء الجديد');
 select is(pg_temp.err($$select public.confirm_juz_completion('51000000-0000-0000-0000-000000000001', 0)$$), 'invalid_state|juz_not_complete', 'طالب لم يبلغ الحد');

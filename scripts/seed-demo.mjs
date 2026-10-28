@@ -134,7 +134,7 @@ must(await s.from('guardian_students').insert({ guardian_id: guardian, student_i
 // ---------------- حضور المعلمين وأعمال الطلاب (آخر 10 أيام)
 const teachers = [[tAbdullah, noor], [tYusuf, noor], [tOmar, furqan]];
 const attendance = [];
-for (let d = -9; d <= 0; d += 1) for (const [uid, cid] of teachers) if (!(d === -3 && uid === tYusuf)) attendance.push({ user_id: uid, center_id: cid, work_date: day(d), status: 'present' });
+for (let d = -9; d <= -1; d += 1) for (const [uid, cid] of teachers) if (!(d === -3 && uid === tYusuf)) attendance.push({ user_id: uid, center_id: cid, work_date: day(d), status: 'present' });
 must(await s.from('teacher_attendance').insert(attendance), 'teacher_attendance');
 
 const work = [];

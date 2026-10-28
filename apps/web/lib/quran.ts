@@ -6,11 +6,14 @@ export interface Surah {
   name: string;
   count: number;
   first: number;
+  /** صفحة البداية والنهاية في مصحف المدينة (مصدر: mp3quran.net/api/v3/suwar) */
+  startPage: number;
+  endPage: number;
 }
 
 let acc = 1;
-export const SURAHS: Surah[] = (data as [string, number][]).map(([name, count], i) => {
-  const s = { number: i + 1, name, count, first: acc };
+export const SURAHS: Surah[] = (data as [string, number, number, number][]).map(([name, count, startPage, endPage], i) => {
+  const s = { number: i + 1, name, count, first: acc, startPage, endPage };
   acc += count;
   return s;
 });
@@ -34,6 +37,18 @@ export function positionOf(idx: number): { surah: Surah; ayah: number } | null {
   }
   const surah = SURAHS[lo]!;
   return { surah, ayah: idx - surah.first + 1 };
+}
+
+// حدود السور على محور الصفحات المتصل (0..604): السورة التي تبدأ في صفحة تنتهي فيها سابقتها تبدأ من منتصفها
+const BOUNDS: number[] = SURAHS.map((s, i) => (i > 0 && SURAHS[i - 1]!.endPage === s.startPage ? s.startPage - 0.5 : s.startPage - 1)).concat(604);
+
+/** مقدار نطاق الآيات بالأرباع تقديراً: نسبة الآيات من امتداد السورة على الصفحات (دقيق للسورة الكاملة، وتقريبي بين الآيات) */
+export function suggestQuarters(start: number, end: number): number | null {
+  const a = positionOf(start);
+  const b = positionOf(end);
+  if (!a || !b || end < start) return null;
+  const at = (s: Surah, ayah: number) => BOUNDS[s.number - 1]! + (ayah / s.count) * (BOUNDS[s.number]! - BOUNDS[s.number - 1]!);
+  return Math.max(1, Math.round((at(b.surah, b.ayah) - at(a.surah, a.ayah - 1)) * 4));
 }
 
 /** نطاق للعرض: «الكهف 1–15» أو «الفاتحة 7 ← البقرة 5». */

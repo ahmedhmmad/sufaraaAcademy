@@ -5,7 +5,7 @@ import { Icon } from '@/components/icons';
 import { Badge, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
-import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfter, SURAHS, type PosInput } from '@/lib/quran';
+import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { ATTENDANCE_AR, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 
@@ -23,8 +23,11 @@ interface Draft {
   reviewPages: string;
   revPos: PosInput;
   note: string;
+  /** آخر مقدار اقترحه النظام من الآيات (للتمييز بينه وبين ما كتبه المعلم) */
+  autoNew: string;
+  autoRev: string;
 }
-const EMPTY: Draft = { newPages: '', newPos: EMPTY_POS, reviewPages: '', revPos: EMPTY_POS, note: '' };
+const EMPTY: Draft = { newPages: '', newPos: EMPTY_POS, reviewPages: '', revPos: EMPTY_POS, note: '', autoNew: '', autoRev: '' };
 const QUICK = [0.25, 0.5, 1, 2];
 type Tab = 'all' | 'done' | 'pending' | 'follow';
 
@@ -203,13 +206,13 @@ export function TeacherBoard({ circleId, date, disabled, students, history }: { 
               draft={draftOf(current.student_id)}
               history={history[current.student_id] ?? []}
               onDraft={(p) => setDraft(current.student_id, p)}
-              onSaved={(go) => {
+              onSaved={(go, juz) => {
                 setDrafts((d) => {
                   const rest = { ...d };
                   delete rest[current.student_id];
                   return rest;
                 });
-                flash(`حُفظ تسجيل ${current.name}`);
+                flash(juz && juz > (current.progress?.current_juz ?? 1) ? `حُفظ تسجيل ${current.name} — أتمّ الجزء ${juz - 1} وانتقل إلى الجزء ${juz}` : `حُفظ تسجيل ${current.name}`);
                 const n = go ? nextOf(current.student_id) : null;
                 if (n) setSelected(n);
               }}
@@ -245,7 +248,7 @@ function Drawer({
   draft: Draft;
   history: HistoryItem[];
   onDraft: (p: Partial<Draft>) => void;
-  onSaved: (goNext: boolean) => void;
+  onSaved: (goNext: boolean, juz: number | null) => void;
 }) {
   const [view, setView] = useState<'form' | 'log'>('form');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -253,6 +256,22 @@ function Drawer({
   const attend = useAction();
   const p = student.progress;
   const pct = p ? Math.min(100, Math.round((p.quarters_in_current_juz / p.juz_limit_quarters) * 100)) : 0;
+
+  // عند اكتمال النطاق يُقترح عدد الصفحات من الآيات (ما لم يكتبه المعلم بنفسه)
+  function onPos(which: 'new' | 'rev', v: PosInput) {
+    const [posKey, pagesKey, autoKey] = which === 'new' ? (['newPos', 'newPages', 'autoNew'] as const) : (['revPos', 'reviewPages', 'autoRev'] as const);
+    const patch: Partial<Draft> = { [posKey]: v };
+    const r = parsePos(v);
+    if (!('error' in r)) {
+      const q = suggestQuarters(r.start, r.end);
+      const cur = draft[pagesKey];
+      if (q !== null && (cur.trim() === '' || cur === draft[autoKey])) {
+        patch[pagesKey] = String(q / 4);
+        patch[autoKey] = String(q / 4);
+      }
+    }
+    onDraft(patch);
+  }
 
   function save(goNext: boolean) {
     setLocalError(null);
@@ -275,6 +294,7 @@ function Drawer({
     }
     if (!parts.length && !draft.note.trim()) return setLocalError('أدخل مقدار الحفظ أو المراجعة أولاً');
     if (!parts.length) return setLocalError('الملاحظة تُسجَّل مع حفظ أو مراجعة');
+    let juz: number | null = null;
     void run(
       async (): Promise<Result<null>> => {
         for (const part of parts) {
@@ -291,10 +311,11 @@ function Drawer({
             p_client_op_id: crypto.randomUUID(),
           });
           if (!r.ok) return r;
+          juz = (r.data as { progress?: { current_juz?: number } } | null)?.progress?.current_juz ?? juz;
         }
         return { ok: true, data: null };
       },
-      { onOk: () => onSaved(goNext) },
+      { onOk: () => onSaved(goNext, juz) },
     );
   }
 
@@ -368,9 +389,10 @@ function Drawer({
 
           <div className="rounded-xl bg-navy-50/70 p-3">
             <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">{Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد</div>
-            <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onDraft({ newPos: v })} />
+            <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onPos('new', v)} />
             <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات</label>
-            <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value })} inputMode="decimal" dir="ltr" placeholder="0.5" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
+            <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value, autoNew: '' })} inputMode="decimal" dir="ltr" placeholder="0.5" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
+            {draft.autoNew && draft.newPages === draft.autoNew ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             {chips('newPages')}
           </div>
 
@@ -378,9 +400,10 @@ function Drawer({
             <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">
               {Icon.chart('h-4 w-4 text-gold-600')} المراجعة <span className="text-xs font-normal text-ink-muted">(السورة والآيات اختيارية)</span>
             </div>
-            <PosFields idp="r" value={draft.revPos} disabled={disabled} onChange={(v) => onDraft({ revPos: v })} />
+            <PosFields idp="r" value={draft.revPos} disabled={disabled} onChange={(v) => onPos('rev', v)} />
             <label htmlFor="d-rev" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات</label>
-            <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value })} inputMode="decimal" dir="ltr" placeholder="2" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
+            <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value, autoRev: '' })} inputMode="decimal" dir="ltr" placeholder="2" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
+            {draft.autoRev && draft.reviewPages === draft.autoRev ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             {chips('reviewPages')}
           </div>
 
