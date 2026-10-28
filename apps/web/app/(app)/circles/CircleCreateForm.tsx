@@ -16,15 +16,28 @@ export function CircleCreateForm({ centers, defaultCenterId }: { centers: { id: 
     const f = new FormData(e.currentTarget);
     const capacity = String(f.get('capacity') ?? '').trim();
     await run(
-      () =>
-        rpc<{ id: string }>('upsert_circle', {
+      async () => {
+        const created = await rpc<{ id: string }>('upsert_circle', {
           p_center: String(f.get('center_id')),
           p_name: String(f.get('name')),
           p_type: String(f.get('type')),
           p_gender: String(f.get('gender')),
           p_level: String(f.get('level') ?? '') || null,
           p_capacity: capacity ? Number(capacity) : null,
-        }),
+        });
+        if (!created.ok) return created;
+        const mode = String(f.get('delivery_mode'));
+        if (mode !== 'in_person' || String(f.get('location') ?? '').trim() || String(f.get('meeting_link') ?? '').trim()) {
+          const d = await rpc('set_circle_details', {
+            p_circle: created.data.id,
+            p_delivery_mode: mode,
+            p_location: String(f.get('location') ?? ''),
+            p_meeting_link: String(f.get('meeting_link') ?? ''),
+          });
+          if (!d.ok) return d as never;
+        }
+        return created;
+      },
       { refresh: false, onOk: (c) => router.push(`/circles/${c.id}`) },
     );
   }
@@ -72,6 +85,19 @@ export function CircleCreateForm({ centers, defaultCenterId }: { centers: { id: 
         </Field>
         <Field label="السعة القصوى" htmlFor="ci-cap" hint="اتركها فارغة لسعة مفتوحة">
           <input id="ci-cap" name="capacity" type="number" min={1} max={500} className={inputCls} />
+        </Field>
+        <Field label="طريقة الانعقاد" htmlFor="ci-mode">
+          <select id="ci-mode" name="delivery_mode" className={inputCls} defaultValue="in_person">
+            <option value="in_person">وجاهي</option>
+            <option value="online">أونلاين</option>
+            <option value="hybrid">وجاهي وأونلاين</option>
+          </select>
+        </Field>
+        <Field label="المكان" htmlFor="ci-loc" hint="مثل: داخل المركز، أو مدرسة">
+          <input id="ci-loc" name="location" maxLength={300} className={inputCls} />
+        </Field>
+        <Field label="رابط اللقاء (للأونلاين)" htmlFor="ci-link">
+          <input id="ci-link" name="meeting_link" maxLength={500} dir="ltr" className={inputCls} placeholder="https://" />
         </Field>
         <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
           <button type="submit" className={btnPrimary} disabled={busy || !ready}>

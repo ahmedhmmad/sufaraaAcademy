@@ -20,6 +20,17 @@ interface Profile {
   gender: string | null;
 }
 
+interface StaffDetails {
+  national_id: string | null;
+  marital_status: string | null;
+  residence: string | null;
+  qualification: string | null;
+  ijaza: string | null;
+  memorized: string | null;
+  is_muthbit: boolean | null;
+  monthly_reward: string | null;
+}
+
 export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -55,6 +66,8 @@ export default async function StaffMemberPage({ params, searchParams }: { params
       days = (res.data as DayRow[]).slice().reverse();
     } else if (res.error.message !== 'forbidden') throw new Error(res.error.message);
   }
+  const detailsRes = await supabase.rpc('get_staff_details', { p_user: id });
+  const details = detailsRes.error ? null : (detailsRes.data as StaffDetails | null);
   const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
   const [{ data: work }, { data: roster }] = circleIds.length
     ? await checkedAll([
@@ -150,6 +163,34 @@ export default async function StaffMemberPage({ params, searchParams }: { params
         </div>
 
         <div className="space-y-6">
+          {details ? (
+            <Card title="بيانات المعلم">
+              <dl className="space-y-2 text-sm">
+                {(
+                  [
+                    ['رقم الهوية', details.national_id],
+                    ['الحالة الاجتماعية', details.marital_status],
+                    ['الإقامة', details.residence],
+                    ['المؤهل العلمي', details.qualification],
+                    ['المحفوظ', details.memorized],
+                    ['مثبّت للقرآن', details.is_muthbit === null ? null : details.is_muthbit ? 'نعم' : 'لا'],
+                    ['المكافأة الشهرية', details.monthly_reward],
+                  ] as [string, string | null][]
+                ).map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-ink-muted">{k}</dt>
+                    <dd className="font-bold">{k === 'رقم الهوية' && v ? <span dir="ltr" className="tabular-nums">{v}</span> : (v ?? '—')}</dd>
+                  </div>
+                ))}
+                {details.ijaza ? (
+                  <div>
+                    <dt className="mb-1 text-ink-muted">الإجازات والدورات</dt>
+                    <dd className="whitespace-pre-line text-ink">{details.ijaza}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </Card>
+          ) : null}
           <Card title="حلقاته">
             {circles.length ? (
               <ul className="space-y-2">

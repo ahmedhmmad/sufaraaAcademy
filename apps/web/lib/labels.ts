@@ -39,3 +39,10 @@ export const EXAM_STATUS: Record<string, { label: string; tone: 'green' | 'gold'
   reopened: { label: 'أُعيد فتحه', tone: 'red' },
   cancelled: { label: 'ملغى', tone: 'gray' },
 };
+
+/** طريقة انعقاد الحلقة/الدورة */
+export const DELIVERY_MODE: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
+  in_person: { label: 'وجاهي', tone: 'green' },
+  online: { label: 'أونلاين', tone: 'navy' },
+  hybrid: { label: 'وجاهي وأونلاين', tone: 'gold' },
+};

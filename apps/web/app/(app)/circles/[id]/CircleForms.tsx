@@ -203,3 +203,75 @@ export function EnrollForm({ circleId, students }: { circleId: string; students:
     </form>
   );
 }
+
+export interface CircleDetails {
+  id: string;
+  delivery_mode: string;
+  meeting_link: string | null;
+  location: string | null;
+  age_group: string | null;
+  curriculum: string | null;
+  schedule_note: string | null;
+  supervisor_name: string | null;
+}
+
+export function CircleDetailsForm({ circle }: { circle: CircleDetails }) {
+  const { busy, error, done, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const v = (k: string) => String(f.get(k) ?? '');
+    await run(
+      () =>
+        rpc('set_circle_details', {
+          p_circle: circle.id,
+          p_delivery_mode: v('delivery_mode'),
+          p_meeting_link: v('meeting_link'),
+          p_location: v('location'),
+          p_age_group: v('age_group'),
+          p_curriculum: v('curriculum'),
+          p_schedule_note: v('schedule_note'),
+          p_supervisor_name: v('supervisor_name'),
+        }),
+      { success: 'حُفظت تفاصيل الانعقاد' },
+    );
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" noValidate>
+      <Field label="طريقة الانعقاد" htmlFor="cd-mode">
+        <select id="cd-mode" name="delivery_mode" defaultValue={circle.delivery_mode} className={inputCls}>
+          <option value="in_person">وجاهي</option>
+          <option value="online">أونلاين</option>
+          <option value="hybrid">وجاهي وأونلاين</option>
+        </select>
+      </Field>
+      <Field label="رابط اللقاء (للأونلاين)" htmlFor="cd-link">
+        <input id="cd-link" name="meeting_link" defaultValue={circle.meeting_link ?? ''} dir="ltr" maxLength={500} className={inputCls} placeholder="https://" />
+      </Field>
+      <Field label="المكان" htmlFor="cd-loc">
+        <input id="cd-loc" name="location" defaultValue={circle.location ?? ''} maxLength={300} className={inputCls} />
+      </Field>
+      <Field label="الفئة العمرية" htmlFor="cd-age">
+        <input id="cd-age" name="age_group" defaultValue={circle.age_group ?? ''} maxLength={200} className={inputCls} />
+      </Field>
+      <Field label="المنهج" htmlFor="cd-cur">
+        <input id="cd-cur" name="curriculum" defaultValue={circle.curriculum ?? ''} maxLength={300} className={inputCls} />
+      </Field>
+      <Field label="المشرف" htmlFor="cd-sup">
+        <input id="cd-sup" name="supervisor_name" defaultValue={circle.supervisor_name ?? ''} maxLength={200} className={inputCls} />
+      </Field>
+      <div className="sm:col-span-2">
+        <Field label="موعد الانعقاد (أيام ووقت)" htmlFor="cd-note">
+          <input id="cd-note" name="schedule_note" defaultValue={circle.schedule_note ?? ''} maxLength={300} className={inputCls} />
+        </Field>
+      </div>
+      <div className="flex items-center gap-3 sm:col-span-2">
+        <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+          {busy ? 'جارٍ الحفظ…' : 'حفظ التفاصيل'}
+        </button>
+        {done ? <span className="text-sm text-ok-fg">{done}</span> : null}
+        {error ? <Notice kind="error">{error}</Notice> : null}
+      </div>
+    </form>
+  );
+}

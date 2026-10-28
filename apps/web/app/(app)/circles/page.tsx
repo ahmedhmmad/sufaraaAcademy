@@ -1,6 +1,7 @@
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { Badge, Card, Empty, inputCls, btnGhost, Meter, PageHeader } from '@/components/ui';
+import { DELIVERY_MODE } from '@/lib/labels';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleCreateForm } from './CircleCreateForm';
@@ -11,7 +12,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
   const { center, type } = await searchParams;
   const { supabase, me } = await requireSession();
 
-  let q = supabase.from('circles').select('id, name, type, gender, capacity, active, center_id, centers(name)').order('name');
+  let q = supabase.from('circles').select('id, name, type, gender, capacity, active, center_id, delivery_mode, centers(name)').order('name');
   if (center) q = q.eq('center_id', center);
   if (type === 'hifz' || type === 'course') q = q.eq('type', type);
 
@@ -90,6 +91,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <Badge tone={c.type === 'hifz' ? 'gold' : 'navy'}>{c.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge>
+                      {c.delivery_mode !== 'in_person' ? <Badge tone={DELIVERY_MODE[c.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[c.delivery_mode]?.label}</Badge> : null}
                       {c.active ? null : <Badge>موقوفة</Badge>}
                     </div>
                   </div>

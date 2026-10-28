@@ -3,10 +3,10 @@ import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
-import { WEEKDAY_AR } from '@/lib/labels';
+import { DELIVERY_MODE, WEEKDAY_AR } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
-import { AssignTeacherForm, CircleEditForm, CourseForm, EnrollForm, type CircleRow, type CourseRow } from './CircleForms';
+import { AssignTeacherForm, CircleDetailsForm, CircleEditForm, CourseForm, EnrollForm, type CircleRow, type CourseRow } from './CircleForms';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm } from './ScheduleForm';
 
@@ -81,6 +81,36 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
         }
       />
       <div className="space-y-5">
+        <Card title="تفاصيل الانعقاد" action={<Badge tone={DELIVERY_MODE[circle.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[circle.delivery_mode]?.label ?? circle.delivery_mode}</Badge>}>
+          {manage ? (
+            <CircleDetailsForm circle={circle as never} />
+          ) : (
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              {[
+                ['المكان', circle.location],
+                ['الفئة العمرية', circle.age_group],
+                ['المنهج', circle.curriculum],
+                ['موعد الانعقاد', circle.schedule_note],
+                ['المشرف', circle.supervisor_name],
+              ].map(([k, v]) => (
+                <div key={k as string} className="flex justify-between gap-3">
+                  <dt className="text-ink-muted">{k}</dt>
+                  <dd className="font-bold">{(v as string | null) ?? '—'}</dd>
+                </div>
+              ))}
+              {circle.meeting_link ? (
+                <div className="flex justify-between gap-3 sm:col-span-2">
+                  <dt className="text-ink-muted">رابط اللقاء</dt>
+                  <dd dir="ltr">
+                    <a href={circle.meeting_link} target="_blank" rel="noreferrer noopener" className="font-bold text-primary-container hover:underline">
+                      {circle.meeting_link}
+                    </a>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          )}
+        </Card>
         {manage ? (
           <Card title="بيانات الحلقة">
             <CircleEditForm circle={row} />
