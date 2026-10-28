@@ -30,10 +30,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
   if (canStudents) academy.push({ href: '/students', label: 'الطلاب', icon: 'students', match: ['/students', '/import'] });
   else if (canImport) academy.push({ href: '/import', label: 'الاستيراد', icon: 'import', match: ['/import'] });
-  if (canStaff || canAttendance || canStudentAttendance) academy.push({ href: canStaff ? '/staff' : canAttendance ? '/attendance' : '/attendance/students', label: 'الطاقم والحضور', icon: 'staff', match: ['/staff', '/attendance'] });
+  if (canStaff) academy.push({ href: '/staff', label: 'الطاقم', icon: 'staff', match: ['/staff'] });
+  if (canAttendance) academy.push({ href: '/attendance', label: 'سجل حضور المعلمين', icon: 'today', match: ['/attendance'] });
+  if (canStudentAttendance) academy.push({ href: '/student-attendance', label: 'سجل حضور الطلاب', icon: 'students', match: ['/student-attendance'] });
 
   const teaching: NavGroup['items'] = [];
   if (isTeacher) teaching.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
+  if (isTeacher && !manager) {
+    teaching.push({ href: '/attendance', label: 'سجل حضوري', icon: 'staff', match: ['/attendance'] });
+    teaching.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
+  }
   teaching.push({ href: '/exams', label: 'الاختبارات والتقييم', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
 
   const system: NavGroup['items'] = [];
@@ -52,8 +58,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       tabs: [...(canStudents ? [{ href: '/students', label: 'الطلاب' }] : []), ...(canImport ? [{ href: '/import', label: 'استيراد من Excel' }] : [])],
     },
     {
-      match: ['/staff', '/attendance'],
-      tabs: [...(canStaff ? [{ href: '/staff', label: 'الطاقم' }] : []), ...(canAttendance ? [{ href: '/attendance', label: 'حضور المعلمين' }] : []), ...(canStudentAttendance ? [{ href: '/attendance/students', label: 'حضور الطلاب' }] : [])],
+      match: ['/staff', '/attendance', '/student-attendance'],
+      tabs: [...(canStaff ? [{ href: '/staff', label: 'الطاقم' }] : []), ...(canAttendance ? [{ href: '/attendance', label: 'حضور المعلمين' }] : []), ...(canStudentAttendance ? [{ href: '/student-attendance', label: 'حضور الطلاب' }] : [])],
     },
     {
       match: ['/exams', '/evaluation-templates'],

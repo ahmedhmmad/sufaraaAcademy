@@ -1,12 +1,13 @@
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
-import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 
-export default async function StaffPage() {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string }> }) {
+  const sp = await searchParams;
   const { supabase, me } = await requireSession();
 
   const [{ data: members }, { data: centers }, { data: globals }] = await checkedAll([
@@ -18,6 +19,14 @@ export default async function StaffPage() {
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
     supabase.from('user_global_roles').select('role, profiles(full_name, username, email)').order('role'),
   ]);
+
+  const q = (sp.q ?? '').trim();
+  const shown = (members ?? []).filter((m) => {
+    const p = m.profiles as unknown as { full_name: string; username: string | null } | null;
+    const c = m.centers as unknown as { id: string } | null;
+    return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!q || (p?.full_name ?? '').includes(q) || (p?.username ?? '').includes(q));
+  });
+  const countOf = (role: string) => (members ?? []).filter((m) => m.role === role).length;
 
   // المراكز التي يجوز الإنشاء فيها والأدوار المسموحة (للعرض: الفرض في القاعدة)
   const staffScope = centersWith(me, 'users.create_staff');
@@ -34,6 +43,19 @@ export default async function StaffPage() {
         subtitle="المعلمون ومشرفو المراكز والموظفون. لا بريد يُرسل: كلمة المرور المؤقتة تُسلَّم يدوياً"
       />
       {roles.length && creatable.length ? <div className="mb-5"><StaffCreateForm centers={creatable} roles={roles} /></div> : null}
+      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[
+          ['المعلمون', countOf('teacher')],
+          ['مشرفو المراكز', countOf('center_supervisor')],
+          ['الموظفون', countOf('staff')],
+          ['أدوار الأكاديمية العامة', globals?.length ?? 0],
+        ].map(([label, n]) => (
+          <div key={label as string} className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="text-sm font-bold text-ink-muted">{label}</div>
+            <div className="mt-1 text-3xl font-extrabold tabular-nums text-primary-container">{n}</div>
+          </div>
+        ))}
+      </div>
       <div className="space-y-5">
         {globals?.length ? (
           <Card title="أدوار الأكاديمية العامة">
@@ -53,9 +75,40 @@ export default async function StaffPage() {
         ) : null}
 
         <Card title="طاقم المراكز">
-          {members?.length ? (
+          <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+            <label className="text-sm">
+              <span className="mb-1 block text-slate-600">بحث بالاسم</span>
+              <input name="q" defaultValue={q} placeholder="اسم أو اسم دخول" className={`${inputCls} min-w-44`} />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-slate-600">المركز</span>
+              <select name="center" defaultValue={sp.center ?? ''} className={`${inputCls} min-w-40`}>
+                <option value="">كل المراكز</option>
+                {(centers ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-slate-600">الدور</span>
+              <select name="role" defaultValue={sp.role ?? ''} className={`${inputCls} min-w-36`}>
+                <option value="">كل الأدوار</option>
+                {['teacher', 'center_supervisor', 'staff'].map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABELS_AR[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className={btnGhost}>
+              تصفية
+            </button>
+          </form>
+          {shown.length ? (
             <Table head={['الاسم', 'الدخول', 'الدور', 'المركز']}>
-              {members.map((m) => {
+              {shown.map((m) => {
                 const p = m.profiles as unknown as { full_name: string; username: string | null; email: string | null } | null;
                 const c = m.centers as unknown as { id: string; name: string } | null;
                 return (
@@ -77,7 +130,7 @@ export default async function StaffPage() {
               })}
             </Table>
           ) : (
-            <Empty>لا طاقم ظاهر لك بعد.</Empty>
+            <Empty>{members?.length ? 'لا نتائج مطابقة للتصفية.' : 'لا طاقم ظاهر لك بعد.'}</Empty>
           )}
         </Card>
       </div>

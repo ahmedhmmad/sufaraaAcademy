@@ -5,7 +5,7 @@ import { can, isAttendanceManager, sectionTypeOf } from '@/lib/me';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
-import { Kpi, pct, pctLabel, rangeOf, rateTone } from '../parts';
+import { Kpi, pct, pctLabel, rangeOf, rateTone } from '../attendance/parts';
 
 interface StudentRow {
   student_id: string;
@@ -34,7 +34,8 @@ export default async function StudentAttendancePage({
 }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
-  if (!isAttendanceManager(me) || !can(me, 'attendance.read')) notFound();
+  const isTeacher = me.memberships.some((m) => m.role === 'teacher');
+  if (!(isAttendanceManager(me) || isTeacher) || !can(me, 'attendance.read')) notFound();
 
   const locked = sectionTypeOf(me);
   const type = locked ?? (sp.type === 'hifz' || sp.type === 'course' ? sp.type : null);
@@ -63,12 +64,12 @@ export default async function StudentAttendancePage({
   const peak = Math.max(1, ...report.days.map((d) => d.present + d.late + d.absent + d.excused));
   const link = (extra: Record<string, string>) => {
     const p = new URLSearchParams({ from, to, ...(centerId ? { center: centerId } : {}), ...(circleId ? { circle: circleId } : {}), ...(type && !locked ? { type } : {}), ...extra });
-    return `/attendance/students?${p.toString()}`;
+    return `/student-attendance?${p.toString()}`;
   };
 
   return (
     <>
-      <PageHeader title="سجل حضور الطلاب" subtitle="يُبنى من رصد المعلم لحالة كل طالب في حلقته (حاضر، متأخر، غائب، معذور)" />
+      <PageHeader title={isAttendanceManager(me) ? 'سجل حضور الطلاب' : 'حضور طلابي'} subtitle="يُبنى من رصد المعلم لحالة كل طالب في حلقته (حاضر، متأخر، غائب، معذور)" />
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="الطلاب" value={all.length} />
         <Kpi label="نسبة الحضور" value={overall === null ? '—' : `${overall}%`} tone={overall === null ? 'text-ink-muted' : overall >= 90 ? 'text-ok-fg' : overall >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint="حاضر ومتأخر من كل المرصود" />

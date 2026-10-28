@@ -244,7 +244,7 @@ export function AppShell({
                     href={t.href}
                     role="tab"
                     aria-selected={active}
-                    className={`whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-white text-primary-container shadow-card ring-1 ring-gold/40' : 'text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
+                    className={`whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-primary-container text-white shadow-card' : 'bg-navy-50/70 text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
                   >
                     {t.label}
                   </Link>

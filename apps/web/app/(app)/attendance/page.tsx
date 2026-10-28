@@ -44,7 +44,65 @@ export default async function TeacherAttendancePage({
 }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
-  if (!isAttendanceManager(me) || !can(me, 'teacher_attendance.read')) notFound();
+  const isTeacher = me.memberships.some((m) => m.role === 'teacher');
+  if (!isAttendanceManager(me)) {
+    if (!isTeacher) notFound();
+    // المعلم يرى سجل حضوره هو فقط
+    const { from, to } = rangeOf(sp);
+    const res = await supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: from, p_to: to });
+    if (res.error) throw new Error(res.error.message);
+    const mine = (res.data as DayRow[]).slice().reverse();
+    const n = (st: DayRow['status']) => mine.filter((d) => d.status === st).length;
+    const decided = n('present') + n('excused') + n('absent') + n('unrecorded');
+    return (
+      <>
+        <PageHeader title="سجل حضوري" subtitle="يُبنى من إقرارك بحضورك في أيام عملك. يوم مجدول بلا إقرار يعقبه إقرار في يوم لاحق يُحسب غياباً" />
+        <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Kpi label="أيام العمل" value={mine.filter((d) => d.due).length} />
+          <Kpi label="حاضر" value={n('present') + n('excused')} tone="text-ok-fg" />
+          <Kpi label="غائب" value={n('absent')} tone="text-bad-fg" />
+          <Kpi label="نسبة الحضور" value={pctLabel(n('present') + n('excused'), decided)} />
+        </div>
+        <Card>
+          <form method="get" className="flex flex-wrap items-end gap-2">
+            <label className="text-sm">
+              <span className="mb-1 block text-slate-600">من</span>
+              <input name="from" type="date" defaultValue={from} className={inputCls} />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-slate-600">إلى</span>
+              <input name="to" type="date" defaultValue={to} className={inputCls} />
+            </label>
+            <button type="submit" className={btnGhost}>
+              عرض
+            </button>
+          </form>
+        </Card>
+        <div className="mt-5">
+          <Card title="الأيام">
+            {mine.length ? (
+              <Table head={['التاريخ', 'الحالة']}>
+                {mine.filter((d) => d.status !== 'not_due').map((r) => {
+                  const st = STATUS_AR[r.status];
+                  return (
+                    <tr key={r.date}>
+                      <td className={`${td} tabular-nums`}>{r.date}</td>
+                      <td className={td}>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            ) : (
+              <Empty>لا أيام في الفترة.</Empty>
+            )}
+          </Card>
+        </div>
+      </>
+    );
+  }
+  if (!can(me, 'teacher_attendance.read')) notFound();
 
   const locked = sectionTypeOf(me);
   const type = locked ?? (sp.type === 'hifz' || sp.type === 'course' ? sp.type : null);
