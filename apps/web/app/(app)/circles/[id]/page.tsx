@@ -2,14 +2,14 @@ import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
-import { DELIVERY_MODE, WEEKDAY_AR } from '@/lib/labels';
+import { Badge, Card, Empty, Meter, PageHeader, Table, td } from '@/components/ui';
+import { DELIVERY_MODE, WEEKDAYS_ORDERED, WEEKDAY_AR } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
-import { ScheduleForm } from './ScheduleForm';
+import { ScheduleForm, type SlotTimes } from './ScheduleForm';
 
 interface Named {
   full_name: string;
@@ -36,8 +36,11 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
       .order('start_date'),
   ]);
 
-  const { data: slots } = await supabase.from('circle_schedule_slots').select('weekday').eq('circle_id', id).is('valid_to', null).throwOnError();
+  const { data: slots } = await supabase.from('circle_schedule_slots').select('weekday, start_time, end_time').eq('circle_id', id).is('valid_to', null).throwOnError();
   const weekdays = (slots ?? []).map((s) => s.weekday as number);
+  const slotTimes: SlotTimes = Object.fromEntries((slots ?? []).map((s) => [s.weekday as number, { start: ((s.start_time as string | null) ?? '').slice(0, 5), end: ((s.end_time as string | null) ?? '').slice(0, 5) }]));
+  const { data: ach } = await supabase.rpc('circle_achievement', { p_circle: id });
+  const achievement = ach as { sessions: number; attendance_rate: number | null; actual_pages: number; expected_pages: number | null; indicator: number | null; basis: string | null } | null;
   const canWork = can(me, 'recitation.write', centerId) || me.memberships.some((m) => m.role === 'teacher' && m.center_id === centerId);
   const manage = can(me, 'circles.manage', centerId);
   const canEnroll = can(me, 'enrollments.manage', centerId);
@@ -82,6 +85,68 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
         }
       />
       <div className="space-y-5">
+        <Card title="ملف الحلقة">
+          <dl className="grid gap-x-8 gap-y-2.5 text-sm md:grid-cols-2">
+            {(
+              [
+                ['المركز', row.centers?.name],
+                ['اسم الحلقة', row.name],
+                ['المحفظ', (teachers ?? []).find((t) => t.kind === 'main') ? ((teachers ?? []).find((t) => t.kind === 'main')!.profiles as unknown as { full_name: string } | null)?.full_name : null],
+                ['نوع الحلقة', DELIVERY_MODE[circle.delivery_mode]?.label],
+                ['مكان الحلقة', circle.location],
+                ['عدد الطلاب', `${enrollments?.length ?? 0}${row.capacity ? ` من ${row.capacity}` : ''}`],
+                ['منهج الحلقة', circle.curriculum],
+                ['تاريخ بداية الحلقة', circle.start_date],
+                ['عدد أيام الانعقاد', weekdays.length ? `${weekdays.length} في الأسبوع` : null],
+                ['أيام الحلقة', weekdays.length ? WEEKDAYS_ORDERED.filter(([iso]) => weekdays.includes(iso)).map(([, l]) => l).join('، ') : null],
+                [
+                  'توقيت الحلقة',
+                  WEEKDAYS_ORDERED.filter(([iso]) => slotTimes[iso]?.start).map(([iso, l]) => `${l} ${slotTimes[iso]!.start}–${slotTimes[iso]!.end}`).join(' · ') || null,
+                ],
+                [
+                  'خطة الحلقة',
+                  circle.plan_pages_per_day
+                    ? `${circle.plan_pages_per_day} صفحة يومياً لكل طالب`
+                    : circle.plan_juz_target
+                      ? `${circle.plan_juz_target} جزءاً${circle.plan_end_date ? ` حتى ${circle.plan_end_date}` : ''}`
+                      : null,
+                ],
+              ] as [string, string | null | undefined][]
+            ).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-3 border-b border-line-soft pb-2">
+                <dt className="shrink-0 text-ink-muted">{k}</dt>
+                <dd className="text-end font-bold">{v ?? <span className="font-normal text-ink-muted">—</span>}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-3 border-b border-line-soft pb-2 md:col-span-2">
+              <dt className="shrink-0 text-ink-muted">رابط جروب الحلقة</dt>
+              <dd dir="ltr" className="min-w-0 truncate font-bold">
+                {circle.group_link ? (
+                  <a href={circle.group_link} target="_blank" rel="noreferrer noopener" className="text-primary-container hover:underline">
+                    {circle.group_link}
+                  </a>
+                ) : (
+                  <span className="font-normal text-ink-muted">—</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+          <div className="mt-4 rounded-xl bg-navy-50/60 p-3">
+            <div className="mb-1.5 flex items-center justify-between text-sm">
+              <span className="font-bold text-primary-container">مؤشر الإنجاز</span>
+              <span className="tabular-nums text-ink-muted">
+                {achievement?.indicator == null
+                  ? 'لا بيانات بعد'
+                  : achievement.basis === 'plan'
+                    ? `${achievement.indicator}% (محفوظ ${achievement.actual_pages} من ${achievement.expected_pages} صفحة متوقعة)`
+                    : `${achievement.indicator}% (نسبة الحضور)`}
+              </span>
+            </div>
+            <Meter value={achievement?.indicator ?? 0} label="مؤشر الإنجاز" />
+            <p className="mt-1.5 text-xs text-ink-muted">يُحسب تلقائياً: التحفيظ مقابل الخطة الرقمية إن وُجدت، وإلا نسبة الحضور. الجلسات المنعقدة حتى اليوم: {achievement?.sessions ?? 0}.</p>
+          </div>
+        </Card>
+
         <Card title="تفاصيل الانعقاد" action={<Badge tone={DELIVERY_MODE[circle.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[circle.delivery_mode]?.label ?? circle.delivery_mode}</Badge>}>
           {manage ? (
             <CircleDetailsForm circle={circle as never} />
@@ -143,7 +208,7 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
 
         <Card title="جدول الحلقة">
           {manage ? (
-            <ScheduleForm circleId={id} weekdays={weekdays} />
+            <ScheduleForm circleId={id} weekdays={weekdays} times={slotTimes} />
           ) : weekdays.length ? (
             <p className="text-sm">{[6, 7, 1, 2, 3, 4, 5].filter((d) => weekdays.includes(d)).map((d) => WEEKDAY_AR[d]).join('، ')}</p>
           ) : (

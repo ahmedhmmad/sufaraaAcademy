@@ -213,6 +213,11 @@ export interface CircleDetails {
   curriculum: string | null;
   schedule_note: string | null;
   supervisor_name: string | null;
+  start_date: string | null;
+  group_link: string | null;
+  plan_pages_per_day: number | null;
+  plan_juz_target: number | null;
+  plan_end_date: string | null;
 }
 
 export function CircleDetailsForm({ circle }: { circle: CircleDetails }) {
@@ -232,6 +237,11 @@ export function CircleDetailsForm({ circle }: { circle: CircleDetails }) {
           p_curriculum: v('curriculum'),
           p_schedule_note: v('schedule_note'),
           p_supervisor_name: v('supervisor_name'),
+          p_start_date: v('start_date') || null,
+          p_group_link: v('group_link'),
+          p_plan_pages_per_day: v('plan_pages_per_day') ? Number(v('plan_pages_per_day')) : null,
+          p_plan_juz_target: v('plan_juz_target') ? Number(v('plan_juz_target')) : null,
+          p_plan_end_date: v('plan_end_date') || null,
         }),
       { success: 'حُفظت تفاصيل الانعقاد' },
     );
@@ -255,7 +265,27 @@ export function CircleDetailsForm({ circle }: { circle: CircleDetails }) {
         <input id="cd-age" name="age_group" defaultValue={circle.age_group ?? ''} maxLength={200} className={inputCls} />
       </Field>
       <Field label="المنهج" htmlFor="cd-cur">
-        <input id="cd-cur" name="curriculum" defaultValue={circle.curriculum ?? ''} maxLength={300} className={inputCls} />
+        <input id="cd-cur" name="curriculum" list="cd-cur-list" defaultValue={circle.curriculum ?? ''} maxLength={300} className={inputCls} />
+        <datalist id="cd-cur-list">
+          <option value="قراءة عربية" />
+          <option value="حفظ" />
+          <option value="تثبيت" />
+        </datalist>
+      </Field>
+      <Field label="تاريخ بداية الحلقة" htmlFor="cd-start">
+        <input id="cd-start" name="start_date" type="date" defaultValue={circle.start_date ?? ''} className={inputCls} />
+      </Field>
+      <Field label="رابط جروب الحلقة" htmlFor="cd-group">
+        <input id="cd-group" name="group_link" defaultValue={circle.group_link ?? ''} dir="ltr" maxLength={500} className={inputCls} placeholder="https://chat.whatsapp.com/…" />
+      </Field>
+      <Field label="خطة الحلقة: صفحات يومياً للطالب" htmlFor="cd-ppd" hint="بمضاعفات ربع الصفحة (مثل 0.5 أو 1)">
+        <input id="cd-ppd" name="plan_pages_per_day" type="number" step="0.25" min="0.25" max="100" defaultValue={circle.plan_pages_per_day ?? ''} className={inputCls} />
+      </Field>
+      <Field label="أو: أجزاء مستهدفة بنهاية الفترة" htmlFor="cd-juz" hint="يُستعمل إن لم تُحدَّد الصفحات اليومية">
+        <input id="cd-juz" name="plan_juz_target" type="number" min="1" max="30" defaultValue={circle.plan_juz_target ?? ''} className={inputCls} />
+      </Field>
+      <Field label="نهاية فترة الخطة" htmlFor="cd-end">
+        <input id="cd-end" name="plan_end_date" type="date" defaultValue={circle.plan_end_date ?? ''} className={inputCls} />
       </Field>
       <Field label="المشرف" htmlFor="cd-sup">
         <input id="cd-sup" name="supervisor_name" defaultValue={circle.supervisor_name ?? ''} maxLength={200} className={inputCls} />

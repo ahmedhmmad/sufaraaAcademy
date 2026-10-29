@@ -13,6 +13,7 @@ import { requireSession } from '@/lib/server/session';
 import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { AccountActions } from '@/components/AccountActions';
+import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { EnrollInCircle, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
@@ -90,6 +91,26 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
     .order('work_date', { ascending: false });
   const progress = progressRaw as ProgressData | null;
   const att = attendanceRaw as AttendanceSummary | null;
+  // بيانات الطالب من نموذج «بيانات الطلاب» + ما أُنجز من خطته الشهرية + المحفظ والمركز والحلقة من تسجيلاته
+  const { data: detailsRaw } = await supabase.rpc('get_student_details', { p_student: id });
+  const details = (detailsRaw ?? null) as StudentDetailsData | null;
+  let planDone = 0;
+  if (details?.plan_month) {
+    const from = details.plan_month;
+    const d = new Date(`${from}T00:00:00Z`);
+    const to = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
+    const { data: planRows } = await supabase.from('student_work').select('quarters').eq('student_id', id).eq('kind', 'new_memorization').is('voided_at', null).gte('work_date', from).lt('work_date', to);
+    planDone = (planRows ?? []).reduce((n, r) => n + r.quarters, 0);
+  }
+  const activeCircleIds = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string } | null)?.id).filter(Boolean) as string[];
+  const { data: placeRows } = activeCircleIds.length
+    ? await supabase.from('circles').select('id, name, centers(name), circle_teachers(kind, valid_to, profiles(full_name))').in('id', activeCircleIds)
+    : { data: [] as { id: string; name: string; centers: unknown; circle_teachers: unknown }[] };
+  const placements = (placeRows ?? []).map((c) => ({
+    circle: c.name,
+    center: (c.centers as { name: string } | null)?.name ?? '',
+    teacher: ((c.circle_teachers as { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[] | null) ?? []).find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null,
+  }));
   const p = progress?.progress ?? null;
   const st = STUDENT_STATUS[student.status]!;
   const canManage = can(me, 'students.manage', centerId);
@@ -203,6 +224,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
               <p className="mt-3 text-xs text-ink-muted">يُحسب التقدم من الكميات المسجَّلة (بالأرباع) ويُؤكَّد كل جزء بقرار المعلم؛ لا يُشتق من مواضع الآيات.</p>
             </Card>
           ) : null}
+
+          {details ? <StudentDetailsCard studentId={id} details={details} canManage={can(me, 'students.manage', centerId)} planDoneQuarters={planDone} placements={placements} /> : null}
 
           {/* سجل الأعمال الأخيرة */}
           <Card title="سجل الأعمال الأخيرة" action={<Badge tone="gray">آخر {recentWork?.length ?? 0}</Badge>}>
