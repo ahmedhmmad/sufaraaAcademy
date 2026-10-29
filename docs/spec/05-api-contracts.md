@@ -88,8 +88,8 @@
 | `GET /api/v1/archive/{id}/file` | | قراءة السجل (RLS) | | | عرض أو تنزيل ملف وثيقة (D67) |
 | `set_circle_slot_times` **v1** | `p_circle, p_times` | `circles.manage` | | `validation_failed` | أوقات من–إلى لكل يوم انعقاد (D67) |
 | `circle_achievement` **v1** | `p_circle` | `circles.read` | | | مؤشر الإنجاز المحسوب ونسبة الحضور والجلسات (D67) |
-| `get_student_details` **v1** | `p_student` | `students.read` (الحقول الشخصية بـ `students.read_pii`) | | | بيانات الطالب الإضافية (D67) |
-| `set_student_details` **v1** | `p_student, p_full_name, p_birth_date, p_gender, p_national_id, p_curriculum, p_delivery_mode, p_memorized_juz, p_whatsapp, p_plan_quarters, p_plan_month, p_ahkam` | `students.manage` | | `validation_failed` | تعديل بيانات الطالب (D67) |
+| `get_student_details` **v1** | `p_student` | `students.read` (الحقول الشخصية بـ `students.read_pii`) | | | بيانات الطالب الإضافية (D70) |
+| `set_student_details` **v1** | `p_student, p_full_name, p_birth_date, p_gender, p_national_id, p_curriculum, p_delivery_mode, p_memorized_juz, p_whatsapp, p_plan_quarters, p_plan_month, p_ahkam` | `students.manage` | | `validation_failed` | تعديل بيانات الطالب (D70) |
 | `suggest_quarters` | `p_start_idx, p_end_idx` | مصادَق | | | `{suggested_quarters, pages_touched[], detail[]}` |
 | `record_recitation` | `p_student, p_circle, p_date, p_type, p_start_idx, p_end_idx, p_quarters, p_quantity_source, p_mistakes, p_hesitations, p_grade, p_note, p_client_op_id, p_client_recorded_at, p_client_suggested?` | `recitation.write` | ✓ | | `{id, version, suggested_quarters}`. أخطاء: `validation_failed` (نطاق أو أرباع)، `forbidden`، تاريخ خارج النافذة |
 | `update_recitation` | `p_id, p_expected_version, p_changes{...}` | `recitation.edit_own` (صاحبه وخلال المدة) أو `edit_any` | ✓ | ✓ | — |
