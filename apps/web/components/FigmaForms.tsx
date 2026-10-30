@@ -366,9 +366,9 @@ type StaffRole = 'teacher' | 'center_supervisor' | 'staff';
 const ROLE_LABEL: Record<StaffRole, string> = { teacher: 'معلم', center_supervisor: 'مشرف مركز', staff: 'موظف' };
 
 /** إضافة عضو طاقم بتصميم Figma: المنطق نفسه (adminApi) والحقول نفسها. */
-export function FigmaStaffCreate({ centers, roles, defaultCenterId }: { centers: { id: string; name: string }[]; roles: StaffRole[]; defaultCenterId?: string }) {
+export function FigmaStaffCreate({ centers, roles, defaultCenterId, initialOpen = false }: { centers: { id: string; name: string }[]; roles: StaffRole[]; defaultCenterId?: string; initialOpen?: boolean }) {
   const { busy, error, ready, run } = useAction();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [useEmail, setUseEmail] = useState(false);
   const [creds, setCreds] = useState<{ login: string; password: string } | null>(null);
 

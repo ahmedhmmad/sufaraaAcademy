@@ -56,7 +56,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         centers={centers ?? []}
         filters={{ q, center: sp.center ?? '', role: sp.role ?? '' }}
         counts={{ teachers: countOf('teacher'), supervisors: countOf('center_supervisor'), staff: countOf('staff'), globals: gl.length }}
-        createForm={roles.length && creatable.length ? <StaffCreateForm centers={creatable} roles={roles} /> : null}
+        createForm={
+          roles.length && creatable.length ? (
+            <Link href="/staff/new" className="gold-button inline-flex">
+              إضافة عضو طاقم
+            </Link>
+          ) : null
+        }
       />
     );
   }
