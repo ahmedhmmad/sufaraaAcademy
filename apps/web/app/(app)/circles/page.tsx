@@ -6,6 +6,8 @@ import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleCreateForm } from './CircleCreateForm';
 import { QuickAssign } from './[id]/Members';
+import { getTemplate } from '@/lib/server/template';
+import { AcademyIcon } from '@/components/AcademyIcon';
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
 
@@ -49,26 +51,55 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
   }
   const creatable = (centers ?? []).filter((c) => manage === 'all' || manage.includes(c.id));
 
+  const figma = (await getTemplate()) === 'figma';
+  const stats = [
+    { label: 'إجمالي الحلقات', value: circles?.length ?? 0, icon: 'layers' as const },
+    { label: 'حلقات التحفيظ', value: (circles ?? []).filter((c) => c.type === 'hifz').length, icon: 'book' as const },
+    { label: 'الدورات', value: (circles ?? []).filter((c) => c.type === 'course').length, icon: 'academy' as const },
+    { label: 'الطلاب المسجَّلون', value: (circles ?? []).reduce((n, c) => n + (enrolledCount.get(c.id) ?? 0), 0), icon: 'users' as const },
+  ];
+
   return (
     <>
-      <PageHeader
-        title="الحلقات والدورات"
-        subtitle="حلقات التحفيظ والدورات في مراكزك"
-      />
-      {can(me, 'circles.manage') && creatable.length ? <div className="mb-5"><CircleCreateForm centers={creatable} defaultCenterId={center} programs={programOptions} isGlobal={manage === 'all'} /></div> : null}
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[
-          { label: 'إجمالي الحلقات', value: circles?.length ?? 0 },
-          { label: 'حلقات التحفيظ', value: (circles ?? []).filter((c) => c.type === 'hifz').length },
-          { label: 'الدورات', value: (circles ?? []).filter((c) => c.type === 'course').length },
-          { label: 'الطلاب المسجَّلون', value: (circles ?? []).reduce((n, c) => n + (enrolledCount.get(c.id) ?? 0), 0) },
-        ].map((k) => (
-          <div key={k.label} className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <div className="text-sm font-bold text-ink-muted">{k.label}</div>
-            <div className="mt-1 text-3xl font-extrabold tabular-nums text-primary-container">{k.value}</div>
+      {figma ? (
+        <div className="page-heading">
+          <div>
+            <h1>الحلقات والدورات</h1>
+            <span />
+            <p>حلقات التحفيظ والدورات في مراكزك</p>
           </div>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <PageHeader
+          title="الحلقات والدورات"
+          subtitle="حلقات التحفيظ والدورات في مراكزك"
+        />
+      )}
+      {can(me, 'circles.manage') && creatable.length ? <div className="mb-5"><CircleCreateForm centers={creatable} defaultCenterId={center} programs={programOptions} isGlobal={manage === 'all'} /></div> : null}
+      {figma ? (
+        <div className="stat-grid department-stats">
+          {stats.map((k) => (
+            <article className="stat-card" key={k.label}>
+              <span className="stat-icon blue">
+                <AcademyIcon name={k.icon} />
+              </span>
+              <div>
+                <p>{k.label}</p>
+                <strong>{k.value}</strong>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map((k) => (
+            <div key={k.label} className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              <div className="text-sm font-bold text-ink-muted">{k.label}</div>
+              <div className="mt-1 text-3xl font-extrabold tabular-nums text-primary-container">{k.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">

@@ -10,6 +10,8 @@ import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type Cou
 import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm, type SlotTimes } from './ScheduleForm';
+import { getTemplate } from '@/lib/server/template';
+import { AcademyIcon } from '@/components/AcademyIcon';
 
 interface Named {
   full_name: string;
@@ -66,24 +68,74 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
 
   const row = circle as unknown as CircleRow & { centers: { name: string } | null };
 
+  const figma = (await getTemplate()) === 'figma';
+  const mainTeacher = (teachers ?? []).find((t) => t.kind === 'main');
+  const mainTeacherName = (mainTeacher?.profiles as unknown as { full_name: string } | null)?.full_name ?? null;
+  const actions = (
+    <>
+      {canWork ? (
+        <Link href={`/circles/${id}/day`} className="rounded-lg bg-navy px-3 py-1.5 text-sm text-white hover:bg-navy-700">
+          أعمال اليوم
+        </Link>
+      ) : null}
+      <Link href={`/circles?center=${centerId}`} className="text-sm text-navy underline-offset-2 hover:underline">
+        حلقات المركز
+      </Link>
+    </>
+  );
+
   return (
     <>
-      <PageHeader
-        title={row.name}
-        subtitle={`${row.centers?.name ?? ''} · ${row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}`}
-        actions={
-          <>
-            {canWork ? (
-              <Link href={`/circles/${id}/day`} className="rounded-lg bg-navy px-3 py-1.5 text-sm text-white hover:bg-navy-700">
-                أعمال اليوم
-              </Link>
-            ) : null}
-            <Link href={`/circles?center=${centerId}`} className="text-sm text-navy underline-offset-2 hover:underline">
-              حلقات المركز
-            </Link>
-          </>
-        }
-      />
+      {figma ? (
+        <>
+          <div className="page-heading">
+            <div>
+              <h1>{row.name}</h1>
+              <span />
+              <p>{`${row.centers?.name ?? ''} · ${row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}`}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">{actions}</div>
+          </div>
+          <section className="relative overflow-hidden rounded-[18px] bg-gradient-to-l from-[#0a1838] to-[#0f2352] p-6 text-white shadow-[0_8px_28px_rgba(15,35,82,.12)] md:p-8">
+            <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              <div>
+                <h2 className="m-0 text-2xl font-extrabold md:text-[28px]">{row.name}</h2>
+                <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#c6cfe1]">
+                  <span className="flex items-center gap-1.5">
+                    <AcademyIcon name="building" size={16} />
+                    {row.centers?.name ?? '—'}
+                  </span>
+                  <span>{row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</span>
+                  <span>المحفّظ: {mainTeacherName ?? 'لم يُعيَّن'}</span>
+                </p>
+              </div>
+            </div>
+          </section>
+          <div className="stat-grid department-stats">
+            {[
+              { label: 'الطلاب المسجَّلون', value: `${enrollments?.length ?? 0}${row.capacity ? ` / ${row.capacity}` : ''}`, icon: 'users' as const },
+              { label: 'أيام الانعقاد', value: weekdays.length, icon: 'calendar' as const },
+              { label: 'المعلمون', value: teachers?.length ?? 0, icon: 'teacher' as const },
+            ].map((k) => (
+              <article className="stat-card" key={k.label}>
+                <span className="stat-icon blue">
+                  <AcademyIcon name={k.icon} />
+                </span>
+                <div>
+                  <p>{k.label}</p>
+                  <strong>{k.value}</strong>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
+      ) : (
+        <PageHeader
+          title={row.name}
+          subtitle={`${row.centers?.name ?? ''} · ${row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}`}
+          actions={actions}
+        />
+      )}
       <div className="space-y-5">
         <Card title="ملف الحلقة">
           <dl className="grid gap-x-8 gap-y-2.5 text-sm md:grid-cols-2">
