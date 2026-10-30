@@ -10,6 +10,8 @@ import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CenterEditForm } from './CenterEditForm';
 import { MembershipEnd } from './MembershipEnd';
+import { FigmaCenterHero } from './FigmaCenterHero';
+import { getTemplate } from '@/lib/server/template';
 
 export default async function CenterPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -34,17 +36,35 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
   if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
   if (can(me, 'centers.assign_supervisor', id)) staffRoles.push('center_supervisor');
 
+  const figma = (await getTemplate()) === 'figma';
+  const hifzCount = (circles ?? []).filter((x) => x.type === 'hifz').length;
+  const courseCount = (circles ?? []).filter((x) => x.type === 'course').length;
+
   return (
     <>
-      <PageHeader
-        title={center.name}
-        subtitle={`${countryName(center.country_code)} · ${center.currency} · ${studentCount ?? 0} طالباً نشطاً`}
-        actions={
-          <Link href="/centers" className="text-sm text-navy underline-offset-2 hover:underline">
-            مراكز الأكاديمية
-          </Link>
-        }
-      />
+      {figma ? (
+        <FigmaCenterHero
+          name={center.name}
+          country={countryName(center.country_code)}
+          currency={center.currency}
+          timezone={center.timezone}
+          students={studentCount ?? 0}
+          circles={hifzCount}
+          courses={courseCount}
+          staff={staff?.length ?? 0}
+          backHref="/centers"
+        />
+      ) : (
+        <PageHeader
+          title={center.name}
+          subtitle={`${countryName(center.country_code)} · ${center.currency} · ${studentCount ?? 0} طالباً نشطاً`}
+          actions={
+            <Link href="/centers" className="text-sm text-navy underline-offset-2 hover:underline">
+              مراكز الأكاديمية
+            </Link>
+          }
+        />
+      )}
       <div className="space-y-5">
         <CenterEditForm
           center={center}
