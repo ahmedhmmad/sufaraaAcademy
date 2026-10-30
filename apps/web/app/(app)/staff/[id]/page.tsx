@@ -8,6 +8,8 @@ import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
+import { getTemplate } from '@/lib/server/template';
+import { FigmaStaffHero } from './FigmaStaffHero';
 import { UUID_RE } from '@/lib/uuid';
 import { AssignToCircle } from '../../circles/[id]/Members';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
@@ -100,9 +102,28 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const canCorrect = teacherMembership ? can(me, 'teacher_attendance.correct', teacherMembership.center_id) : false;
   const roleLabels = [...(globals ?? []).map((g) => g.role), ...(memberships ?? []).filter((m) => m.active).map((m) => m.role)];
 
+  const figma = (await getTemplate()) === 'figma';
+  const heroRoles = [...new Set(roleLabels)].map((r) => ({ key: r, label: ROLE_LABELS_AR[r] ?? r }));
+  const heroCenters = (memberships ?? []).filter((m) => m.active).map((m) => ({ id: m.center_id as string, name: (m.centers as unknown as { name: string } | null)?.name ?? '—' }));
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card">
+      {figma ? (
+        <FigmaStaffHero
+          name={p.full_name}
+          initials={p.full_name.trim().split(/s+/).slice(0, 2).map((x) => x[0]).join('')}
+          login={p.username}
+          phone={p.phone}
+          email={p.email}
+          roles={heroRoles}
+          centers={heroCenters}
+          active={p.active}
+          canReset={can(me, 'staff.reset_password')}
+          canToggle={can(me, 'users.disable')}
+          isSelf={p.id === me.profile.id}
+          userId={p.id}
+        />
+      ) : null}
+      <section className={figma ? 'hidden' : 'relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card'}>
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
             <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl ui-avatar bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{p.full_name.trim().charAt(0)}</span>

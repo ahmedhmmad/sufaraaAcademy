@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import './figma.css';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { ROLE_LABELS_AR } from '@/lib/gate';

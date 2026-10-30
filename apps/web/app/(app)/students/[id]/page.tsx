@@ -14,6 +14,8 @@ import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { AccountActions } from '@/components/AccountActions';
 import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
+import { getTemplate } from '@/lib/server/template';
+import { FigmaStudentHero } from './FigmaStudentHero';
 import { EnrollInCircle, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
@@ -123,9 +125,34 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const attPct = att && attTotal ? Math.round(((att.present + att.late) / attTotal) * 100) : null;
   const dailyPages = progress ? progress.last_7_days.new_quarters / 4 / 7 : 0;
 
+  const figma = (await getTemplate()) === 'figma';
+  const initials = profile.full_name.trim().split(/s+/).slice(0, 2).map((x) => x[0]).join('');
+  const centerName = (student.centers as unknown as { name: string } | null)?.name ?? '—';
+  const teacherName = (() => {
+    const pl = placements.find((x) => x.teacher);
+    return pl?.teacher ?? null;
+  })();
   return (
     <div className="space-y-6">
+      {figma ? (
+        <FigmaStudentHero
+          name={profile.full_name}
+          initials={initials}
+          login={profile.username}
+          status={student.status}
+          center={centerName}
+          centerId={centerId}
+          circles={activeCircles}
+          teacher={teacherName}
+          joined={student.joined_at}
+          studentId={id}
+          canManage={can(me, 'students.manage', centerId)}
+          memorizedPages={progress ? Math.round(((progress.progress?.total_new_quarters ?? 0) / 4) * 10) / 10 : 0}
+          memorizedParts={progress ? Math.floor(((progress.progress?.total_new_quarters ?? 0) / 4) / 20) : 0}
+        />
+      ) : null}
       {/* ترويسة الطالب */}
+      <div className={figma ? 'hidden' : undefined}>
       <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card">
         <div className="pointer-events-none absolute -start-12 -top-12 h-52 w-52 rounded-full bg-gold/10 blur-3xl" aria-hidden="true" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -165,6 +192,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         </div>
       </section>
 
+      </div>
       {/* مؤشرات */}
       {p ? (
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">

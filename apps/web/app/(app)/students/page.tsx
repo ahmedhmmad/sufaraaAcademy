@@ -5,6 +5,8 @@ import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
 import { StudentCreateForm } from './StudentCreateForm';
+import { getTemplate } from '@/lib/server/template';
+import { FigmaStudents, type FigmaStudentRow } from './FigmaStudents';
 
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string }> }) {
@@ -34,6 +36,34 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
   const creatable = centersWith(me, 'users.create_student');
   const createCenters = (centers ?? []).filter((c) => creatable === 'all' || creatable.includes(c.id));
+  const canCreate = can(me, 'users.create_student') && createCenters.length > 0;
+
+  // قالب Figma (D72): نفس البيانات بتصميم القالب
+  if ((await getTemplate()) === 'figma') {
+    const ids = (students ?? []).map((s) => s.id);
+    const { data: prog } = ids.length ? await supabase.from('student_progress').select('student_id, total_new_quarters').in('student_id', ids) : { data: [] as { student_id: string; total_new_quarters: number }[] };
+    const quartersOf = new Map((prog ?? []).map((p) => [p.student_id, p.total_new_quarters]));
+    const rows: FigmaStudentRow[] = (students ?? []).map((s) => {
+      const pr = s.profiles as unknown as { full_name: string; username: string | null };
+      return {
+        id: s.id,
+        name: pr.full_name,
+        login: pr.username,
+        center: (s.centers as unknown as { name: string } | null)?.name ?? '—',
+        circles: circlesOf.get(s.id) ?? [],
+        status: s.status,
+        quarters: quartersOf.get(s.id) ?? 0,
+      };
+    });
+    return (
+      <FigmaStudents
+        rows={rows}
+        centers={centers ?? []}
+        filters={{ q: search ?? '', center: center ?? '', status: status ?? '' }}
+        createForm={canCreate ? <StudentCreateForm centers={createCenters} defaultCenterId={center} /> : null}
+      />
+    );
+  }
 
   return (
     <>

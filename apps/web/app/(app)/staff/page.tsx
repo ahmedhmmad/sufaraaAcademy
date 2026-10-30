@@ -5,6 +5,8 @@ import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { getTemplate } from '@/lib/server/template';
+import { FigmaStaff, type FigmaStaffRow } from './FigmaStaff';
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string }> }) {
   const sp = await searchParams;
@@ -35,6 +37,29 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const roles: ('teacher' | 'center_supervisor' | 'staff')[] = [];
   if (can(me, 'users.create_staff')) roles.push('teacher', 'staff');
   if (can(me, 'centers.assign_supervisor')) roles.push('center_supervisor');
+
+  // قالب Figma (D72): نفس البيانات بتصميم القالب
+  if ((await getTemplate()) === 'figma') {
+    const rows: FigmaStaffRow[] = shown.map((m) => {
+      const p = m.profiles as unknown as { full_name: string; username: string | null; active: boolean };
+      const c = m.centers as unknown as { id: string; name: string } | null;
+      return { membershipId: m.id, userId: m.user_id, name: p.full_name, login: p.username, role: m.role, center: c?.name ?? '—', centerId: c?.id ?? null, active: p.active };
+    });
+    const gl = (globals ?? []).map((g) => {
+      const p = g.profiles as unknown as { full_name: string; username: string | null } | null;
+      return { name: p?.full_name ?? '—', login: p?.username ?? null, role: g.role };
+    });
+    return (
+      <FigmaStaff
+        rows={rows}
+        globals={gl}
+        centers={centers ?? []}
+        filters={{ q, center: sp.center ?? '', role: sp.role ?? '' }}
+        counts={{ teachers: countOf('teacher'), supervisors: countOf('center_supervisor'), staff: countOf('staff'), globals: gl.length }}
+        createForm={roles.length && creatable.length ? <StaffCreateForm centers={creatable} roles={roles} /> : null}
+      />
+    );
+  }
 
   return (
     <>
