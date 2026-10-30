@@ -10,7 +10,7 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStaffHero } from './FigmaStaffHero';
-import { FigmaStaffEdit } from '@/components/FigmaForms';
+import { FigmaStaffEdit, type StaffEditValues } from '@/components/FigmaStaffEdit';
 import { UUID_RE } from '@/lib/uuid';
 import { AssignToCircle } from '../../circles/[id]/Members';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
@@ -35,6 +35,50 @@ interface StaffDetails {
   memorized: string | null;
   is_muthbit: boolean | null;
   monthly_reward: string | null;
+  whatsapp: string | null;
+  specialization: string | null;
+  work_start: string | null;
+  work_end: string | null;
+  annual_leave_days: number | null;
+  used_leave_days: number | null;
+  quran_memorized_parts: number | null;
+  quran_mastered_parts: number | null;
+  full_quran_mastered: boolean | null;
+  quran_level_notes: string | null;
+  quran_level_updated_at: string | null;
+  tajweed_courses: { courseName: string; issuer: string | null }[] | null;
+  quran_ijazat: { title: string; sanad: string | null }[] | null;
+  job_roles: string[] | null;
+}
+
+function staffEditValues(p: Profile & { birth_date?: string | null }, d: StaffDetails | null): StaffEditValues {
+  return {
+    full_name: p.full_name,
+    phone: p.phone,
+    birth_date: p.birth_date ?? null,
+    whatsapp: d?.whatsapp ?? null,
+    national_id: d?.national_id ?? null,
+    marital_status: d?.marital_status ?? null,
+    residence: d?.residence ?? null,
+    qualification: d?.qualification ?? null,
+    specialization: d?.specialization ?? null,
+    work_start: d?.work_start ?? null,
+    work_end: d?.work_end ?? null,
+    annual_leave_days: d?.annual_leave_days ?? null,
+    used_leave_days: d?.used_leave_days ?? null,
+    quran_memorized_parts: d?.quran_memorized_parts ?? null,
+    quran_mastered_parts: d?.quran_mastered_parts ?? null,
+    full_quran_mastered: d?.full_quran_mastered ?? false,
+    quran_level_updated_at: d?.quran_level_updated_at ?? null,
+    quran_level_notes: d?.quran_level_notes ?? null,
+    tajweed_courses: d?.tajweed_courses ?? [],
+    quran_ijazat: d?.quran_ijazat ?? [],
+    job_roles: d?.job_roles ?? [],
+    ijaza: d?.ijaza ?? null,
+    memorized: d?.memorized ?? null,
+    is_muthbit: d?.is_muthbit ?? null,
+    monthly_reward: d?.monthly_reward ?? null,
+  };
 }
 
 export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
@@ -48,7 +92,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const to = monthDays[monthDays.length - 1] ?? month.first;
 
   const [{ data: profile }, { data: memberships }, { data: globals }, { data: circleRows }] = await checkedAll([
-    supabase.from('profiles').select('id, full_name, username, phone, email, gender, active').eq('id', id).maybeSingle(),
+    supabase.from('profiles').select('id, full_name, username, phone, email, gender, active, birth_date').eq('id', id).maybeSingle(),
     supabase.from('center_memberships').select('center_id, role, active, centers(id, name)').eq('user_id', id),
     supabase.from('user_global_roles').select('role').eq('user_id', id),
     supabase.from('circle_teachers').select('kind, circles(id, name, type, center_id, centers(name))').eq('user_id', id).is('valid_to', null),
@@ -130,7 +174,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
           <FigmaStaffEdit
             userId={p.id}
             canManage={can(me, 'staff.manage')}
-            values={{ full_name: p.full_name, phone: p.phone, national_id: details?.national_id ?? null, marital_status: details?.marital_status ?? null, residence: details?.residence ?? null, qualification: details?.qualification ?? null, ijaza: details?.ijaza ?? null, memorized: details?.memorized ?? null, is_muthbit: details?.is_muthbit ?? null, monthly_reward: details?.monthly_reward ?? null }}
+            values={staffEditValues(p, details)}
           />
         </section>
       ) : null}
