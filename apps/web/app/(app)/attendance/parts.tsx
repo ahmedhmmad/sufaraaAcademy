@@ -74,15 +74,12 @@ export function monthOf(m?: string): MonthInfo {
   };
 }
 
-/** أيام الشهر حتى اليوم (أو آخره) كنصوص YYYY-MM-DD */
-export function daysOfMonth(month: MonthInfo, to: string): string[] {
+/** كل أيام الشهر (من 1 حتى آخر يوم) كنصوص YYYY-MM-DD. الأيام المستقبلية بلا خلية، فلا تُحتسب */
+export function daysOfMonth(month: MonthInfo): string[] {
   const out: string[] = [];
   const [y, m] = month.key.split('-').map(Number) as [number, number];
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  for (let d = 1; d <= last; d += 1) {
-    const s = `${month.key}-${String(d).padStart(2, '0')}`;
-    if (s <= to) out.push(s);
-  }
+  for (let d = 1; d <= last; d += 1) out.push(`${month.key}-${String(d).padStart(2, '0')}`);
   return out;
 }
 

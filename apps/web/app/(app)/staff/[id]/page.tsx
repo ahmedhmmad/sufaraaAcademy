@@ -14,7 +14,7 @@ import { FigmaStaffEdit, type StaffEditValues } from '@/components/FigmaStaffEdi
 import { UUID_RE } from '@/lib/uuid';
 import { AssignToCircle } from '../../circles/[id]/Members';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
-import { type DayRow, daysOfMonth, iso, Kpi, MonthBar, monthOf, pct, pctLabel, STATUS_AR } from '../../attendance/parts';
+import { type DayRow, daysOfMonth, Kpi, MonthBar, monthOf, pct, pctLabel, STATUS_AR } from '../../attendance/parts';
 
 interface Profile {
   id: string;
@@ -87,7 +87,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
   const month = monthOf(sp.m);
-  const monthDays = daysOfMonth(month, iso(new Date()));
+  const monthDays = daysOfMonth(month);
   const from = month.first;
   const to = monthDays[monthDays.length - 1] ?? month.first;
 

@@ -4,7 +4,7 @@ import { Badge, btnGhost, Card, Empty, inputCls, PageHeader } from '@/components
 import { can, isAttendanceManager, sectionTypeOf } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
-import { Cell, daysOfMonth, iso, Kpi, Legend, MonthBar, monthOf, pct, pctLabel, rateTone, weekdayOf } from './parts';
+import { Cell, daysOfMonth, Kpi, Legend, MonthBar, monthOf, pct, pctLabel, rateTone, weekdayOf } from './parts';
 
 interface Register {
   from: string;
@@ -21,8 +21,7 @@ export default async function TeacherAttendancePage({ searchParams }: { searchPa
   if (manager && !can(me, 'teacher_attendance.read')) notFound();
 
   const month = monthOf(sp.m);
-  const today = iso(new Date());
-  const days = daysOfMonth(month, today);
+  const days = daysOfMonth(month);
   const locked = sectionTypeOf(me);
   const type = locked ?? (sp.type === 'hifz' || sp.type === 'course' ? sp.type : null);
 
@@ -134,7 +133,7 @@ export default async function TeacherAttendancePage({ searchParams }: { searchPa
                       </td>
                       {days.map((d) => (
                         <td key={d} className="border-t border-line-soft px-1 py-1.5 text-center">
-                          {r.cells[d] === 'not_due' ? <span className="text-line">–</span> : <Cell status={r.cells[d]} />}
+                          {!r.cells[d] || r.cells[d] === 'not_due' ? <span className="text-line">–</span> : <Cell status={r.cells[d]} />}
                         </td>
                       ))}
                       <td className="border-t border-line-soft px-3 py-1.5 text-center tabular-nums text-ok-fg">{r.present}</td>
