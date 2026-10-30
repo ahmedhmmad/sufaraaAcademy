@@ -16,6 +16,7 @@ import { AccountActions } from '@/components/AccountActions';
 import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStudentHero } from './FigmaStudentHero';
+import { FigmaStudentEdit } from '@/components/FigmaForms';
 import { EnrollInCircle, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
@@ -253,7 +254,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
             </Card>
           ) : null}
 
-          {details ? <StudentDetailsCard studentId={id} details={details} canManage={can(me, 'students.manage', centerId)} planDoneQuarters={planDone} placements={placements} /> : null}
+          {details ? (figma ? (<section id="student-details" className="card"><h2 className="mb-3 text-base font-extrabold text-[#0f2352]">بيانات الطالب</h2><FigmaStudentEdit studentId={id} values={details} canManage={can(me, 'students.manage', centerId)} /></section>) : <StudentDetailsCard studentId={id} details={details} canManage={can(me, 'students.manage', centerId)} planDoneQuarters={planDone} placements={placements} />) : null}
 
           {/* سجل الأعمال الأخيرة */}
           <Card title="سجل الأعمال الأخيرة" action={<Badge tone="gray">آخر {recentWork?.length ?? 0}</Badge>}>

@@ -7,6 +7,7 @@ import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
 import { StudentCreateForm } from './StudentCreateForm';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStudents, type FigmaStudentRow } from './FigmaStudents';
+import { FigmaStudentCreate } from '@/components/FigmaForms';
 
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string }> }) {
@@ -60,7 +61,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         rows={rows}
         centers={centers ?? []}
         filters={{ q: search ?? '', center: center ?? '', status: status ?? '' }}
-        createForm={canCreate ? <StudentCreateForm centers={createCenters} defaultCenterId={center} /> : null}
+        createForm={canCreate ? <FigmaStudentCreate centers={createCenters} defaultCenterId={center} /> : null}
       />
     );
   }

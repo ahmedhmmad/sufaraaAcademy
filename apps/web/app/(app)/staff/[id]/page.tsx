@@ -10,6 +10,7 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStaffHero } from './FigmaStaffHero';
+import { FigmaStaffEdit } from '@/components/FigmaForms';
 import { UUID_RE } from '@/lib/uuid';
 import { AssignToCircle } from '../../circles/[id]/Members';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
@@ -122,6 +123,16 @@ export default async function StaffMemberPage({ params, searchParams }: { params
           isSelf={p.id === me.profile.id}
           userId={p.id}
         />
+      ) : null}
+      {figma ? (
+        <section id="staff-details" className="card">
+          <h2 className="mb-3 text-base font-extrabold text-[#0f2352]">بيانات العضو</h2>
+          <FigmaStaffEdit
+            userId={p.id}
+            canManage={can(me, 'staff.manage')}
+            values={{ full_name: p.full_name, phone: p.phone, national_id: details?.national_id ?? null, marital_status: details?.marital_status ?? null, residence: details?.residence ?? null, qualification: details?.qualification ?? null, ijaza: details?.ijaza ?? null, memorized: details?.memorized ?? null, is_muthbit: details?.is_muthbit ?? null, monthly_reward: details?.monthly_reward ?? null }}
+          />
+        </section>
       ) : null}
       <section className={figma ? 'hidden' : 'relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card'}>
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
