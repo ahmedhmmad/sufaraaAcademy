@@ -1,50 +1,64 @@
-// قائمة الطاقم والمعلمين بتصميم Figma (D72): نفس البيانات، والاختلاف في الشكل. تُعرض في قالب figma.
+// قائمة المعلمين والطاقم بتصميم Figma (src/app/(frontend)/staff/page.tsx في مشروع التصميم).
 import Link from 'next/link';
 import { AcademyIcon } from '@/components/AcademyIcon';
-import { ROLE_LABELS_AR } from '@/lib/gate';
+
+export const FIGMA_ROLE_LABEL: Record<string, string> = {
+  teacher: 'معلم رئيسي',
+  center_supervisor: 'مشرف',
+  staff: 'موظف',
+};
 
 export interface FigmaStaffRow {
   membershipId: string;
   userId: string;
   name: string;
-  login: string | null;
+  phone: string | null;
   role: string;
   center: string;
-  centerId: string | null;
+  circleCount: number;
+  studentCount: number;
   active: boolean;
 }
 
 export function FigmaStaff({
   rows,
-  globals,
   centers,
   filters,
   counts,
   createForm,
+  exportHref,
 }: {
   rows: FigmaStaffRow[];
-  globals: { name: string; login: string | null; role: string }[];
   centers: { id: string; name: string }[];
-  filters: { q: string; center: string; role: string };
-  counts: { teachers: number; supervisors: number; staff: number; globals: number };
+  filters: { q: string; center: string; role: string; status: string };
+  counts: { total: number; active: number; inactive: number; withCircles: number };
   createForm: React.ReactNode;
+  exportHref: string | null;
 }) {
   const stats = [
-    ['المعلمون', counts.teachers, 'teacher', 'green', 'معلمو المراكز النشطون'],
-    ['مشرفو المراكز', counts.supervisors, 'building', 'gold', 'مشرف مركز واحد على الأقل'],
-    ['الموظفون', counts.staff, 'users', 'blue', 'إداريون في المراكز'],
-    ['أدوار الأكاديمية العامة', counts.globals, 'settings', 'amber', 'صلاحيات على كل المراكز'],
+    ['إجمالي المعلمين والطاقم', counts.total, 'users', 'blue', 'سجل فعلي'],
+    ['المعلمون النشطون', counts.active, 'check', 'green', 'على رأس العمل'],
+    ['غير النشطين والموقوفون', counts.inactive, 'history', 'amber', 'يحتاجون متابعة'],
+    ['لديهم حلقات مسندة', counts.withCircles, 'book', 'gold', 'رئيسيون أو مساعدون'],
   ] as const;
   return (
     <>
       <div className="page-heading">
         <div>
-          <h1>الطاقم والمعلمون</h1>
+          <h1>المعلمون والطاقم</h1>
           <span />
-          <p>المعلمون والمشرفون والموظفون في مراكز الأكاديمية</p>
+          <p>إدارة بيانات المعلمين والموظفين ومتابعة إسناداتهم</p>
         </div>
-        {createForm}
+        <div className="flex flex-wrap gap-2">
+          {exportHref ? (
+            <Link className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#cbd2e1] bg-white px-4 text-[11px] font-bold text-[#0f2352]" href={exportHref}>
+              <AcademyIcon name="external" size={16} /> تصدير القائمة
+            </Link>
+          ) : null}
+          {createForm}
+        </div>
       </div>
+
       <div className="stat-grid department-stats">
         {stats.map(([label, value, icon, tone, note]) => (
           <article className="stat-card" key={label}>
@@ -59,29 +73,14 @@ export function FigmaStaff({
           </article>
         ))}
       </div>
-      {globals.length ? (
-        <section className="card" style={{ marginBottom: 16 }}>
-          <h2 className="m-0 text-base font-extrabold">أدوار الأكاديمية العامة</h2>
-          <ul className="mt-3 grid gap-2 md:grid-cols-2">
-            {globals.map((g, i) => (
-              <li key={`${g.name}-${g.role}-${i}`} className="flex items-center justify-between rounded-xl border border-[#e6e9f0] p-3 text-xs">
-                <b>{g.name}</b>
-                <span className="badge badge-navy">
-                  <i />
-                  {ROLE_LABELS_AR[g.role] ?? g.role}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+
       <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <form className="grid gap-2 border-b border-[#e6e9f0] p-4 md:grid-cols-[2fr_1fr_1fr_auto]" method="get" action="/staff">
+        <form action="/staff" className="grid gap-2 border-b border-[#e6e9f0] p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]">
           <label className="relative">
-            <span className="absolute right-3 top-3 text-[#5b6478]">
+            <span className="pointer-events-none absolute right-3 top-3 text-[#5b6478]">
               <AcademyIcon name="search" size={17} />
             </span>
-            <input className="w-full pr-10" name="q" defaultValue={filters.q} placeholder="الاسم أو اسم الدخول..." />
+            <input className="w-full pr-10" name="q" defaultValue={filters.q} placeholder="ابحث بالاسم أو رقم الهاتف..." />
           </label>
           <select name="center" defaultValue={filters.center}>
             <option value="">كل المراكز</option>
@@ -92,26 +91,36 @@ export function FigmaStaff({
             ))}
           </select>
           <select name="role" defaultValue={filters.role}>
-            <option value="">كل الأدوار</option>
-            <option value="teacher">معلم</option>
-            <option value="center_supervisor">مشرف مركز</option>
-            <option value="staff">موظف</option>
+            <option value="">كل الأدوار الوظيفية</option>
+            {Object.entries(FIGMA_ROLE_LABEL).map(([value, label]) => (
+              <option value={value} key={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select name="status" defaultValue={filters.status}>
+            <option value="">كل الحالات</option>
+            <option value="active">نشط</option>
+            <option value="inactive">غير نشط</option>
           </select>
           <button className="quick-button" type="submit">
-            تصفية
+            تطبيق الفلاتر
           </button>
         </form>
+
         {rows.length ? (
           <div className="students-table-wrap">
-            <table className="students-table" style={{ minWidth: 760 }}>
+            <table className="students-table" style={{ minWidth: 1050 }}>
               <thead>
                 <tr>
-                  <th>العضو</th>
-                  <th>اسم الدخول</th>
-                  <th>الدور</th>
+                  <th>المعلم أو الموظف</th>
+                  <th>الدور الوظيفي</th>
                   <th>المركز</th>
+                  <th>الحلقات</th>
+                  <th>الطلاب</th>
+                  <th>رقم الهاتف</th>
                   <th>الحالة</th>
-                  <th />
+                  <th>الإجراءات</th>
                 </tr>
               </thead>
               <tbody>
@@ -125,19 +134,30 @@ export function FigmaStaff({
                           <b>{r.name}</b>
                         </Link>
                       </td>
-                      <td dir="ltr">{r.login ?? '—'}</td>
-                      <td>{ROLE_LABELS_AR[r.role] ?? r.role}</td>
+                      <td>{FIGMA_ROLE_LABEL[r.role] ?? r.role}</td>
                       <td>{r.center}</td>
+                      <td>
+                        <b>{r.circleCount}</b>
+                      </td>
+                      <td>
+                        <b>{r.studentCount}</b>
+                      </td>
+                      <td dir="ltr">{r.phone || '—'}</td>
                       <td>
                         <span className={`student-status ${r.active ? 'active' : 'paused'}`}>
                           <i />
-                          {r.active ? 'نشط' : 'معطَّل'}
+                          {r.active ? 'نشط' : 'غير نشط'}
                         </span>
                       </td>
                       <td>
-                        <Link className="open-student" href={`/staff/${r.userId}`} aria-label="فتح الملف">
-                          <AcademyIcon name="external" size={15} />
-                        </Link>
+                        <div className="flex gap-1">
+                          <Link className="open-student" href={`/staff/${r.userId}`} title="عرض الملف">
+                            <AcademyIcon name="external" size={15} />
+                          </Link>
+                          <Link className="open-student" href={`/staff/${r.userId}#staff-details`} title="تعديل">
+                            <AcademyIcon name="edit" size={15} />
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -147,8 +167,11 @@ export function FigmaStaff({
           </div>
         ) : (
           <div className="p-12 text-center">
-            <b className="block text-sm">لا توجد نتائج مطابقة</b>
-            <p className="mt-1 text-[10px] text-[#5b6478]">غيّر معايير البحث أو أضف عضواً جديداً.</p>
+            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#eef2fb] text-[#0f2352]">
+              <AcademyIcon name="teacher" size={26} />
+            </span>
+            <b className="mt-4 block text-sm">لا توجد سجلات مطابقة</b>
+            <p className="mt-1 text-[10px] text-[#5b6478]">جرّب تغيير معايير البحث أو أضف أول معلم إلى النظام.</p>
           </div>
         )}
       </section>

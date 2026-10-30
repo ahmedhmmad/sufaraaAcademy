@@ -8,14 +8,14 @@ import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStaff, type FigmaStaffRow } from './FigmaStaff';
 
-export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string }> }) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string; status?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
 
   const [{ data: members }, { data: centers }, { data: globals }] = await checkedAll([
     supabase
       .from('center_memberships')
-      .select('id, user_id, role, centers(id, name), profiles(full_name, username, email, active)')
+      .select('id, user_id, role, centers(id, name), profiles(full_name, username, email, phone, active)')
       .eq('active', true)
       .order('role'),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
@@ -24,9 +24,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
 
   const q = (sp.q ?? '').trim();
   const shown = (members ?? []).filter((m) => {
-    const p = m.profiles as unknown as { full_name: string; username: string | null } | null;
+    const p = m.profiles as unknown as { full_name: string; username: string | null; active: boolean } | null;
     const c = m.centers as unknown as { id: string } | null;
-    return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!q || (p?.full_name ?? '').includes(q) || (p?.username ?? '').includes(q));
+    return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!sp.status || (sp.status === 'active') === (p?.active ?? false)) && (!q || (p?.full_name ?? '').includes(q) || (p?.username ?? '').includes(q));
   });
   const countOf = (role: string) => (members ?? []).filter((m) => m.role === role).length;
 
@@ -38,28 +38,56 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   if (can(me, 'users.create_staff')) roles.push('teacher', 'staff');
   if (can(me, 'centers.assign_supervisor')) roles.push('center_supervisor');
 
-  // قالب Figma (D72): نفس البيانات بتصميم القالب
+  // قالب Figma: قائمة الطاقم بالتصميم المرجعي (المعلمون والطاقم، مع الحلقات والطلاب لكل عضو)
   if ((await getTemplate()) === 'figma') {
+    const userIds = [...new Set((members ?? []).map((m) => m.user_id))];
+    const { data: teaching } = userIds.length
+      ? await supabase.from('circle_teachers').select('user_id, circle_id').in('user_id', userIds).is('valid_to', null)
+      : { data: [] as { user_id: string; circle_id: string }[] };
+    const circleIds = [...new Set((teaching ?? []).map((t) => t.circle_id))];
+    const { data: active } = circleIds.length
+      ? await supabase.from('enrollments').select('circle_id').in('circle_id', circleIds).eq('status', 'active')
+      : { data: [] as { circle_id: string }[] };
+    const studentsIn = new Map<string, number>();
+    for (const e of active ?? []) studentsIn.set(e.circle_id, (studentsIn.get(e.circle_id) ?? 0) + 1);
+    const circlesOf = new Map<string, string[]>();
+    for (const t of teaching ?? []) circlesOf.set(t.user_id, [...(circlesOf.get(t.user_id) ?? []), t.circle_id]);
+
     const rows: FigmaStaffRow[] = shown.map((m) => {
-      const p = m.profiles as unknown as { full_name: string; username: string | null; active: boolean };
+      const p = m.profiles as unknown as { full_name: string; phone: string | null; active: boolean };
       const c = m.centers as unknown as { id: string; name: string } | null;
-      return { membershipId: m.id, userId: m.user_id, name: p.full_name, login: p.username, role: m.role, center: c?.name ?? '—', centerId: c?.id ?? null, active: p.active };
+      const mine = circlesOf.get(m.user_id) ?? [];
+      const students = mine.reduce((n, id) => n + (studentsIn.get(id) ?? 0), 0);
+      return {
+        membershipId: m.id,
+        userId: m.user_id,
+        name: p.full_name,
+        phone: p.phone,
+        role: m.role,
+        center: c?.name ?? '—',
+        circleCount: mine.length,
+        studentCount: students,
+        active: p.active,
+      };
     });
-    const gl = (globals ?? []).map((g) => {
-      const p = g.profiles as unknown as { full_name: string; username: string | null } | null;
-      return { name: p?.full_name ?? '—', login: p?.username ?? null, role: g.role };
-    });
+    const withCircles = new Set((teaching ?? []).map((t) => t.user_id)).size;
+    const everyone = (members ?? []).map((m) => (m.profiles as unknown as { active: boolean }).active);
     return (
       <FigmaStaff
         rows={rows}
-        globals={gl}
         centers={centers ?? []}
-        filters={{ q, center: sp.center ?? '', role: sp.role ?? '' }}
-        counts={{ teachers: countOf('teacher'), supervisors: countOf('center_supervisor'), staff: countOf('staff'), globals: gl.length }}
+        filters={{ q, center: sp.center ?? '', role: sp.role ?? '', status: sp.status ?? '' }}
+        counts={{
+          total: everyone.length,
+          active: everyone.filter(Boolean).length,
+          inactive: everyone.filter((a) => !a).length,
+          withCircles,
+        }}
+        exportHref={null}
         createForm={
           roles.length && creatable.length ? (
             <Link href="/staff/new" className="gold-button inline-flex">
-              إضافة عضو طاقم
+              إضافة معلم أو موظف
             </Link>
           ) : null
         }
