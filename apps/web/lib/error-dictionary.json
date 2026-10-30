@@ -2,21 +2,66 @@
   "version": 1,
   "note": "قاموس الأخطاء المشترك (M6): المصدر الوحيد لرسائل الأخطاء العربية ورموز HTTP. يستهلكه الويب الآن، ويُنقل إلى packages/api-contracts ليستهلكه تطبيق الموبايل (المرحلة 11).",
   "codes": {
-    "unauthenticated": { "status": 401, "message": "يلزم تسجيل الدخول" },
-    "mfa_required": { "status": 403, "message": "هذه العملية تتطلب التحقق بخطوتين" },
-    "forbidden": { "status": 403, "message": "لا تملك صلاحية تنفيذ هذه العملية" },
-    "not_found": { "status": 404, "message": "العنصر غير موجود" },
-    "validation_failed": { "status": 422, "message": "البيانات المُدخلة غير صالحة" },
-    "invalid_state": { "status": 409, "message": "الحالة الحالية لا تسمح بهذه العملية" },
-    "stale_version": { "status": 409, "message": "تغيّر العنصر منذ آخر قراءة، أعد التحميل" },
-    "conflict": { "status": 409, "message": "يوجد تعارض مع بيانات أخرى" },
-    "duplicate": { "status": 409, "message": "العملية مكررة" },
-    "in_progress": { "status": 409, "message": "العملية قيد التنفيذ، أعد المحاولة بعد قليل" },
-    "idempotency_key_reused": { "status": 422, "message": "مفتاح التكرار استُخدم مع بيانات مختلفة" },
-    "rate_limited": { "status": 429, "message": "محاولات كثيرة، أعد المحاولة لاحقاً" },
-    "app_version_unsupported": { "status": 426, "message": "إصدار التطبيق قديم، يلزم التحديث" },
-    "device_revoked": { "status": 403, "message": "تم إلغاء هذا الجهاز" },
-    "internal": { "status": 500, "message": "حدث خطأ غير متوقع" }
+    "unauthenticated": {
+      "status": 401,
+      "message": "يلزم تسجيل الدخول"
+    },
+    "mfa_required": {
+      "status": 403,
+      "message": "هذه العملية تتطلب التحقق بخطوتين"
+    },
+    "forbidden": {
+      "status": 403,
+      "message": "لا تملك صلاحية تنفيذ هذه العملية"
+    },
+    "not_found": {
+      "status": 404,
+      "message": "العنصر غير موجود"
+    },
+    "validation_failed": {
+      "status": 422,
+      "message": "البيانات المُدخلة غير صالحة"
+    },
+    "invalid_state": {
+      "status": 409,
+      "message": "الحالة الحالية لا تسمح بهذه العملية"
+    },
+    "stale_version": {
+      "status": 409,
+      "message": "تغيّر العنصر منذ آخر قراءة، أعد التحميل"
+    },
+    "conflict": {
+      "status": 409,
+      "message": "يوجد تعارض مع بيانات أخرى"
+    },
+    "duplicate": {
+      "status": 409,
+      "message": "العملية مكررة"
+    },
+    "in_progress": {
+      "status": 409,
+      "message": "العملية قيد التنفيذ، أعد المحاولة بعد قليل"
+    },
+    "idempotency_key_reused": {
+      "status": 422,
+      "message": "مفتاح التكرار استُخدم مع بيانات مختلفة"
+    },
+    "rate_limited": {
+      "status": 429,
+      "message": "محاولات كثيرة، أعد المحاولة لاحقاً"
+    },
+    "app_version_unsupported": {
+      "status": 426,
+      "message": "إصدار التطبيق قديم، يلزم التحديث"
+    },
+    "device_revoked": {
+      "status": 403,
+      "message": "تم إلغاء هذا الجهاز"
+    },
+    "internal": {
+      "status": 500,
+      "message": "حدث خطأ غير متوقع"
+    }
   },
   "reasons": {
     "circle_is_full": "الحلقة ممتلئة",
@@ -109,9 +154,18 @@
     "forbidden:guardians.link": "لا تملك صلاحية ربط أولياء الأمور بهذا الطالب",
     "forbidden:students.reset_password": "لا تملك صلاحية إعادة تعيين كلمة مرور هذا الطالب",
     "forbidden:self": "لا يمكنك تنفيذ هذا الإجراء على حسابك",
-    "forbidden:rank": "لا تملك صلاحية على هذا الحساب"
+    "forbidden:rank": "لا تملك صلاحية على هذا الحساب",
+    "report_approved": "التقرير معتمد ولا يُعدَّل ولا يُعاد حسابه",
+    "report_already_approved": "التقرير معتمد من قبل"
   },
-  "internal_reasons": ["already_", "expired", "mismatch", "forbidden", "inactive", "work_date"],
+  "internal_reasons": [
+    "already_",
+    "expired",
+    "mismatch",
+    "forbidden",
+    "inactive",
+    "work_date"
+  ],
   "permissions": {
     "settings.manage": "إعدادات النظام للمدير فقط، وتتطلب مصادقة ثنائية مفعّلة في الجلسة",
     "work.record_past_day": "تسجيل الأعمال للأيام السابقة صلاحية إدارية مستقلة لا تملكها",

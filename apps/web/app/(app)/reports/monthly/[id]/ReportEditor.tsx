@@ -1,0 +1,100 @@
+'use client';
+
+import { useState } from 'react';
+import { btnGhost, btnPrimary, Notice, Table, td } from '@/components/ui';
+import { rpc } from '@/lib/client-api';
+import { formatQuarters } from '@/lib/quarters';
+import { useAction } from '@/lib/use-action';
+
+export interface ReportData {
+  report: { id: string; period: string; status: string; version: number; memorization_time: string | null; approved_at: string | null };
+  circle: { id: string; name: string; type: string };
+  center: { id: string; name: string } | null;
+  teacher: string | null;
+  rows: { student_id: string; name: string; new_quarters: number; review_quarters: number; attendance_days: number; completed_quran: boolean; teacher_notes: string | null }[];
+  can_manage: boolean;
+  can_edit: boolean;
+}
+
+function NoteCell({ reportId, row, editable }: { reportId: string; row: ReportData['rows'][number]; editable: boolean }) {
+  const { busy, error, ready, run } = useAction();
+  const [value, setValue] = useState(row.teacher_notes ?? '');
+  const [open, setOpen] = useState(false);
+  if (!editable) return <span className="text-sm">{row.teacher_notes ?? '—'}</span>;
+  if (!open)
+    return (
+      <button type="button" className={btnGhost} onClick={() => setOpen(true)}>
+        {row.teacher_notes ? row.teacher_notes : 'إضافة ملاحظة'}
+      </button>
+    );
+  return (
+    <div className="flex flex-col gap-2">
+      <textarea value={value} onChange={(e) => setValue(e.target.value)} rows={2} maxLength={1000} className="w-full rounded-xl border-[1.5px] border-line p-2 text-sm" />
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={btnPrimary}
+          disabled={busy || !ready}
+          onClick={() => run(() => rpc('set_monthly_report_note', { p_report: reportId, p_student: row.student_id, p_notes: value }), { success: 'حُفظت الملاحظة', onOk: () => setOpen(false) })}
+        >
+          حفظ
+        </button>
+        <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
+          إلغاء
+        </button>
+      </div>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
+export function ReportEditor({ report }: { report: ReportData }) {
+  const { busy, error, ready, run } = useAction();
+  const totals = report.rows.reduce(
+    (t, r) => ({ n: t.n + r.new_quarters, v: t.v + r.review_quarters, c: t.c + (r.completed_quran ? 1 : 0) }),
+    { n: 0, v: 0, c: 0 },
+  );
+  const editable = report.can_edit && report.report.status === 'draft';
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">الطلاب</div><b className="text-2xl tabular-nums">{report.rows.length}</b></div>
+        <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">الحفظ الجديد</div><b className="text-2xl tabular-nums">{formatQuarters(totals.n)}</b></div>
+        <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">المراجعة</div><b className="text-2xl tabular-nums">{formatQuarters(totals.v)}</b></div>
+        <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">أتم القرآن</div><b className="text-2xl tabular-nums">{totals.c}</b></div>
+      </div>
+      {report.rows.length ? (
+        <Table head={['الطالب', 'الحفظ الجديد', 'المراجعة', 'أيام الحضور', 'أتم القرآن', 'ملاحظات المعلم']}>
+          {report.rows.map((r) => (
+            <tr key={r.student_id}>
+              <td className={`${td} font-bold text-primary-container`}>{r.name}</td>
+              <td className={`${td} tabular-nums`}>{formatQuarters(r.new_quarters)}</td>
+              <td className={`${td} tabular-nums`}>{formatQuarters(r.review_quarters)}</td>
+              <td className={`${td} tabular-nums`}>{r.attendance_days}</td>
+              <td className={td}>{r.completed_quran ? 'نعم' : 'لا'}</td>
+              <td className={td}>
+                <NoteCell reportId={report.report.id} row={r} editable={editable} />
+              </td>
+            </tr>
+          ))}
+        </Table>
+      ) : (
+        <p className="text-sm text-ink-muted">لا طلاب مسجَّلون في الحلقة خلال هذا الشهر.</p>
+      )}
+      {report.can_manage && report.report.status === 'draft' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={busy || !ready}
+            onClick={() => run(() => rpc('approve_monthly_report', { p_report: report.report.id, p_expected: report.report.version }), { success: 'اعتُمد التقرير' })}
+          >
+            {busy ? '…' : 'اعتماد التقرير'}
+          </button>
+          <span className="text-xs text-ink-muted">بعد الاعتماد لا يُعدَّل التقرير ولا يُعاد حسابه.</span>
+        </div>
+      ) : null}
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
