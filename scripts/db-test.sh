@@ -55,4 +55,6 @@ for t in supabase/tests/database/*.test.sql; do
     echo "$out"; fail=1; echo "FAIL (sql error): $t"
   fi
 done
+# التزامن الحقيقي (جلستان): ما لا يُختبر داخل معاملة pgTAP واحدة
+if ! RT="$RT" NAME="$NAME" DB="$DB" bash scripts/db-concurrency.sh; then fail=1; fi
 exit $fail
