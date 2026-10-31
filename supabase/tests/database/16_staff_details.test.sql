@@ -20,7 +20,7 @@ create function pg_temp.save(p_user uuid, p_national_id text, p_phone text defau
   select public.set_staff_details(p_user => p_user, p_full_name => null, p_phone => p_phone, p_national_id => p_national_id)
 $$;
 create function pg_temp.stored_id(p_user uuid) returns text language sql security definer as $$
-  select national_id from public.staff_details where user_id = p_user
+  select national_id_last4 from public.profiles where id = p_user
 $$;
 
 insert into public.centers (id, name, code, country_code, currency, timezone, settings) values
@@ -45,34 +45,32 @@ insert into public.center_memberships (user_id, center_id, role, active) values
   ('a0000000-0000-0000-0000-000000000005', 'c0000000-0000-0000-0000-00000000000b', 'center_supervisor', true),
   ('a0000000-0000-0000-0000-000000000006', 'c0000000-0000-0000-0000-00000000000a', 'center_supervisor', true),
   ('a0000000-0000-0000-0000-000000000007', 'c0000000-0000-0000-0000-00000000000a', 'teacher', false);
-insert into public.staff_details (user_id, national_id) values
-  ('a0000000-0000-0000-0000-000000000003', '1234567890'),
-  ('a0000000-0000-0000-0000-000000000007', '9999999999'),
-  ('a0000000-0000-0000-0000-000000000009', '5555555555');
+update public.profiles set national_id_enc = convert_to('v1:a:b:c', 'UTF8'), national_id_last4 = right(id::text, 4)
+ where id in ('a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000009');
 
 -- ======================= رقم الهوية المقنَّع =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-select is(public.get_staff_details('a0000000-0000-0000-0000-000000000003') ->> 'national_id', '******7890', 'مشرف المركز يرى الرقم مقنَّعاً');
+select is(public.get_staff_details('a0000000-0000-0000-0000-000000000003') ->> 'national_id', '******0003', 'مشرف المركز يرى الرقم مقنَّعاً');
 select is((public.get_staff_details('a0000000-0000-0000-0000-000000000003') ->> 'pii')::boolean, false, 'ويُعلَم العميل أنه مقنَّع (pii = false)');
-select pg_temp.save('a0000000-0000-0000-0000-000000000003', '******7890');
-select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '1234567890', 'حفظ النموذج بالقيمة المقنَّعة لا يمحو الرقم الحقيقي');
+select pg_temp.save('a0000000-0000-0000-0000-000000000003', '******0003');
+select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '0003', 'حفظ النموذج بالقيمة المقنَّعة لا يمحو الرقم الحقيقي');
 select pg_temp.save('a0000000-0000-0000-0000-000000000003', null);
-select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '1234567890', 'وترك الحقل فارغاً يُبقيه (لمن لا يراه كاملاً)');
+select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '0003', 'وترك الحقل فارغاً يُبقيه (لمن لا يراه كاملاً)');
 select pg_temp.save('a0000000-0000-0000-0000-000000000003', '  ');
-select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '1234567890', 'والمسافات وحدها فراغ');
+select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '0003', 'والمسافات وحدها فراغ');
 select pg_temp.save('a0000000-0000-0000-0000-000000000003', '1112223334');
-select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '1234567890', 'D82: set_staff_details لم تعد تكتب رقم الهوية (المسار المشفّر وحده)');
+select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '0003', 'D82: set_staff_details لم تعد تكتب رقم الهوية (المسار المشفّر وحده)');
 
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;
-select is(public.get_staff_details('a0000000-0000-0000-0000-000000000003') ->> 'national_id', '1234567890', 'المدير يرى الرقم كاملاً (القيمة القديمة قبل التحويل)');
+select is(public.get_staff_details('a0000000-0000-0000-0000-000000000003') ->> 'national_id', '******0003', 'المدير أيضاً مقنَّع هنا (الكامل يُفك في الخادم عبر المسار المشفّر)');
 select is((public.get_staff_details('a0000000-0000-0000-0000-000000000003') ->> 'pii')::boolean, true, 'و pii = true');
 select pg_temp.save('a0000000-0000-0000-0000-000000000003', '****2233');
-select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '1234567890', 'قيمة فيها * لا تُحفظ لأي فاعل');
+select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '0003', 'قيمة فيها * لا تُحفظ لأي فاعل');
 select pg_temp.save('a0000000-0000-0000-0000-000000000003', null);
-select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '1234567890', 'D82: ولا يمسحه إرسال فراغ (المسح عبر المسار المشفّر)');
+select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), '0003', 'D82: ولا يمسحه إرسال فراغ (المسح عبر المسار المشفّر)');
 
 -- ======================= قيد الرتبة =======================
 reset role;
@@ -102,7 +100,7 @@ select is(pg_temp.err($$select public.get_staff_details('a0000000-0000-0000-0000
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000008');
 set local role authenticated;
-select is(public.get_staff_details('a0000000-0000-0000-0000-000000000009') ->> 'national_id', '******5555', 'صلاحية القراءة العامة تقرأ من لا عضوية له (مقنَّعاً)');
+select is(public.get_staff_details('a0000000-0000-0000-0000-000000000009') ->> 'national_id', '******0009', 'صلاحية القراءة العامة تقرأ من لا عضوية له (مقنَّعاً)');
 reset role;
 update public.profiles set must_change_password = true where id = 'a0000000-0000-0000-0000-000000000001';
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
