@@ -2,15 +2,18 @@
 
 import { useState, type FormEvent } from 'react';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
-import { rpc } from '@/lib/client-api';
+import { rpc, saveNationalIdChange } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
+
 
 export interface StudentDetailsData {
   full_name: string;
   gender: string;
   birth_date: string | null;
   national_id: string | null;
+  /** محفوظ مشفراً (D82) */
+  national_id_encrypted?: boolean;
   whatsapp: string | null;
   pii: boolean;
   curriculum: string | null;
@@ -55,13 +58,12 @@ export function StudentDetailsCard({
     const juz = String(f.get('memorized_juz') ?? '').trim();
     const wa = String(f.get('whatsapp') ?? '').trim();
     await run(
-      () =>
-        rpc('set_student_details', {
+      async () => {
+        const saved = await rpc('set_student_details', {
           p_student: studentId,
           p_full_name: String(f.get('full_name')),
           p_birth_date: String(f.get('birth_date') ?? '') || null,
           p_gender: String(f.get('gender')),
-          p_national_id: details.pii || String(f.get('national_id') ?? '').trim() ? String(f.get('national_id') ?? '') : null,
           p_curriculum: String(f.get('curriculum') ?? ''),
           p_delivery_mode: String(f.get('delivery_mode') ?? ''),
           p_memorized_juz: juz ? Number(juz) : null,
@@ -69,7 +71,12 @@ export function StudentDetailsCard({
           p_plan_quarters: q,
           p_plan_month: month ? `${month}-01` : null,
           p_ahkam: f.getAll('ahkam').map(String),
-        }),
+        });
+        if (!saved.ok) return saved;
+        const nid = await saveNationalIdChange(studentId, String(f.get('national_id') ?? ''), details.pii, details.national_id);
+        if (nid && !nid.ok) return nid;
+        return saved;
+      },
       { onOk: () => setEditing(false) },
     );
   }

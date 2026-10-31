@@ -9,6 +9,7 @@ import { GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { formatRange } from '@/lib/quran';
+import { readNationalId } from '@/lib/server/national-id';
 import { requireSession } from '@/lib/server/session';
 import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
@@ -32,11 +33,28 @@ const ATT: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'gra
   excused: { label: 'معذور', tone: 'gray' },
 };
 
+
+/** رقم الهوية كاملاً لمن يحق له (D82): مشفر خارج القاعدة، فيُفك في الخادم. إن تعذّر (مفتاح غير مضبوط) يبقى المقنَّع. */
+async function withFullNationalId<T extends { national_id: string | null; pii?: boolean; national_id_encrypted?: boolean }>(
+  supabase: Parameters<typeof readNationalId>[0],
+  actorId: string,
+  personId: string,
+  d: T | null,
+): Promise<T | null> {
+  if (!d || !d.pii || !d.national_id_encrypted) return d;
+  try {
+    return { ...d, national_id: await readNationalId(supabase, actorId, personId) };
+  } catch (e) {
+    console.error('[national-id] تعذّر فك رقم الهوية', e instanceof Error ? e.message : e);
+    return d;
+  }
+}
+
 export default async function StudentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
   const { id } = await params;
   const attMonth = monthOf((await searchParams).m);
   if (!UUID_RE.test(id)) notFound();
-  const { supabase, me } = await requireSession();
+  const { supabase, me, user } = await requireSession();
 
   const { data: student } = await supabase
     .from('students')
@@ -96,7 +114,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const att = attendanceRaw as AttendanceSummary | null;
   // بيانات الطالب من نموذج «بيانات الطلاب» + ما أُنجز من خطته الشهرية + المحفظ والمركز والحلقة من تسجيلاته
   const { data: detailsRaw } = await supabase.rpc('get_student_details', { p_student: id });
-  const details = (detailsRaw ?? null) as StudentDetailsData | null;
+  const details = await withFullNationalId(supabase, user.id, id, (detailsRaw ?? null) as StudentDetailsData | null);
   let planDone = 0;
   if (details?.plan_month) {
     const from = details.plan_month;

@@ -3,7 +3,7 @@
 // تعديل بيانات العضو بتصميم Figma. يرسل كل الحقول دائماً: الدالة تكتب القيم الفارغة على الحقول غير المرسلة.
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { JOB_ROLES } from '@/components/FigmaStaffNew';
-import { rpc } from '@/lib/client-api';
+import { rpc, saveNationalIdChange } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
 export interface StaffEditValues {
@@ -83,14 +83,13 @@ export function FigmaStaffEdit({ userId, values, canManage }: { userId: string; 
               return [a ?? '', b || null];
             });
         void run(
-          () =>
-            rpc('set_staff_details', {
+          async () => {
+            const saved = await rpc('set_staff_details', {
               p_user: userId,
               p_full_name: v('full_name'),
               p_phone: v('phone') || null,
               p_birth_date: v('birth_date') || null,
               p_whatsapp: v('whatsapp') || null,
-              p_national_id: v('national_id') || null,
               p_marital_status: v('marital_status') || null,
               p_residence: v('residence') || null,
               p_qualification: v('qualification') || null,
@@ -111,7 +110,13 @@ export function FigmaStaffEdit({ userId, values, canManage }: { userId: string; 
               p_memorized: v('memorized') || null,
               p_is_muthbit: f.get('is_muthbit') === 'on',
               p_monthly_reward: v('monthly_reward') || null,
-            }),
+            });
+            if (!saved.ok) return saved;
+            // رقم الهوية مشفراً عبر خادم التطبيق (D82)
+            const nid = await saveNationalIdChange(userId, v('national_id'), values.national_id_full, values.national_id);
+            if (nid && !nid.ok) return nid;
+            return saved;
+          },
           { success: 'حُفظت البيانات', onOk: () => setEditing(false) },
         );
       }}

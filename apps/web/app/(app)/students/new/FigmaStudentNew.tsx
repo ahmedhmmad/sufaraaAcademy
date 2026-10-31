@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { AcademyIcon } from '@/components/AcademyIcon';
-import { adminApi, rpc } from '@/lib/client-api';
+import { adminApi, rpc, saveNationalId } from '@/lib/client-api';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 
@@ -85,7 +85,6 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           p_full_name: v('full_name'),
           p_birth_date: v('birth_date') || null,
           p_gender: v('gender'),
-          p_national_id: v('national_id') || null,
           p_curriculum: v('curriculum') || null,
           p_delivery_mode: v('delivery_mode') || null,
           p_memorized_juz: juz ? Number(juz) : null,
@@ -95,6 +94,11 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           p_ahkam: [],
         });
         if (!details.ok) return details;
+        // رقم الهوية يُشفَّر في خادم التطبيق (D82)
+        if (v('national_id')) {
+          const nid = await saveNationalId(studentId, v('national_id'));
+          if (!nid.ok) return nid;
+        }
         const circle = v('circle_id');
         if (circle) {
           const en = await rpc('enroll_student', { p_student: studentId, p_circle: circle, p_client_op_id: crypto.randomUUID() });

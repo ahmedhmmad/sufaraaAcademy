@@ -8,6 +8,7 @@ import { writeFileSync } from 'node:fs';
 
 const require = createRequire(new URL('../apps/web/package.json', import.meta.url));
 const { createClient } = require('@supabase/supabase-js');
+import { encryptPii, lastFour, normalizeNationalId, toByteaHex } from './lib/pii.mjs';
 const ExcelJS = require('exceljs');
 
 const [file, outCsv] = process.argv.slice(2);
@@ -17,6 +18,20 @@ const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const domain = process.env.NEXT_PUBLIC_ACADEMY_DOMAIN ?? 'academy.local';
 if (!url || !key) throw new Error('يلزم NEXT_PUBLIC_SUPABASE_URL و SUPABASE_SERVICE_ROLE_KEY');
 const s = createClient(url, key, { auth: { persistSession: false } });
+
+/** أعمدة رقم الهوية في profiles: مشفر وآخر أربع (D82). قيمة غير صالحة تُتجاهل مع تنبيه. */
+function nidColumns(raw) {
+  if (!raw) return {};
+  let id;
+  try {
+    id = normalizeNationalId(raw);
+  } catch {
+    console.warn(`تنبيه: رقم هوية غير صالح أُهمل (${String(raw).slice(-4)})`);
+    return {};
+  }
+  if (!id) return {};
+  return { national_id_enc: toByteaHex(encryptPii(id)), national_id_last4: lastFour(id) };
+}
 const must = (r, what) => {
   if (r.error) throw new Error(`${what}: ${r.error.message}`);
   return r.data;
@@ -178,7 +193,8 @@ for (const t of teachers.values()) {
   must(
     await s.from('profiles').insert({
       id: t.id, full_name: first.teacher, username, account_kind: 'staff', phone, gender,
-      national_id_last4: first.nid ? first.nid.slice(-4) : null, must_change_password: true,
+      // رقم الهوية مشفراً (D29/D82): يلزم PII_ENCRYPTION_KEY؛ ولا يُكتب نصاً أبداً
+      ...nidColumns(first.nid), must_change_password: true,
     }),
     `profile ${username}`,
   );
@@ -187,7 +203,7 @@ for (const t of teachers.values()) {
   const reward = /^\d+$/.test(rewardRaw) ? `${rewardRaw} ${money}` : rewardRaw;
   must(
     await s.from('staff_details').insert({
-      user_id: t.id, national_id: first.nid || null, marital_status: first.marital || null, residence: first.residence || null,
+      user_id: t.id, marital_status: first.marital || null, residence: first.residence || null,
       qualification: first.qualification || null, ijaza: first.ijaza || null, memorized: first.memorized || null,
       is_muthbit: first.muthbit === 'نعم' ? true : first.muthbit === 'لا' ? false : null, monthly_reward: reward || null,
     }),

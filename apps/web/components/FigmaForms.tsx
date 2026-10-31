@@ -3,7 +3,7 @@
 // نماذج الطالب والعضو بتصميم Figma (D73): إضافة وتعديل، بالحقول التي يدعمها الخادم والقاعدة.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
-import { adminApi, rpc } from '@/lib/client-api';
+import { adminApi, rpc, saveNationalIdChange } from '@/lib/client-api';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 
@@ -21,6 +21,7 @@ function Field({ title, hint, children, wide = false }: { title: string; hint?: 
 }
 
 /** إضافة طالب: حساب باسم دخول وكلمة مؤقتة تُسلَّم يدوياً (كما في النظام). */
+
 export function FigmaStudentCreate({ centers, defaultCenterId }: { centers: { id: string; name: string }[]; defaultCenterId?: string }) {
   const { busy, error, ready, run } = useAction();
   const [open, setOpen] = useState(false);
@@ -160,13 +161,12 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
     const month = String(f.get('plan_month') ?? '');
     const juz = String(f.get('memorized_juz') ?? '').trim();
     await run(
-      () =>
-        rpc('set_student_details', {
+      async () => {
+        const saved = await rpc('set_student_details', {
           p_student: studentId,
           p_full_name: String(f.get('full_name')),
           p_birth_date: String(f.get('birth_date') ?? '') || null,
           p_gender: String(f.get('gender')),
-          p_national_id: values.pii || String(f.get('national_id') ?? '').trim() ? String(f.get('national_id') ?? '') : null,
           p_curriculum: String(f.get('curriculum') ?? ''),
           p_delivery_mode: String(f.get('delivery_mode') ?? ''),
           p_memorized_juz: juz ? Number(juz) : null,
@@ -174,7 +174,12 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
           p_plan_quarters: q,
           p_plan_month: month ? `${month}-01` : null,
           p_ahkam: f.getAll('ahkam').map(String),
-        }),
+        });
+        if (!saved.ok) return saved;
+        const nid = await saveNationalIdChange(studentId, String(f.get('national_id') ?? ''), values.pii, values.national_id);
+        if (nid && !nid.ok) return nid;
+        return saved;
+      },
       { success: 'حُفظت البيانات', onOk: () => setEditing(false) },
     );
   }
