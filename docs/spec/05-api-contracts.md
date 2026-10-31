@@ -199,6 +199,7 @@
 | `POST /api/v1/users/{id}/username` | `users.change_username` | `students.manage` (طالب) أو `staff.manage` (طاقم، في مراكز عضوياته الفعلية فقط). يُفحص توفر الاسم قبل Auth، ويُعاد بريد الدخول إن فشل الإكمال؛ الاسم المحجوز `409 conflict` |
 | `GET /reports/export/{circle}/excel?m=YYYY-MM` | — (RPC `get_circle_month_export` بجلسة المستخدم) | `reports.export` على الحلقة (D80)؛ ملف xlsx على نموذج الأكاديمية |
 | `GET /report-print/{circle}?m=YYYY-MM[&auto=1]` | — (الصفحة نفسها) | `reports.export`؛ نسخة A4 على ورق الأكاديمية للحفظ PDF |
+| `PUT`/`GET /api/v1/people/{id}/national-id` | — (تفويض `authorize_national_id` بصفة المستخدم) | الكتابة: قواعد `staff.manage` بالرتبة أو `students.manage`؛ القراءة الكاملة: المدير والمشرف العام والسكرتير للطاقم، و`students.read_pii` للطالب. `{id}` حساب أو طالب. الجسم `{national_id: string|null}`؛ 422 `invalid_national_id` (D82) |
 | `POST /api/v1/me/password` | — (حساب المستخدم نفسه، الهوية من التوكن) | `{current_password, new_password}`؛ `422` للكلمة الحالية الخاطئة (`wrong_current_password`) أو الكلمة نفسها، و`403 mfa_required` فقط لمن فعّل التحقق بخطوتين وجلسته aal1 (D77)؛ يُنهي الجلسات الأخرى |
 | `POST /api/v1/devices/{id}/revoke` | `devices.revoke` | `devices.revoke` |
 | `POST /api/v1/certificates/{id}/render` | `certificates.render` | grant أو موقّع |

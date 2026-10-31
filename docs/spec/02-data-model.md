@@ -209,3 +209,4 @@ erDiagram
 
 ## سجل التغييرات
 - v0.1: المسودة الأولى للمراجعة. **إضافات لم تُذكر صراحة في الخطة**: `centers.timezone` (أ1)، و `ref.page_ayah_lines` (تسريع)، و `exam_reopen_log`، و `course_results`، و `fiscal_periods` لكل بلد، و `handover_packages`، و `legal_holds`، و `data_requests`. كلها تخدم متطلبات في الخطة ولا تغير سلوكها.
+- 2026-10-31 (D82): رقم الهوية في `profiles.national_id_enc` (نص `v1:` مشفر AES-256-GCM في خادم التطبيق، bytea) و`profiles.national_id_last4`؛ و`staff_details.national_id` و`student_details.national_id` نصيان قديمان يُحذفان بعد التحويل.
