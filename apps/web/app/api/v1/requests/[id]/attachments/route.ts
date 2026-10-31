@@ -1,0 +1,42 @@
+// رفع مرفق طلبية (spec/20 7هـ): لصاحب الطلب أو مشرف مركزه والطلبية مسودة أو مُعادة (can_attach_request)، والملف على قرص الخادم كالأرشيف.
+import { NextResponse } from 'next/server';
+import { createSupabaseServer } from '@/lib/supabase/server';
+import { ALLOWED_TYPES, MAX_ARCHIVE_BYTES, extensionOf, removeArchiveFile, saveArchiveFile } from '@/lib/server/archive-files';
+import { UUID_RE } from '@/lib/uuid';
+
+const fail = (status: number, code: string, message_ar: string) => NextResponse.json({ code, message_ar }, { status });
+
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  const { id } = await context.params;
+  if (!UUID_RE.test(id)) return fail(404, 'not_found', 'الطلبية غير موجودة');
+  const supabase = await createSupabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return fail(401, 'unauthenticated', 'سجّل الدخول أولاً');
+
+  const form = await request.formData().catch(() => null);
+  const file = form?.get('file');
+  if (!(file instanceof File) || file.size === 0) return fail(400, 'validation_failed', 'اختر ملفاً');
+  if (file.size > MAX_ARCHIVE_BYTES) return fail(413, 'validation_failed', 'الملف أكبر من 15 ميجابايت');
+  const ext = extensionOf(file.name);
+  if (!ALLOWED_TYPES[ext]) return fail(400, 'validation_failed', 'نوع الملف غير مسموح (PDF أو Word أو Excel أو صورة)');
+
+  const { data: can } = await supabase.rpc('can_attach_request', { p_id: id });
+  if (can !== true) return fail(403, 'forbidden', 'لا تُرفع المرفقات إلا لمسودة أو طلبية مُعادة، من صاحبها أو مشرف مركزه');
+
+  const key = await saveArchiveFile(Buffer.from(await file.arrayBuffer()), ext);
+  const { data, error } = await supabase.rpc('add_request_attachment', {
+    p_id: id,
+    p_file_key: key,
+    p_file_name: file.name.slice(0, 200),
+    p_file_size: file.size,
+    p_file_mime: ALLOWED_TYPES[ext],
+  });
+  if (error) {
+    await removeArchiveFile(key);
+    const status = error.message === 'forbidden' ? 403 : error.message === 'validation_failed' ? 400 : error.message === 'not_found' ? 404 : 500;
+    return fail(status, error.message, error.message === 'validation_failed' ? 'تعذّر حفظ المرفق (الحد 10 مرفقات)' : 'تعذّر حفظ المرفق');
+  }
+  return NextResponse.json(data, { status: 201 });
+}

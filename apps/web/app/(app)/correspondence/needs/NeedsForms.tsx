@@ -15,8 +15,15 @@ interface Row {
 }
 const EMPTY: Row = { name: '', quantity: '1', unit: '', unit_price: '', note: '' };
 
+export interface RequestType {
+  id: string;
+  name: string;
+}
+
 export interface RequestInit {
   id: string;
+  status: 'draft' | 'returned';
+  type_id: string | null;
   title: string;
   justification: string | null;
   needed_by: string | null;
@@ -24,7 +31,7 @@ export interface RequestInit {
 }
 
 /** إنشاء طلبية جديدة (احتياج) أو إعادة تقديم طلبية أُعيدت للتعديل. الفرض في الخادم. */
-export function RequestForm({ centers, initial }: { centers: { id: string; name: string }[]; initial?: RequestInit }) {
+export function RequestForm({ centers, types, initial }: { centers: { id: string; name: string }[]; types: RequestType[]; initial?: RequestInit }) {
   const router = useRouter();
   const { busy, error, ready, run } = useAction();
   const [open, setOpen] = useState(!!initial);
@@ -40,19 +47,32 @@ export function RequestForm({ centers, initial }: { centers: { id: string; name:
       </button>
     );
   return (
-    <Card title={initial ? 'تعديل الطلبية وإعادة تقديمها' : 'طلبية جديدة (احتياج)'} className="w-full">
+    <Card title={initial ? (initial.status === 'returned' ? 'تعديل الطلبية وإعادة تقديمها' : 'تعديل المسودة') : 'طلبية جديدة (احتياج)'} className="w-full">
       <form
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
+          // زر «حفظ مسودة» يحفظ بلا إرسال؛ والزر الرئيسي يرسل إلى مسار الاعتماد
+          const submit = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') !== 'draft';
           const f = new FormData(e.currentTarget);
           const items = rows
             .filter((r) => r.name.trim())
             .map((r) => ({ name: r.name.trim(), quantity: Number(r.quantity), unit: r.unit.trim() || null, unit_price: r.unit_price.trim() === '' ? null : Number(r.unit_price), note: r.note.trim() || null }));
           const common = { p_title: String(f.get('title')), p_justification: String(f.get('justification') ?? ''), p_needed_by: String(f.get('needed_by') ?? '') || null, p_items: items };
-          if (initial) await run(() => rpc('resubmit_request', { p_id: initial.id, ...common }), { onOk: () => router.refresh() });
+          const type = String(f.get('type') ?? '') || null;
+          if (initial)
+            await run(
+              async () => {
+                if (type !== initial.type_id) {
+                  const t = await rpc('set_request_type', { p_id: initial.id, p_type: type });
+                  if (!t.ok) return t;
+                }
+                return rpc('save_request', { p_id: initial.id, ...common, p_submit: submit });
+              },
+              { onOk: () => router.refresh() },
+            );
           else
-            await run(() => rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common }), {
+            await run(() => rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common, p_submit: submit, p_type: type }), {
               refresh: false,
               onOk: (r) => router.push(`/correspondence/needs/${r.id}`),
             });
@@ -73,6 +93,16 @@ export function RequestForm({ centers, initial }: { centers: { id: string; name:
               </select>
             </Field>
           )}
+          <Field label="نوع الطلبية" htmlFor="rq-type">
+            <select id="rq-type" name="type" defaultValue={initial?.type_id ?? ''} className={inputCls}>
+              <option value="">بلا نوع</option>
+              {types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="عنوان الطلبية" htmlFor="rq-title">
             <input id="rq-title" name="title" required minLength={2} maxLength={200} defaultValue={initial?.title ?? ''} className={inputCls} />
           </Field>
@@ -116,10 +146,24 @@ export function RequestForm({ centers, initial }: { centers: { id: string; name:
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="submit" className={btnPrimary} disabled={busy || !ready}>
-            {busy ? 'جارٍ الإرسال…' : initial ? 'إعادة التقديم' : 'إرسال الطلبية'}
+          <button type="submit" value="submit" className={btnPrimary} disabled={busy || !ready}>
+            {busy ? 'جارٍ الحفظ…' : initial?.status === 'returned' ? 'إعادة التقديم' : 'إرسال للاعتماد'}
           </button>
-          {initial ? null : (
+          <button type="submit" value="draft" className={btnGhost} disabled={busy || !ready}>
+            حفظ مسودة
+          </button>
+          {initial ? (
+            <button
+              type="button"
+              className={btnDanger}
+              disabled={busy || !ready}
+              onClick={() => {
+                if (confirm('إلغاء الطلبية نهائياً؟')) void run(() => rpc('cancel_request', { p_id: initial.id }), { onOk: () => router.refresh() });
+              }}
+            >
+              إلغاء الطلبية
+            </button>
+          ) : (
             <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
               إلغاء
             </button>
@@ -144,7 +188,7 @@ export interface ReviewItem {
 }
 
 /** مراجعة الإدارة: تعديل الكمية والسعر المعتمدين قبل القرار، ثم اعتماد أو إعادة للتعديل أو رفض (بملاحظة) */
-export function ReviewPanel({ requestId, items }: { requestId: string; items: ReviewItem[] }) {
+export function ReviewPanel({ requestId, items, canEdit, final }: { requestId: string; items: ReviewItem[]; canEdit: boolean; final: boolean }) {
   const router = useRouter();
   const { busy, error, ready, run, setError } = useAction();
   const [rows, setRows] = useState(
@@ -160,14 +204,18 @@ export function ReviewPanel({ requestId, items }: { requestId: string; items: Re
       return;
     }
     await run(async () => {
-      const u = await rpc('review_update_items', { p_id: requestId, p_items: payload() });
-      if (!u.ok) return u;
+      if (canEdit) {
+        const u = await rpc('review_update_items', { p_id: requestId, p_items: payload() });
+        if (!u.ok) return u;
+      }
       return rpc('decide_request', { p_id: requestId, p_decision: decision, p_note: note });
     }, { onOk: () => router.refresh() });
   }
 
   return (
     <div className="space-y-4">
+      {canEdit ? (
+      <>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[40rem] border-collapse text-sm">
           <thead className="bg-navy-50 text-primary-container">
@@ -203,12 +251,14 @@ export function ReviewPanel({ requestId, items }: { requestId: string; items: Re
         </table>
       </div>
       <p className="text-xs text-ink-muted">الكمية 0 تعني حذف البند من المعتمد. الأصل الذي طلبه المركز يبقى ظاهراً له بجانب المعتمد.</p>
+      </>
+      ) : null}
       <Field label="ملاحظة القرار" htmlFor="rv-note" hint="إلزامية عند الإعادة للتعديل أو الرفض، وتظهر للمركز">
         <input id="rv-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} className={`${inputCls} w-full`} />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => decide('approved')}>
-          {busy ? '…' : 'اعتماد ونقل إلى الصادر'}
+          {busy ? '…' : final ? 'اعتماد نهائي' : 'اعتماد وإحالة للخطوة التالية'}
         </button>
         <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => decide('returned')}>
           إعادة للتعديل
@@ -216,8 +266,29 @@ export function ReviewPanel({ requestId, items }: { requestId: string; items: Re
         <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => decide('rejected')}>
           رفض
         </button>
-        <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => run(() => rpc('review_update_items', { p_id: requestId, p_items: payload() }), { success: 'حُفظت التعديلات' })}>
-          حفظ التعديلات فقط
+        {canEdit ? (
+          <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => run(() => rpc('review_update_items', { p_id: requestId, p_items: payload() }), { success: 'حُفظت التعديلات' })}>
+            حفظ التعديلات فقط
+          </button>
+        ) : null}
+      </div>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
+export function FulfillButton({ requestId, status }: { requestId: string; status: 'approved' | 'in_execution' }) {
+  const { busy, error, ready, run } = useAction();
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {status === 'approved' ? (
+          <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => run(() => rpc('start_request_execution', { p_id: requestId }))}>
+            بدء التنفيذ
+          </button>
+        ) : null}
+        <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('mark_request_fulfilled', { p_id: requestId }))}>
+          {busy ? '…' : 'تأكيد تنفيذ الطلبية'}
         </button>
       </div>
       {error ? <Notice kind="error">{error}</Notice> : null}
@@ -225,14 +296,76 @@ export function ReviewPanel({ requestId, items }: { requestId: string; items: Re
   );
 }
 
-export function FulfillButton({ requestId }: { requestId: string }) {
-  const { busy, error, ready, run } = useAction();
+export interface Attachment {
+  id: string;
+  file_name: string;
+  file_size: number;
+}
+
+/** مرفقات الطلبية: عرض لكل من يرى الطلبية، ورفع وحذف لصاحبها والطلبية مسودة أو مُعادة (الفرض في الخادم) */
+export function Attachments({ requestId, items, canEdit }: { requestId: string; items: Attachment[]; canEdit: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function call(url: string, init: RequestInit2) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(url, init);
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { message_ar?: string };
+        setError(j.message_ar ?? 'تعذّر تنفيذ الطلب');
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError('تعذّر الاتصال بالخادم');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="space-y-2">
-      <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('mark_request_fulfilled', { p_id: requestId }))}>
-        {busy ? '…' : 'تأكيد تنفيذ الطلبية'}
-      </button>
+    <div className="space-y-3">
+      {items.length ? (
+        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+          {items.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <a href={`/api/v1/request-attachments/${a.id}`} target="_blank" rel="noreferrer" className="font-bold text-navy hover:underline">
+                {a.file_name}
+              </a>
+              <span className="flex items-center gap-3 text-xs text-ink-muted">
+                <span className="tabular-nums">{Math.max(1, Math.round(a.file_size / 1024)).toLocaleString('ar-EG')} ك.ب</span>
+                {canEdit ? (
+                  <button type="button" className="font-bold text-bad-fg hover:underline" disabled={busy} onClick={() => void call(`/api/v1/request-attachments/${a.id}`, { method: 'DELETE' })}>
+                    حذف
+                  </button>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-muted">لا مرفقات.</p>
+      )}
+      {canEdit && items.length < 10 ? (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void call(`/api/v1/requests/${requestId}/attachments`, { method: 'POST', body: new FormData(e.currentTarget) });
+          }}
+        >
+          <input type="file" name="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" aria-label="ملف المرفق" className="text-sm" />
+          <button type="submit" className={btnGhost} disabled={busy}>
+            {busy ? 'جارٍ الرفع…' : 'رفع مرفق'}
+          </button>
+          <span className="text-xs text-ink-muted">عرض سعر أو صورة أو فاتورة، حتى 15 م.ب</span>
+        </form>
+      ) : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
     </div>
   );
 }
+type RequestInit2 = globalThis.RequestInit;

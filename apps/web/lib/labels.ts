@@ -49,12 +49,15 @@ export const DELIVERY_MODE: Record<string, { label: string; tone: 'green' | 'nav
 
 /** حالات الطلبية (الاحتياجات) */
 export const REQUEST_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'navy' | 'gray' }> = {
-  submitted: { label: 'جديدة (بالوارد)', tone: 'navy' },
-  under_review: { label: 'قيد المراجعة', tone: 'gold' },
+  draft: { label: 'مسودة', tone: 'gray' },
+  in_review: { label: 'قيد الاعتماد', tone: 'navy' },
   returned: { label: 'أُعيدت للتعديل', tone: 'gold' },
-  approved: { label: 'موافق عليها', tone: 'green' },
+  approved: { label: 'معتمدة', tone: 'green' },
   rejected: { label: 'مرفوضة', tone: 'red' },
-  fulfilled: { label: 'تم التنفيذ', tone: 'green' },
+  in_execution: { label: 'قيد التنفيذ', tone: 'gold' },
+  done: { label: 'تم التنفيذ', tone: 'green' },
+  closed: { label: 'مغلقة', tone: 'gray' },
+  cancelled: { label: 'ملغاة', tone: 'gray' },
 };
 
 /** جمهور وثائق الأرشيف */

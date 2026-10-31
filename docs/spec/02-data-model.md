@@ -108,17 +108,17 @@ erDiagram
 | الجدول | الأعمدة | القيود |
 |---|---|---|
 | `workflow_definitions` | `entity_type` CK(request, expense, payroll_run, student_reward, certificate, data_request)، و `name`، و `conditions jsonb` (مثل `{"min_amount":0,"max_amount":5000,"currency":"EGP"}`)، و `priority`، و `active`، و `version` | يُختار تعريف واحد بالأولوية والشروط |
-| `workflow_steps` | `definition_id`، و `step_no`، و `approver_permission` NN، و `scope` CK(entity_center, academy)، و `can_edit bool`، و `sla_hours`، و `allow_same_actor_as_previous bool` | U(definition_id, step_no) |
+| `workflow_steps` | `definition_id`، و `step_no`، و `approver_permissions text[]` NN (1–5، أي واحدة منها تكفي، D83)، و `name`، و `scope` CK(entity_center, academy)، و `can_edit bool`، و `sla_hours`، و `allow_same_actor_as_previous bool` | U(definition_id, step_no) |
 | `workflow_instances` | `entity_type`، و `entity_id`، و `center_id`، و `requester_id`، و `definition_snapshot jsonb` NN، و `current_step`، و `cycle`، و `status` CK(in_progress, approved, rejected, returned, cancelled)، و `version` | U(entity_type, entity_id) where status in (in_progress, returned) |
 | `workflow_actions` | `instance_id`، و `step_no`، و `cycle`، و `actor_id`، و `action` CK(approve, reject, return)، و `comment`، و `at` | U(instance_id, step_no, cycle). **للإضافة فقط** |
 
 ## 7. الطلبيات
 | الجدول | الأعمدة | القيود |
 |---|---|---|
-| `request_types` | `name`، و `has_financial_value bool`، و `active` | — |
-| `requests` | `number` U (مثل `REQ-2026-000123`)، و `type_id`، و `center_id` NN، و `requester_id`، و `title`، و `justification`، و `needed_by`، و `currency`، و `estimated_total`، و `status` CK(draft, submitted, in_review, returned, approved, rejected, in_execution, done, closed, cancelled) | التعديل مسموح فقط في الحالتين draft و returned (trigger). `currency` = عملة المركز |
+| `request_types` | `name` U، و `has_financial_value bool`، و `active` | يديرها المدير والسكرتير (هجرة 20261031000019) |
+| `requests` | `number` U (مثل `REQ-2026-000123`)، و `type_id`، و `center_id` NN، و `requester_id`، و `title`، و `justification`، و `needed_by`، و `currency`، و `estimated_total`، و `status` CK(draft, in_review, returned, approved, rejected, in_execution, done, closed, cancelled) (D83: `submitted` لا تُخزَّن، فالإرسال ينقل إلى `in_review` مباشرة) | التعديل مسموح فقط في الحالتين draft و returned (`trg_request_editable`، هجرة 20261031000018). `currency` = عملة المركز. الرقم بستة أرقام للجديدة، والقائمة قبل المرحلة 7 بأربعة كما هي (D84) |
 | `request_items` | `request_id`، و `item`، و `qty numeric`، و `unit`، و `est_unit_price` | CK(qty > 0) |
-| `request_attachments` | `request_id`، و `path`، و `mime`، و `size` | — |
+| `request_attachments` | `request_id`، و `file_key` U، و `file_name`، و `file_size`، و `file_mime`، و `uploaded_by` | ≤ 10 للطلبية؛ رفع وحذف في draft و returned فقط؛ الملف على قرص الخادم كالأرشيف (D67) |
 
 ## 8. الشهادات
 | الجدول | الأعمدة | القيود |

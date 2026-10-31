@@ -77,7 +77,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       ],
     },
     {
-      match: ['/correspondence'],
+      match: ['/correspondence', '/settings/workflows'],
       tabs: [
         { href: '/correspondence', label: unread ? `الرسائل (${unread})` : 'الرسائل' },
         ...(isStaffUser
@@ -85,6 +85,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               { href: '/correspondence/minutes', label: 'محاضر الاجتماعات' },
               { href: '/correspondence/circulars', label: 'التعاميم والخطط' },
               { href: '/correspondence/needs', label: 'الاحتياجات' },
+              ...(me.global_roles.some((r) => r === 'admin' || r === 'secretary') ? [{ href: '/settings/workflows', label: 'مسارات الاعتماد والأنواع' }] : []),
             ]
           : []),
       ],

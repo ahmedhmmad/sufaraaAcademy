@@ -81,8 +81,13 @@
 | `create_circle_from_program` **v1** | `p_center, p_program, p_name?, p_capacity?` | عامة، أو `circles.manage` للمركز مع برنامج مسموح | | `forbidden` (`program_not_allowed_for_center`) | فتح حلقة/دورة فعلية من برنامج (D65) |
 | `create_document` **v1** | `p_category, p_title, p_doc_date, p_summary, p_tags, p_audience, p_center, p_file_*` | المحاضر: المدير/السكرتير؛ التعاميم والخطط: + المشرف العام | | | تسجيل وثيقة بعد رفع ملفها عبر `POST /api/v1/archive/upload` (D67) |
 | `set_document_status` **v1** | `p_id, p_status` | كما سبق | | | أرشفة وثيقة أو إلغاء أرشفتها (D67) |
-| `create_request` **v1** | `p_center, p_title, p_justification, p_needed_by, p_priority, p_items` | عضو في المركز | | | إنشاء طلبية احتياج (تظهر في الوارد) (D67) |
-| `review_update_items` / `decide_request` / `mark_request_fulfilled` **v1** | `p_id, ...` | الإدارة (مدير/سكرتير/مشرف عام) | | `invalid_state` | مراجعة الطلبية واتخاذ القرار والتنفيذ (D67) |
+| `create_request` **v2** | `p_center, p_title, p_justification, p_needed_by, p_priority, p_items, p_submit = true, p_type?` | عضو في المركز | | `invalid_state` (`no_workflow_definition`) | مسودة (`p_submit = false`) أو إرسال يبدأ مسار الاعتماد (D83) |
+| `save_request` / `resubmit_request` / `cancel_request` | `p_id, p_title, p_justification, p_needed_by, p_items, p_submit` | صاحب الطلب أو مشرف مركزه | | `invalid_state` (`request_not_editable`) | تعديل المسودة أو المُعادة وإرسالها، أو إلغاؤها |
+| `decide_request` **v2** | `p_id, p_decision (approved/returned/rejected), p_note` | من يتصرف في الخطوة الحالية (`act_on_approval`) | | `forbidden` (`sod_*`)، `invalid_state` | قرار الخطوة الحالية؛ الاعتماد الأخير يجعلها `approved` |
+| `review_update_items` **v2** | `p_id, p_items` | من يتصرف في الخطوة الحالية إن سمحت بالتعديل (`can_edit`: خطوة الإدارة) | | `forbidden` | تعديل الكمية والسعر المعتمدين |
+| `start_request_execution` / `mark_request_fulfilled` | `p_id, p_note?` | `requests.execute` أو الإدارة (كما في D67) | | `invalid_state` | `approved` ← `in_execution` ← `done` |
+| `save_request_type` / `set_request_type` | `p_id?, p_name, p_has_financial_value, p_active` / `p_id, p_type` | المدير والسكرتير / صاحب المسودة | | `conflict` (`name`) | أنواع الطلبيات (7د) |
+| `POST /api/v1/requests/{id}/attachments`، و `GET`/`DELETE /api/v1/request-attachments/{id}` | ملف (PDF أو Word أو Excel أو صورة، ≤ 15 م.ب) | الرفع والحذف: صاحب المسودة أو المُعادة؛ العرض: من يرى الطلبية | | `forbidden`، `validation_failed` (`too_many_attachments`) | مرفقات الطلبية (7هـ) |
 | `resubmit_request` **v1** | `p_id, p_title, ..., p_items` | المقدِّم أو مشرف المركز | | `invalid_state` (`request_not_returned`) | إعادة تقديم طلبية أُعيدت للتعديل (D67) |
 | `list_message_recipients` / `start_conversation` / `send_message` / `list_conversations` / `get_conversation` / `unread_message_count` **v1** | | مستخدم نشط | | `forbidden` (`recipient_not_allowed`) | المراسلات الداخلية بقواعد المستلمين المسموحين (D67) |
 | `GET /api/v1/archive/{id}/file` | | قراءة السجل (RLS) | | | عرض أو تنزيل ملف وثيقة (D67) |
@@ -116,7 +121,10 @@
 | RPC | المعاملات | P | I | V | ملاحظات |
 |---|---|---|---|---|---|
 | `submit_for_approval` | `p_entity_type, p_entity_id, p_expected_version` | صاحب الكيان | ✓ | ✓ | يختار التعريف بالشروط، وينسخه إلى `definition_snapshot`، ويُخطر معتمِدي الخطوة 1 |
-| `act_on_approval` | `p_instance, p_step_no, p_action, p_comment, p_expected_version` | صلاحية الخطوة في النطاق، مع SoD-1 و SoD-2 و SoD-3 | ✓ | ✓ | أخطاء: `invalid_state` (خطوة غير حالية)، و `forbidden`، و `stale_version` |
+| `act_on_approval` | `p_instance, p_step_no, p_expected_version, p_action, p_comment` | صلاحية الخطوة في النطاق، أو `approvals.escalated` إن صُعِّدت، مع SoD-1 و SoD-2 (SoD-3 مع الكشوف، المرحلة 9) | ✓ | ✓ | أخطاء: `invalid_state` (`wrong_step`، `workflow_not_in_progress`)، و `forbidden` (`sod_requester`، `sod_same_actor`)، و `stale_version`؛ والرفض والإعادة بسبب ≥ 3 أحرف |
+| `get_workflow` | `p_entity_type, p_entity_id` | صاحب الطلب أو من يرى الكيان | — | — | الخطوات ومن اعتمد ومتى، وعلامة التصعيد، و `my_mode` (normal / escalated / null) |
+| `my_pending_approvals` | `p_entity_type?` | — | — | — | ما يحق للقارئ التصرف فيه الآن، والمصعَّد معلَّم (D83) |
+| `list_workflow_definitions` / `save_workflow_definition` | `p_id?, p_entity_type, p_name, p_conditions, p_priority, p_active, p_steps` | `workflows.manage` | — | — | التعديل يزيد `version`، والجاري يكمل بلقطته (AC-5.4) |
 | `cancel_approval` | `p_instance, p_reason` | صاحب الطلب (قبل أي اعتماد) | ✓ | ✓ | — |
 | `my_pending_approvals` | `p_limit, p_cursor` | مصادَق | | | — |
 | `upsert_workflow_definition` | `p_entity_type, p_name, p_conditions, p_steps[]` | `workflows.manage` | ✓ | | ينشئ إصداراً جديداً، ولا يغير الطلبات الجارية |
