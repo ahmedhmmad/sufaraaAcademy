@@ -1,18 +1,17 @@
 // ملف Excel لتقرير الحلقة/الدورة الشهري على تخطيط نموذج الأكاديمية (D80):
-// ورقة من اليمين لليسار، عنوان مدموج، ترويسة بعمودين (B:E و H:L)، ورؤوس جدول صفراء غامقة، وصفوف بتظليل متناوب.
+// ورقة من اليمين لليسار، عنوان مدموج، ترويسة بعمودين (B:E و H:L)، ورؤوس جدول، وصفوف بتظليل متناوب.
+// الألوان من الهوية البصرية (lib/brand.ts): رؤوس الجدول ذهبية (بدل أصفر النموذج)، والتظليل كحلي فاتح، والنص والحدود كحلية.
 // خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
+import { BRAND, argb } from '@/lib/brand';
 import { courseCells, footerFields, headerFields, hifzCells, reportTitle, type CircleExport } from './circle-export';
 
-const YELLOW: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
-// التظليل المتناوب الأزرق الفاتح كما في نموذج الأكاديمية
-const ZEBRA: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDAEEF3' } };
-const THIN: Partial<ExcelJS.Borders> = {
-  top: { style: 'thin' },
-  left: { style: 'thin' },
-  bottom: { style: 'thin' },
-  right: { style: 'thin' },
-};
+const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
+const ZEBRA: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.navyLight) } };
+const NAVY = { argb: argb(BRAND.navy) };
+const LABEL = { argb: argb(BRAND.goldText) };
+const EDGE = { style: 'thin' as const, color: NAVY };
+const THIN: Partial<ExcelJS.Borders> = { top: EDGE, left: EDGE, bottom: EDGE, right: EDGE };
 const CENTER: Partial<ExcelJS.Alignment> = { horizontal: 'center', vertical: 'middle', wrapText: true, readingOrder: 'rtl' };
 const RIGHT: Partial<ExcelJS.Alignment> = { horizontal: 'right', vertical: 'middle', readingOrder: 'rtl' };
 
@@ -33,11 +32,22 @@ function put(
   } else cells.push(ws.getCell(a!));
   cells[0]!.value = value;
   for (const cell of cells) {
-    if (style.font) cell.font = style.font;
+    // كل النصوص كحلية ما لم يُحدَّد غير ذلك (الهوية البصرية)
+    cell.font = { color: NAVY, ...style.font };
     if (style.fill) cell.fill = style.fill;
     if (style.alignment) cell.alignment = style.alignment;
     if (style.border) cell.border = style.border;
   }
+}
+
+/** حقل ترويسة: التسمية بالذهبي الداكن والقيمة بالكحلي، كما في نسخة PDF */
+function field(label: string, value: string): ExcelJS.CellRichTextValue {
+  return {
+    richText: [
+      { text: `${label} : `, font: { bold: true, size: 14, color: LABEL } },
+      { text: value, font: { bold: true, size: 14, color: NAVY } },
+    ],
+  };
 }
 
 function header(ws: ExcelJS.Worksheet, d: CircleExport) {
@@ -51,14 +61,14 @@ function header(ws: ExcelJS.Worksheet, d: CircleExport) {
     ws.getRow(r).height = 22;
     const R = right[i];
     const L = left[i];
-    if (R) put(ws, `B${r}:E${r}`, `${R.label} : ${R.value}`, { font: { bold: true, size: 14 }, alignment: RIGHT });
-    if (L) put(ws, `H${r}:L${r}`, `${L.label} : ${L.value}`, { font: { bold: true, size: 14 }, alignment: RIGHT });
+    if (R) put(ws, `B${r}:E${r}`, field(R.label, R.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
+    if (L) put(ws, `H${r}:L${r}`, field(L.label, L.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
   }
   return 3 + rows + 1; // صف فاصل ثم الجدول
 }
 
 function hifzTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
-  const h = { font: { bold: true, size: 13 }, fill: YELLOW, alignment: CENTER, border: THIN };
+  const h = { font: { bold: true, size: 13 }, fill: GOLD, alignment: CENTER, border: THIN };
   const a = top;
   const b = top + 1;
   put(ws, `A${a}:A${b}`, 'م', h);
@@ -93,7 +103,7 @@ function hifzTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
 }
 
 function courseTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
-  const h = { font: { bold: true, size: 13 }, fill: YELLOW, alignment: CENTER, border: THIN };
+  const h = { font: { bold: true, size: 13 }, fill: GOLD, alignment: CENTER, border: THIN };
   put(ws, `A${top}`, 'م', h);
   put(ws, `B${top}`, 'اسم الطالب/ـة رباعي', h);
   put(ws, `C${top}:F${top}`, 'تاريخ الميلاد', h);
@@ -142,7 +152,7 @@ export function buildCircleWorkbook(d: CircleExport): ExcelJS.Workbook {
   const foot = footerFields(d);
   foot.forEach((f, i) => {
     const r = end + 1 + i;
-    put(ws, `B${r}:L${r}`, `${f.label} : ${f.value}`, { font: { bold: true, size: 14 }, alignment: RIGHT });
+    put(ws, `B${r}:L${r}`, field(f.label, f.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
     ws.getRow(r).height = 22;
   });
   return wb;

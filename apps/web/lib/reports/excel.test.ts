@@ -63,12 +63,12 @@ describe('Excel التحفيظ (نموذج الأكاديمية)', () => {
   });
   it('الترويسة: المحفظ والواتساب والوقت | الغياب والدوام والمركز', async () => {
     const ws = await roundTrip(sample('hifz'));
-    expect(ws.getCell('B3').value).toBe('اسم المحفظ/ـة : أحمد محمود');
-    expect(ws.getCell('B4').value).toBe('رقم الواتساب : 00201000000003');
-    expect(ws.getCell('B5').value).toBe('وقت التحفيظ : من 16:00 إلى 18:00');
-    expect(ws.getCell('H3').value).toBe('أيام الغياب : 2');
-    expect(ws.getCell('H4').value).toBe('عدد أيام الدوام : 22');
-    expect(ws.getCell('H5').value).toBe('اسم المركز : مركز أ');
+    expect(ws.getCell('B3').text).toBe('اسم المحفظ/ـة : أحمد محمود');
+    expect(ws.getCell('B4').text).toBe('رقم الواتساب : 00201000000003');
+    expect(ws.getCell('B5').text).toBe('وقت التحفيظ : من 16:00 إلى 18:00');
+    expect(ws.getCell('H3').text).toBe('أيام الغياب : 2');
+    expect(ws.getCell('H4').text).toBe('عدد أيام الدوام : 22');
+    expect(ws.getCell('H5').text).toBe('اسم المركز : مركز أ');
   });
   it('رؤوس الجدول في الصفين 7 و8 بالتعبئة الصفراء', async () => {
     const ws = await roundTrip(sample('hifz'));
@@ -77,11 +77,13 @@ describe('Excel التحفيظ (نموذج الأكاديمية)', () => {
     expect(ws.getCell('C8').value).toBe('من السورة آية رقم');
     expect(ws.getCell('E8').value).toBe('إلى السورة آية رقم');
     expect(ws.getCell('G8').value).toBe('عدد الصفحات');
-    expect(ws.getCell('H7').value).toBe('عدد صفحات المراجعة');
+    expect(ws.getCell('H7').text).toBe('عدد صفحات المراجعة');
     expect(ws.getCell('I7').value).toBe('الحفظ بالكامل');
     expect(ws.getCell('K7').value).toBe('عدد أيام الحضور');
     expect(ws.getCell('L7').value).toBe('ملاحظات');
-    expect((ws.getCell('A7').fill as ExcelJS.FillPattern).fgColor?.argb).toBe('FFFFFF00');
+    expect((ws.getCell('A7').fill as ExcelJS.FillPattern).fgColor?.argb).toBe('FFC9972B'); // الذهبي (الهوية) بدل الأصفر
+    expect((ws.getCell('A10').fill as ExcelJS.FillPattern).fgColor?.argb).toBe('FFEEF2FB'); // التظليل الكحلي الفاتح
+    expect(ws.getCell('B9').font.color?.argb).toBe('FF0F2352'); // النص كحلي
   });
   it('صف الطالب بقيمه', async () => {
     const ws = await roundTrip(sample('hifz'));
@@ -101,18 +103,18 @@ describe('Excel التحفيظ (نموذج الأكاديمية)', () => {
 describe('Excel الدورة (بتعديلات المالك)', () => {
   it('الترويسة: المعلم واسم الدورة والوقت | الكتاب المقرر والدوام والمركز وتاريخ البداية', async () => {
     const ws = await roundTrip(sample('course'));
-    expect(ws.getCell('B3').value).toBe('اسم المعلم/ـة : أحمد محمود');
-    expect(ws.getCell('B4').value).toBe('اسم الدورة : دورة التجويد');
-    expect(ws.getCell('B5').value).toBe('وقت الدورة : من 16:00 إلى 18:00');
-    expect(ws.getCell('H3').value).toBe('الكتاب المقرر : تحفة الأطفال');
-    expect(ws.getCell('H4').value).toBe('عدد أيام الدوام : 22');
-    expect(ws.getCell('H5').value).toBe('اسم المركز : مركز أ');
-    expect(ws.getCell('H6').value).toBe('تاريخ بداية الدورة : 2026/09/15');
+    expect(ws.getCell('B3').text).toBe('اسم المعلم/ـة : أحمد محمود');
+    expect(ws.getCell('B4').text).toBe('اسم الدورة : دورة التجويد');
+    expect(ws.getCell('B5').text).toBe('وقت الدورة : من 16:00 إلى 18:00');
+    expect(ws.getCell('H3').text).toBe('الكتاب المقرر : تحفة الأطفال');
+    expect(ws.getCell('H4').text).toBe('عدد أيام الدوام : 22');
+    expect(ws.getCell('H5').text).toBe('اسم المركز : مركز أ');
+    expect(ws.getCell('H6').text).toBe('تاريخ بداية الدورة : 2026/09/15');
   });
   it('الجدول: الاسم وتاريخ الميلاد والحضور والغياب', async () => {
     const ws = await roundTrip(sample('course'));
     expect(ws.getCell('A8').value).toBe('م');
-    expect(ws.getCell('B8').value).toBe('اسم الطالب/ـة رباعي');
+    expect(ws.getCell('B8').text).toBe('اسم الطالب/ـة رباعي');
     expect(ws.getCell('C8').value).toBe('تاريخ الميلاد');
     expect(ws.getCell('G8').value).toBe('عدد أيام الحضور');
     expect(ws.getCell('J8').value).toBe('عدد أيام الغياب');
@@ -122,9 +124,9 @@ describe('Excel الدورة (بتعديلات المالك)', () => {
   });
   it('رقم الواتساب أسفل الصفحة لا في الترويسة', async () => {
     const ws = await roundTrip(sample('course'));
-    expect(ws.getCell('B12').value).toBe('رقم الواتساب : 00201000000003');
+    expect(ws.getCell('B12').text).toBe('رقم الواتساب : 00201000000003');
     const texts: string[] = [];
-    for (let r = 3; r <= 6; r++) texts.push(String(ws.getCell(`B${r}`).value ?? ''), String(ws.getCell(`H${r}`).value ?? ''));
+    for (let r = 3; r <= 6; r++) texts.push(ws.getCell(`B${r}`).text, ws.getCell(`H${r}`).text);
     expect(texts.some((t) => t.startsWith('رقم الواتساب'))).toBe(false);
   });
 });

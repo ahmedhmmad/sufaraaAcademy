@@ -12,11 +12,12 @@ import {
 import { PrintToolbar } from './PrintToolbar';
 
 // ورقة التقرير على ورق الأكاديمية (عرض فقط؛ الصفحة تجلب البيانات).
+// الألوان رموز الهوية البصرية في Tailwind (gold و navy و ink)، كما في Excel (lib/brand.ts) و CLAUDE.md.
 // كل صفحة A4 مستقلة: الورقة الرسمية خلفيةً، والمحتوى في المنطقة الآمنة بين ترويستها وتذييلها.
 // التقسيم إلى صفحات صريح (صفوف بارتفاع ثابت وعدد محدد لكل صفحة) فلا يتداخل الجدول مع الترويسة في الصفحات التالية.
 
-const th = 'border border-[#0f2352] bg-[#fff200] px-1 py-0.5 text-center text-[10px] font-extrabold leading-tight';
-const tdc = 'border border-[#0f2352] px-1 text-center';
+const th = 'border border-navy bg-gold text-navy px-1 py-0.5 text-center text-[10px] font-extrabold leading-tight';
+const tdc = 'border border-navy px-1 text-center';
 
 function HifzTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }) {
   return (
@@ -52,7 +53,7 @@ function HifzTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }
         {rows.map((r, i) => {
           const c = hifzCells(r);
           return (
-            <tr key={r.student_id} className={(offset + i) % 2 ? 'row bg-[#daeef3]/85' : 'row bg-white/75'}>
+            <tr key={r.student_id} className={(offset + i) % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
               <td className={tdc}>{offset + i + 1}</td>
               <td className={`${tdc} text-right font-bold`}><span className="clamp">{c.name}</span></td>
               <td className={tdc}>{c.from}</td>
@@ -93,7 +94,7 @@ function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number
         {rows.map((r, i) => {
           const c = courseCells(r);
           return (
-            <tr key={r.student_id} className={(offset + i) % 2 ? 'row bg-[#daeef3]/85' : 'row bg-white/75'}>
+            <tr key={r.student_id} className={(offset + i) % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
               <td className={tdc}>{offset + i + 1}</td>
               <td className={`${tdc} text-right font-bold`}><span className="clamp">{c.name}</span></td>
               <td className={`${tdc} tabular-nums`}>{c.birth}</td>
@@ -139,15 +140,15 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
           <section key={p} className="page">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/letterhead-a4.webp" alt="" className="lh" />
-            <div className="safe flex flex-col text-[11px] text-[#16203a]">
+            <div className="safe flex flex-col text-[11px] text-ink">
               {p === 0 ? (
                 <>
-                  <h1 className="mb-2 text-center text-[16px] font-extrabold text-[#0f2352]">{title}</h1>
+                  <h1 className="mb-2 text-center text-[16px] font-extrabold text-navy">{title}</h1>
                   <div className="mb-2 grid grid-cols-2 gap-x-6 font-bold leading-6">
                     <div>
                       {right.map((f) => (
                         <p key={f.label}>
-                          <span className="text-[#9a7420]">{f.label} : </span>
+                          <span className="text-gold-700">{f.label} : </span>
                           <span dir={f.label === 'رقم الواتساب' ? 'ltr' : undefined}>{f.value}</span>
                         </p>
                       ))}
@@ -155,7 +156,7 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
                     <div>
                       {left.map((f) => (
                         <p key={f.label}>
-                          <span className="text-[#9a7420]">{f.label} : </span>
+                          <span className="text-gold-700">{f.label} : </span>
                           {f.value}
                         </p>
                       ))}
@@ -163,7 +164,7 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
                   </div>
                 </>
               ) : (
-                <p className="mb-2 text-center text-[12px] font-bold text-[#0f2352]">
+                <p className="mb-2 text-center text-[12px] font-bold text-navy">
                   تابع {title} — {d.circle.name}
                 </p>
               )}
@@ -172,7 +173,7 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
                 <div className="mt-auto pt-3 font-bold">
                   {foot.map((f) => (
                     <p key={f.label} className="mb-3">
-                      <span className="text-[#9a7420]">{f.label} : </span>
+                      <span className="text-gold-700">{f.label} : </span>
                       <span dir="ltr">{f.value}</span>
                     </p>
                   ))}
