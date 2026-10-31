@@ -131,6 +131,8 @@ permissions:
   - {code: data_requests.create,      AD: G, SE: G, Gu: K}
   - {code: data_requests.approve,     sensitive: true, GS: G}
   - {code: imports.use,               AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O}
+  # D80: تصدير تقرير الحلقة/الدورة الشهري (Excel و PDF): مدير الأكاديمية والسكرتير العام للجميع، ومشرف المركز لمركزه، والمعلم لحلقاته
+  - {code: reports.export,            since: 5, AD: G, SE: G, CSup: C, T: O}
   - {code: stats.read,                AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: "G finance", CSup: C, T: O, St: S, Gu: K}
 
 separation_of_duties: [SoD-1, SoD-2, SoD-3, SoD-4, SoD-5, SoD-6, SoD-7, SoD-8, SoD-9]

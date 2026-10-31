@@ -1,0 +1,124 @@
+import ExcelJS from 'exceljs';
+import { describe, expect, it } from 'vitest';
+import { formatAyah, formatMemorized, monthParam, reportTitle, type CircleExport } from './circle-export';
+import { buildCircleWorkbook } from './excel';
+
+function sample(type: 'hifz' | 'course'): CircleExport {
+  return {
+    period: '2026-10-01',
+    period_end: '2026-10-31',
+    circle: { id: 'c1', name: type === 'hifz' ? 'حلقة الفجر' : 'دورة التجويد', type, curriculum: 'تحفة الأطفال', start_date: '2026-09-15', location: null, schedule_note: null },
+    center: { id: 'ce', name: 'مركز أ' },
+    teacher: { id: 't', name: 'أحمد محمود', whatsapp: '+201000000003' },
+    report: null,
+    time: '16:00–18:00',
+    working_days: 22,
+    teacher_absent_days: 2,
+    rows: [
+      { student_id: 's1', name: 'طالب أول', birth_date: '2012-03-04', new_quarters: 10, review_quarters: 8, from_idx: 1, to_idx: 20, memorized_juz: 7, completed_quran: false, attendance_days: 18, absence_days: 3, notes: 'ممتاز' },
+      { student_id: 's2', name: 'طالب ثان', birth_date: null, new_quarters: 0, review_quarters: 0, from_idx: null, to_idx: null, memorized_juz: null, completed_quran: false, attendance_days: 0, absence_days: 0, notes: null },
+    ],
+  };
+}
+
+async function roundTrip(d: CircleExport) {
+  const buf = await buildCircleWorkbook(d).xlsx.writeBuffer();
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  return wb.worksheets[0]!;
+}
+
+describe('قيم العرض', () => {
+  it('العنوان بصيغة النموذج', () => expect(reportTitle('2026-10-01')).toBe('تقرير شهر(10) 2026'));
+  it('الموضع: السورة ورقم الآية', () => {
+    expect(formatAyah(1)).toBe('الفاتحة 1');
+    expect(formatAyah(20)).toBe('البقرة 13');
+    expect(formatAyah(null)).toBe('—');
+  });
+  it('الحفظ بالكامل', () => {
+    expect(formatMemorized({ memorized_juz: 7, completed_quran: false })).toBe('7 أجزاء');
+    expect(formatMemorized({ memorized_juz: 2, completed_quran: false })).toBe('جزءان');
+    expect(formatMemorized({ memorized_juz: 25, completed_quran: false })).toBe('25 جزءاً');
+    expect(formatMemorized({ memorized_juz: 30, completed_quran: true })).toBe('القرآن كاملاً');
+  });
+  it('معامل الشهر', () => {
+    expect(monthParam('2026-10')).toBe('2026-10-01');
+    expect(monthParam('2026-13')).toBeNull();
+    expect(monthParam("2026-10'; drop")).toBeNull();
+  });
+});
+
+describe('Excel التحفيظ (نموذج الأكاديمية)', () => {
+  it('ورقة من اليمين لليسار، والعنوان مدموج A2:L2', async () => {
+    const ws = await roundTrip(sample('hifz'));
+    expect(ws.views[0]?.rightToLeft).toBe(true);
+    expect(ws.getCell('A2').value).toBe('تقرير شهر(10) 2026');
+    expect(ws.getCell('L2').isMerged).toBe(true);
+  });
+  it('الترويسة: المحفظ والواتساب والوقت | الغياب والدوام والمركز', async () => {
+    const ws = await roundTrip(sample('hifz'));
+    expect(ws.getCell('B3').value).toBe('اسم المحفظ/ـة : أحمد محمود');
+    expect(ws.getCell('B4').value).toBe('رقم الواتساب : +201000000003');
+    expect(ws.getCell('B5').value).toBe('وقت التحفيظ : 16:00–18:00');
+    expect(ws.getCell('H3').value).toBe('أيام الغياب : 2');
+    expect(ws.getCell('H4').value).toBe('عدد أيام الدوام : 22');
+    expect(ws.getCell('H5').value).toBe('اسم المركز : مركز أ');
+  });
+  it('رؤوس الجدول في الصفين 7 و8 بالتعبئة الصفراء', async () => {
+    const ws = await roundTrip(sample('hifz'));
+    expect(ws.getCell('A7').value).toBe('م');
+    expect(ws.getCell('C7').value).toBe('الحفظ الجديد');
+    expect(ws.getCell('C8').value).toBe('من السورة آية رقم');
+    expect(ws.getCell('E8').value).toBe('إلى السورة آية رقم');
+    expect(ws.getCell('G8').value).toBe('عدد الصفحات');
+    expect(ws.getCell('H7').value).toBe('عدد صفحات المراجعة');
+    expect(ws.getCell('I7').value).toBe('الحفظ بالكامل');
+    expect(ws.getCell('K7').value).toBe('عدد أيام الحضور');
+    expect(ws.getCell('L7').value).toBe('ملاحظات');
+    expect((ws.getCell('A7').fill as ExcelJS.FillPattern).fgColor?.argb).toBe('FFFFFF00');
+  });
+  it('صف الطالب بقيمه', async () => {
+    const ws = await roundTrip(sample('hifz'));
+    expect(ws.getCell('A9').value).toBe(1);
+    expect(ws.getCell('B9').value).toBe('طالب أول');
+    expect(ws.getCell('C9').value).toBe('الفاتحة 1');
+    expect(ws.getCell('E9').value).toBe('البقرة 13');
+    expect(ws.getCell('G9').value).toBe(2.5);
+    expect(ws.getCell('H9').value).toBe(2);
+    expect(ws.getCell('I9').value).toBe('7 أجزاء');
+    expect(ws.getCell('K9').value).toBe(18);
+    expect(ws.getCell('L9').value).toBe('ممتاز');
+    expect(ws.getCell('C10').value).toBe('—');
+  });
+});
+
+describe('Excel الدورة (بتعديلات المالك)', () => {
+  it('الترويسة: المعلم واسم الدورة والوقت | الكتاب المقرر والدوام والمركز وتاريخ البداية', async () => {
+    const ws = await roundTrip(sample('course'));
+    expect(ws.getCell('B3').value).toBe('اسم المعلم/ـة : أحمد محمود');
+    expect(ws.getCell('B4').value).toBe('اسم الدورة : دورة التجويد');
+    expect(ws.getCell('B5').value).toBe('وقت الدورة : 16:00–18:00');
+    expect(ws.getCell('H3').value).toBe('الكتاب المقرر : تحفة الأطفال');
+    expect(ws.getCell('H4').value).toBe('عدد أيام الدوام : 22');
+    expect(ws.getCell('H5').value).toBe('اسم المركز : مركز أ');
+    expect(ws.getCell('H6').value).toBe('تاريخ بداية الدورة : 2026/09/15');
+  });
+  it('الجدول: الاسم وتاريخ الميلاد والحضور والغياب', async () => {
+    const ws = await roundTrip(sample('course'));
+    expect(ws.getCell('A8').value).toBe('م');
+    expect(ws.getCell('B8').value).toBe('اسم الطالب/ـة رباعي');
+    expect(ws.getCell('C8').value).toBe('تاريخ الميلاد');
+    expect(ws.getCell('G8').value).toBe('عدد أيام الحضور');
+    expect(ws.getCell('J8').value).toBe('عدد أيام الغياب');
+    expect(ws.getCell('C9').value).toBe('2012/03/04');
+    expect(ws.getCell('G9').value).toBe(18);
+    expect(ws.getCell('J9').value).toBe(3);
+  });
+  it('رقم الواتساب أسفل الصفحة لا في الترويسة', async () => {
+    const ws = await roundTrip(sample('course'));
+    expect(ws.getCell('B12').value).toBe('رقم الواتساب : +201000000003');
+    const texts: string[] = [];
+    for (let r = 3; r <= 6; r++) texts.push(String(ws.getCell(`B${r}`).value ?? ''), String(ws.getCell(`H${r}`).value ?? ''));
+    expect(texts.some((t) => t.startsWith('رقم الواتساب'))).toBe(false);
+  });
+});

@@ -45,6 +45,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     teaching.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
   }
   teaching.push({ href: '/exams', label: 'الاختبارات والتقييم', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
+  // التقارير الشهرية وتصديرها (D75، D80): الخادم يحدد ما يظهر لكل مستخدم من حلقات
+  const canExportReports = isTeacher || can(me, 'reports.export');
+  const canMonthlyReports = isTeacher || can(me, 'recitation.write') || can(me, 'circles.manage');
+  if (canExportReports || canMonthlyReports) {
+    teaching.push({ href: canMonthlyReports ? '/reports/monthly' : '/reports/export', label: 'التقارير', icon: 'chart', match: ['/reports'] });
+  }
 
   const system: NavGroup['items'] = [];
   if (can(me, 'settings.manage')) system.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
@@ -63,6 +69,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ];
 
   const sections: Section[] = [
+    {
+      match: ['/reports'],
+      tabs: [
+        ...(canMonthlyReports ? [{ href: '/reports/monthly', label: 'التقارير الشهرية' }] : []),
+        ...(canExportReports ? [{ href: '/reports/export', label: 'تصدير Excel و PDF' }] : []),
+      ],
+    },
     {
       match: ['/correspondence'],
       tabs: [
