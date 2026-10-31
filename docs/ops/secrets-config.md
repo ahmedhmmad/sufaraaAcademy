@@ -43,3 +43,10 @@
 | التاريخ | المفتاح | السبب | المنفذ |
 |---|---|---|---|
 | — | — | — | — |
+
+## أسرار الخادم في `/etc/sufaraa` (D82)
+| الملف | المحتوى | ملاحظات |
+|---|---|---|
+| `r2.env` | `R2_ACCESS_KEY_ID`، `R2_SECRET_ACCESS_KEY`، `R2_BUCKET`، `R2_ENDPOINT` (و`R2_ACCOUNT_ID`) | 600 root. المفتاح Object Read & Write على bucket واحد |
+| `backup-recipients.txt` | المفاتيح **العامة** لـ age (سطر لكل شخص) | ليس سراً، لكنه يحدد من يفتح النسخ. المفاتيح الخاصة عند أصحابها فقط |
+| (قادم، spec/19 ب) `pii.env` | `PII_ENCRYPTION_KEY` | **خارج `/opt/sufraa/app.env` عمداً: `provision.sh` يعيد كتابة app.env في كل تشغيل** |

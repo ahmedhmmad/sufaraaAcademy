@@ -1,0 +1,10 @@
+# يومياً 02:17 بتوقيت الخادم (خارج ساعات العمل). Persistent: إن كان الخادم مطفأً وقتها يُشغَّل عند الإقلاع.
+[Unit]
+Description=Daily Sufaraa backup
+
+[Timer]
+OnCalendar=*-*-* 02:17:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

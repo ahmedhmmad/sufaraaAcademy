@@ -51,3 +51,9 @@ SUPABASE_DB_URL="postgresql://..." AGE_RECIPIENTS="age1... age1..." \
 | التاريخ | النوع | النسخة | المنفذ | المفتاح المستخدم | النتيجة | ملاحظات |
 |---|---|---|---|---|---|---|
 | 2026-10-26 | محلي مؤتمت (`restore-drill.sh`) | نسخة بيانات اختبار (44KB، openssl) | Claude Code في جلسة الاختبار | عبارة مرور عشوائية مؤقتة (تُحذف بنهاية السكربت) | **نجح** | أول تمرين فعلي. التفاصيل واكتشافاته في `vps-migration.md` §7 |
+
+## الخادم الحالي (Docker، D82، 2026-10-31)
+السكربت `scripts/backup.sh` أعلاه مكتوب لـ Supabase CLI (سحابي). على الخادم الحالي تُستعمل `deploy/backup-server.sh` و`deploy/restore-drill-server.sh` (التفاصيل في `deploy/README.md` §النسخ الاحتياطي اليومي).
+- **محتوى الحزمة**: `db.dump` (`pg_dump -Fc`)، و`archive-files.tar` (ملفات الأرشيف D67)، و`row-counts.txt` (العدد الدقيق لكل جدول، ومنها `auth.users` و`auth.identities`)، و`app-roles.txt` (أدوار الهجرات NOLOGIN بلا كلمات مرور)، و`MANIFEST.sha256`، و`INFO`.
+- **الاستعادة الصحيحة** (كما أثبتتها البروفة): على **قاعدة جديدة** من الصورة نفسها: إنشاء الأدوار من `app-roles.txt` ← `pg_restore -U supabase_admin` **بلا `--clean`** ← مطابقة `row-counts.txt`. البروفة الأولى بـ `--no-owner --clean` كمستخدم `postgres` **فقدت جدول `profiles`** (أُسقط امتداد citext) ولم تستعد بيانات auth؛ لذلك لا تُستعمل تلك الطريقة.
+- **ما لم تغطه البروفة بعد**: استعادة كاملة للنظام العامل (Auth و PostgREST فوق القاعدة المستعادة) على خادم بديل، وقياس RTO (D34، D28).
