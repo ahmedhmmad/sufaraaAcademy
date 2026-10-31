@@ -19,6 +19,10 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
   }
   const report = data as ReportData;
   const r = report.report;
+  // التصدير بنموذج الأكاديمية (D80) لمن يملك reports.export على هذه الحلقة فقط
+  const { data: exportable } = await supabase.rpc('list_exportable_circles');
+  const canExport = ((exportable ?? []) as { id: string }[]).some((c) => c.id === report.circle.id);
+  const m = r.period.slice(0, 7);
   return (
     <>
       <PageHeader
@@ -29,12 +33,21 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
             <Link href="/reports/monthly" className="text-sm text-navy underline-offset-2 hover:underline">
               كل التقارير
             </Link>
-            <Link href={`/reports/monthly/${id}/print`} target="_blank" className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container">
-              طباعة / PDF
-            </Link>
-            <a href={`/reports/monthly/${id}/excel`} className="inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-bold text-white">
-              تصدير Excel
-            </a>
+            {canExport ? (
+              <>
+                <a
+                  href={`/report-print/${report.circle.id}?m=${m}&auto=1`}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container"
+                >
+                  تصدير PDF
+                </a>
+                <a href={`/reports/export/${report.circle.id}/excel?m=${m}`} className="inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-bold text-white">
+                  تصدير Excel
+                </a>
+              </>
+            ) : null}
           </>
         }
       />

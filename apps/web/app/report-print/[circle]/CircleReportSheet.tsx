@@ -1,0 +1,198 @@
+import {
+  courseCells,
+  exportFileBase,
+  footerFields,
+  headerFields,
+  hifzCells,
+  paginate,
+  reportTitle,
+  type CircleExport,
+  type CircleExportRow,
+} from '@/lib/reports/circle-export';
+import { PrintToolbar } from './PrintToolbar';
+
+// ورقة التقرير على ورق الأكاديمية (عرض فقط؛ الصفحة تجلب البيانات).
+// الألوان رموز الهوية البصرية في Tailwind (gold و navy و ink)، كما في Excel (lib/brand.ts) و CLAUDE.md.
+// كل صفحة A4 مستقلة: الورقة الرسمية خلفيةً، والمحتوى في المنطقة الآمنة بين ترويستها وتذييلها.
+// التقسيم إلى صفحات صريح (صفوف بارتفاع ثابت وعدد محدد لكل صفحة) فلا يتداخل الجدول مع الترويسة في الصفحات التالية.
+
+const th = 'border border-navy bg-gold text-navy px-1 py-0.5 text-center text-[10px] font-extrabold leading-tight';
+const tdc = 'border border-navy px-1 text-center';
+
+function HifzTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }) {
+  return (
+    <table className="data w-full table-fixed border-collapse">
+      <colgroup>
+        <col style={{ width: '6mm' }} />
+        <col style={{ width: '38mm' }} />
+        <col style={{ width: '21mm' }} />
+        <col style={{ width: '21mm' }} />
+        <col style={{ width: '11mm' }} />
+        <col style={{ width: '12mm' }} />
+        <col style={{ width: '15mm' }} />
+        <col style={{ width: '11mm' }} />
+        <col />
+      </colgroup>
+      <thead>
+        <tr>
+          <th rowSpan={2} className={th}>م</th>
+          <th rowSpan={2} className={th}>اسم الطالب/ـة رباعي</th>
+          <th colSpan={3} className={th}>الحفظ الجديد</th>
+          <th rowSpan={2} className={th}>عدد صفحات المراجعة</th>
+          <th rowSpan={2} className={th}>الحفظ بالكامل</th>
+          <th rowSpan={2} className={th}>عدد أيام الحضور</th>
+          <th rowSpan={2} className={th}>ملاحظات</th>
+        </tr>
+        <tr>
+          <th className={th}>من السورة آية رقم</th>
+          <th className={th}>إلى السورة آية رقم</th>
+          <th className={th}>عدد الصفحات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => {
+          const c = hifzCells(r);
+          return (
+            <tr key={r.student_id} className={(offset + i) % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
+              <td className={tdc}>{offset + i + 1}</td>
+              <td className={`${tdc} text-right font-bold`}><span className="clamp">{c.name}</span></td>
+              <td className={tdc}>{c.from}</td>
+              <td className={tdc}>{c.to}</td>
+              <td className={`${tdc} tabular-nums`}>{c.pages}</td>
+              <td className={`${tdc} tabular-nums`}>{c.review}</td>
+              <td className={tdc}>{c.memorized}</td>
+              <td className={`${tdc} tabular-nums`}>{c.attendance}</td>
+              <td className={`${tdc} text-right text-[9px]`}><span className="clamp">{c.notes}</span></td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }) {
+  return (
+    <table className="data w-full table-fixed border-collapse">
+      <colgroup>
+        <col style={{ width: '9mm' }} />
+        <col />
+        <col style={{ width: '32mm' }} />
+        <col style={{ width: '28mm' }} />
+        <col style={{ width: '28mm' }} />
+      </colgroup>
+      <thead>
+        <tr>
+          <th className={th}>م</th>
+          <th className={th}>اسم الطالب/ـة رباعي</th>
+          <th className={th}>تاريخ الميلاد</th>
+          <th className={th}>عدد أيام الحضور</th>
+          <th className={th}>عدد أيام الغياب</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => {
+          const c = courseCells(r);
+          return (
+            <tr key={r.student_id} className={(offset + i) % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
+              <td className={tdc}>{offset + i + 1}</td>
+              <td className={`${tdc} text-right font-bold`}><span className="clamp">{c.name}</span></td>
+              <td className={`${tdc} tabular-nums`}>{c.birth}</td>
+              <td className={`${tdc} tabular-nums`}>{c.attendance}</td>
+              <td className={`${tdc} tabular-nums`}>{c.absence}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean }) {
+  const { right, left } = headerFields(d);
+  const foot = footerFields(d);
+  const course = d.circle.type === 'course';
+  const title = reportTitle(d.period);
+  // الصفحة الأولى تحمل الترويسة فتتسع لصفوف أقل؛ والأخيرة تترك مكاناً للتوقيعات (والواتساب في الدورة)
+  const pages = paginate(d.rows, { first: course ? 17 : 16, rest: course ? 21 : 19, lastReserve: course ? 4 : 3 });
+  const Table = course ? CourseTable : HifzTable;
+
+  return (
+    <div className="report-print bg-slate-200 print:bg-white">
+      <style>{`
+        @page { size: A4; margin: 0; }
+        @media print { html, body { background: #fff !important; margin: 0; } }
+        .report-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .page { position: relative; width: 210mm; height: 297mm; overflow: hidden; background: #fff; break-after: page; page-break-after: always; }
+        .page:last-child { break-after: auto; page-break-after: auto; }
+        @media screen { .page { margin: 16px auto; box-shadow: 0 6px 24px rgba(15,35,82,.18); } }
+        .page > .lh { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 15mm; left: 15mm; }
+        .data .row { height: 8.6mm; }
+        .data td { font-size: 10px; line-height: 1.25; overflow: hidden; }
+        .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      `}</style>
+      <PrintToolbar auto={auto} fileName={exportFileBase(d)} />
+      {pages.map((rows, p) => {
+        const offset = pages.slice(0, p).reduce((n, x) => n + x.length, 0);
+        const last = p === pages.length - 1;
+        return (
+          <section key={p} className="page">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/letterhead-a4.webp" alt="" className="lh" />
+            <div className="safe flex flex-col text-[11px] text-ink">
+              {p === 0 ? (
+                <>
+                  <h1 className="mb-2 text-center text-[16px] font-extrabold text-navy">{title}</h1>
+                  <div className="mb-2 grid grid-cols-2 gap-x-6 font-bold leading-6">
+                    <div>
+                      {right.map((f) => (
+                        <p key={f.label}>
+                          <span className="text-gold-700">{f.label} : </span>
+                          <span dir={f.label === 'رقم الواتساب' ? 'ltr' : undefined}>{f.value}</span>
+                        </p>
+                      ))}
+                    </div>
+                    <div>
+                      {left.map((f) => (
+                        <p key={f.label}>
+                          <span className="text-gold-700">{f.label} : </span>
+                          {f.value}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="mb-2 text-center text-[12px] font-bold text-navy">
+                  تابع {title} — {d.circle.name}
+                </p>
+              )}
+              {rows.length ? <Table rows={rows} offset={offset} /> : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
+              {last ? (
+                <div className="mt-auto pt-3 font-bold">
+                  {foot.map((f) => (
+                    <p key={f.label} className="mb-3">
+                      <span className="text-gold-700">{f.label} : </span>
+                      <span dir="ltr">{f.value}</span>
+                    </p>
+                  ))}
+                  <div className="grid grid-cols-2 gap-8">
+                    <p>توقيع {course ? 'المعلم/ـة' : 'المحفظ/ـة'}: ......................</p>
+                    <p>
+                      اعتماد الإدارة: ......................
+                      {d.report?.approved_at ? <span className="block text-[9px] font-normal">معتمد في {d.report.approved_at.slice(0, 10)}</span> : null}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+              <p className="mt-1 text-center text-[9px] text-slate-500">
+                صفحة {p + 1} من {pages.length}
+              </p>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
