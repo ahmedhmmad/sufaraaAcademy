@@ -196,7 +196,8 @@
 | `POST /api/v1/users/{id}/enable` | `users.disable` | `users.enable` (D61) |
 | `POST /api/v1/users/{id}/reset-password` | `users.reset_password` | حسب نوع المستهدف |
 | `POST /api/v1/users/{id}/reset-mfa` | `users.reset_mfa` | `users.reset_mfa` (مع dual control لمدير) |
-| `POST /api/v1/users/{id}/username` | `users.change_username` | `students.manage` |
+| `POST /api/v1/users/{id}/username` | `users.change_username` | `students.manage` (طالب) أو `staff.manage` (طاقم، في مراكز عضوياته الفعلية فقط). يُفحص توفر الاسم قبل Auth، ويُعاد بريد الدخول إن فشل الإكمال؛ الاسم المحجوز `409 conflict` |
+| `POST /api/v1/me/password` | — (حساب المستخدم نفسه، الهوية من التوكن) | `{current_password, new_password}`؛ `422` للكلمة الحالية الخاطئة (`wrong_current_password`) أو الكلمة نفسها، و`403 mfa_required` فقط لمن فعّل التحقق بخطوتين وجلسته aal1 (D77)؛ يُنهي الجلسات الأخرى |
 | `POST /api/v1/devices/{id}/revoke` | `devices.revoke` | `devices.revoke` |
 | `POST /api/v1/certificates/{id}/render` | `certificates.render` | grant أو موقّع |
 | `POST /api/v1/certificates/verify-file` | — (عام، rate limited) | — |
@@ -208,3 +209,4 @@
 ## سجل التغييرات
 - v0.1: المسودة الأولى للمراجعة.
 - v1 (المرحلة 2): تجميد دوال الهيكل الإداري كما نُفِّذت. الفروق عن v0 مفصلة في [13-phase2-notes.md](13-phase2-notes.md).
+- 2026-10-31 (معالجة المراجعة): `/me/password` يتطلب `current_password`؛ `set_student_start_juz(p_student, p_juz, p_direction)` (D78)؛ حُذفت `set_mfa_enforcement` (D77)؛ `create_document` تتحقق من بيانات الملف؛ `get_staff_details` تعيد `pii`.

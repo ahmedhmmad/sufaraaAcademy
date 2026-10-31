@@ -48,6 +48,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const system: NavGroup['items'] = [];
   if (can(me, 'settings.manage')) system.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
+  // أمان الحساب لكل مستخدم: كلمة المرور والتحقق بخطوتين الاختياري (D77)
+  system.push({ href: '/security', label: 'أمان الحساب', icon: 'shield', match: ['/security'] });
 
   const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
   const { data: unreadRaw } = await supabase.rpc('unread_message_count');

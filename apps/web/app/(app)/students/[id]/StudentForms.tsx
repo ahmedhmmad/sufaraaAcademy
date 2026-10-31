@@ -185,3 +185,46 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
     </form>
   );
 }
+
+/**
+ * نقطة البداية واتجاه الحفظ (D78): تصاعدي (1 ← 30) أو تنازلي (30 ← 1)، والتسلسل يدور على الأجزاء الثلاثين.
+ * يُضبط قبل أول إتمام جزء فقط (الخادم يرفض بعده).
+ */
+export function MemorizationPlanForm({ studentId, startJuz, direction }: { studentId: string; startJuz: number; direction: 'asc' | 'desc' }) {
+  const { busy, error, done, ready, run } = useAction();
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(
+      () => rpc('set_student_start_juz', { p_student: studentId, p_juz: Number(f.get('juz')), p_direction: String(f.get('direction')) }),
+      { success: 'حُفظت خطة الحفظ' },
+    );
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="يبدأ من الجزء" htmlFor="mp-juz">
+          <select id="mp-juz" name="juz" defaultValue={startJuz} className={inputCls}>
+            {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => (
+              <option key={j} value={j}>
+                {j}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="اتجاه الحفظ" htmlFor="mp-dir">
+          <select id="mp-dir" name="direction" defaultValue={direction} className={inputCls}>
+            <option value="asc">تصاعدي (من الفاتحة نحو الناس)</option>
+            <option value="desc">تنازلي (من جزء عمّ نحو البقرة)</option>
+          </select>
+        </Field>
+      </div>
+      <p className="text-xs text-slate-500">الختم بعد إتمام الأجزاء الثلاثين كلها، والتسلسل يدور من نقطة البداية. لا يتغير بعد أول إتمام.</p>
+      <button type="submit" className={btnPrimary} disabled={busy || !ready}>
+        {busy ? 'جارٍ الحفظ…' : 'حفظ خطة الحفظ'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+      {done ? <Notice kind="success">{done}</Notice> : null}
+    </form>
+  );
+}

@@ -28,6 +28,8 @@ interface Profile {
 
 interface StaffDetails {
   national_id: string | null;
+  /** القارئ يرى رقم الهوية كاملاً (وإلا فهو مقنَّع) */
+  pii?: boolean;
   marital_status: string | null;
   residence: string | null;
   qualification: string | null;
@@ -58,6 +60,7 @@ function staffEditValues(p: Profile & { birth_date?: string | null }, d: StaffDe
     birth_date: p.birth_date ?? null,
     whatsapp: d?.whatsapp ?? null,
     national_id: d?.national_id ?? null,
+    national_id_full: d?.pii ?? false,
     marital_status: d?.marital_status ?? null,
     residence: d?.residence ?? null,
     qualification: d?.qualification ?? null,

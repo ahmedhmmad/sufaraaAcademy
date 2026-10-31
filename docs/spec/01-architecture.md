@@ -81,7 +81,7 @@ flowchart LR
 | code | HTTP (Admin API) | المعنى |
 |---|---|---|
 | `unauthenticated` | 401 | لا توكن، أو توكن غير صالح |
-| `mfa_required` | 403 | العملية تتطلب `aal2` |
+| `mfa_required` | 403 | محجوز: لا تُرجعه أي عملية منذ D77 (المصادقة الثنائية اختيارية) |
 | `forbidden` | 403 | لا صلاحية |
 | `not_found` | 404 | غير موجود، **أو غير مرئي للمستخدم** (لا نكشف الوجود) |
 | `validation_failed` | 422 | مدخلات غير صالحة، مع `details.fields` |

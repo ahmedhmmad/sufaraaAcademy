@@ -10,6 +10,7 @@ const MIN_LENGTH = 8;
 
 export function ChangePasswordForm() {
   const router = useRouter();
+  const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -19,6 +20,7 @@ export function ChangePasswordForm() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!current) return setError('أدخل كلمة المرور الحالية (أو المؤقتة)');
     if (password.length < MIN_LENGTH) return setError(`كلمة المرور ${MIN_LENGTH} أحرف على الأقل`);
     if (password !== confirm) return setError('كلمتا المرور غير متطابقتين');
 
@@ -35,15 +37,24 @@ export function ChangePasswordForm() {
     const res = await fetch('/api/v1/me/password', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify({ new_password: password }),
+      body: JSON.stringify({ current_password: current, new_password: password }),
     });
     setBusy(false);
     if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as { code?: string } | null;
+      const body = (await res.json().catch(() => null)) as { code?: string; details?: { reason?: string } } | null;
+      const reason = body?.details?.reason;
       setError(
-        body?.code === 'validation_failed'
-          ? 'كلمة المرور غير مقبولة، اختر كلمة أقوى أو غير شائعة'
-          : 'تعذر تغيير كلمة المرور، أعد المحاولة',
+        reason === 'wrong_current_password'
+          ? 'كلمة المرور الحالية غير صحيحة'
+          : reason === 'same_password'
+            ? 'اختر كلمة مرور مختلفة عن الحالية'
+            : body?.code === 'mfa_required'
+              ? 'أدخل رمز التحقق بخطوتين أولاً (من صفحة التحقق) ثم أعد المحاولة'
+              : body?.code === 'rate_limited'
+                ? 'محاولات كثيرة، أعد المحاولة لاحقاً'
+                : body?.code === 'validation_failed'
+                  ? 'كلمة المرور غير مقبولة، اختر كلمة أقوى أو غير شائعة'
+                  : 'تعذر تغيير كلمة المرور، أعد المحاولة',
       );
       return;
     }
@@ -59,6 +70,20 @@ export function ChangePasswordForm() {
 
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
+      <div>
+        <label htmlFor="current-password" className="mb-1 block text-sm font-medium text-slate-700">
+          كلمة المرور الحالية (أو المؤقتة)
+        </label>
+        <input
+          id="current-password"
+          type="password"
+          dir="ltr"
+          autoComplete="current-password"
+          className={`${inputClass} text-left`}
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+        />
+      </div>
       <div>
         <label htmlFor="new-password" className="mb-1 block text-sm font-medium text-slate-700">
           كلمة المرور الجديدة

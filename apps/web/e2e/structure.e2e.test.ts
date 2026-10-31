@@ -25,7 +25,7 @@ async function ready(email: string, temp: string) {
   const first = await signIn({ email }, temp);
   expect(first.error).toBeNull();
   const newPassword = `Pw-${run}-Ready#7`;
-  const res = await api('/api/v1/me/password', { token: await accessToken(first.client), body: { new_password: newPassword } });
+  const res = await api('/api/v1/me/password', { token: await accessToken(first.client), body: { current_password: temp, new_password: newPassword } });
   expect(res.status).toBe(200);
   const second = await signIn({ email }, newPassword);
   expect(second.error).toBeNull();

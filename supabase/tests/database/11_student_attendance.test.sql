@@ -64,12 +64,13 @@ select is((public.record_student_attendance('c1000000-0000-0000-0000-00000000000
 select is((select count(*)::int from public.student_attendance), 2, 'سجل لكل طالب');
 select is((select status from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000002'), 'late', 'حالة متأخر');
 
--- لا يمنع الأعمال: طالب غائب يُسجَّل له عمل
+-- D55: الغائب لا يُرصد له عمل (يُسجَّل غيابه فقط)
 select public.record_student_attendance('c1000000-0000-0000-0000-00000000000a', jsonb_build_array(
   jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000001', 'status', 'absent')));
 select is((select status from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000001'), 'absent', 'التعديل يحدّث الحالة (سجل واحد لكل طالب في اليوم)');
 select is((select count(*)::int from public.student_attendance), 2, 'دون تكرار');
-select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 4) ->> 'quarters')::int, 4, 'الغياب لا يمنع تسجيل أعمال الطالب');
+select matches(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 4)$$),
+  'invalid_state', 'الغائب لا يُسجَّل له عمل (D55)');
 
 select is(pg_temp.err($$select public.record_student_attendance('c1000000-0000-0000-0000-00000000000a',
   jsonb_build_array(jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000001', 'status', 'sick')))$$), 'validation_failed', 'حالة غير صالحة');

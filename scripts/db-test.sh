@@ -13,10 +13,11 @@ DB=postgres
 
 if ! "$RT" ps --format '{{.Names}}' | grep -qx "$NAME"; then
   "$RT" rm -f "$NAME" >/dev/null 2>&1 || true
-  "$RT" run -d --name "$NAME" -e POSTGRES_PASSWORD=postgres "$IMG" >/dev/null
+  "$RT" run -d --name "$NAME" -e POSTGRES_PASSWORD="${DB_PASSWORD:-postgres}" "$IMG" >/dev/null
 fi
 
-psql_() { "$RT" exec -i "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
+# الصور الأحدث تطلب كلمة المرور حتى عبر المقبس المحلي (supabase_admin بـ scram)
+psql_() { "$RT" exec -i -e PGPASSWORD="${DB_PASSWORD:-postgres}" "$NAME" psql -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
 
 # الإقلاع الأول يعيد تشغيل Postgres داخلياً: ننتظر ثلاث إجابات متتالية ناجحة
 ok=0
@@ -38,7 +39,7 @@ grant usage on schema public to anon, authenticated, service_role;
 grant all on schema public to postgres;
 SQL
 
-"$RT" exec -i "$NAME" psql -U supabase_admin -v ON_ERROR_STOP=1 -q -d "$DB" < scripts/db-test-harness.sql
+"$RT" exec -i -e PGPASSWORD="${DB_PASSWORD:-postgres}" "$NAME" psql -U supabase_admin -v ON_ERROR_STOP=1 -q -d "$DB" < scripts/db-test-harness.sql
 
 for f in supabase/migrations/*.sql; do
   echo "migration: $f"
@@ -54,4 +55,6 @@ for t in supabase/tests/database/*.test.sql; do
     echo "$out"; fail=1; echo "FAIL (sql error): $t"
   fi
 done
+# التزامن الحقيقي (جلستان): ما لا يُختبر داخل معاملة pgTAP واحدة
+if ! RT="$RT" NAME="$NAME" DB="$DB" bash scripts/db-concurrency.sh; then fail=1; fi
 exit $fail

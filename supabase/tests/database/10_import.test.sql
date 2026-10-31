@@ -53,8 +53,9 @@ select is(pg_temp.err($$select public.import_teacher_attendance('c0000000-0000-0
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal1');
 set local role authenticated;
-select is(pg_temp.err($$select public.import_student_work('c0000000-0000-0000-0000-00000000000a', pg_temp.sha('a'), pg_temp.rows_ok())$$), 'forbidden', 'المدير بلا aal2 مرفوض (صلاحية حساسة)');
 reset role;
+select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000001', 'work.record_past_day', 'c0000000-0000-0000-0000-00000000000a', 'aal1'),
+  'D77: المدير بلا MFA يملك صلاحية الاستيراد');
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
 set local role authenticated;
 

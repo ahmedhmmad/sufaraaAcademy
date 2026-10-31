@@ -139,6 +139,16 @@ paths:
       responses:
         '200': {description: OK}
         '409': {$ref: '#/components/responses/Problem'}
+  /me/password:
+    post:
+      summary: تغيير المستخدم كلمة مروره (الهوية من التوكن؛ لا مفتاح تكرار)
+      requestBody: {content: {application/json: {schema: {type: object, required: [current_password, new_password], additionalProperties: false, properties: {current_password: {type: string, maxLength: 128}, new_password: {type: string, minLength: 8, maxLength: 128}}}}}}
+      responses:
+        '200': {description: "تغيّرت الكلمة، ومُسح must_change_password، وأُنهيت الجلسات الأخرى"}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {description: "mfa_required: فقط لمن فعّل التحقق بخطوتين وجلسته aal1 (D77)"}
+        '422': {description: "validation_failed: كلمة قصيرة أو مرفوضة، أو current_password خاطئة (wrong_current_password)، أو الكلمة نفسها (same_password)"}
+        '429': {$ref: '#/components/responses/Problem'}
   /devices/{id}/revoke:
     post:
       parameters:

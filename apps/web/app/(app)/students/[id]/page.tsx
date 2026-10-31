@@ -17,7 +17,7 @@ import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStudentHero } from './FigmaStudentHero';
 import { FigmaStudentEdit } from '@/components/FigmaForms';
-import { EnrollInCircle, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
+import { EnrollInCircle, GuardianCreate, MemorizationPlanForm, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
   new_memorization: { label: 'حفظ جديد', tone: 'gold' },
@@ -181,7 +181,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                 ) : null}
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
+                {p?.completed_quran ? <Badge tone="green">أتمّ حفظ القرآن كاملاً</Badge> : null}
                 {p && p.juz_completion_pending ? <Badge tone="gold">بلغ حد الجزء: بانتظار تأكيد الإتمام</Badge> : null}
+                {p ? <Badge tone="gray">{p.direction === 'desc' ? 'حفظ تنازلي' : 'حفظ تصاعدي'} من الجزء {p.start_juz}</Badge> : null}
                 {done.size ? <Badge tone="navy">أتمّ {done.size} جزءاً معتمداً</Badge> : null}
                 {profile.gender ? <Badge tone="gray">{GENDER[profile.gender]}</Badge> : null}
               </div>
@@ -344,6 +346,12 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         </div>
 
         <aside className="space-y-6">
+          {/* خطة الحفظ: نقطة البداية والاتجاه قبل أول إتمام (D78) */}
+          {can(me, 'plans.manage', centerId) && done.size === 0 ? (
+            <Card title="خطة الحفظ">
+              <MemorizationPlanForm studentId={id} startJuz={p?.start_juz ?? 1} direction={p?.direction ?? 'asc'} />
+            </Card>
+          ) : null}
           {/* استحقاق الإتمام */}
           {p?.juz_completion_pending ? (
             <section className="relative overflow-hidden rounded-2xl bg-navy-gradient p-5 text-white shadow-lift">

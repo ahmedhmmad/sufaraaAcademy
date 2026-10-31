@@ -156,7 +156,10 @@
     "forbidden:self": "لا يمكنك تنفيذ هذا الإجراء على حسابك",
     "forbidden:rank": "لا تملك صلاحية على هذا الحساب",
     "report_approved": "التقرير معتمد ولا يُعدَّل ولا يُعاد حسابه",
-    "report_already_approved": "التقرير معتمد من قبل"
+    "report_already_approved": "التقرير معتمد من قبل",
+    "wrong_current_password": "كلمة المرور الحالية غير صحيحة",
+    "same_password": "اختر كلمة مرور مختلفة عن الحالية",
+    "no_login_email": "الحساب بلا معرّف دخول، تواصل مع الإدارة"
   },
   "internal_reasons": [
     "already_",

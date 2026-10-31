@@ -9,3 +9,9 @@ export function createUserClient(token: string): SupabaseClient {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+
+/** عميل بالمفتاح العام وحده بلا جلسة محفوظة: للتحقق من كلمة مرور (الدخول لا يُخزَّن ولا يُجدَّد). */
+export function createAnonClient(): SupabaseClient {
+  const { url, anonKey } = supabaseServerConfig();
+  return createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}

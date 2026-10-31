@@ -17,7 +17,7 @@ bash scripts/dev-up.sh      # آلة Podman + الجسر + Supabase + الويب
 ```bash
 node --env-file=apps/web/.env.local scripts/bootstrap-admin.mjs --email you@example.org --name "اسمك" --force
 ```
-**أول دخول**: كلمة مؤقتة ← صفحة تغيير كلمة المرور ← صفحة التحقق بخطوتين (امسح رمز QR بتطبيق مصادقة على جوالك مثل Google Authenticator أو Microsoft Authenticator، وأدخل الرمز) ← اللوحة. وفي كل دخول لاحق يُطلب رمز التطبيق. هذه البيانات **محلية على جهازك فقط** ولا علاقة لها بأي خادم.
+**أول دخول**: كلمة مؤقتة ← صفحة تغيير كلمة المرور ← اللوحة. التحقق بخطوتين اختياري (D77): يفعّله المستخدم من «أمان الحساب» (رمز QR بتطبيق مصادقة)، وبعدها يُطلب الرمز في كل دخول جديد. هذه البيانات **محلية على جهازك فقط** ولا علاقة لها بأي خادم.
 
 ## 1. اختبارات قاعدة البيانات (تعمل الآن)
 ```bash
@@ -27,13 +27,16 @@ CONTAINER_RT=docker bash scripts/db-test.sh
 - يشغّل حاوية `sufraa_testdb` من صورة Postgres الرسمية لـ Supabase (`public.ecr.aws/supabase/postgres:17.11.0.006`)، ويصفّر مخططاتي، ويطبّق كل `supabase/migrations/*.sql` بالترتيب، ثم يشغّل `supabase/tests/database/*.test.sql` (pgTAP).
 - **لا يحتاج أي منفذ على الجهاز**: كل شيء عبر `podman exec`. لذلك يعمل حتى مع مشكلة تمرير المنافذ أدناه.
 - `scripts/db-test-harness.sql` يضيف ما تأتي به GoTrue في الحقيقة (`auth.jwt()` و `auth.uid()` بصيغتي JWT) ويثبّت pgTAP. **في CI يُستخدم `supabase test db` الرسمي** بدلاً من هذا المشغّل، فلا يتأثر بهذا الملف.
-- آخر نتيجة: 6 ملفات، 93 تأكيداً، 0 إخفاق (والأمر الرسمي `supabase test db` يعطي النتيجة نفسها).
+- بعد pgTAP يشغّل `scripts/db-concurrency.sh` حالات **تزامن حقيقي** بجلستين منفصلتين (لا تُختبر داخل معاملة واحدة): D69، والبناء الأول للتقرير الشهري، وتفويض Admin بالمفتاح نفسه.
+- صورة أخرى أو كلمة مرور: `DB_IMAGE=supabase/postgres:17.6.1.054 DB_PASSWORD=postgres CONTAINER_RT=docker bash scripts/db-test.sh` (الصور الأحدث تطلب كلمة المرور حتى عبر المقبس المحلي، فيمررها المشغّل).
+- `db-test-harness.sql` يضيف أيضاً جدول `auth.sessions` مبسَّطاً (يوفره GoTrue في CI) لاختبار إنهاء الجلسات.
+- آخر نتيجة (2026-10-31): 24 ملفاً، 585 تأكيداً (583 نجاح، و2 `TODO` مقصودان لبيانات المصحف المرخّصة D5-a)، و4 حالات تزامن ناجحة.
 
 ## 1.1 الويب (apps/web)
 ```bash
 cd apps/web
 npx pnpm@9.15.0 install        # مرة واحدة (أو pnpm إن ثبّتّه)
-npx pnpm@9.15.0 test           # 93 اختبار وحدة (Vitest)
+npx pnpm@9.15.0 test           # 160 اختبار وحدة (Vitest)
 npx pnpm@9.15.0 typecheck
 npx pnpm@9.15.0 build
 ```

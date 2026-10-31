@@ -25,3 +25,7 @@ $$;
 
 grant usage on schema auth, extensions to anon, authenticated, service_role;
 grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
+
+-- جلسات Auth (يملكها GoTrue في المشروع الحقيقي): الأعمدة التي تلمسها revoke_user_sessions و revoke_other_user_sessions فقط
+create table if not exists auth.sessions (id uuid primary key, user_id uuid not null);
+grant all on auth.sessions to postgres, service_role;

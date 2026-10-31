@@ -31,12 +31,12 @@ create function pg_temp.teacher_payload(p_user text) returns jsonb language sql 
                             'membership_role', 'teacher')
 $$;
 
--- 1) المدير بدون MFA: مرفوض (صلاحية حساسة)
+-- 1) D77: المدير بلا MFA (aal1) يُفوَّض: المصادقة الثنائية اختيارية ولا تشترطها العمليات الإدارية
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal1');
 set local role authenticated;
-select throws_ok($$select public.authorize_admin_action('users.create',
-  'c0000000-0000-0000-0000-00000000000a', pg_temp.teacher_payload('t.new1'),
-  '10000000-0000-0000-0000-000000000001')$$, 'P0001', 'forbidden', 'المدير بلا MFA: مرفوض');
+select is(public.authorize_admin_action('users.create',
+  'c0000000-0000-0000-0000-00000000000a', pg_temp.teacher_payload('t.new0'),
+  '10000000-0000-0000-0000-000000000001') ->> 'status', 'authorized', 'D77: المدير بلا MFA يُفوَّض');
 
 -- 2) المدير بـ aal2: ينجح، وتكرار نفس المفتاح يرجع نفس النية
 reset role;

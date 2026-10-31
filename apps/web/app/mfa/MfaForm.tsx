@@ -6,17 +6,10 @@ import { buttonClass, inputClass } from '@/components/AuthShell';
 import { useHydrated } from '@/components/useHydrated';
 import { createSupabaseBrowser } from '@/lib/supabase/client';
 
-interface Enrollment {
-  factorId: string;
-  qr: string;
-  secret: string;
-}
-
-// تسجيل عامل TOTP أول مرة (مع رمز QR)، أو إدخال الرمز لمن سجّله سابقاً
+// إدخال رمز التحقق بخطوتين لمن فعّله لحسابه (D77: اختياري). التفعيل والتعطيل من صفحة «أمان الحساب».
 export function MfaForm() {
   const router = useRouter();
   const [factorId, setFactorId] = useState<string | null>(null);
-  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,8 +19,7 @@ export function MfaForm() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const supabase = createSupabaseBrowser();
-      const { data, error: listError } = await supabase.auth.mfa.listFactors();
+      const { data, error: listError } = await createSupabaseBrowser().auth.mfa.listFactors();
       if (cancelled) return;
       if (listError) {
         setError('تعذر تحميل بيانات التحقق، أعد تحميل الصفحة');
@@ -35,32 +27,18 @@ export function MfaForm() {
         return;
       }
       const verified = data.totp.find((f) => f.status === 'verified');
-      if (verified) {
-        setFactorId(verified.id);
-        setLoading(false);
+      if (!verified) {
+        // لم يفعّل التحقق بخطوتين: لا شيء يُطلب منه
+        router.replace('/');
         return;
       }
-      // عوامل لم يكتمل تسجيلها: نحذفها قبل تسجيل جديد
-      for (const f of data.all.filter((f) => f.factor_type === 'totp' && f.status !== 'verified')) {
-        await supabase.auth.mfa.unenroll({ factorId: f.id });
-      }
-      const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({
-        factorType: 'totp',
-        friendlyName: 'أكاديمية سفراء القرآن',
-      });
-      if (cancelled) return;
-      if (enrollError || !enrolled) {
-        setError('تعذر بدء التسجيل، أعد المحاولة');
-      } else {
-        setFactorId(enrolled.id);
-        setEnrollment({ factorId: enrolled.id, qr: enrolled.totp.qr_code, secret: enrolled.totp.secret });
-      }
+      setFactorId(verified.id);
       setLoading(false);
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [router]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -78,23 +56,7 @@ export function MfaForm() {
 
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
-      {enrollment ? (
-        <div className="space-y-3 text-center">
-          <p className="text-sm text-slate-700">
-            امسح الرمز بتطبيق المصادقة (Google Authenticator أو Microsoft Authenticator أو ما يماثلهما) ثم أدخل الرمز الظاهر.
-          </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enrollment.qr} alt="رمز QR لتسجيل التحقق بخطوتين" width={192} height={192} className="mx-auto h-48 w-48" />
-          <p className="text-xs text-slate-500">
-            أو أدخل المفتاح يدوياً:{' '}
-            <code dir="ltr" className="select-all rounded bg-slate-100 px-1.5 py-0.5">
-              {enrollment.secret}
-            </code>
-          </p>
-        </div>
-      ) : (
-        <p className="text-sm text-slate-700">أدخل الرمز الظاهر في تطبيق المصادقة.</p>
-      )}
+      <p className="text-sm text-slate-700">أدخل الرمز الظاهر في تطبيق المصادقة.</p>
       <div>
         <label htmlFor="code" className="mb-1 block text-sm font-medium text-slate-700">
           رمز التحقق
@@ -118,6 +80,7 @@ export function MfaForm() {
       <button type="submit" className={buttonClass} disabled={busy || !factorId || !hydrated}>
         {busy ? 'جارٍ التحقق…' : 'تحقق'}
       </button>
+      <p className="text-center text-xs text-slate-500">فقدت جهاز المصادقة؟ تواصل مع مدير النظام لإعادة تعيين التحقق بخطوتين.</p>
     </form>
   );
 }
