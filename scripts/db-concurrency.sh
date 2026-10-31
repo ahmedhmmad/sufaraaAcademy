@@ -79,4 +79,10 @@ race "بناء التقرير الشهري لأول مرة من جلستين" ac
   "^draft$" \
   "select count(*) from public.monthly_reports where circle_id = 'cc100000-0000-0000-0000-00000000000a';" "1"
 
+# ---------------------------------------------------------------- Admin API: طلبان أولان متزامنان بمفتاح التكرار نفسه
+race "تفويض Admin متزامن بالمفتاح نفسه يعيد النية نفسها" ac000000-0000-0000-0000-000000000001 \
+  "select public.authorize_admin_action('users.disable', null, jsonb_build_object('user_id', 'ac000000-0000-0000-0000-000000000003', 'reason', 'اختبار التزامن'), 'cc900000-0000-0000-0000-0000000000a1') ->> 'status';" \
+  "^authorized$" \
+  "select count(*) from private.admin_intents where idempotency_key = 'cc900000-0000-0000-0000-0000000000a1';" "1"
+
 exit $fail

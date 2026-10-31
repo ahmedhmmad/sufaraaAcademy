@@ -77,13 +77,17 @@ describe('2) الدخول وتغيير كلمة المرور الأولى وMFA'
     expect(me.aal).toBe('aal1');
   });
 
-  it('تغيير كلمة المرور عبر /me/password يمسح الإجبار، ويرفض كلمة قصيرة', async () => {
+  it('تغيير كلمة المرور عبر /me/password يمسح الإجبار، ويرفض كلمة قصيرة أو كلمة حالية خاطئة', async () => {
     const token = await accessToken(adminClient);
-    const short = await api('/api/v1/me/password', { token, body: { new_password: 'abc' } });
+    const short = await api('/api/v1/me/password', { token, body: { current_password: adminPassword, new_password: 'abc' } });
     expect(short.status).toBe(422);
+    const missing = await api('/api/v1/me/password', { token, body: { new_password: `New-${run}-Pass#9` } });
+    expect(missing.status).toBe(422);
+    const wrong = await api('/api/v1/me/password', { token, body: { current_password: 'not-the-password', new_password: `New-${run}-Pass#9` } });
+    expect(wrong.status).toBe(422);
 
     const newPassword = `New-${run}-Pass#9`;
-    const ok = await api('/api/v1/me/password', { token, body: { new_password: newPassword } });
+    const ok = await api('/api/v1/me/password', { token, body: { current_password: adminPassword, new_password: newPassword } });
     expect(ok.status).toBe(200);
     adminPassword = newPassword;
 
@@ -217,7 +221,7 @@ describe('4) المعلم الجديد: دخول بالاسم، تغيير ال�
 
   it('تغيير الكلمة: القديمة ترفض والجديدة تدخل، والإجبار يُمسح', async () => {
     const newPassword = `Teach-${run}-New#7`;
-    const res = await api('/api/v1/me/password', { token: await accessToken(teacherClient), body: { new_password: newPassword } });
+    const res = await api('/api/v1/me/password', { token: await accessToken(teacherClient), body: { current_password: teacher.password, new_password: newPassword } });
     expect(res.status).toBe(200);
     expect((await signIn({ email: emailFor(teacher.username) }, teacher.password)).error).not.toBeNull();
     const { client, error } = await signIn({ email: emailFor(teacher.username) }, newPassword);

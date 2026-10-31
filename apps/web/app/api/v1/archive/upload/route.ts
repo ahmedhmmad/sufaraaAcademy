@@ -47,8 +47,10 @@ export async function POST(request: Request) {
   });
   if (error) {
     await removeArchiveFile(key);
-    const code = error.message === 'forbidden' ? 403 : error.message === 'validation_failed' ? 400 : 500;
-    return fail(code, error.message, error.message === 'validation_failed' ? 'تحقق من العنوان والبيانات' : 'تعذّر حفظ الوثيقة');
+    const code = error.message === 'forbidden' ? 403 : error.message === 'validation_failed' ? 400 : error.message === 'not_found' ? 404 : 500;
+    const message =
+      error.message === 'validation_failed' ? 'تحقق من العنوان والبيانات' : error.message === 'not_found' ? 'المركز غير موجود أو موقوف' : 'تعذّر حفظ الوثيقة';
+    return fail(code, error.message, message);
   }
   return NextResponse.json(data, { status: 201 });
 }

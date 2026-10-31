@@ -17,8 +17,9 @@ export type GateTarget = '/login' | '/change-password' | '/mfa' | null;
 
 export function gateFor(me: MeSummary | null): GateTarget {
   if (!me || !me.profile || !me.profile.active) return '/login';
-  if (me.profile.must_change_password) return '/change-password';
+  // من فعّل التحقق بخطوتين يُدخل رمزه أولاً: تغيير كلمة المرور يتطلب حينها جلسة aal2
   if (me.mfa_pending && me.aal !== 'aal2') return '/mfa';
+  if (me.profile.must_change_password) return '/change-password';
   return null;
 }
 
