@@ -19,7 +19,9 @@ interface Req {
   decided_at: string | null;
 }
 
-const OUTBOX = ['approved', 'rejected', 'returned', 'in_execution', 'done', 'closed', 'cancelled'];
+const OUTBOX = ['approved', 'returned', 'in_execution'];
+// 7ح: أرشيف الطلبيات المنتهية (تمت أو أُغلقت أو رُفضت أو أُلغيت)، للقراءة لكل من يرى الطلبية
+const ARCHIVE = ['done', 'closed', 'rejected', 'cancelled'];
 const MGMT = ['admin', 'secretary', 'general_supervisor'];
 
 interface Pending { entity_id: string; step_name: string; current_step: number; steps: number; escalated: boolean }
@@ -33,16 +35,19 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
   const { data: pendingData } = await supabase.rpc('my_pending_approvals', { p_entity_type: 'request' });
   const pending = (pendingData ?? []) as Pending[];
   const pendingOf = new Map(pending.map((p) => [p.entity_id, p]));
-  const box = sp.box === 'outbox' && mgmt ? 'outbox' : sp.box === 'mine' || (!pending.length && !mgmt) ? 'mine' : sp.box === 'outbox' ? 'outbox' : 'inbox';
+  const box =
+    sp.box === 'archive' ? 'archive' : sp.box === 'outbox' && mgmt ? 'outbox' : sp.box === 'mine' || (!pending.length && !mgmt) ? 'mine' : 'inbox';
 
   let q = supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(200);
   if (box === 'inbox') q = q.in('id', pending.length ? pending.map((p) => p.entity_id) : ['00000000-0000-0000-0000-000000000000']);
   else if (box === 'outbox') q = q.in('status', OUTBOX);
+  else if (box === 'archive') q = q.in('status', ARCHIVE);
   else q = q.or(`requester_id.eq.${me.profile.id},status.in.(draft,in_review,returned)`);
-  const [{ data: rows, error }, { data: centers }, outCount] = await Promise.all([
+  const [{ data: rows, error }, { data: centers }, outCount, { data: types }] = await Promise.all([
     q,
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
     mgmt ? supabase.from('requests').select('id', { count: 'exact', head: true }).in('status', OUTBOX) : Promise.resolve({ count: 0 }),
+    supabase.from('request_types').select('id, name').eq('active', true).order('name'),
   ]);
   if (error) throw new Error(error.message);
   const list = (rows ?? []) as Req[];
@@ -62,7 +67,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
       <PageHeader title="الاحتياجات" subtitle="طلبيات المراكز: تُعتمد من مشرف المركز ثم الإدارة" />
       {myCenters.length ? (
         <div className="mb-5">
-          <RequestForm centers={myCenters} />
+          <RequestForm centers={myCenters} types={(types ?? []) as { id: string; name: string }[]} />
         </div>
       ) : null}
 
@@ -70,14 +75,15 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
         {pending.length || mgmt ? tab('inbox', 'بانتظار اعتمادي', pending.length) : null}
         {tab('mine', 'طلبات مركزي وطلباتي')}
         {mgmt ? tab('outbox', 'الصادر', outCount.count ?? 0) : null}
+        {tab('archive', 'الأرشيف')}
       </nav>
 
-      <Card title={box === 'inbox' ? 'بانتظار اعتمادي' : box === 'outbox' ? 'الطلبيات الصادرة (تم البت فيها)' : 'طلبات مركزي وطلباتي'}>
+      <Card title={box === 'inbox' ? 'بانتظار اعتمادي' : box === 'outbox' ? 'الصادر: معتمدة أو مُعادة أو قيد التنفيذ' : box === 'archive' ? 'أرشيف الطلبيات المنتهية' : 'طلبات مركزي وطلباتي'}>
         {list.length ? (
-          <Table head={['الرقم', 'العنوان', 'المركز', 'مقدِّم الطلب', 'الأولوية', box === 'outbox' ? 'المعتمد' : 'التقديري', 'التاريخ', 'الحالة']}>
+          <Table head={['الرقم', 'العنوان', 'المركز', 'مقدِّم الطلب', 'الأولوية', box === 'outbox' || box === 'archive' ? 'المعتمد' : 'التقديري', 'التاريخ', 'الحالة']}>
             {list.map((r) => {
               const st = REQUEST_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const };
-              const total = box === 'outbox' ? r.approved_total : r.estimated_total;
+              const total = box === 'outbox' || box === 'archive' ? (r.approved_total ?? r.estimated_total) : r.estimated_total;
               const p = pendingOf.get(r.id);
               return (
                 <tr key={r.id}>
@@ -101,7 +107,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
             })}
           </Table>
         ) : (
-          <Empty>{box === 'inbox' ? 'لا طلبيات بانتظار اعتمادك.' : box === 'outbox' ? 'لا طلبيات صادرة بعد.' : 'لا طلبيات بعد. أنشئ أول طلبية لمركزك.'}</Empty>
+          <Empty>{box === 'inbox' ? 'لا طلبيات بانتظار اعتمادك.' : box === 'outbox' ? 'لا طلبيات صادرة بعد.' : box === 'archive' ? 'لا طلبيات منتهية بعد.' : 'لا طلبيات بعد. أنشئ أول طلبية لمركزك.'}</Empty>
         )}
       </Card>
     </>

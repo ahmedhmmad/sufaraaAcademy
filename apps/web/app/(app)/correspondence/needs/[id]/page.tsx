@@ -4,7 +4,7 @@ import { Badge, Card, Notice, PageHeader } from '@/components/ui';
 import { REQUEST_STATUS } from '@/lib/labels';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
-import { FulfillButton, RequestForm, ReviewPanel, type ReviewItem } from '../NeedsForms';
+import { Attachments, FulfillButton, RequestForm, ReviewPanel, type Attachment, type ReviewItem } from '../NeedsForms';
 
 // التنفيذ: الإدارة كما في D67، ومن يملك requests.execute (السكرتير والمحاسب)
 const EXEC = ['admin', 'secretary', 'general_supervisor', 'accountant'];
@@ -26,12 +26,15 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
 
   const { data: req } = await supabase.from('requests').select('*').eq('id', id).maybeSingle();
   if (!req) notFound();
-  const [{ data: items }, { data: events }, { data: center }, { data: wfData }] = await Promise.all([
+  const [{ data: items }, { data: events }, { data: center }, { data: wfData }, { data: files }, { data: types }] = await Promise.all([
     supabase.from('request_items').select('*').eq('request_id', id).order('position'),
     supabase.from('request_events').select('*').eq('request_id', id).order('created_at'),
     supabase.from('centers').select('name').eq('id', req.center_id).maybeSingle(),
     supabase.rpc('get_workflow', { p_entity_type: 'request', p_entity_id: id }),
+    supabase.from('request_attachments').select('id, file_name, file_size').eq('request_id', id).order('created_at'),
+    supabase.from('request_types').select('id, name, active').order('name'),
   ]);
+  const typeName = (types ?? []).find((t) => t.id === req.type_id)?.name as string | undefined;
   const wf = (wfData ?? null) as Workflow | null;
   const curStep = wf?.status === 'in_progress' ? wf.steps.find((x) => x.step_no === wf.current_step) : undefined;
   const personIds = [...new Set([req.requester_id as string, ...(events ?? []).map((e) => e.actor_id as string).filter(Boolean)])];
@@ -60,6 +63,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={st.tone}>{st.label}</Badge>
             {req.priority === 'urgent' ? <Badge tone="red">عاجلة</Badge> : null}
+            {typeName ? <Badge tone="navy">{typeName}</Badge> : null}
           </div>
           <dl className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-ink-muted">مقدِّم الطلب</dt><dd className="font-bold">{nameOf.get(req.requester_id) ?? '—'}</dd></div>
@@ -144,10 +148,15 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </Card>
         ) : null}
 
+        <Card title="المرفقات">
+          <Attachments requestId={id} items={(files ?? []) as Attachment[]} canEdit={editable} />
+        </Card>
+
         {editable ? (
           <RequestForm
             centers={[]}
-            initial={{ id, status: req.status, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, unit_price: i.unit_price, note: i.note })) }}
+            types={(types ?? []).filter((t) => t.active || t.id === req.type_id).map((t) => ({ id: t.id as string, name: t.name as string }))}
+            initial={{ id, status: req.status, type_id: req.type_id, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, unit_price: i.unit_price, note: i.note })) }}
           />
         ) : null}
 

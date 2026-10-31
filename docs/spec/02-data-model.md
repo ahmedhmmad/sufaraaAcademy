@@ -115,10 +115,10 @@ erDiagram
 ## 7. الطلبيات
 | الجدول | الأعمدة | القيود |
 |---|---|---|
-| `request_types` | `name`، و `has_financial_value bool`، و `active` | — |
+| `request_types` | `name` U، و `has_financial_value bool`، و `active` | يديرها المدير والسكرتير (هجرة 20261031000019) |
 | `requests` | `number` U (مثل `REQ-2026-000123`)، و `type_id`، و `center_id` NN، و `requester_id`، و `title`، و `justification`، و `needed_by`، و `currency`، و `estimated_total`، و `status` CK(draft, in_review, returned, approved, rejected, in_execution, done, closed, cancelled) (D83: `submitted` لا تُخزَّن، فالإرسال ينقل إلى `in_review` مباشرة) | التعديل مسموح فقط في الحالتين draft و returned (`trg_request_editable`، هجرة 20261031000018). `currency` = عملة المركز. الرقم بستة أرقام للجديدة، والقائمة قبل المرحلة 7 بأربعة كما هي (D84) |
 | `request_items` | `request_id`، و `item`، و `qty numeric`، و `unit`، و `est_unit_price` | CK(qty > 0) |
-| `request_attachments` | `request_id`، و `path`، و `mime`، و `size` | — |
+| `request_attachments` | `request_id`، و `file_key` U، و `file_name`، و `file_size`، و `file_mime`، و `uploaded_by` | ≤ 10 للطلبية؛ رفع وحذف في draft و returned فقط؛ الملف على قرص الخادم كالأرشيف (D67) |
 
 ## 8. الشهادات
 | الجدول | الأعمدة | القيود |

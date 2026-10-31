@@ -81,11 +81,13 @@
 | `create_circle_from_program` **v1** | `p_center, p_program, p_name?, p_capacity?` | عامة، أو `circles.manage` للمركز مع برنامج مسموح | | `forbidden` (`program_not_allowed_for_center`) | فتح حلقة/دورة فعلية من برنامج (D65) |
 | `create_document` **v1** | `p_category, p_title, p_doc_date, p_summary, p_tags, p_audience, p_center, p_file_*` | المحاضر: المدير/السكرتير؛ التعاميم والخطط: + المشرف العام | | | تسجيل وثيقة بعد رفع ملفها عبر `POST /api/v1/archive/upload` (D67) |
 | `set_document_status` **v1** | `p_id, p_status` | كما سبق | | | أرشفة وثيقة أو إلغاء أرشفتها (D67) |
-| `create_request` **v2** | `p_center, p_title, p_justification, p_needed_by, p_priority, p_items, p_submit = true` | عضو في المركز | | `invalid_state` (`no_workflow_definition`) | مسودة (`p_submit = false`) أو إرسال يبدأ مسار الاعتماد (D83) |
+| `create_request` **v2** | `p_center, p_title, p_justification, p_needed_by, p_priority, p_items, p_submit = true, p_type?` | عضو في المركز | | `invalid_state` (`no_workflow_definition`) | مسودة (`p_submit = false`) أو إرسال يبدأ مسار الاعتماد (D83) |
 | `save_request` / `resubmit_request` / `cancel_request` | `p_id, p_title, p_justification, p_needed_by, p_items, p_submit` | صاحب الطلب أو مشرف مركزه | | `invalid_state` (`request_not_editable`) | تعديل المسودة أو المُعادة وإرسالها، أو إلغاؤها |
 | `decide_request` **v2** | `p_id, p_decision (approved/returned/rejected), p_note` | من يتصرف في الخطوة الحالية (`act_on_approval`) | | `forbidden` (`sod_*`)، `invalid_state` | قرار الخطوة الحالية؛ الاعتماد الأخير يجعلها `approved` |
 | `review_update_items` **v2** | `p_id, p_items` | من يتصرف في الخطوة الحالية إن سمحت بالتعديل (`can_edit`: خطوة الإدارة) | | `forbidden` | تعديل الكمية والسعر المعتمدين |
 | `start_request_execution` / `mark_request_fulfilled` | `p_id, p_note?` | `requests.execute` أو الإدارة (كما في D67) | | `invalid_state` | `approved` ← `in_execution` ← `done` |
+| `save_request_type` / `set_request_type` | `p_id?, p_name, p_has_financial_value, p_active` / `p_id, p_type` | المدير والسكرتير / صاحب المسودة | | `conflict` (`name`) | أنواع الطلبيات (7د) |
+| `POST /api/v1/requests/{id}/attachments`، و `GET`/`DELETE /api/v1/request-attachments/{id}` | ملف (PDF أو Word أو Excel أو صورة، ≤ 15 م.ب) | الرفع والحذف: صاحب المسودة أو المُعادة؛ العرض: من يرى الطلبية | | `forbidden`، `validation_failed` (`too_many_attachments`) | مرفقات الطلبية (7هـ) |
 | `resubmit_request` **v1** | `p_id, p_title, ..., p_items` | المقدِّم أو مشرف المركز | | `invalid_state` (`request_not_returned`) | إعادة تقديم طلبية أُعيدت للتعديل (D67) |
 | `list_message_recipients` / `start_conversation` / `send_message` / `list_conversations` / `get_conversation` / `unread_message_count` **v1** | | مستخدم نشط | | `forbidden` (`recipient_not_allowed`) | المراسلات الداخلية بقواعد المستلمين المسموحين (D67) |
 | `GET /api/v1/archive/{id}/file` | | قراءة السجل (RLS) | | | عرض أو تنزيل ملف وثيقة (D67) |

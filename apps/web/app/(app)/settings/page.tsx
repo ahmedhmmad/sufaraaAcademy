@@ -29,6 +29,14 @@ export default async function SettingsPage() {
     <>
       <PageHeader title="الإعدادات" subtitle="القالب وسياسات الأمان على مستوى الأكاديمية" />
       <div className="space-y-5">
+        <Card title="مسارات الاعتماد">
+          <p className="text-sm leading-7 text-ink-muted">
+            من يعتمد الطلبيات وبأي ترتيب، وأنواع الطلبيات:{' '}
+            <Link href="/settings/workflows" className="font-bold text-primary-container underline">
+              إدارة المسارات
+            </Link>
+          </p>
+        </Card>
         <Card title="قالب التصميم">
           <p className="mb-4 text-sm leading-7 text-ink-muted">يغيّر الشكل فقط (الألوان والأسطح)؛ طريقة العمل والصلاحيات والبيانات كما هي. يسري على كل المستخدمين فور الاعتماد، ويمكن الرجوع في أي وقت.</p>
           <TemplateForm current={template} />
