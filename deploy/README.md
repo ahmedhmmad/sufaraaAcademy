@@ -45,9 +45,21 @@
 4. **كل الجلسات تنتهي** ويُعاد الدخول (مفتاح JWT لا يتغير، لكن الكوكي مرتبط بالأصل).
 - `NEXT_PUBLIC_ACADEMY_DOMAIN` يبقى `academy.local` عمداً: هو معرّف داخلي لأسماء الدخول لا نطاق الموقع، وتغييره يكسر حسابات الطلاب.
 
+## النسخ الاحتياطي اليومي (D82)
+**المكونات**: `backup-server.sh` (قاعدة البيانات + ملفات الأرشيف + أعداد الصفوف والأدوار ← حزمة مشفرة بـ age ← R2) و`restore-drill-server.sh` (بروفة استعادة في حاوية مؤقتة) و`sufaraa-backup.timer`.
+**الأسرار** (مجلد `/etc/sufaraa`، 700، root؛ **لا تدخل النسخة**):
+- `r2.env`: `R2_ACCESS_KEY_ID` و`R2_SECRET_ACCESS_KEY` و`R2_BUCKET` و`R2_ENDPOINT`. المفتاح مقيَّد بالـ bucket بصلاحية Object Read & Write (لذلك `--s3-no-check-bucket`).
+- `backup-recipients.txt`: المفتاح العام لـ age لكل شخص مخوَّل (سطر لكل مفتاح). **المفتاح الخاص لا يوضع على الخادم.**
+
+**التثبيت** (مرة، من مجلد deploy في نسخة الكود، كـ root): `bash install-backup.sh` ← يثبّت السكربتين في `/usr/local/sbin` ويفعّل المؤقت ويشغّل نسخة أولى ويعرض نتيجتها.
+**المتابعة**: `systemctl list-timers sufaraa-backup.timer` و`journalctl -u sufaraa-backup -n 30`.
+**الاحتفاظ**: يومية 30 يوماً (`daily/`)، وشهرية سنة (`monthly/`، نسخة اليوم الأول)، و7 محلياً في `/var/backups/sufaraa`.
+**بروفة الاستعادة** (شهرياً، وبعد أي تغيير كبير): انسخ ملف المفتاح الخاص مؤقتاً إلى الخادم ثم `sufaraa-restore-drill latest /root/key.txt` ← يطابق عدد صفوف كل جدول (ومنها الحسابات `auth.users`) ← **ثم `shred -u /root/key.txt`**.
+**ملاحظة rclone 1.60**: خطأ `501 NotImplemented` في المحاولة الأولى مع R2 عابر وتُعيده المحاولات؛ والسكربت يتحقق من الحجم بعد الرفع. تحديث rclone يزيله (`curl https://rclone.org/install.sh | bash`).
+
 ## الأمان والتشغيل
 - جدار ناري: افتح `22` و`80` و`443` (و`8443` لـ CloudPanel، والأفضل تقييده بعنوانك). على Oracle Cloud افتح المنافذ أيضاً في Security List/NSG.
 - الأسرار في `/opt/sufraa/stack/.env` و`/opt/sufraa/app.env` (600). **انسخ `.env` إلى مدير كلمات مرور الآن**: فقد `JWT_SECRET` يعني إعادة إصدار المفاتيح وإنهاء الجلسات.
-- **النسخ الاحتياطي**: لم يُفعَّل بعد. حتى ذلك: `docker compose -f /opt/sufraa/stack/docker-compose.yml exec -T db pg_dump -U postgres -Fc postgres > /root/backup-$(date +%F).dump` ثم انقله خارج الخادم. (النسخ المشفر المؤتمت: `docs/ops/backup-restore.md`، وهو من بنود D34.)
+- **النسخ الاحتياطي (D82)**: يومي 02:17، مشفَّر بـ age، إلى Cloudflare R2، بتحقق بعد الرفع. انظر القسم التالي.
 - السجلات: `journalctl -u sufraa-web -f` و`docker compose -f /opt/sufraa/stack/docker-compose.yml logs -f auth rest`.
 - هذه **بروفة D34** العملية: دوّن في `docs/ops/migration-rehearsal.md` ما تعثّر.
