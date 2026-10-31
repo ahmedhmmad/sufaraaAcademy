@@ -22,7 +22,7 @@ private.has_permission(perm text, center uuid) returns boolean
   --      OR EXISTS عضوية نشطة في center بدور يملك perm بنطاق C
   --         (و C* تشترط centers.settings->>'allow_supervisor_manage' = 'true')
   --      OR EXISTS منحة سارية (center = center_id OR center_id IS NULL) )
-  --   AND (perm غير حساس OR (select auth.jwt()->>'aal') = 'aal2' OR الدور غير مُلزم بـ MFA)
+  --   (D77: لا شرط aal2؛ المصادقة الثنائية اختيارية لكل مستخدم. والحساب بكلمة مرور مؤقتة بلا صلاحيات)
 
 -- النسخة المستخدمة في Admin API عند الحجز (بفاعل محدد)
 private.has_permission_for(actor uuid, perm text, center uuid) returns boolean
@@ -112,7 +112,7 @@ private.can_access_student_record(perm text, student uuid, center uuid, circle u
 | `attachments` (الرسائل) | لا | `<conversation>/<message>/<file>` | المشارك | المرسل |
 | `requests` | لا | `<center>/<request>/<file>` | من يرى الطلب | صاحبه في draft و returned |
 | `archive` | لا | `<center or academy>/<doc>/<file>` | `archive.read` (+restricted) | `archive.manage` |
-| `finance` | لا | `<center or academy>/<entity>/<id>/<file>` | `finance.read` + aal2 | المحاسب ومنشئ المصروف |
+| `finance` | لا | `<center or academy>/<entity>/<id>/<file>` | `finance.read` | المحاسب ومنشئ المصروف |
 | `certificates` | لا | `<center>/<serial>.pdf` | `certificates.read` | Admin API فقط |
 | `signatures` | لا | `<signatory>.png` | **لا أحد** (service_role فقط) | Admin API |
 | `imports` | لا | `<center>/<job>/<file>` | المنشئ و `imports.use` | المنشئ |

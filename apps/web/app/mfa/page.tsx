@@ -10,7 +10,7 @@ export default async function MfaPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   return (
-    <AuthShell title="التحقق بخطوتين" subtitle="مطلوب لحسابك قبل المتابعة">
+    <AuthShell title="التحقق بخطوتين" subtitle="فعّلتَ التحقق بخطوتين لحسابك: أدخل الرمز للمتابعة">
       <MfaForm />
     </AuthShell>
   );

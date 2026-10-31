@@ -12,7 +12,10 @@ const load = cache(async () => {
   } = await supabase.auth.getUser();
   if (!user) return { supabase, user: null, me: null as MeFull | null };
   const { data } = await supabase.rpc('me');
-  return { supabase, user, me: (data ?? null) as MeFull | null };
+  const me = (data ?? null) as MeFull | null;
+  // D77: من فعّل التحقق بخطوتين لحسابه يُطلب منه الرمز في كل جلسة جديدة (aal1)؛ ومن لم يفعّله لا يُطلب منه شيء
+  if (me) me.mfa_pending = (user.factors ?? []).some((f) => f.status === 'verified');
+  return { supabase, user, me };
 });
 
 /** يوجّه غير المسجلين وغير المكتملين (كلمة مؤقتة، MFA، حساب غير مفعّل) ويرجع جلسة جاهزة. */

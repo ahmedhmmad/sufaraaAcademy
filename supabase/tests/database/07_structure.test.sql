@@ -117,8 +117,8 @@ select matches(pg_temp.err($$select public.upsert_center(p_name => 'مركز ج'
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal1');
 set local role authenticated;
-select matches(pg_temp.err($$select public.upsert_center(p_name => 'مركز ج', p_code => 'CC', p_country => 'EG', p_currency => 'EGP', p_timezone => 'Africa/Cairo')$$),
-  'forbidden', 'المدير بلا MFA: لا ينشئ مركزاً (صلاحية حساسة)');
+select is(public.upsert_center(p_name => 'مركز هـ', p_code => 'CE', p_country => 'EG', p_currency => 'EGP', p_timezone => 'Africa/Cairo') ->> 'code',
+  'CE', 'D77: المدير بلا MFA ينشئ مركزاً (المصادقة الثنائية اختيارية)');
 
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');

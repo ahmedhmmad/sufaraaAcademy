@@ -1,14 +1,13 @@
+import Link from 'next/link';
 import { Badge, Card, Notice, PageHeader } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
-import { MfaPolicyForm } from './MfaPolicyForm';
 import { TemplateForm } from './TemplateForm';
 
 interface Policy {
   mfa_enforced: boolean;
-  reason: string | null;
-  updated_at: string | null;
+  mfa_mode: string;
 }
 
 export default async function SettingsPage() {
@@ -34,18 +33,14 @@ export default async function SettingsPage() {
           <p className="mb-4 text-sm leading-7 text-ink-muted">يغيّر الشكل فقط (الألوان والأسطح)؛ طريقة العمل والصلاحيات والبيانات كما هي. يسري على كل المستخدمين فور الاعتماد، ويمكن الرجوع في أي وقت.</p>
           <TemplateForm current={template} />
         </Card>
-        <Card title="المصادقة الثنائية (MFA)" action={<Badge tone={policy.mfa_enforced ? 'green' : 'amber'}>{policy.mfa_enforced ? 'مفعّلة' : 'معطّلة'}</Badge>}>
-          <p className="mb-4 text-sm leading-7 text-ink-muted">
-            عند التفعيل: يُلزَم كل صاحب دور عام (المدير والمشرفون والسكرتير والمحاسب) بتسجيل تطبيق مصادقة، وتتطلب الصلاحيات الحساسة (المالية والإعدادات والصلاحيات) جلسة موثّقة بالرمز.
-            عند التعطيل: لا يُطلب الرمز لهذه الأدوار ولا تُشترط جلسة موثّقة للصلاحيات الحساسة، وهذا يخفّض الحماية لو سُرقت كلمة مرور حساب إداري. يُسجَّل كل تغيير مع سببه في سجل التدقيق.
+        <Card title="المصادقة الثنائية (MFA)" action={<Badge tone="gray">{policy.mfa_enforced ? 'إلزامية' : 'اختيارية لكل مستخدم'}</Badge>}>
+          <p className="text-sm leading-7 text-ink-muted">
+            المصادقة الثنائية اختيارية (D77): كل مستخدم يفعّلها لحسابه أو يعطّلها من صفحة{' '}
+            <Link href="/security" className="font-bold text-primary-container underline">
+              أمان الحساب
+            </Link>
+            ، ولا يتوقف عليها الدخول ولا الصلاحيات ولا العمليات الإدارية. من فقد جهاز المصادقة يُعاد تعيينه من ملفه (إعادة تعيين MFA).
           </p>
-          {policy.reason ? (
-            <p className="mb-4 text-sm text-ink-muted">
-              آخر سبب مسجَّل: {policy.reason}
-              {policy.updated_at ? ` — ${new Date(policy.updated_at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}
-            </p>
-          ) : null}
-          <MfaPolicyForm enforced={policy.mfa_enforced} />
         </Card>
       </div>
     </>

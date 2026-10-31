@@ -29,12 +29,12 @@ insert into public.center_memberships (user_id, center_id, role) values
 -- الدور العام ومستوى MFA
 select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000001', 'centers.read', null, 'aal1'),
   'المدير يقرأ المراكز (غير حساسة) بـ aal1');
-select ok(not private.has_permission_for('a0000000-0000-0000-0000-000000000001', 'centers.manage', null, 'aal1'),
-  'المدير بلا MFA: صلاحية حساسة مرفوضة');
+select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000001', 'centers.manage', null, 'aal1'),
+  'D77: المدير بلا MFA تعمل صلاحيته الحساسة (المصادقة الثنائية اختيارية)');
 select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000001', 'centers.manage', null, 'aal2'),
   'المدير بـ aal2: صلاحية حساسة مسموحة');
-select ok(not private.has_permission_for('a0000000-0000-0000-0000-000000000005', 'finance.read', null, 'aal1'),
-  'المحاسب بلا MFA: المالية مرفوضة');
+select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000005', 'finance.read', null, 'aal1'),
+  'D77: المحاسب بلا MFA يقرأ المالية');
 select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000005', 'finance.read', null, 'aal2'),
   'المحاسب بـ aal2: المالية مسموحة');
 

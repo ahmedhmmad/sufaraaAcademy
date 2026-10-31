@@ -181,11 +181,11 @@ select is(pg_temp.err($$select public.close_day('c0000000-0000-0000-0000-0000000
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal1');
 set local role authenticated;
-select is(pg_temp.err($$select public.close_day('c0000000-0000-0000-0000-00000000000a', pg_temp.today(), 'اختبار')$$), 'forbidden', 'المدير بلا aal2 لا يغلق (حساسة)');
+select is((public.close_day('c0000000-0000-0000-0000-00000000000a', pg_temp.today(), 'اختبار الإغلاق') ->> 'work_date')::date, pg_temp.today(), 'D77: المدير بلا MFA يغلق يوماً');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
 set local role authenticated;
-select is((public.close_day('c0000000-0000-0000-0000-00000000000a', pg_temp.today(), 'اختبار الإغلاق') ->> 'work_date')::date, pg_temp.today(), 'المدير (aal2) يغلق يوماً');
+select is((select count(*)::int from public.day_closures where reopened_at is null), 1, 'الإغلاق مسجَّل مرة واحدة');
 select is(pg_temp.err($$select public.close_day('c0000000-0000-0000-0000-00000000000a', pg_temp.today(), 'مرة ثانية')$$), 'conflict|day_already_closed', 'لا إغلاق مزدوج');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
@@ -203,7 +203,8 @@ reset role;
 select is((select entered_at::date from public.student_work where work_date = current_date - 1 limit 1), current_date, 'ويُحفظ تاريخ الإدخال منفصلاً عن تاريخ العمل');
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal1');
 set local role authenticated;
-select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1, p_work_date => pg_temp.today() - 2)$$), 'forbidden', 'بلا aal2 لا تسجيل للأيام السابقة');
+select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1, p_work_date => pg_temp.today() - 2) ->> 'work_date')::date,
+  pg_temp.today() - 2, 'D77: بلا MFA يُسجَّل يوم سابق بالصلاحية');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
 set local role authenticated;

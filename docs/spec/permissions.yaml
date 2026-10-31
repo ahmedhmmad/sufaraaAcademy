@@ -6,7 +6,8 @@
 #          CS courses_supervisor, AC accountant, CSup center_supervisor, T teacher,
 #          St student, Gu guardian
 version: 0.1
-mfa_required_roles: [admin, general_supervisor, secretary, hifz_supervisor, courses_supervisor, accountant]
+# D77: المصادقة الثنائية اختيارية لكل مستخدم؛ لا أدوار مُلزمة بها (كانت: كل الأدوار العامة، D12)
+mfa_required_roles: []
 
 permissions:
   # --- الحسابات والإدارة ---
