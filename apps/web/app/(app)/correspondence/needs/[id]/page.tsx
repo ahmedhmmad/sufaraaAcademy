@@ -6,31 +6,43 @@ import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { FulfillButton, RequestForm, ReviewPanel, type ReviewItem } from '../NeedsForms';
 
-const MGMT = ['admin', 'secretary', 'general_supervisor'];
-const ACTION_AR: Record<string, string> = { submitted: 'قُدِّمت الطلبية', edited: 'عدّلت الإدارة البنود المعتمدة', returned: 'أُعيدت للتعديل', resubmitted: 'أُعيد تقديمها بعد التعديل', approved: 'وافقت الإدارة', rejected: 'رُفضت', fulfilled: 'تم التنفيذ' };
+// التنفيذ: الإدارة كما في D67، ومن يملك requests.execute (السكرتير والمحاسب)
+const EXEC = ['admin', 'secretary', 'general_supervisor', 'accountant'];
+const ACTION_AR: Record<string, string> = {
+  created: 'أُنشئت الطلبية', submitted: 'أُرسلت للاعتماد', edited: 'عُدِّلت', step_approved: 'اعتُمدت خطوة', returned: 'أُعيدت للتعديل',
+  resubmitted: 'أُعيد تقديمها بعد التعديل', approved: 'اعتُمدت نهائياً', rejected: 'رُفضت', execution_started: 'بدأ التنفيذ', fulfilled: 'تم التنفيذ', cancelled: 'أُلغيت',
+};
+
+interface WfStep { step_no: number; name: string; can_edit: boolean; escalated: boolean }
+interface WfAction { step_no: number; cycle: number; action: string; escalated: boolean; comment: string | null; at: string; actor_name: string | null }
+interface Workflow { status: string; current_step: number; cycle: number; steps: WfStep[]; actions: WfAction[]; my_mode: 'normal' | 'escalated' | null }
 const money = (n: number | null) => (n === null ? '—' : n.toLocaleString('ar-EG', { maximumFractionDigits: 2 }));
 
 export default async function RequestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
-  const mgmt = me.global_roles.some((r) => MGMT.includes(r));
+  const exec = me.global_roles.some((r) => EXEC.includes(r));
 
   const { data: req } = await supabase.from('requests').select('*').eq('id', id).maybeSingle();
   if (!req) notFound();
-  const [{ data: items }, { data: events }, { data: center }] = await Promise.all([
+  const [{ data: items }, { data: events }, { data: center }, { data: wfData }] = await Promise.all([
     supabase.from('request_items').select('*').eq('request_id', id).order('position'),
     supabase.from('request_events').select('*').eq('request_id', id).order('created_at'),
     supabase.from('centers').select('name').eq('id', req.center_id).maybeSingle(),
+    supabase.rpc('get_workflow', { p_entity_type: 'request', p_entity_id: id }),
   ]);
+  const wf = (wfData ?? null) as Workflow | null;
+  const curStep = wf?.status === 'in_progress' ? wf.steps.find((x) => x.step_no === wf.current_step) : undefined;
   const personIds = [...new Set([req.requester_id as string, ...(events ?? []).map((e) => e.actor_id as string).filter(Boolean)])];
   const { data: people } = await supabase.from('profiles').select('id, full_name').in('id', personIds);
   const nameOf = new Map((people ?? []).map((p) => [p.id as string, p.full_name as string]));
   const list = (items ?? []) as ReviewItem[];
   const st = REQUEST_STATUS[req.status] ?? { label: req.status, tone: 'gray' as const };
-  const inInbox = req.status === 'submitted' || req.status === 'under_review';
+  const canAct = !!wf?.my_mode && !!curStep;
   const mine = req.requester_id === me.profile.id || me.memberships.some((m) => m.role === 'center_supervisor' && m.center_id === req.center_id);
-  const decided = !inInbox && req.status !== 'returned';
+  const editable = (req.status === 'draft' || req.status === 'returned') && mine;
+  const decided = ['approved', 'in_execution', 'done', 'closed', 'rejected'].includes(req.status);
 
   return (
     <>
@@ -38,7 +50,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         title={req.title}
         subtitle={`${req.number} · ${center?.name ?? ''}`}
         actions={
-          <Link href={mgmt ? (inInbox ? '/correspondence/needs' : '/correspondence/needs?box=outbox') : '/correspondence/needs'} className="text-sm font-bold text-primary-container hover:underline">
+          <Link href="/correspondence/needs" className="text-sm font-bold text-primary-container hover:underline">
             رجوع إلى القائمة
           </Link>
         }
@@ -59,15 +71,41 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           {req.decision_note ? (
             <div className="mt-4">
               <Notice kind={req.status === 'rejected' ? 'error' : req.status === 'returned' ? 'info' : 'success'}>
-                <b>قرار الإدارة:</b> {req.decision_note}
+                <b>ملاحظة القرار:</b> {req.decision_note}
               </Notice>
             </div>
           ) : null}
         </Card>
 
-        {mgmt && inInbox ? (
-          <Card title="مراجعة الطلبية واتخاذ القرار">
-            <ReviewPanel requestId={id} items={list} />
+        {wf ? (
+          <Card title={`مسار الاعتماد${wf.cycle > 1 ? ` (الدورة ${wf.cycle})` : ''}`}>
+            <ol className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+              {wf.steps.map((x) => {
+                const act = wf.actions.filter((a) => a.step_no === x.step_no && a.cycle === wf.cycle).at(-1);
+                const current = wf.status === 'in_progress' && x.step_no === wf.current_step;
+                return (
+                  <li key={x.step_no} className={`rounded-xl border p-3 text-sm ${current ? 'border-gold bg-gold-soft' : 'border-line'}`}>
+                    <div className="font-bold text-navy">{x.step_no}. {x.name}</div>
+                    {act ? (
+                      <div className="mt-1 text-xs text-ink-muted">
+                        {act.action === 'approve' ? 'اعتمدها' : act.action === 'reject' ? 'رفضها' : 'أعادها'} {act.actor_name ?? ''}
+                        {act.escalated ? ' (بالتصعيد)' : ''} · {new Date(act.at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })}
+                      </div>
+                    ) : current ? (
+                      <div className="mt-1 flex flex-wrap gap-1 text-xs text-ink-muted">بانتظار الاعتماد{x.escalated ? <Badge tone="gold">مُصعَّد للمشرف العام</Badge> : null}</div>
+                    ) : (
+                      <div className="mt-1 text-xs text-ink-muted">لم تبدأ</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </Card>
+        ) : null}
+
+        {canAct ? (
+          <Card title={`اعتماد الخطوة: ${curStep!.name}${wf!.my_mode === 'escalated' ? ' (مُصعَّدة إليك)' : ''}`}>
+            <ReviewPanel requestId={id} items={list} canEdit={curStep!.can_edit} final={wf!.current_step === wf!.steps.length} />
           </Card>
         ) : (
           <Card title="البنود">
@@ -100,16 +138,16 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </Card>
         )}
 
-        {mgmt && req.status === 'approved' ? (
+        {exec && (req.status === 'approved' || req.status === 'in_execution') ? (
           <Card title="التنفيذ">
-            <FulfillButton requestId={id} />
+            <FulfillButton requestId={id} status={req.status} />
           </Card>
         ) : null}
 
-        {req.status === 'returned' && mine ? (
+        {editable ? (
           <RequestForm
             centers={[]}
-            initial={{ id, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, unit_price: i.unit_price, note: i.note })) }}
+            initial={{ id, status: req.status, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, unit_price: i.unit_price, note: i.note })) }}
           />
         ) : null}
 

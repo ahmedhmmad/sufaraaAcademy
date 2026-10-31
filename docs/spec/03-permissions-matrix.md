@@ -97,6 +97,7 @@
 | `requests.approve:center` | — | — | — | — | — | — | C | — | — | — |
 | `requests.approve:secretary` | — | — | G | — | — | — | — | — | — | — |
 | `requests.approve:general` | — | G | — | — | — | — | — | — | — | — |
+| `requests.approve:admin` (D84) | G | — | — | — | — | — | — | — | — | — |
 | `requests.execute` | — | — | G | — | — | G | — | — | — | — |
 | `approvals.escalated` (المعتمِد البديل عند التصعيد) | — | G | — | — | — | — | — | — | — | — |
 

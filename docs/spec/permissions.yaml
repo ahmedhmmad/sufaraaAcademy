@@ -88,6 +88,7 @@ permissions:
   - {code: "requests.approve:center", CSup: C}
   - {code: "requests.approve:secretary", SE: G}
   - {code: "requests.approve:general", GS: G}
+  - {code: "requests.approve:admin",   since: 7, AD: G}   # D84: المدير يبقى معتمِداً لخطوة الإدارة (كما في D67)
   - {code: requests.execute,          SE: G, AC: G}
   - {code: approvals.escalated,       GS: G}
 
