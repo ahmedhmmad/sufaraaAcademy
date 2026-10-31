@@ -7,6 +7,7 @@ import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
+import { readNationalId } from '@/lib/server/national-id';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStaffHero } from './FigmaStaffHero';
@@ -30,6 +31,8 @@ interface StaffDetails {
   national_id: string | null;
   /** القارئ يرى رقم الهوية كاملاً (وإلا فهو مقنَّع) */
   pii?: boolean;
+  /** محفوظ مشفراً (D82): الكامل يُفك في الخادم */
+  national_id_encrypted?: boolean;
   marital_status: string | null;
   residence: string | null;
   qualification: string | null;
@@ -84,11 +87,28 @@ function staffEditValues(p: Profile & { birth_date?: string | null }, d: StaffDe
   };
 }
 
+
+/** رقم الهوية كاملاً لمن يحق له (D82): مشفر خارج القاعدة، فيُفك في الخادم. إن تعذّر (مفتاح غير مضبوط) يبقى المقنَّع. */
+async function withFullNationalId<T extends { national_id: string | null; pii?: boolean; national_id_encrypted?: boolean }>(
+  supabase: Parameters<typeof readNationalId>[0],
+  actorId: string,
+  personId: string,
+  d: T | null,
+): Promise<T | null> {
+  if (!d || !d.pii || !d.national_id_encrypted) return d;
+  try {
+    return { ...d, national_id: await readNationalId(supabase, actorId, personId) };
+  } catch (e) {
+    console.error('[national-id] تعذّر فك رقم الهوية', e instanceof Error ? e.message : e);
+    return d;
+  }
+}
+
 export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!UUID_RE.test(id)) notFound();
-  const { supabase, me } = await requireSession();
+  const { supabase, me, user } = await requireSession();
   const month = monthOf(sp.m);
   const monthDays = daysOfMonth(month);
   const from = month.first;
@@ -130,7 +150,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
           .map((c) => ({ id: c.id, name: c.name, type: c.type, center: (c.centers as unknown as { name: string } | null)?.name ?? '' }))
       : [];
   const detailsRes = await supabase.rpc('get_staff_details', { p_user: id });
-  const details = detailsRes.error ? null : (detailsRes.data as StaffDetails | null);
+  const details = await withFullNationalId(supabase, user.id, id, detailsRes.error ? null : (detailsRes.data as StaffDetails | null));
   const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
   const [{ data: work }, { data: roster }] = circleIds.length
     ? await checkedAll([

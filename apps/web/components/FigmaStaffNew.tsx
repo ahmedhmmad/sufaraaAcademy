@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { AcademyIcon } from '@/components/AcademyIcon';
 import { CredentialsBox } from '@/components/CredentialsBox';
-import { adminApi, rpc } from '@/lib/client-api';
+import { adminApi, rpc, saveNationalId } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
 export const JOB_ROLES: [string, string][] = [
@@ -99,7 +99,6 @@ export function FigmaStaffNew({ centers }: { centers: { id: string; name: string
           p_full_name: v('full_name'),
           p_phone: v('phone') || null,
           p_birth_date: v('birth_date') || null,
-          p_national_id: v('national_id') || null,
           p_marital_status: v('marital_status') || null,
           p_residence: v('residence') || null,
           p_qualification: v('qualification') || null,
@@ -119,6 +118,11 @@ export function FigmaStaffNew({ centers }: { centers: { id: string; name: string
           p_job_roles: jobRoles,
         });
         if (!details.ok) return details;
+        // رقم الهوية يُشفَّر في خادم التطبيق (D82)، لا يمر بـ RPC
+        if (v('national_id')) {
+          const nid = await saveNationalId(made.data.user_id, v('national_id'));
+          if (!nid.ok) return nid;
+        }
         return { ok: true as const, data: { userId: made.data.user_id } };
       },
       {

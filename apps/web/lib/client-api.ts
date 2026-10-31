@@ -61,3 +61,30 @@ export async function adminApi<T = Record<string, unknown>>(path: string, body: 
   // تفاصيل الرفض في Admin API تأتي بصيغة details.reason = "forbidden:<صلاحية>"
   return { ok: false, code, message: describe(code, details) };
 }
+
+/** رقم الهوية المشفر (D82): يُرسل إلى خادم التطبيق ليُشفَّر هناك (لا يمر بـ RPC). id معرّف الحساب أو الطالب؛ null يمسح. */
+export async function saveNationalId(id: string, value: string | null): Promise<Result<{ saved: boolean; last4: string | null }>> {
+  const { data } = await createSupabaseBrowser().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return { ok: false, code: 'unauthenticated', message: MESSAGE_AR.unauthenticated };
+  const res = await fetch(`/api/v1/people/${id}/national-id`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ national_id: value }),
+  });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.ok) return { ok: true, data: json as { saved: boolean; last4: string | null } };
+  const code = typeof json.code === 'string' ? json.code : 'internal';
+  return { ok: false, code, message: describe(code, (json.details ?? {}) as Record<string, unknown>) };
+}
+
+/**
+ * رقم الهوية بعد حفظ نموذج (D82): رقم جديد يُحفظ مشفراً؛ ومن يرى الرقم كاملاً (full) يمسحه بتفريغ الحقل؛
+ * والفراغ أو القيمة نفسها لا يمسان شيئاً (من يراه مقنَّعاً لا يمسحه). null = لا حاجة لطلب.
+ */
+export async function saveNationalIdChange(id: string, typed: string, full: boolean, current: string | null) {
+  const nid = typed.trim();
+  if (nid && nid !== (full ? (current ?? '') : '')) return saveNationalId(id, nid);
+  if (!nid && full && current) return saveNationalId(id, null);
+  return null;
+}
