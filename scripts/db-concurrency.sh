@@ -73,4 +73,10 @@ race "D69 إعادة إرسال متزامنة بالمعرّف نفسه ترج�
   "^review$" \
   "select count(*) from public.student_work where student_id = '5c000000-0000-0000-0000-000000000001' and kind = 'review' and voided_at is null;" "1"
 
+# ---------------------------------------------------------------- التقرير الشهري: البناء الأول المتزامن
+race "بناء التقرير الشهري لأول مرة من جلستين" ac000000-0000-0000-0000-000000000001 \
+  "select public.build_monthly_report('cc100000-0000-0000-0000-00000000000a', current_date) -> 'report' ->> 'status';" \
+  "^draft$" \
+  "select count(*) from public.monthly_reports where circle_id = 'cc100000-0000-0000-0000-00000000000a';" "1"
+
 exit $fail

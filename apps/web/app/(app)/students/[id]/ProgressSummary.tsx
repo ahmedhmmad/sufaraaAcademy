@@ -4,6 +4,11 @@ import { formatQuarters } from '@/lib/quarters';
 export interface ProgressData {
   progress: {
     start_juz: number;
+    /** D78: اتجاه الحفظ */
+    direction: 'asc' | 'desc';
+    juz_completed_count: number;
+    /** D78: الأجزاء الثلاثون كلها مؤكَّدة */
+    completed_quran: boolean;
     total_new_quarters: number;
     total_review_quarters: number;
     current_juz: number;
