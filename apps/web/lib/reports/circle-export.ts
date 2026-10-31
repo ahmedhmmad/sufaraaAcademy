@@ -40,6 +40,23 @@ export interface CircleExport {
 
 const DASH = '—';
 
+/**
+ * رقم الجوال بصيغة 00 الدولية (كما في ورق الأكاديمية: 00201039162430): «+» في أول رقم داخل سطر عربي
+ * ينقلب إلى آخره في برامج الجداول، أما 00 فلا.
+ */
+export function formatPhone(value: string | null | undefined): string {
+  const v = (value ?? '').trim();
+  if (!v) return DASH;
+  return v.startsWith('+') ? `00${v.slice(1).replace(/\D/g, '')}` : v;
+}
+
+/** وقت الانعقاد نصاً عربياً لا ينقلب: «16:00–18:00» ← «من 16:00 إلى 18:00» (والنص الحر كما أُدخل) */
+export function formatTime(value: string | null | undefined): string {
+  const v = (value ?? '').trim();
+  if (!v) return DASH;
+  return v.replace(/(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})/g, 'من $1 إلى $2');
+}
+
 /** «تقرير شهر(10) 2026» كما في نموذج الأكاديمية */
 export function reportTitle(period: string): string {
   const [y, m] = period.split('-');
@@ -87,7 +104,7 @@ export interface HeaderField {
  */
 export function headerFields(d: CircleExport): { right: HeaderField[]; left: HeaderField[] } {
   const teacher = d.teacher?.name ?? DASH;
-  const time = d.time ?? DASH;
+  const time = formatTime(d.time);
   const center = d.center?.name ?? DASH;
   const days = String(d.working_days);
   if (d.circle.type === 'course') {
@@ -108,7 +125,7 @@ export function headerFields(d: CircleExport): { right: HeaderField[]; left: Hea
   return {
     right: [
       { label: 'اسم المحفظ/ـة', value: teacher },
-      { label: 'رقم الواتساب', value: d.teacher?.whatsapp ?? DASH },
+      { label: 'رقم الواتساب', value: formatPhone(d.teacher?.whatsapp) },
       { label: 'وقت التحفيظ', value: time },
     ],
     left: [
@@ -121,7 +138,7 @@ export function headerFields(d: CircleExport): { right: HeaderField[]; left: Hea
 
 /** ما ينزل أسفل الصفحة (الدورة: رقم واتساب المعلم) */
 export function footerFields(d: CircleExport): HeaderField[] {
-  return d.circle.type === 'course' ? [{ label: 'رقم الواتساب', value: d.teacher?.whatsapp ?? DASH }] : [];
+  return d.circle.type === 'course' ? [{ label: 'رقم الواتساب', value: formatPhone(d.teacher?.whatsapp) }] : [];
 }
 
 /** صف التحفيظ بقيم العرض */
@@ -152,4 +169,27 @@ export function exportFileBase(d: CircleExport): string {
 export function monthParam(m: string | null | undefined): string | null {
   if (!m || !/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) return null;
   return `${m}-01`;
+}
+
+/**
+ * تقسيم الصفوف على صفحات PDF: الأولى تتسع لـ first (فيها الترويسة)، والباقية لـ rest،
+ * والأخيرة تترك lastReserve صفوفاً للتوقيعات؛ فإن لم يتسع لها تُضاف صفحة. صفحة واحدة على الأقل.
+ */
+export function paginate<T>(rows: T[], opts: { first: number; rest: number; lastReserve: number }): T[][] {
+  const pages: T[][] = [];
+  let i = 0;
+  while (i < rows.length) {
+    const cap = pages.length === 0 ? opts.first : opts.rest;
+    pages.push(rows.slice(i, i + cap));
+    i += cap;
+  }
+  if (!pages.length) return [[]];
+  const lastCap = pages.length === 1 ? opts.first : opts.rest;
+  const last = pages[pages.length - 1]!;
+  if (last.length > lastCap - opts.lastReserve) {
+    const keep = lastCap - opts.lastReserve;
+    pages[pages.length - 1] = last.slice(0, keep);
+    pages.push(last.slice(keep));
+  }
+  return pages;
 }

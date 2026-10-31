@@ -5,7 +5,8 @@ import ExcelJS from 'exceljs';
 import { courseCells, footerFields, headerFields, hifzCells, reportTitle, type CircleExport } from './circle-export';
 
 const YELLOW: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFF00' } };
-const ZEBRA: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
+// التظليل المتناوب الأزرق الفاتح كما في نموذج الأكاديمية
+const ZEBRA: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDAEEF3' } };
 const THIN: Partial<ExcelJS.Borders> = {
   top: { style: 'thin' },
   left: { style: 'thin' },

@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { formatAyah, formatMemorized, monthParam, reportTitle, type CircleExport } from './circle-export';
+import { formatAyah, formatMemorized, formatPhone, formatTime, monthParam, paginate, reportTitle, type CircleExport } from './circle-export';
 import { buildCircleWorkbook } from './excel';
 
 function sample(type: 'hifz' | 'course'): CircleExport {
@@ -41,6 +41,12 @@ describe('قيم العرض', () => {
     expect(formatMemorized({ memorized_juz: 25, completed_quran: false })).toBe('25 جزءاً');
     expect(formatMemorized({ memorized_juz: 30, completed_quran: true })).toBe('القرآن كاملاً');
   });
+  it('الجوال بصيغة 00 والوقت نصاً عربياً (لا ينقلبان في سطر من اليمين لليسار)', () => {
+    expect(formatPhone('+201012345678')).toBe('00201012345678');
+    expect(formatPhone(null)).toBe('—');
+    expect(formatTime('16:00–18:00، 19:00–20:30')).toBe('من 16:00 إلى 18:00، من 19:00 إلى 20:30');
+    expect(formatTime('بعد العصر')).toBe('بعد العصر');
+  });
   it('معامل الشهر', () => {
     expect(monthParam('2026-10')).toBe('2026-10-01');
     expect(monthParam('2026-13')).toBeNull();
@@ -58,8 +64,8 @@ describe('Excel التحفيظ (نموذج الأكاديمية)', () => {
   it('الترويسة: المحفظ والواتساب والوقت | الغياب والدوام والمركز', async () => {
     const ws = await roundTrip(sample('hifz'));
     expect(ws.getCell('B3').value).toBe('اسم المحفظ/ـة : أحمد محمود');
-    expect(ws.getCell('B4').value).toBe('رقم الواتساب : +201000000003');
-    expect(ws.getCell('B5').value).toBe('وقت التحفيظ : 16:00–18:00');
+    expect(ws.getCell('B4').value).toBe('رقم الواتساب : 00201000000003');
+    expect(ws.getCell('B5').value).toBe('وقت التحفيظ : من 16:00 إلى 18:00');
     expect(ws.getCell('H3').value).toBe('أيام الغياب : 2');
     expect(ws.getCell('H4').value).toBe('عدد أيام الدوام : 22');
     expect(ws.getCell('H5').value).toBe('اسم المركز : مركز أ');
@@ -97,7 +103,7 @@ describe('Excel الدورة (بتعديلات المالك)', () => {
     const ws = await roundTrip(sample('course'));
     expect(ws.getCell('B3').value).toBe('اسم المعلم/ـة : أحمد محمود');
     expect(ws.getCell('B4').value).toBe('اسم الدورة : دورة التجويد');
-    expect(ws.getCell('B5').value).toBe('وقت الدورة : 16:00–18:00');
+    expect(ws.getCell('B5').value).toBe('وقت الدورة : من 16:00 إلى 18:00');
     expect(ws.getCell('H3').value).toBe('الكتاب المقرر : تحفة الأطفال');
     expect(ws.getCell('H4').value).toBe('عدد أيام الدوام : 22');
     expect(ws.getCell('H5').value).toBe('اسم المركز : مركز أ');
@@ -116,9 +122,21 @@ describe('Excel الدورة (بتعديلات المالك)', () => {
   });
   it('رقم الواتساب أسفل الصفحة لا في الترويسة', async () => {
     const ws = await roundTrip(sample('course'));
-    expect(ws.getCell('B12').value).toBe('رقم الواتساب : +201000000003');
+    expect(ws.getCell('B12').value).toBe('رقم الواتساب : 00201000000003');
     const texts: string[] = [];
     for (let r = 3; r <= 6; r++) texts.push(String(ws.getCell(`B${r}`).value ?? ''), String(ws.getCell(`H${r}`).value ?? ''));
     expect(texts.some((t) => t.startsWith('رقم الواتساب'))).toBe(false);
+  });
+});
+
+describe('تقسيم صفحات PDF', () => {
+  const opts = { first: 13, rest: 18, lastReserve: 3 };
+  const n = (k: number) => Array.from({ length: k }, (_, i) => i);
+  it('بلا طلاب: صفحة واحدة فارغة', () => expect(paginate([], opts)).toEqual([[]]));
+  it('صفحة واحدة تتسع للتوقيعات', () => expect(paginate(n(10), opts).map((p) => p.length)).toEqual([10]));
+  it('الأولى ممتلئة: التوقيعات تحتاج مكاناً فتُنقل صفوف للتالية', () => expect(paginate(n(13), opts).map((p) => p.length)).toEqual([10, 3]));
+  it('صفحات متعددة', () => expect(paginate(n(26), opts).map((p) => p.length)).toEqual([13, 13]));
+  it('لا يضيع صف ولا يتكرر', () => {
+    for (const k of [0, 1, 12, 13, 14, 30, 31, 34, 60]) expect(paginate(n(k), opts).flat()).toEqual(n(k));
   });
 });
