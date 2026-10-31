@@ -12,6 +12,8 @@ export interface StaffEditValues {
   birth_date: string | null;
   whatsapp: string | null;
   national_id: string | null;
+  /** national_id معروض كاملاً؟ إن كان مقنَّعاً لا يُعاد إرساله (الحقل يُترك فارغاً ليبقى الرقم المحفوظ) */
+  national_id_full: boolean;
   marital_status: string | null;
   residence: string | null;
   qualification: string | null;
@@ -125,7 +127,14 @@ export function FigmaStaffEdit({ userId, values, canManage }: { userId: string; 
           <input name="whatsapp" defaultValue={values.whatsapp ?? ''} dir="ltr" className={input} />
         </F>
         <F title="رقم الهوية">
-          <input name="national_id" defaultValue={values.national_id ?? ''} dir="ltr" className={input} />
+          <input
+            name="national_id"
+            dir="ltr"
+            maxLength={30}
+            className={input}
+            defaultValue={values.national_id_full ? (values.national_id ?? '') : ''}
+            placeholder={!values.national_id_full && values.national_id ? `الحالي: ${values.national_id} (اتركه فارغاً ليبقى)` : ''}
+          />
         </F>
         <F title="تاريخ الميلاد">
           <input name="birth_date" type="date" defaultValue={values.birth_date ?? ''} className={input} />
