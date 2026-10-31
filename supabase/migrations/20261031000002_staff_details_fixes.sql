@@ -72,7 +72,7 @@ begin
   if not v_ok then perform private.raise_error('forbidden', jsonb_build_object('permission', 'staff.manage')); end if;
   -- الرتبة (كما في admin_op_check): لا تعديل لمن رتبته مساوية أو أعلى، إلا المدير؛ وبيانات المستخدم نفسه مسموحة بصلاحيته
   if p_user <> v_actor and private.user_rank(v_actor) < 5 and private.user_rank(v_actor) <= private.user_rank(p_user) then
-    perform private.raise_error('forbidden', jsonb_build_object('permission', 'staff.manage', 'reason', 'rank'));
+    perform private.raise_error('forbidden', jsonb_build_object('permission', 'staff.manage', 'reason', 'forbidden:rank'));
   end if;
 
   -- رقم الهوية: القيمة المقنَّعة ليست رقماً؛ ومن يراه مقنَّعاً لا يمسحه بإرسال فراغ

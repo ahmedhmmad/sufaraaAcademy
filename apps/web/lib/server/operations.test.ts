@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { AppError } from '@/lib/errors';
 import type { OperationContext } from './admin-operation';
 import type { AdminClient } from './admin-client';
 import {
@@ -27,7 +28,12 @@ function fake() {
       },
     },
     rpc: vi.fn().mockResolvedValue({ data: {}, error: null }),
+    // استعلام توفر اسم المستخدم: from('profiles').select().eq().neq().limit()
+    from: vi.fn(),
+    taken: vi.fn().mockResolvedValue({ data: [], error: null }),
   };
+  const query = { select: () => query, eq: () => query, neq: () => query, limit: () => admin.taken() };
+  admin.from.mockReturnValue(query);
   const services: Services = { admin: admin as unknown as AdminClient, academyDomain: DOMAIN };
   return { admin, services };
 }
@@ -211,6 +217,54 @@ describe('executeChangeUsername', () => {
       executeChangeUsername(services, ctx({ user_id: USER, username: 'taken.name' }, finish)),
     ).rejects.toMatchObject({ code: 'conflict' });
     expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('الاسم محجوز في profiles: conflict قبل لمس Auth', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.getUserById.mockResolvedValue({ data: { user: { email: 'old.name@users.sufraa.org' } }, error: null });
+    admin.taken.mockResolvedValue({ data: [{ id: 'other' }], error: null });
+    const finish = vi.fn();
+    await expect(executeChangeUsername(services, ctx({ user_id: USER, username: 'taken.name' }, finish))).rejects.toMatchObject({
+      code: 'conflict',
+      details: { field: 'username' },
+    });
+    expect(admin.from).toHaveBeenCalledWith('profiles');
+    expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled();
+    expect(finish).not.toHaveBeenCalled();
+  });
+
+  it('فشل الإكمال بعد تغيير بريد Auth (سباق على الاسم): يُعاد البريد القديم ويظهر الخطأ', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.getUserById.mockResolvedValue({ data: { user: { email: 'old.name@users.sufraa.org' } }, error: null });
+    const finish = vi.fn().mockRejectedValue(new AppError('conflict', { field: 'username' }));
+    await expect(executeChangeUsername(services, ctx({ user_id: USER, username: 'new.name' }, finish))).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    expect(admin.auth.admin.updateUserById).toHaveBeenNthCalledWith(1, USER, { email: 'new.name@users.sufraa.org', email_confirm: true });
+    expect(admin.auth.admin.updateUserById).toHaveBeenNthCalledWith(2, USER, { email: 'old.name@users.sufraa.org', email_confirm: true });
+  });
+
+  it('فشل الإكمال لحساب ببريد حقيقي: لا يُمس Auth', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.getUserById.mockResolvedValue({ data: { user: { email: 'real@example.org' } }, error: null });
+    const finish = vi.fn().mockRejectedValue(new AppError('conflict', { field: 'username' }));
+    await expect(executeChangeUsername(services, ctx({ user_id: USER, username: 'new.name' }, finish))).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    expect(admin.auth.admin.updateUserById).not.toHaveBeenCalled();
+  });
+
+  it('تعذّر إرجاع البريد: internal بمرحلة واضحة (للمصالحة)', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.getUserById.mockResolvedValue({ data: { user: { email: 'old.name@users.sufraa.org' } }, error: null });
+    admin.auth.admin.updateUserById.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: 'down' } });
+    const finish = vi.fn().mockRejectedValue(new AppError('conflict', { field: 'username' }));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(executeChangeUsername(services, ctx({ user_id: USER, username: 'new.name' }, finish))).rejects.toMatchObject({
+      code: 'internal',
+      details: { stage: 'auth_email_revert' },
+    });
+    spy.mockRestore();
   });
 });
 

@@ -147,9 +147,16 @@ export async function executeChangeUsername(s: Services, ctx: OperationContext):
   const current = await s.admin.auth.admin.getUserById(userId);
   if (current.error || !current.data.user) throw new AppError('not_found');
   const email = current.data.user.email ?? '';
+
+  // 1) الاسم متاح في profiles قبل لمس Auth (لا يُغيَّر بريد الدخول لاسم محجوز)
+  const taken = await s.admin.from('profiles').select('id').eq('username', username).neq('id', userId).limit(1);
+  if (taken.error) throw new AppError('internal', { stage: 'username_check' });
+  if ((taken.data ?? []).length > 0) throw new AppError('conflict', { field: 'username' });
+
   const synthetic = `@users.${s.academyDomain}`;
-  if (email.endsWith(synthetic)) {
-    // حساب بريده اصطناعي: يتبع البريد اسم المستخدم الجديد
+  const followsUsername = email.endsWith(synthetic);
+  if (followsUsername) {
+    // 2) حساب بريده اصطناعي: يتبع البريد اسم المستخدم الجديد
     const upd = await s.admin.auth.admin.updateUserById(userId, {
       email: usernameToLoginEmail(username, s.academyDomain),
       email_confirm: true,
@@ -159,7 +166,20 @@ export async function executeChangeUsername(s: Services, ctx: OperationContext):
       throw new AppError('internal', { stage: 'auth_email' });
     }
   }
-  await ctx.finish({ user_id: userId, username });
+
+  // 3) الإكمال في profiles؛ إن فشل (مثل سباق على الاسم نفسه) يعود بريد Auth كما كان
+  try {
+    await ctx.finish({ user_id: userId, username });
+  } catch (error) {
+    if (followsUsername) {
+      const revert = await s.admin.auth.admin.updateUserById(userId, { email, email_confirm: true });
+      if (revert.error) {
+        console.error('[admin-api] تعذّر إرجاع بريد الدخول بعد فشل تغيير اسم المستخدم', { userId, intentId: ctx.intentId });
+        throw new AppError('internal', { stage: 'auth_email_revert' });
+      }
+    }
+    throw error;
+  }
   return { response: { user_id: userId, username } };
 }
 

@@ -78,13 +78,13 @@ select is(pg_temp.stored_id('a0000000-0000-0000-0000-000000000003'), null, 'من
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-select is(pg_temp.err($$select pg_temp.save('a0000000-0000-0000-0000-000000000006', null)$$), 'forbidden|rank', 'مشرف المركز لا يعدّل بيانات مشرف مثله');
+select is(pg_temp.err($$select pg_temp.save('a0000000-0000-0000-0000-000000000006', null)$$), 'forbidden|forbidden:rank', 'مشرف المركز لا يعدّل بيانات مشرف مثله');
 select is(pg_temp.save('a0000000-0000-0000-0000-000000000002', null) ->> 'saved', 'true', 'ويعدّل بياناته هو');
 select is(pg_temp.save('a0000000-0000-0000-0000-000000000003', null, '+201000000003') ->> 'saved', 'true', 'ويعدّل بيانات معلم مركزه');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000009');
 set local role authenticated;
-select is(pg_temp.err($$select public.set_staff_details(p_user => 'a0000000-0000-0000-0000-000000000001', p_full_name => 'تغيير')$$), 'forbidden|rank', 'السكرتير لا يعدّل بيانات المدير');
+select is(pg_temp.err($$select public.set_staff_details(p_user => 'a0000000-0000-0000-0000-000000000001', p_full_name => 'تغيير')$$), 'forbidden|forbidden:rank', 'السكرتير لا يعدّل بيانات المدير');
 reset role;
 select is((select full_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'مدير', 'ولم يتغير شيء');
 
