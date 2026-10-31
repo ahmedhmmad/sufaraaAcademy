@@ -108,7 +108,7 @@ erDiagram
 | الجدول | الأعمدة | القيود |
 |---|---|---|
 | `workflow_definitions` | `entity_type` CK(request, expense, payroll_run, student_reward, certificate, data_request)، و `name`، و `conditions jsonb` (مثل `{"min_amount":0,"max_amount":5000,"currency":"EGP"}`)، و `priority`، و `active`، و `version` | يُختار تعريف واحد بالأولوية والشروط |
-| `workflow_steps` | `definition_id`، و `step_no`، و `approver_permission` NN، و `scope` CK(entity_center, academy)، و `can_edit bool`، و `sla_hours`، و `allow_same_actor_as_previous bool` | U(definition_id, step_no) |
+| `workflow_steps` | `definition_id`، و `step_no`، و `approver_permissions text[]` NN (1–5، أي واحدة منها تكفي، D83)، و `name`، و `scope` CK(entity_center, academy)، و `can_edit bool`، و `sla_hours`، و `allow_same_actor_as_previous bool` | U(definition_id, step_no) |
 | `workflow_instances` | `entity_type`، و `entity_id`، و `center_id`، و `requester_id`، و `definition_snapshot jsonb` NN، و `current_step`، و `cycle`، و `status` CK(in_progress, approved, rejected, returned, cancelled)، و `version` | U(entity_type, entity_id) where status in (in_progress, returned) |
 | `workflow_actions` | `instance_id`، و `step_no`، و `cycle`، و `actor_id`، و `action` CK(approve, reject, return)، و `comment`، و `at` | U(instance_id, step_no, cycle). **للإضافة فقط** |
 

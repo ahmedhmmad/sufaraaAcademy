@@ -15,15 +15,15 @@ as_user() { # $1 = معرّف المستخدم، $2 = SQL
   printf "begin;\nselect set_config('request.jwt.claims', '{\"sub\": \"%s\", \"aal\": \"aal1\", \"role\": \"authenticated\"}', true);\nset local role authenticated;\n%s\n" "$1" "$2"
 }
 
-# race <الاسم> <المستخدم> <SQL العملية> <نمط متوقع في مخرجات ب> [<SQL تحقق بعد الانتهاء> <القيمة المتوقعة>]
+# race <الاسم> <المستخدم> <SQL العملية> <نمط متوقع في مخرجات ب> [<SQL تحقق بعد الانتهاء> <القيمة المتوقعة>] [<مستخدم الجلسة ب>]
 race() {
-  local name="$1" user="$2" sql="$3" expect="$4" check="${5:-}" want="${6:-}"
+  local name="$1" user="$2" sql="$3" expect="$4" check="${5:-}" want="${6:-}" user_b="${7:-$2}"
   local out_a out_b
   out_a=$(mktemp) out_b=$(mktemp)
   { as_user "$user" "$sql"; printf "select pg_sleep(2);\ncommit;\n"; } | psql_c >"$out_a" 2>&1 &
   local pid_a=$!
   sleep 0.7
-  { as_user "$user" "$sql"; printf "commit;\n"; } | psql_c >"$out_b" 2>&1
+  { as_user "$user_b" "$sql"; printf "commit;\n"; } | psql_c >"$out_b" 2>&1
   wait "$pid_a"
   local ok=1
   grep -q "ERROR" "$out_a" && ok=0
@@ -84,5 +84,28 @@ race "تفويض Admin متزامن بالمفتاح نفسه يعيد الني�
   "select public.authorize_admin_action('users.disable', null, jsonb_build_object('user_id', 'ac000000-0000-0000-0000-000000000003', 'reason', 'اختبار التزامن'), 'cc900000-0000-0000-0000-0000000000a1') ->> 'status';" \
   "^authorized$" \
   "select count(*) from private.admin_intents where idempotency_key = 'cc900000-0000-0000-0000-0000000000a1';" "1"
+
+# ---------------------------------------------------------------- AC-5.2: اعتمادان متزامنان للخطوة نفسها من شخصين مخوَّلين
+psql_c <<'SQL'
+insert into public.profiles (id, full_name, username, account_kind) values
+  ('ac000000-0000-0000-0000-000000000002', 'مشرف التزامن 1', 'conc.sup1', 'staff'),
+  ('ac000000-0000-0000-0000-000000000004', 'مشرف التزامن 2', 'conc.sup2', 'staff');
+insert into public.center_memberships (user_id, center_id, role) values
+  ('ac000000-0000-0000-0000-000000000002', 'cc000000-0000-0000-0000-00000000000a', 'center_supervisor'),
+  ('ac000000-0000-0000-0000-000000000004', 'cc000000-0000-0000-0000-00000000000a', 'center_supervisor');
+insert into public.workflow_definitions (id, entity_type, name, priority) values ('cc800000-0000-0000-0000-000000000001', 'certificate', 'تزامن', 1000);
+insert into public.workflow_steps (definition_id, step_no, name, approver_permissions, scope) values
+  ('cc800000-0000-0000-0000-000000000001', 1, 'المركز', '{requests.approve:center}', 'entity_center'),
+  ('cc800000-0000-0000-0000-000000000001', 2, 'الإدارة', '{requests.approve:general}', 'academy');
+insert into public.workflow_instances (id, entity_type, entity_id, center_id, requester_id, definition_id, definition_snapshot)
+select 'cc810000-0000-0000-0000-000000000001', 'certificate', gen_random_uuid(), 'cc000000-0000-0000-0000-00000000000a',
+       'ac000000-0000-0000-0000-000000000003', 'cc800000-0000-0000-0000-000000000001',
+       '{"steps":[{"step_no":1,"name":"المركز","approver_permissions":["requests.approve:center"],"scope":"entity_center"},{"step_no":2,"name":"الإدارة","approver_permissions":["requests.approve:general"],"scope":"academy"}]}';
+SQL
+race "AC-5.2 اعتمادان متزامنان للخطوة نفسها من مشرفين" ac000000-0000-0000-0000-000000000002 \
+  "select public.act_on_approval('cc810000-0000-0000-0000-000000000001', 1, 1, 'approve', null) ->> 'current_step';" \
+  "stale_version|invalid_state" \
+  "select count(*) from public.workflow_actions where instance_id = 'cc810000-0000-0000-0000-000000000001';" "1" \
+  ac000000-0000-0000-0000-000000000004
 
 exit $fail
