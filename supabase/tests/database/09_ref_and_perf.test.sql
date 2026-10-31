@@ -68,6 +68,9 @@ alter table public.student_work enable trigger trg_recompute_progress;
 alter table public.student_work enable trigger trg_audit;
 select private.recompute_student_progress(('51000000-0000-0000-0000-' || lpad(s::text, 12, '0'))::uuid) from generate_series(1, 30) s;
 analyze public.student_work;
+-- D54: شاشة الحلقة تُفتح للمعلم بعد إقرار حضوره اليوم
+insert into public.teacher_attendance (user_id, center_id, work_date, status)
+values ('a0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-00000000000a', (now() at time zone 'UTC')::date, 'present');
 
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;

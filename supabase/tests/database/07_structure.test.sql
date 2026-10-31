@@ -145,13 +145,17 @@ set local role authenticated;
 select matches(pg_temp.err($$select public.upsert_circle(p_center => 'c0000000-0000-0000-0000-00000000000a', p_name => 'حلقة جديدة', p_type => 'hifz')$$),
   'forbidden', 'D4 مغلق: مشرف المركز لا ينشئ حلقة');
 
+-- D65: مشرف المركز يفتح الحلقة من برنامج مسموح لمركزه (الإنشاء الحر للأدوار العامة فقط)
 reset role;
 update public.centers set settings = '{"allow_supervisor_manage": true}' where id = 'c0000000-0000-0000-0000-00000000000a';
+insert into public.programs (id, name, type) values ('e0000000-0000-0000-0000-000000000001', 'برنامج تحفيظ', 'hifz');
+insert into public.center_programs (center_id, program_id) values
+  ('c0000000-0000-0000-0000-00000000000a', 'e0000000-0000-0000-0000-000000000001');
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-create temp table r_circle as select public.upsert_circle(p_center => 'c0000000-0000-0000-0000-00000000000a', p_name => 'حلقة جديدة', p_type => 'hifz', p_capacity => 1) as j;
-select is((select j ->> 'name' from r_circle), 'حلقة جديدة', 'D4 مفتوح: ينشئ حلقة في مركزه');
-select matches(pg_temp.err($$select public.upsert_circle(p_center => 'c0000000-0000-0000-0000-00000000000b', p_name => 'حلقة غريبة', p_type => 'hifz')$$),
+create temp table r_circle as select public.create_circle_from_program('c0000000-0000-0000-0000-00000000000a', 'e0000000-0000-0000-0000-000000000001', 'حلقة جديدة', 1) as j;
+select is((select j ->> 'name' from r_circle), 'حلقة جديدة', 'D4 مفتوح: ينشئ حلقة في مركزه (من برنامج مسموح)');
+select matches(pg_temp.err($$select public.create_circle_from_program('c0000000-0000-0000-0000-00000000000b', 'e0000000-0000-0000-0000-000000000001', 'حلقة غريبة', null)$$),
   'forbidden|not_found', 'ولا ينشئ في مركز آخر');
 select matches(pg_temp.err(format($$select public.upsert_circle(p_id => %L, p_type => 'course', p_expected_version => 1)$$, (select j ->> 'id' from r_circle))),
   'invalid_state', 'نوع الحلقة لا يتغير');
