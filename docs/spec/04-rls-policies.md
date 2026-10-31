@@ -8,12 +8,13 @@
 5. دوال `SECURITY DEFINER` في `private` فقط، بـ `SET search_path = ''` وأسماء مؤهلة بالكامل، و `REVOKE EXECUTE ... FROM public, anon, authenticated` ثم منح صريح عند الحاجة.
 6. لا قراءة لأي دور من `user_metadata`. الأدوار تأتي من الجداول (D2).
 7. صيغة `(select auth.uid())` في كل policy، لتُحسب مرة واحدة لكل استعلام.
-8. الحساب المعطل (`profiles.active = false`) يُرفض في كل policy، عبر `private.current_user_active()` المضمّنة في دوال الصلاحيات.
+8. الحساب المعطل (`profiles.active = false`) **وصاحب كلمة المرور المؤقتة** (`must_change_password`) يُرفضان في كل policy، عبر `private.current_user_active()` المضمّنة في دوال الصلاحيات (منذ مراجعة 2026-10-31 تشمل الكلمة المؤقتة كشرط `has_permission_for`). الاستثناء الوحيد `private.current_user_enabled()` (مفعَّل فقط) لقراءة الذات: الملف والأدوار العامة والعضويات، التي تحتاجها `me()` وبوابة تغيير الكلمة.
 
 ## 2. دوال الصلاحيات (في `private`، و `STABLE SECURITY DEFINER`)
 ```sql
--- المستخدم الحالي نشط؟
+-- المستخدم الحالي نشط وبلا كلمة مؤقتة؟ (والنسخة current_user_enabled: نشط فقط، لقراءة الذات)
 private.current_user_active() returns boolean
+private.current_user_enabled() returns boolean
 
 -- هل يملك المستخدم الحالي الصلاحية في هذا المركز؟ center_id NULL = يكفي أي نطاق عام
 private.has_permission(perm text, center uuid) returns boolean
