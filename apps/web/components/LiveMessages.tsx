@@ -8,6 +8,8 @@ import { rpc } from '@/lib/client-api';
 interface Signal {
   unread: number;
   latest: string | null;
+  notifications?: number;
+  notif_latest?: string | null;
 }
 
 const INTERVAL_MS = 8000;
@@ -22,7 +24,8 @@ export function LiveMessages() {
   const last = useRef<string | null>(null);
   const lastUnread = useRef<number | null>(null);
   const onMessages = useRef(false);
-  const [toast, setToast] = useState(false);
+  const lastNotif = useRef<number | null>(null);
+  const [toast, setToast] = useState<null | 'message' | 'notification'>(null);
   onMessages.current = pathname.startsWith('/correspondence');
 
   useEffect(() => {
@@ -34,16 +37,21 @@ export function LiveMessages() {
       if (document.visibilityState === 'visible') {
         const r = await rpc<Signal>('messages_signal');
         if (r.ok && !stopped) {
-          const sig = `${r.data.unread}|${r.data.latest ?? ''}`;
+          const notif = r.data.notifications ?? 0;
+          const sig = `${r.data.unread}|${r.data.latest ?? ''}|${notif}|${r.data.notif_latest ?? ''}`;
           if (last.current !== null && sig !== last.current) {
             router.refresh();
-            if (!onMessages.current && lastUnread.current !== null && r.data.unread > lastUnread.current) {
-              setToast(true);
-              setTimeout(() => setToast(false), 6000);
+            // D85: إشعار جديد (طلبية بانتظار الاعتماد أو قرار عليها)، أو رسالة جديدة خارج شاشة المراسلات
+            const newNotif = lastNotif.current !== null && notif > lastNotif.current;
+            const newMsg = !onMessages.current && lastUnread.current !== null && r.data.unread > lastUnread.current;
+            if (newNotif || newMsg) {
+              setToast(newNotif ? 'notification' : 'message');
+              setTimeout(() => setToast(null), 6000);
             }
           }
           last.current = sig;
           lastUnread.current = r.data.unread;
+          lastNotif.current = notif;
         }
       }
       timer = setTimeout(tick, INTERVAL_MS);
@@ -64,9 +72,9 @@ export function LiveMessages() {
   }, [router]);
 
   return toast ? (
-    <Link href="/correspondence" onClick={() => setToast(false)} role="status" className="fixed bottom-6 start-6 z-50 flex items-center gap-3 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-lift">
+    <Link href={toast === 'notification' ? '/notifications' : '/correspondence'} onClick={() => setToast(null)} role="status" className="fixed bottom-6 start-6 z-50 flex items-center gap-3 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-lift">
       <span className="h-2 w-2 rounded-full bg-gold" aria-hidden="true" />
-      وصلتك رسالة جديدة
+      {toast === 'notification' ? 'وصلك إشعار جديد' : 'وصلتك رسالة جديدة'}
     </Link>
   ) : null;
 }

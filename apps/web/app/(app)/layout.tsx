@@ -58,17 +58,32 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   system.push({ href: '/security', label: 'أمان الحساب', icon: 'shield', match: ['/security'] });
 
   const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
-  const { data: unreadRaw } = await supabase.rpc('unread_message_count');
+  const [{ data: unreadRaw }, { data: notifRaw }, { data: pendingRaw }] = await Promise.all([
+    supabase.rpc('unread_message_count'),
+    supabase.rpc('unread_notification_count'),
+    isStaffUser ? supabase.rpc('my_pending_approvals', { p_entity_type: 'request' }) : Promise.resolve({ data: [] }),
+  ]);
   const unread = typeof unreadRaw === 'number' ? unreadRaw : 0;
+  const notifications = typeof notifRaw === 'number' ? notifRaw : 0;
+  const pendingApprovals = Array.isArray(pendingRaw) ? pendingRaw.length : 0;
 
   const groups: NavGroup[] = [
-    { items: [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }, { href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] }] },
+    { items: [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }, { href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] },
+      // D85: الطلبيات عنصر مستقل بعدّاد «بانتظار اعتمادي»
+      ...(isStaffUser ? [{ href: '/requests', label: pendingApprovals ? `الطلبيات (${pendingApprovals})` : 'الطلبيات', icon: 'clipboard' as const, match: ['/requests', '/settings/workflows'] }] : [])] },
     ...(academy.length ? [{ title: 'الأكاديمية', items: academy }] : []),
     { title: 'التعليم والقرآن', items: teaching },
     ...(system.length ? [{ title: 'النظام', items: system }] : []),
   ];
 
   const sections: Section[] = [
+    {
+      match: ['/requests', '/settings/workflows'],
+      tabs: [
+        { href: '/requests', label: 'الطلبيات' },
+        ...(me.global_roles.some((r) => r === 'admin' || r === 'secretary') ? [{ href: '/settings/workflows', label: 'مسارات الاعتماد والأنواع' }] : []),
+      ],
+    },
     {
       match: ['/reports'],
       tabs: [
@@ -77,15 +92,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       ],
     },
     {
-      match: ['/correspondence', '/settings/workflows'],
+      match: ['/correspondence'],
       tabs: [
         { href: '/correspondence', label: unread ? `الرسائل (${unread})` : 'الرسائل' },
         ...(isStaffUser
           ? [
               { href: '/correspondence/minutes', label: 'محاضر الاجتماعات' },
               { href: '/correspondence/circulars', label: 'التعاميم والخطط' },
-              { href: '/correspondence/needs', label: 'الاحتياجات' },
-              ...(me.global_roles.some((r) => r === 'admin' || r === 'secretary') ? [{ href: '/settings/workflows', label: 'مسارات الاعتماد والأنواع' }] : []),
             ]
           : []),
       ],
@@ -131,7 +144,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div data-theme={template} className="min-h-screen bg-paper">
-    <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick}>
+    <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick} notifications={notifications}>
       {children}
     </AppShell>
     <LiveMessages />

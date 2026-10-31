@@ -12,6 +12,8 @@ const OUT_BY_PHASE = {
   4: 'supabase/migrations/20261029000001_seed_permissions_phase4.sql',
   5: 'supabase/migrations/20261031000012_seed_permissions_reports.sql',
   7: 'supabase/migrations/20261031000017_seed_permissions_phase7.sql',
+  // منح لاحقة لصلاحية قائمة (grants_since)، لا تُعدَّل ملفات المراحل المطبَّقة
+  85: 'supabase/migrations/20261031000020_seed_permissions_d85.sql',
 };
 
 const ROLES = {
@@ -57,7 +59,7 @@ for (const p of doc.permissions) {
   for (const [abbr, role] of Object.entries(ROLES)) {
     if (p[abbr] === undefined) continue;
     const cell = parseCell(p[abbr]);
-    if (cell) rows.push({ role, permission: p.code, since, ...cell });
+    if (cell) rows.push({ role, permission: p.code, since: p.grants_since?.[abbr] ?? since, ...cell });
   }
 }
 perms.sort((a, b) => a.code.localeCompare(b.code));
@@ -68,16 +70,16 @@ let failed = false;
 for (const [phase, out] of Object.entries(OUT_BY_PHASE)) {
   const ps = perms.filter((p) => p.since === Number(phase));
   const rs = rows.filter((r) => r.since === Number(phase));
-  if (!ps.length) continue;
-  const title = phase === '1' ? '04: كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية' : `كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية (المرحلة ${phase})`;
+  if (!ps.length && !rs.length) continue;
+  const title = phase === '85' ? 'منح لاحقة لصلاحيات قائمة (D85)' : phase === '1' ? '04: كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية' : `كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية (المرحلة ${phase})`;
   const sql = `-- ${title}
 -- *** ملف مولَّد: لا يُعدَّل يدوياً. المصدر: ${SRC} ***
 -- التوليد: node scripts/gen-permissions.mjs
 
-insert into public.permissions (code, module, sensitive) values
+${ps.length ? `insert into public.permissions (code, module, sensitive) values
 ${ps.map((p) => `  (${q(p.code)}, ${q(p.module)}, ${p.sensitive})`).join(',\n')};
 
-insert into public.role_permissions (role, permission, scope, qualifier, condition, requires_setting) values
+` : ''}insert into public.role_permissions (role, permission, scope, qualifier, condition, requires_setting) values
 ${rs.map((r) => `  (${q(r.role)}, ${q(r.permission)}, ${q(r.scope)}, ${q(r.qualifier)}, ${q(r.condition)}, ${q(r.requires_setting)})`).join(',\n')};
 `;
   if (check) {

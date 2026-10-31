@@ -15,6 +15,13 @@ const config: NextConfig = {
         ]
       : [];
   },
+  // D85: الطلبيات عنصر مستقل (كانت تبويب «الاحتياجات» في المراسلات)
+  async redirects() {
+    return [
+      { source: '/correspondence/needs', destination: '/requests', permanent: false },
+      { source: '/correspondence/needs/:id', destination: '/requests/:id', permanent: false },
+    ];
+  },
   reactStrictMode: true,
   async headers() {
     return [

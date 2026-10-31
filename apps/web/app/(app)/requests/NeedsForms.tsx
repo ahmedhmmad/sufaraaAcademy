@@ -74,7 +74,7 @@ export function RequestForm({ centers, types, initial }: { centers: { id: string
           else
             await run(() => rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common, p_submit: submit, p_type: type }), {
               refresh: false,
-              onOk: (r) => router.push(`/correspondence/needs/${r.id}`),
+              onOk: (r) => router.push(`/requests/${r.id}`),
             });
         }}
       >

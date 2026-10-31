@@ -70,6 +70,18 @@ export const Icon = {
       <path d="m3.5 7 8.5 6 8.5-6" />
     </Svg>
   ),
+  clipboard: (c?: string) => (
+    <Svg className={c}>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4h6v3H9zM8.5 12h7M8.5 16h5" />
+    </Svg>
+  ),
+  bell: (c?: string) => (
+    <Svg className={c}>
+      <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+      <path d="M10 20.5a2 2 0 0 0 4 0" />
+    </Svg>
+  ),
   plus: (c?: string) => (
     <Svg className={c}>
       <path d="M12 5v14M5 12h14" />

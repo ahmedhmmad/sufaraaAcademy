@@ -7,7 +7,7 @@ import { Icon } from '@/components/icons';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
 import { SignOutButton } from '@/components/SignOutButton';
 
-export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield' | 'mail';
+export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield' | 'mail' | 'clipboard';
 
 export interface NavEntry {
   href: string;
@@ -99,7 +99,7 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
 }
 
 /** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
-function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name }: { centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string }) {
+function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications }: { centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -172,6 +172,18 @@ function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name }: { centerL
           ) : null}
         </div>
       ) : null}
+      <Link
+        href="/notifications"
+        aria-label={notifications ? `الإشعارات: ${notifications} غير مقروء` : 'الإشعارات'}
+        className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-navy hover:bg-navy-50"
+      >
+        {Icon.bell('h-5 w-5')}
+        {notifications ? (
+          <span className="absolute -end-1 -top-1 min-w-5 rounded-full bg-gold px-1 text-center text-[11px] font-extrabold leading-5 text-navy-900 tabular-nums">
+            {notifications > 99 ? '99+' : notifications}
+          </span>
+        ) : null}
+      </Link>
       <span className="ui-topavatar hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-gradient text-sm font-extrabold text-navy-900" aria-hidden="true">
         {name.trim().charAt(0)}
       </span>
@@ -187,6 +199,7 @@ export function AppShell({
   centerLabel,
   dateLine,
   quick,
+  notifications = 0,
   children,
 }: {
   groups: NavGroup[];
@@ -196,6 +209,7 @@ export function AppShell({
   centerLabel: string;
   dateLine: string;
   quick: QuickAction[];
+  notifications?: number;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -222,7 +236,7 @@ export function AppShell({
 
       <div className="relative min-w-0 flex-1">
         <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
-        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} />
+        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
