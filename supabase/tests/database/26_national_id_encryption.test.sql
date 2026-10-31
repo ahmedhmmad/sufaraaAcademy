@@ -38,9 +38,6 @@ insert into public.center_memberships (user_id, center_id, role) values
   ('a0000000-0000-0000-0000-000000000005', 'c0000000-0000-0000-0000-00000000000b', 'center_supervisor');
 insert into public.students (id, profile_id, home_center_id) values
   ('51000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000011', 'c0000000-0000-0000-0000-00000000000a');
--- قيم قديمة غير مشفرة (قبل التحويل)
-insert into public.staff_details (user_id, national_id) values ('a0000000-0000-0000-0000-000000000003', '29001011234567');
-insert into public.student_details (student_id, national_id) values ('51000000-0000-0000-0000-000000000001', '31205051112223');
 
 -- ======================= الصلاحية بصفة المستخدم =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
@@ -72,7 +69,7 @@ select public.admin_store_national_id('a0000000-0000-0000-0000-000000000002', 'a
 reset role;
 select is(pg_temp.enc('a0000000-0000-0000-0000-000000000003'), 'v1:aaa:bbb:ccc', 'يُحفظ النص المشفر كما هو');
 select is((select national_id_last4 from public.profiles where id = 'a0000000-0000-0000-0000-000000000003'), '9999', 'وآخر أربع للعرض المقنَّع');
-select is((select national_id from public.staff_details where user_id = 'a0000000-0000-0000-0000-000000000003'), null, 'والقيمة القديمة غير المشفرة تُمسح');
+select hasnt_column('public', 'staff_details', 'national_id', 'D82 النشر الثاني: العمود النصي محذوف من الطاقم');
 select is((select count(*)::int from audit.audit_log where action = 'national_id_set' and entity_id = 'a0000000-0000-0000-0000-000000000003'), 1, 'وسطر تدقيق بلا القيمة');
 set local role service_role;
 select is(pg_temp.err($$select public.admin_store_national_id('a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000003', 'v1:x:y:z', '1111')$$),
@@ -94,23 +91,19 @@ select is(pg_temp.err($$select public.admin_fetch_national_id('a0000000-0000-000
 reset role;
 select is((select count(*)::int from audit.audit_log where action = 'national_id_read'), 1, 'كل قراءة كاملة مدقَّقة');
 
--- ======================= set_*_details لا تمس الرقم =======================
+-- ======================= set_*_details لا تمس الرقم، والتحويل محذوف =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;
 select public.set_student_details('51000000-0000-0000-0000-000000000001', 'طالب أ', null, 'm', null, null, null, null, null, null, null, '{}');
+select is(public.get_student_details('51000000-0000-0000-0000-000000000001') ->> 'national_id', null, 'طالب بلا رقم: لا قيمة');
 reset role;
-select is((select national_id from public.student_details where student_id = '51000000-0000-0000-0000-000000000001'), '31205051112223',
-  'حفظ بيانات الطالب بلا رقم لا يمسح القيمة القائمة (كان يمسحها)');
-
--- ======================= التحويل لمرة واحدة =======================
+select hasnt_column('public', 'student_details', 'national_id', 'والعمود النصي محذوف من الطلاب');
+select hasnt_function('public', 'admin_legacy_national_ids', 'ودالة سرد القيم القديمة محذوفة');
+select hasnt_function('public', 'admin_migrate_national_id', 'ودالة التحويل محذوفة');
 set local role service_role;
-select is((select count(*)::int from public.admin_legacy_national_ids()), 1, 'قيمة قديمة واحدة باقية (الطالب)');
-select public.admin_migrate_national_id('a0000000-0000-0000-0000-000000000011', 'v1:s:t:u', '2223');
-select is((select count(*)::int from public.admin_legacy_national_ids()), 0, 'بعد التحويل: لا قيم غير مشفرة');
-select is(pg_temp.err($$select public.admin_migrate_national_id('a0000000-0000-0000-0000-000000000011', 'v1:s:t:u', '2223')$$),
-  'invalid_state', 'لا تحويل مرتين');
+select public.admin_store_national_id('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000011', 'v1:s:t:u', '2223');
 reset role;
-select is((select national_id_last4 from public.profiles where id = 'a0000000-0000-0000-0000-000000000011'), '2223', 'آخر أربع للطالب بعد التحويل');
+select is((select national_id_last4 from public.profiles where id = 'a0000000-0000-0000-0000-000000000011'), '2223', 'هوية الطالب تُحفظ مشفرة');
 
 select * from finish();
 rollback;
