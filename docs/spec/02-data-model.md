@@ -93,9 +93,12 @@ erDiagram
 | `exams` | `title`، و `kind` CK(juz_test, monthly, recital, khatm, course_final, course_test)، و `template_snapshot jsonb` NN، و `circle_id` أو `center_id` (واحد منهما NN)، و `center_id` (مشتق)، و `scope_start_idx`، و `scope_end_idx`، و `course_id`، و `scheduled_at`، و `examiner_id`، و `status` CK(draft, scheduled, scoring, scored, approved, reopened)، و `approved_by`، و `approved_at` | CK(approved_by ≠ examiner_id) — تعارض مهام (انظر 03) |
 | `exam_results` | `exam_id`، و `student_id`، و `scores jsonb`، و `total numeric(5,2)`، و `grade`، و `passed bool`، و `notes`، و `client_op_id` | U(exam_id, student_id). `total` و `grade` و `passed` يكتبها الخادم فقط |
 | `exam_reopen_log` | `exam_id`، و `reason` NN، و `by`، و `at` | — |
-| `course_assessments` | `course_id`، و `title`، و `weight numeric(5,2)`، و `max_score` | مجموع الأوزان لكل دورة = 100 (يُفحص عند الاعتماد) |
+| `courses` (إضافات 4C) | `grade_bands jsonb` (شرائح الدورة، D90)، و `results_status` CK(open, in_review, approved)، و `results_approved_at`، و `results_note` | الرصد في `open` فقط |
+| `course_assessments` | `course_id`، و `position`، و `title`، و `weight numeric(5,2)`، و `max_score` | مجموع الأوزان = 100 يُفحص عند الإرسال للاعتماد |
+| `course_graders` | `course_id`، و `user_id` | من رصد درجة في الدورة؛ لا يعتمد نتائجها (D90-1) |
+| `course_results_reopen_log` | `course_id`، و `actor_id`، و `reason`، و `at` | — |
 | `course_grades` | `assessment_id`، و `student_id`، و `score` | U(assessment_id, student_id). CK(0 ≤ score ≤ max_score) |
-| `course_results` | `course_id`، و `student_id`، و `final_score`، و `grade`، و `passed`، و `status` CK(computed, approved)، و `approved_by` | مشتق ثم معتمد |
+| `course_results` | `course_id`، و `student_id`، و `final_score` (null حتى تكتمل درجاته)، و `grade`، و `passed` | مشتق في الخادم عند كل رصد؛ الاعتماد على مستوى الدورة (`courses.results_status`) عبر المحرك |
 | `course_feedback` | `course_id`، و `student_id`، و `rating smallint` CK(1..5)، و `comment` | U(course_id, student_id) |
 
 ## 6. محرك الاعتماد

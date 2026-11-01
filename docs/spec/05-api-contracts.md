@@ -115,9 +115,14 @@
 | `submit_exam_scores` | `p_exam, p_items:[{student_id, scores, notes, client_op_id, base_version?}]` | `exams.score` | ✓ | ✓ | الخادم يحسب `total` و `grade` و `passed`، ويرفض بعد `approved` |
 | `approve_exam` | `p_exam, p_expected_version` | `exams.approve` (SoD-5) | ✓ | ✓ | يطلق قواعد المكافآت والأهلية للشهادات |
 | `reopen_exam` | `p_exam, p_reason, p_expected_version` | `exams.reopen` | ✓ | ✓ | — |
-| `set_course_assessments` | `p_course, p_items[{title, weight, max_score}]` | `courses.manage` | ✓ | ✓ | مجموع الأوزان = 100 |
-| `submit_course_grades` | `p_assessment, p_items[]` | `course_grades.write` | ✓ | ✓ | — |
-| `approve_course_results` | `p_course, p_expected_version` | `course_results.approve` | ✓ | ✓ | — |
+| `set_course_assessments` | `p_course, p_items[{id?, title, weight, max_score}]` | `courses.manage` | | | تستبدل القائمة؛ المجموع ≠ 100 يُحفظ ويمنع الإرسال فقط |
+| `set_course_grade_bands` | `p_course, p_bands[{min, label}]` | `courses.manage` | | | شرائح الدورة (D90) |
+| `get_course_evaluation` | `p_course` | طاقم الدورة | | | المكوّنات والطلاب والدرجات والنتائج وما يحق للقارئ |
+| `submit_course_results` | `p_course` | `course_grades.write` أو معلم الحلقة | | | `invalid_state`: `weights_not_100`، `grades_incomplete`؛ يبدأ مسار `course_result` |
+| `reopen_course_results` | `p_course, p_reason` | `course_results.approve` | | | بعد الاعتماد |
+| `my_course_results` / `get_course_feedback` | — / `p_course` | الطالب وولي الأمر / طاقم الدورة (المعلم مجمَّعاً) | | | |
+| `submit_course_grades` | `p_course, p_items[{assessment_id, student_id, score}]` | `course_grades.write` أو معلم الحلقة | | | score = null يمسح؛ `score_above_max`، `student_not_in_course` |
+| ~~`approve_course_results`~~ | — | — | | | استُبدل بمحرك الاعتماد (`act_on_approval`، D90-4) |
 | `submit_course_feedback` | `p_course, p_rating, p_comment` | `course_feedback.submit` | ✓ | | — |
 
 ## 5. محرك الاعتماد
