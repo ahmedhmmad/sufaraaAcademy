@@ -166,7 +166,7 @@ function suggest_quarters(s, e):
 - **BR-6.1: الأهلية** (`eligibility_rule`):
   - `khatm`: `student_juz_progress` = 30 محفوظة، **و** اختبار `khatm` معتمد وناجح.
   - `juz_pass`: اختبار `juz_test` معتمد وناجح للجزء المعني.
-  - `course_completion`: `course_results` معتمدة وناجحة.
+  - `course_completion`: `course_results` معتمدة وناجحة، **أو** اختبار `course_final` معتمد وناجح للدورة نفسها (D92). الكيان المرتبط الدورة في الحالتين.
   - `honor` و `ijazah`: بلا شرط آلي، مع تبرير نصي إلزامي.
 - **BR-6.2: الإصدار**:
   1. فحص المنح بنطاق مركز الطالب.
