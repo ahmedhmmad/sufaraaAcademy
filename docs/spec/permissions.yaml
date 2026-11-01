@@ -106,20 +106,20 @@ permissions:
 
   # --- المالية (كلها sensitive) ---
   - {code: finance.read,              sensitive: true, AD: G, GS: G, AC: G, CSup: "R C", SE: G, grants_since: {AD: 87, GS: 87, SE: 87}}
-  - {code: finance.post_entry,        sensitive: true, AC: G}
-  - {code: finance.reverse,           sensitive: true, AC: G}
-  - {code: finance.pay,               sensitive: true, AC: G}
+  - {code: finance.post_entry,        sensitive: true, AD: G, GS: G, SE: G, AC: G, grants_since: {AD: 95, GS: 95, SE: 95}}
+  - {code: finance.reverse,           sensitive: true, AD: G, GS: G, SE: G, AC: G, grants_since: {AD: 95, GS: 95, SE: 95}}
+  - {code: finance.pay,               sensitive: true, AD: G, GS: G, SE: G, AC: G, grants_since: {AD: 95, GS: 95, SE: 95}}
   - {code: finance.close_period,      sensitive: true, GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: finance.reopen_period,     sensitive: true, AD: G, GS: G, dual_control: true, SE: G, grants_since: {SE: 87}}
-  - {code: fx.manage,                 sensitive: true, AC: G}
-  - {code: expenses.create,           sensitive: true, AC: G, CSup: C}
+  - {code: fx.manage,                 sensitive: true, AD: G, GS: G, SE: G, AC: G, grants_since: {AD: 95, GS: 95, SE: 95}}
+  - {code: expenses.create,           sensitive: true, AD: G, GS: G, SE: G, AC: G, CSup: C, grants_since: {AD: 95, GS: 95, SE: 95}}
   - {code: expenses.approve,          sensitive: true, GS: G, CSup: C, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: donations.record,          sensitive: true, SE: G, AC: G, AD: G, GS: G, grants_since: {AD: 87, GS: 87}}
   - {code: donations.read,            sensitive: true, AD: G, GS: G, SE: G, AC: G, grants_since: {AD: 87}}
   - {code: rewards.propose,           HS: G, CS: G, CSup: C, T: O}
   - {code: rewards.approve,           sensitive: true, GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: rewards.read,              AD: G, GS: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K, SE: G, grants_since: {SE: 87}}
-  - {code: payroll.prepare,           sensitive: true, AC: G}
+  - {code: payroll.prepare,           sensitive: true, AD: G, GS: G, SE: G, AC: G, grants_since: {AD: 95, GS: 95, SE: 95}}
   - {code: payroll.approve,           sensitive: true, GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: payroll.read,              sensitive: true, AD: G, GS: G, AC: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: payslip.read_own,          AD: S, GS: S, SE: S, HS: S, CS: S, AC: S, CSup: S, T: S}
