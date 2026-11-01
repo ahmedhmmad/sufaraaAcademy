@@ -17,7 +17,7 @@ interface Props {
 
 export function ExamCreateForm({ templates, circles, centers, staff, students }: Props) {
   const router = useRouter();
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, ready, run, setError } = useAction();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState('juz_test');
   const [scopeType, setScopeType] = useState<'circle' | 'center'>('circle');
@@ -40,6 +40,18 @@ export function ExamCreateForm({ templates, circles, centers, staff, students }:
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const at = String(f.get('scheduled_at') ?? '');
+    // الحقول الإلزامية قبل الإرسال (النموذج noValidate): رسالة واضحة بدل خطأ من الخادم
+    const missing = [
+      String(f.get('title') ?? '').trim().length < 2 && 'عنوان الاختبار',
+      !String(f.get('template') ?? '') && 'قالب التقييم',
+      !String(f.get('examiner') ?? '') && 'المختبِر',
+      scopeType === 'circle' ? !circleId && 'الحلقة' : !centerId && 'المركز',
+      scopeType === 'center' && picked.length === 0 && 'المختبَرون',
+    ].filter(Boolean);
+    if (missing.length) {
+      setError(`أكمل: ${missing.join('، ')}`);
+      return;
+    }
     const res = await run(
       () =>
         rpc<{ id: string }>('create_exam', {

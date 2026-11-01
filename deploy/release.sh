@@ -21,9 +21,11 @@ STANDALONE="$REL/src/apps/web/.next/standalone"
 SERVER_JS=$(find "$STANDALONE" -name server.js -not -path '*/node_modules/*' | head -1)
 [ -n "$SERVER_JS" ] || { echo "لم يُنتج البناء server.js"; exit 1; }
 APPDIR=$(dirname "$SERVER_JS")
-mkdir -p "$APPDIR/.next"
-cp -r apps/web/.next/static "$APPDIR/.next/static"
-cp -r apps/web/public "$APPDIR/public"
+# المحتوى لا المجلد (cp -r ينسخ داخل مجلد قائم: public/public)؛ والبناء قد يُنشئ public جزئياً
+# حين يتتبّع ملفاً منه (مولّد الشهادات يقرأ الشعار)، فاختفى الشعار (404) في إصدار سابق
+mkdir -p "$APPDIR/.next/static" "$APPDIR/public"
+cp -r apps/web/.next/static/. "$APPDIR/.next/static/"
+cp -r apps/web/public/. "$APPDIR/public/"
 
 # الحزمة المستقلة تحتاج node_modules في جذرها: ننقل الجذر كاملاً ونشير إلى مجلد التطبيق برابط ثابت (app)
 REL_APP=${APPDIR#"$STANDALONE"}; REL_APP=${REL_APP#/}; REL_APP=${REL_APP:-.}
