@@ -69,7 +69,7 @@ permissions:
   - {code: evaluation_templates.manage, AD: G, HS: "G h", CS: "G c", GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: exams.create,              AD: G, HS: "G h", CS: "G c", CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: exams.score,               AD: G, HS: "G h", CS: "G c", CSup: C, T: O, note: "والمختبِر المعيَّن", GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
-  - {code: exams.approve,             AD: G, GS: G, HS: "G h", CS: "G c", SE: G, grants_since: {SE: 87}}
+  - {code: exams.approve,             AD: G, GS: G, HS: "G h", CS: "G c", CSup: C, SE: G, grants_since: {SE: 87, CSup: 93}}
   - {code: exams.reopen,              AD: G, HS: "G h", CS: "G c", GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: exams.read,                AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}
   - {code: course_grades.write,       AD: G, CS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
@@ -98,6 +98,8 @@ permissions:
   - {code: "certificates.grant:hifz",   AD: G, GS: G, HS: G, CSup: "+", SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: "certificates.grant:course", AD: G, GS: G, CS: G, CSup: "+", SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: "certificates.grant:honor",  AD: G, GS: G, CSup: "+", SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: certificates.request,      since: 93, AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C}
+  - {code: certificates.approve,      since: 93, sensitive: true, AD: G, GS: G, SE: G}
   - {code: certificates.revoke,       sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
   - {code: certificates.read,         AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
   - {code: signatories.manage,        sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}

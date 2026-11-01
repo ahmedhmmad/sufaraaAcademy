@@ -5,11 +5,12 @@ import { btnDanger, btnGhost, btnPrimary, inputCls, Notice } from '@/components/
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
-/** إجراءات الحالة: الانتقالات والاعتماد وإعادة الفتح. الفرض الفعلي (الصلاحية، SoD-5، النسخة) في الخادم. */
-export function ExamActions({ examId, status, version, scheduledAt }: { examId: string; status: string; version: number; scheduledAt: string | null }) {
+/** إجراءات الحالة: الانتقالات والاعتماد وإعادة الفتح. الفرض الفعلي (الصلاحية والنسخة) في الخادم. */
+export function ExamActions({ examId, status, version, scheduledAt, examiners = [], examinerId }: { examId: string; status: string; version: number; scheduledAt: string | null; examiners?: { id: string; name: string }[]; examinerId?: string }) {
   const { busy, error, ready, run } = useAction();
   const [reopening, setReopening] = useState(false);
   const [needDate, setNeedDate] = useState(false);
+  const [examiner, setExaminer] = useState(examinerId ?? '');
 
   const move = (to: string, at?: string) => run(() => rpc('set_exam_status', { p_exam: examId, p_status: to, p_expected_version: version, p_scheduled_at: at ?? null }));
 
@@ -29,6 +30,23 @@ export function ExamActions({ examId, status, version, scheduledAt }: { examId: 
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {status === 'pending_approval' && examiners.length ? (
+        <>
+          <select value={examiner} onChange={(e) => setExaminer(e.target.value)} className={`${inputCls} w-52`} aria-label="من يرصد الدرجات">
+            {examiners.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('review_exam', { p_exam: examId, p_approve: true, p_expected_version: version, p_examiner: examiner || null }))}>
+            اعتماد الاختبار
+          </button>
+          <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => run(() => rpc('review_exam', { p_exam: examId, p_approve: false, p_expected_version: version }))}>
+            رفض
+          </button>
+        </>
+      ) : null}
       {status === 'draft' ? (
         <>
           {needDate || !scheduledAt ? (

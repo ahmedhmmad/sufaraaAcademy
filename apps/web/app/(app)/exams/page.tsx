@@ -28,7 +28,9 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-EG',
 export default async function ExamsPage() {
   const { supabase, me } = await requireSession();
   const isStaff = me.global_roles.length > 0 || me.memberships.length > 0;
-  const canCreate = can(me, 'exams.create');
+  const direct = can(me, 'exams.create');
+  const isTeacher = me.memberships.some((m) => m.role === 'teacher');
+  const canCreate = direct || isTeacher;
 
   const [{ data: exams }, { data: centers }, { data: circles }] = await checkedAll([
     supabase.from('exams').select('id, title, kind, status, scheduled_at, circle_id, center_id').order('created_at', { ascending: false }).limit(200),
@@ -65,6 +67,14 @@ export default async function ExamsPage() {
     students = (st ?? []).map((x) => ({ id: x.id, center_id: x.home_center_id, name: (x.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
   }
 
+  // المعلم: حلقاته فقط، وهو المختبِر مبدئياً، ويعتمد المشرف الاختبار (D93)
+  let formCircles = (circles ?? []) as { id: string; name: string; type: string; center_id: string }[];
+  if (!direct && isTeacher) {
+    const { data: mine } = await supabase.from('circle_teachers').select('circle_id').eq('user_id', me.profile.id).is('valid_to', null);
+    const ids = new Set((mine ?? []).map((m) => m.circle_id));
+    formCircles = formCircles.filter((c) => ids.has(c.id));
+  }
+
   return (
     <>
       <PageHeader title="الاختبارات" subtitle={isStaff ? 'اختبارات مراكزك وحلقاتك. الحساب والاعتماد في الخادم' : 'نتائج اختباراتك المعتمدة'} />
@@ -72,7 +82,8 @@ export default async function ExamsPage() {
         {canCreate ? (
           <ExamCreateForm
             templates={templates}
-            circles={(circles ?? []) as { id: string; name: string; type: string; center_id: string }[]}
+            circles={formCircles}
+            teacherId={direct ? undefined : me.profile.id}
             centers={centers ?? []}
             staff={staff}
             students={students}

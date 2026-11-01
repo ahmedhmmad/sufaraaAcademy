@@ -33,10 +33,9 @@ export function RequestCertificate({ templates, students }: { templates: Templat
   const t = templates.find((x) => x.id === tpl);
   const manual = t && (t.kind === 'honor' || t.kind === 'ijazah');
   const request = (student_id: string, related: string | null, justification: string | null) =>
-    run(() => rpc<{ id: string; status: string }>('request_certificate', { p_template: tpl, p_student: student_id, p_related: related, p_justification: justification }), {
+    run(() => rpc<{ id: string }>('request_certificate', { p_template: tpl, p_student: student_id, p_related: related, p_justification: justification }), {
       success: 'أُرسل الطلب',
-      onOk: async (r) => {
-        if (r.status === 'rendering') await post(`/api/v1/certificates/${r.id}/issue`);
+      onOk: () => {
         setCands((c) => (c ? c.filter((x) => x.student_id !== student_id || x.related_id !== related) : c));
         router.refresh();
       },
@@ -112,38 +111,107 @@ export function RequestCertificate({ templates, students }: { templates: Templat
   );
 }
 
-/** توقيع الموقّع على الشهادة (خطوته في المحرك)، وبعد آخر توقيع يُطلب الإصدار من الخادم */
-export function SignPanel({ certId, instance, step, version }: { certId: string; instance: string; step: number; version: number }) {
+export interface Pending { id: string; serial: string; student: string; title: string; center: string; related: string | null; grade: string | null; score: string | null; requested_by: string | null }
+export interface Signer { id: string; name: string; title: string; has_signature: boolean }
+
+/** موافقة الإدارة: فردياً أو جماعياً (مركز، حلقة، دورة)، واختيار التوقيعات والمعاينة قبل الإصدار (D93) */
+export function ApprovalBox({ pending, signatories }: { pending: Pending[]; signatories: Signer[] }) {
   const router = useRouter();
-  const { busy, error, ready, run, setError } = useAction();
+  const { busy, error, done, ready, run, setError } = useAction();
+  const [center, setCenter] = useState('');
+  const [related, setRelated] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [sigs, setSigs] = useState<string[]>([]);
+  const [sup, setSup] = useState(true);
+  const [teacher, setTeacher] = useState(false);
   const [note, setNote] = useState('');
-  const act = (action: 'approve' | 'reject') => {
-    if (action === 'reject' && note.trim().length < 3) return setError('اكتب سبب الرفض');
-    void run(() => rpc<{ status: string }>('act_on_approval', { p_instance: instance, p_step_no: step, p_expected_version: version, p_action: action, p_comment: note }), {
+  const [progress, setProgress] = useState('');
+  const centers = [...new Set(pending.map((p) => p.center))];
+  const relateds = [...new Set(pending.filter((p) => !center || p.center === center).map((p) => p.related ?? ''))].filter(Boolean);
+  const shown = pending.filter((p) => (!center || p.center === center) && (!related || p.related === related));
+  const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const selected = picked.filter((id) => shown.some((p) => p.id === id));
+  const signQuery = `?signatories=${sigs.join(',')}&supervisor=${sup ? 1 : 0}&teacher=${teacher ? 1 : 0}`;
+
+  const approve = () =>
+    run(() => rpc<{ id: string }[]>('approve_certificates', { p_certs: selected, p_signatories: sigs, p_supervisor: sup, p_teacher: teacher }), {
       refresh: false,
-      onOk: async (r) => {
-        if (r.status === 'approved') {
-          const e = await post(`/api/v1/certificates/${certId}/issue`);
-          if (e) setError(e);
+      onOk: async (rows) => {
+        let failed = 0;
+        for (const [i, r] of rows.entries()) {
+          setProgress(`جارٍ إصدار ${i + 1} من ${rows.length}`);
+          if (await post(`/api/v1/certificates/${r.id}/issue`)) failed += 1;
         }
+        setProgress('');
+        setPicked([]);
+        if (failed) setError(`تعذّر إصدار ${failed}؛ أعد المحاولة من صفحة كل شهادة`);
         router.refresh();
       },
     });
-  };
+
+  if (!pending.length) return <p className="text-sm text-ink-muted">لا طلبات بانتظار الموافقة.</p>;
   return (
-    <div className="space-y-3">
-      <Field label="ملاحظة" htmlFor="sg-note" hint="إلزامية عند الرفض">
-        <input id="sg-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} className={`${inputCls} w-full`} />
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => act('approve')}>
-          {busy ? '…' : 'توقيع الشهادة'}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="المركز" htmlFor="ap-center">
+          <select id="ap-center" value={center} className={inputCls} onChange={(e) => { setCenter(e.target.value); setRelated(''); }}>
+            <option value="">كل المراكز</option>
+            {centers.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="الاختبار أو الدورة" htmlFor="ap-related">
+          <select id="ap-related" value={related} className={inputCls} onChange={(e) => setRelated(e.target.value)}>
+            <option value="">الكل</option>
+            {relateds.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+        <button type="button" className={btnGhost} onClick={() => setPicked(selected.length === shown.length ? [] : shown.map((p) => p.id))}>
+          {selected.length === shown.length ? 'إلغاء التحديد' : `تحديد الكل (${shown.length})`}
         </button>
-        <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => act('reject')}>
+      </div>
+      <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+        {shown.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
+            <input type="checkbox" checked={picked.includes(p.id)} onChange={() => setPicked(toggle(picked, p.id))} aria-label={p.student} />
+            <span className="flex-1">
+              <b className="text-navy">{p.student}</b> · {p.title} · {p.center}
+              {p.related ? ` · ${p.related}` : ''}
+              {p.grade ? <span className="text-ink-muted"> · {p.grade} ({p.score})</span> : null}
+              {p.requested_by ? <span className="text-ink-muted"> · طلبها {p.requested_by}</span> : null}
+            </span>
+            <a href={`/api/v1/certificates/${p.id}/preview${signQuery}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-gold-700 hover:underline">معاينة</a>
+          </li>
+        ))}
+      </ul>
+      <fieldset className="rounded-xl border border-line p-3 text-sm">
+        <legend className="px-1 font-bold text-navy">من يظهر توقيعه</legend>
+        <div className="flex flex-wrap gap-4">
+          {signatories.map((s) => (
+            <label key={s.id} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={sigs.includes(s.id)} onChange={() => setSigs(toggle(sigs, s.id))} />
+              {s.name} ({s.title}){s.has_signature ? '' : ' · بلا صورة توقيع'}
+            </label>
+          ))}
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={sup} onChange={() => setSup(!sup)} /> مشرف المركز</label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={teacher} onChange={() => setTeacher(!teacher)} /> المعلم</label>
+        </div>
+        <p className="mt-2 text-xs text-ink-muted">مشرف المركز والمعلم يظهران إن كانا مسجَّلين موقّعين في إعدادات الشهادات. تثبت التوقيعات بعد الإصدار.</p>
+      </fieldset>
+      <div className="flex flex-wrap items-end gap-2">
+        <button type="button" className={btnPrimary} disabled={busy || !ready || !selected.length} onClick={approve}>
+          {progress || `موافقة وإصدار (${selected.length})`}
+        </button>
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="سبب الرفض" aria-label="سبب الرفض" className={`${inputCls} w-56`} />
+        <button
+          type="button"
+          className={btnDanger}
+          disabled={busy || !ready || !selected.length}
+          onClick={() => (note.trim().length < 3 ? setError('اكتب سبب الرفض') : void run(() => rpc('reject_certificates', { p_certs: selected, p_note: note }), { success: 'رُفضت الطلبات' }))}
+        >
           رفض
         </button>
       </div>
-      {error ? <Notice kind="error">{error}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }

@@ -13,9 +13,11 @@ interface Props {
   centers: { id: string; name: string }[];
   staff: { user_id: string; name: string; center_id: string }[];
   students: { id: string; name: string; center_id: string }[];
+  /** معلم: حلقاته فقط، وهو المختبِر مبدئياً، والاختبار بانتظار اعتماد المشرف */
+  teacherId?: string;
 }
 
-export function ExamCreateForm({ templates, circles, centers, staff, students }: Props) {
+export function ExamCreateForm({ templates, circles, centers, staff, students, teacherId }: Props) {
   const router = useRouter();
   const { busy, error, ready, run, setError } = useAction();
   const [open, setOpen] = useState(false);
@@ -44,7 +46,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students }:
     const missing = [
       String(f.get('title') ?? '').trim().length < 2 && 'عنوان الاختبار',
       !String(f.get('template') ?? '') && 'قالب التقييم',
-      !String(f.get('examiner') ?? '') && 'المختبِر',
+      !teacherId && !String(f.get('examiner') ?? '') && 'المختبِر',
       scopeType === 'circle' ? !circleId && 'الحلقة' : !centerId && 'المركز',
       scopeType === 'center' && picked.length === 0 && 'المختبَرون',
     ].filter(Boolean);
@@ -58,7 +60,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students }:
           p_title: String(f.get('title')),
           p_kind: kind,
           p_template_id: String(f.get('template')),
-          p_examiner: String(f.get('examiner')),
+          p_examiner: teacherId ?? String(f.get('examiner')),
           p_circle: scopeType === 'circle' ? circleId : null,
           p_center: scopeType === 'center' ? centerId : null,
           p_candidates: scopeType === 'center' ? picked : null,

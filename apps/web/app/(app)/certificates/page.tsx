@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import { CERT_KIND as KIND_AR, CERT_STATUS } from '@/lib/labels';
-import { RequestCertificate } from './CertForms';
+import { can } from '@/lib/me';
+import { ApprovalBox, RequestCertificate, type Pending, type Signer } from './CertForms';
 
 interface Row { id: string; serial: string; status: string; kind: string; title: string; student: string; center: string; created_at: string; issued_at: string | null; related: string | null }
 const SORTS = { date: 'التاريخ', student: 'الطالب', title: 'الشهادة', center: 'المركز', status: 'الحالة' } as const;
@@ -30,16 +31,28 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const students = ((studs ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[])
     .map((s) => ({ id: s.id, name: s.profiles?.full_name ?? '' }))
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const canApprove = can(me, 'certificates.approve');
+  let approval: { pending: Pending[]; signatories: Signer[] } | null = null;
+  if (canApprove) {
+    const { data, error } = await supabase.rpc('certificate_approval_data');
+    if (error) throw new Error(error.message);
+    approval = data as { pending: Pending[]; signatories: Signer[] };
+  }
   const manage = me.global_roles.some((r) => r === 'admin' || r === 'general_supervisor' || r === 'secretary');
 
   return (
     <>
       <PageHeader
         title="الشهادات"
-        subtitle="طلب الشهادات للمؤهَّلين، وتوقيعها، وإصدارها بختم يُتحقق منه"
+        subtitle="يطلبها مشرف المركز للناجحين، وتصدر بموافقة الإدارة بختم يُتحقق منه"
         actions={manage ? <Link href="/certificates/settings" className="text-sm font-bold text-primary-container hover:underline">القوالب والموقّعون</Link> : null}
       />
       <div className="space-y-5">
+        {approval ? (
+          <Card title={`بانتظار الموافقة (${approval.pending.length})`}>
+            <ApprovalBox pending={approval.pending} signatories={approval.signatories} />
+          </Card>
+        ) : null}
         {(tpls as unknown[] | null)?.length ? (
           <Card title="طلب شهادة">
             <RequestCertificate templates={(tpls ?? []) as { id: string; name: string; kind: string; title: string }[]} students={students} />
