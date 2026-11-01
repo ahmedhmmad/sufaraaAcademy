@@ -15,6 +15,7 @@ const OUT_BY_PHASE = {
   // منح لاحقة لصلاحية قائمة (grants_since)، لا تُعدَّل ملفات المراحل المطبَّقة
   85: 'supabase/migrations/20261031000020_seed_permissions_d85.sql',
   87: 'supabase/migrations/20261101000002_seed_permissions_d87.sql',
+  90: 'supabase/migrations/20261101000006_seed_permissions_4c.sql',
 };
 
 const ROLES = {

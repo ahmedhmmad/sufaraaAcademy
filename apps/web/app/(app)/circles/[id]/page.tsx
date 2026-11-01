@@ -78,6 +78,11 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
           أعمال اليوم
         </Link>
       ) : null}
+      {circle.type === 'course' && course ? (
+        <Link href={`/circles/${id}/evaluation`} className="rounded-lg border border-gold bg-gold-soft px-3 py-1.5 text-sm font-bold text-navy hover:bg-gold/20">
+          التقييم والنتائج
+        </Link>
+      ) : null}
       <Link href={`/circles?center=${centerId}`} className="text-sm text-navy underline-offset-2 hover:underline">
         حلقات المركز
       </Link>

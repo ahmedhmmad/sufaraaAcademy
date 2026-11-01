@@ -74,6 +74,7 @@ permissions:
   - {code: exams.read,                AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}
   - {code: course_grades.write,       AD: G, CS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: course_results.approve,    AD: G, GS: G, CS: G, SE: G, grants_since: {SE: 87}}
+  - {code: "course_results.approve:center", since: 90, CSup: C}   # D90: الخطوة الأولى لاعتماد نتائج الدورة
   # --- المرحلة 4: قراءة درجات الدورات ونتائجها، واستيراد النتائج ---
   - {code: course_grades.read,        since: 4, AD: G, GS: G, CS: G, CSup: C, T: O, SE: G, grants_since: {SE: 87}}
   - {code: course_results.read,       since: 4, AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}

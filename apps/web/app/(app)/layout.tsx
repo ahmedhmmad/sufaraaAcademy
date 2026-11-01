@@ -45,6 +45,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     teaching.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
   }
   teaching.push({ href: '/exams', label: 'الاختبارات والتقييم', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
+  // نتائج الدورات المعتمدة للطالب وولي الأمر (4C)
+  if (!me.global_roles.length && !me.memberships.length) teaching.push({ href: '/my-results', label: 'نتائج الدورات', icon: 'chart', match: ['/my-results'] });
   // التقارير الشهرية وتصديرها (D75، D80): الخادم يحدد ما يظهر لكل مستخدم من حلقات
   const canExportReports = isTeacher || can(me, 'reports.export');
   const canMonthlyReports = isTeacher || can(me, 'recitation.write') || can(me, 'circles.manage');
