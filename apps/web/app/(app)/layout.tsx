@@ -45,6 +45,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     teaching.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
   }
   teaching.push({ href: '/exams', label: 'الاختبارات والتقييم', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
+  if (can(me, 'finance.read')) teaching.push({ href: '/finance', label: 'المالية', icon: 'clipboard', match: ['/finance'] });
   // الشهادات (المرحلة 8): للطاقم السجل والطلب، وللطالب وولي الأمر شهاداتهم
   if (can(me, 'certificates.read') && (me.global_roles.length || me.memberships.length)) teaching.push({ href: '/certificates', label: 'الشهادات', icon: 'exams', match: ['/certificates'] });
   if (!me.global_roles.length && !me.memberships.length) teaching.push({ href: '/my-certificates', label: 'شهاداتي', icon: 'exams', match: ['/my-certificates'] });

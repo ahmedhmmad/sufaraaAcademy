@@ -1,6 +1,6 @@
 -- المرحلة 8 (spec/24، D91): الشهادات: المنحة، وSoD-6، والأهلية، وعدم التكرار، والتوقيع بالترتيب، والإصدار، والإلغاء، والتحقق، وسرية التوقيع
 begin;
-select plan(32);
+select plan(31);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -17,12 +17,6 @@ end
 $$;
 create function pg_temp.cert(p_student uuid) returns public.certificates language sql security definer as $$
   select * from public.certificates where student_id = p_student order by created_at desc limit 1
-$$;
-create function pg_temp.wf(p_cert uuid) returns public.workflow_instances language sql security definer as $$
-  select * from public.workflow_instances where entity_type = 'certificate' and entity_id = p_cert
-$$;
-create function pg_temp.sign(p_cert uuid) returns jsonb language sql as $$
-  select public.act_on_approval((pg_temp.wf(p_cert)).id, (pg_temp.wf(p_cert)).current_step, (pg_temp.wf(p_cert)).version, 'approve', null)
 $$;
 
 insert into public.centers (id, name, code, country_code, currency, timezone) values
@@ -51,9 +45,20 @@ insert into public.user_global_roles (user_id, role) values ('a0000000-0000-0000
 insert into public.circles (id, center_id, name, type) values ('c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'دورة', 'course');
 insert into public.courses (id, circle_id, title, results_status) values
   ('cc000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'التجويد', 'approved');
+insert into public.evaluation_templates (id, name, kind, version, criteria, grade_bands) values
+  ('e1000000-0000-0000-0000-000000000009', 'نهائي دورة', 'course_final', 1,
+   '{"items":[{"key":"t","label":"الدرجة","weight":100,"max":100}],"penalties":{"mistake":0,"hesitation":0},"pass_mark":60}',
+   '[{"min":90,"label":"ممتاز"},{"min":60,"label":"مقبول"},{"min":0,"label":"راسب"}]');
+insert into public.exams (id, title, kind, template_id, template_snapshot, circle_id, center_id, course_id, examiner_id, status, approved_by, approved_at) values
+  ('ee000000-0000-0000-0000-000000000001', 'نهائي التجويد', 'course_final', 'e1000000-0000-0000-0000-000000000009', '{}',
+   'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'cc000000-0000-0000-0000-000000000001',
+   'a0000000-0000-0000-0000-000000000002', 'approved', 'a0000000-0000-0000-0000-000000000001', now());
+insert into public.exam_results (exam_id, student_id, center_id, scores, total, grade, passed, entered_by) values
+  ('ee000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-00000000000a', '{}', 88, 'جيد جداً', true, 'a0000000-0000-0000-0000-000000000002'),
+  ('ee000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-00000000000a', '{}', 40, 'راسب', false, 'a0000000-0000-0000-0000-000000000002');
+-- نتيجة 4C وحدها لا تؤهّل (D93)
 insert into public.course_results (course_id, student_id, final_score, grade, passed) values
-  ('cc000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000001', 88, 'جيد جداً', true),
-  ('cc000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000002', 40, 'راسب', false);
+  ('cc000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000002', 90, 'ممتاز', true);
 
 -- ======================= الموقّعون والقوالب =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
@@ -80,56 +85,42 @@ select is((public.certificate_admin_data() -> 'signatories' -> 0) ? 'signature_k
 select is(pg_temp.err($$select public.admin_certificate_render_data((select id from tp))$$), 'permission denied for function admin_certificate_render_data', 'وبيانات الرسم لـ service_role وحده');
 reset role;
 
--- ======================= الطلب (BR-6.2) =======================
-select pg_temp.login('a0000000-0000-0000-0000-000000000002');
-set local role authenticated;
-select is(pg_temp.err($$select public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000001', 'cc000000-0000-0000-0000-000000000001')$$),
-  'forbidden', 'AC-8.1: بلا منحة (مشرف المركز منحته فردية فقط) مرفوض');
-reset role;
+-- ======================= الطلب (D93) =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000021');
 set local role authenticated;
 select is(pg_temp.err($$select public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000001', 'cc000000-0000-0000-0000-000000000001')$$),
-  'forbidden|sod_family', 'AC-8.2: ولي أمر لديه المنحة لا يصدر لابنه (SoD-6)');
+  'forbidden|sod_family', 'AC-8.2: ولي أمر لا يطلب لابنه (SoD-6)');
 reset role;
-select pg_temp.login('a0000000-0000-0000-0000-000000000001');
-set local role authenticated;
-select is(pg_temp.err($$select public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000001', 'cc000000-0000-0000-0000-000000000001')$$),
-  'forbidden|requester_is_signatory', 'AC-8.8: الموقّع لا يطلب شهادة يوقّعها');
-reset role;
-select pg_temp.login('a0000000-0000-0000-0000-000000000006');
+select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
 select is(pg_temp.err($$select public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000002', 'cc000000-0000-0000-0000-000000000001')$$),
-  'invalid_state|not_eligible', 'AC-8.7: الراسب غير مؤهَّل');
+  'invalid_state|not_eligible', 'D93: نتيجة 4C وحدها لا تؤهّل، والراسب في الاختبار غير مؤهَّل');
 select is(jsonb_array_length(public.certificate_candidates((select id from tp))), 1, 'المؤهَّلون: الناجح وحده');
-select is(public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000001', 'cc000000-0000-0000-0000-000000000001') ->> 'status',
-  'pending_signatures', 'مشرف الدورات يطلب: بانتظار التوقيع');
-select matches((pg_temp.cert('51000000-0000-0000-0000-000000000001')).serial, '^SQA-\d{4}-\d{6}$', 'BR-6.7: الرقم');
-select matches((pg_temp.cert('51000000-0000-0000-0000-000000000001')).verify_code, '^[A-Z2-7]{26}$', 'BR-6.4: رمز التحقق 26 حرفاً base32');
-select is(pg_temp.err($$select public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000001', 'cc000000-0000-0000-0000-000000000001')$$),
-  'duplicate|certificate_exists', 'AC-8.3: طلب ثان للطالب والقالب والكيان نفسه');
-select is(jsonb_array_length(public.certificate_candidates((select id from tp))), 0, 'ولا يظهر في المؤهَّلين بعد طلبه');
-select is(pg_temp.err($$select public.request_certificate((select id from th), '51000000-0000-0000-0000-000000000002', null, '')$$),
-  'forbidden', 'التكريم يحتاج منحة grant:honor');
-reset role;
-select pg_temp.login('a0000000-0000-0000-0000-000000000008');
-set local role authenticated;
 select is(pg_temp.err($$select public.request_certificate((select id from th), '51000000-0000-0000-0000-000000000002', null, '')$$),
   'validation_failed|justification_required', 'AC-8.7: التكريم بلا تبرير مرفوض');
-select is(public.request_certificate((select id from th), '51000000-0000-0000-0000-000000000002', null, 'لتميزه في المسابقة') ->> 'status', 'rendering',
-  'قالب بلا موقّعين: جاهز للرسم مباشرة');
+select is(jsonb_array_length(public.request_exam_certificates('ee000000-0000-0000-0000-000000000001', array['51000000-0000-0000-0000-000000000001']::uuid[]) -> 'requested'), 1,
+  'D93: المشرف يطلب من صفحة الاختبار');
+select is(jsonb_array_length(public.request_exam_certificates('ee000000-0000-0000-0000-000000000001', array['51000000-0000-0000-0000-000000000001']::uuid[]) -> 'requested'), 0,
+  'والطلب الثاني يُتخطى');
+select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).status, 'pending_signatures', 'بانتظار موافقة الإدارة');
+select matches((pg_temp.cert('51000000-0000-0000-0000-000000000001')).serial, '^SQA-\d{4}-\d{6}$', 'BR-6.7: الرقم');
+select matches((pg_temp.cert('51000000-0000-0000-0000-000000000001')).verify_code, '^[A-Z2-7]{26}$', 'BR-6.4: رمز التحقق');
+select is(pg_temp.err($$select public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000001', 'cc000000-0000-0000-0000-000000000001')$$),
+  'duplicate|certificate_exists', 'AC-8.3: لا تكرار');
+select is(pg_temp.err(format($$select public.approve_certificates(array[%L]::uuid[])$$, (pg_temp.cert('51000000-0000-0000-0000-000000000001')).id)), 'forbidden', 'D93: المشرف لا يوافق');
+select is(public.request_certificate((select id from th), '51000000-0000-0000-0000-000000000002', null, 'لتميزه في المسابقة') ->> 'status', 'pending_signatures', 'التكريم بتبرير ينتظر الموافقة');
 reset role;
 
--- ======================= التوقيع بالترتيب (AC-8.8) =======================
+-- ======================= الموافقة (D93) =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000008');
 set local role authenticated;
-select is(pg_temp.err($$select pg_temp.sign((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id)$$), 'forbidden', 'غير الموقّع لا يوقّع (ولا تصعيد)');
+select is(jsonb_array_length(public.certificate_approval_data() -> 'pending'), 2, 'في صندوق الإدارة');
+select is(jsonb_array_length(public.approve_certificates(array[(pg_temp.cert('51000000-0000-0000-0000-000000000001')).id], array[(select id from sg)])), 1, 'موافقة واحد تكفي');
+select is(public.reject_certificates(array[(pg_temp.cert('51000000-0000-0000-0000-000000000002')).id], 'غير مستوفٍ') ->> 'rejected', 'true', 'والرفض بسبب');
 reset role;
-select pg_temp.login('a0000000-0000-0000-0000-000000000001');
-set local role authenticated;
-select is((public.my_pending_approvals('certificate') -> 0 -> 'entity' ->> 'kind'), 'شهادة', 'في صندوق الموقّع');
-select is(pg_temp.sign((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id) ->> 'status', 'approved', 'الموقّع يوقّع');
-reset role;
-select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).status, 'rendering', 'بعد آخر توقيع: بانتظار الرسم على الخادم');
+select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).status, 'rendering', 'بعد الموافقة: بانتظار الرسم');
+select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).approved_by, 'a0000000-0000-0000-0000-000000000008'::uuid, 'D93: يُسجَّل صاحب الموافقة');
+select is((pg_temp.cert('51000000-0000-0000-0000-000000000002')).status, 'rejected', 'المرفوضة');
 
 -- ======================= الإصدار (service_role بعد الرسم والختم) =======================
 set local role service_role;
@@ -159,26 +150,6 @@ reset role;
 set local role service_role;
 select is(public.admin_verify_certificate((pg_temp.cert('51000000-0000-0000-0000-000000000001')).verify_code) ->> 'revoke_reason', 'خطأ في الاسم', 'AC-8.4: التحقق يُظهر الإلغاء وسببه');
 select is(public.admin_verify_certificate((pg_temp.cert('51000000-0000-0000-0000-000000000001')).verify_code) ->> 'student', null, 'BR-6.6: الاسم مخفي عند الطلب');
-reset role;
-
--- ======================= D92: اختبار «نهائي دورة» معتمد وناجح يكفي للأهلية =======================
-insert into public.evaluation_templates (id, name, kind, version, criteria, grade_bands) values
-  ('e1000000-0000-0000-0000-000000000009', 'نهائي دورة', 'course_final', 1,
-   '{"items":[{"key":"t","label":"الدرجة","weight":100,"max":100}],"penalties":{"mistake":0,"hesitation":0},"pass_mark":60}',
-   '[{"min":90,"label":"ممتاز"},{"min":60,"label":"مقبول"},{"min":0,"label":"راسب"}]');
-insert into public.exams (id, title, kind, template_id, template_snapshot, circle_id, center_id, course_id, examiner_id, status, approved_by, approved_at) values
-  ('ee000000-0000-0000-0000-000000000001', 'نهائي التجويد', 'course_final', 'e1000000-0000-0000-0000-000000000009', '{}',
-   'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'cc000000-0000-0000-0000-000000000001',
-   'a0000000-0000-0000-0000-000000000002', 'approved', 'a0000000-0000-0000-0000-000000000001', now());
-insert into public.exam_results (exam_id, student_id, center_id, scores, total, grade, passed, entered_by) values
-  ('ee000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-00000000000a', '{}', 75, 'مقبول', true,
-   'a0000000-0000-0000-0000-000000000002');
-select pg_temp.login('a0000000-0000-0000-0000-000000000006');
-set local role authenticated;
-select is((select count(*)::int from jsonb_array_elements(public.certificate_candidates((select id from tp))) c where c ->> 'student' = 'طالب ثان'), 1,
-  'D92: الراسب في نتائج الدورة الناجح في نهائيها المعتمد يظهر في المؤهَّلين');
-select is(public.request_certificate((select id from tp), '51000000-0000-0000-0000-000000000002', 'cc000000-0000-0000-0000-000000000001') ->> 'status',
-  'pending_signatures', 'ويُطلب له شهادة إتمام الدورة');
 reset role;
 
 select * from finish();

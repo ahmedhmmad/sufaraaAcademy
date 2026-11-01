@@ -1,6 +1,6 @@
 -- 4B: الاختبارات: الإنشاء بلقطة قالب وقائمة مختبَرين، والحالات، والرصد بحساب الخادم (EX-3.3)، والاعتماد (SoD-5)، وإعادة الفتح، والرؤية
 begin;
-select plan(88);
+select plan(89);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -76,9 +76,9 @@ insert into public.evaluation_templates (id, name, kind, version, criteria, grad
    '{"items":[{"key":"all","label":"الدرجة","weight":100,"max":100}],"pass_mark":60}', '[{"min":0,"label":"ناجح"}]', false);
 
 -- ======================= الإنشاء =======================
-select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+select pg_temp.login('a0000000-0000-0000-0000-000000000004');
 set local role authenticated;
-select is(pg_temp.err($$select public.create_exam('اختبار', 'juz_test', 'e1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000004', p_circle => 'c1000000-0000-0000-0000-00000000000a')$$), 'forbidden', 'المعلم لا ينشئ اختباراً');
+select is(pg_temp.err($$select public.create_exam('اختبار', 'juz_test', 'e1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000004', p_circle => 'c1000000-0000-0000-0000-00000000000a')$$), 'forbidden', 'معلم غير الحلقة لا ينشئ اختباراً');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000006');
 set local role authenticated;
@@ -86,7 +86,7 @@ select is(pg_temp.err($$select public.create_exam('اختبار', 'juz_test', 'e
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000005');
 set local role authenticated;
-insert into ctx select 'e1', (public.create_exam('اختبار جزء 1', 'juz_test', 'e1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000004',
+insert into ctx select 'e1', (public.create_exam('اختبار جزء 1', 'juz_test', 'e1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000003',
   p_circle => 'c1000000-0000-0000-0000-00000000000a') ->> 'id');
 select is((select count(*)::int from public.exam_candidates where exam_id = pg_temp.v('e1')::uuid), 2, 'قائمة المختبَرين = المسجَّلون في الحلقة');
 select is((select template_snapshot ->> 'version' from public.exams where id = pg_temp.v('e1')::uuid), '1', 'لقطة القالب (الإصدار 1)');
@@ -171,8 +171,8 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000011');
 set local role authenticated;
 select is(pg_temp.err(format($$select public.submit_exam_scores(%L, '[{"student_id":"51000000-0000-0000-0000-000000000001","scores":{"hifz":60,"tajweed":20,"performance":20}}]'::jsonb)$$, pg_temp.v('e1'))), 'forbidden', 'الطالب لا يرصد لنفسه');
 reset role;
--- المختبِر المعيَّن (معلم 2، من خارج الحلقة) يرصد
-select pg_temp.login('a0000000-0000-0000-0000-000000000004');
+-- المختبِر الذي اختاره المشرف يرصد
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
 select is((public.submit_exam_scores(pg_temp.v('e1')::uuid, '[{"student_id":"51000000-0000-0000-0000-000000000002","scores":{"hifz":60,"tajweed":20,"performance":20}}]'::jsonb) -> 0 ->> 'total')::numeric, 100.00, 'المختبِر المعيَّن يرصد (100)');
 select is((public.get_exam_scoring_sheet(pg_temp.v('e1')::uuid) -> 'rows' -> 0 -> 'result' ->> 'total') is not null, true, 'ورقة الرصد للمختبِر');
@@ -198,7 +198,6 @@ set local role authenticated;
 select is((public.set_exam_status(pg_temp.v('e1')::uuid, 'scored', 4) ->> 'status'), 'scored', 'اكتمال النتائج ← مرصود');
 select is(pg_temp.err(format($$select public.submit_exam_scores(%L, '[{"student_id":"51000000-0000-0000-0000-000000000001","scores":{"hifz":60,"tajweed":20,"performance":20}}]'::jsonb)$$, pg_temp.v('e1'))),
   'invalid_state|exam_not_scoring', 'لا رصد بعد «مرصود»');
-select is(pg_temp.err(format($$select public.approve_exam(%L, 5)$$, pg_temp.v('e1'))), 'forbidden', 'مشرف المركز لا يعتمد (exams.approve)');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
@@ -217,11 +216,20 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
 select public.submit_exam_scores(pg_temp.v('e3')::uuid, '[{"student_id":"51000000-0000-0000-0000-000000000001","scores":{"all":80}}]'::jsonb);
 select public.set_exam_status(pg_temp.v('e3')::uuid, 'scored', 3);
-select is(pg_temp.err(format($$select public.approve_exam(%L, 4)$$, pg_temp.v('e3'))), 'forbidden|sod_scorer_cannot_approve', 'SoD-5: المختبِر الراصد لا يعتمد');
+select is((public.approve_exam(pg_temp.v('e3')::uuid, 4) ->> 'status'), 'approved', 'D93: من رصد يعتمد إن ملك الصلاحية');
 reset role;
-select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
+
+-- D93: المعلم ينشئ فيبقى بانتظار المشرف، والمشرف يعتمد
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
-select is((public.approve_exam(pg_temp.v('e3')::uuid, 4) ->> 'approved_by'), 'a0000000-0000-0000-0000-000000000001', 'المدير (لم يرصد) يعتمد');
+insert into ctx select 'e9', (public.create_exam('معلم', 'juz_test', 'e1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000003',
+  p_circle => (select circle_id from public.circle_teachers where user_id = 'a0000000-0000-0000-0000-000000000003' limit 1)) ->> 'id');
+select is((select status from public.exams where id = pg_temp.v('e9')::uuid), 'pending_approval', 'D93: اختبار المعلم بانتظار المشرف');
+select is(pg_temp.err(format($select public.review_exam(%L, true, 1)$, pg_temp.v('e9'))), 'forbidden', 'D93: المعلم لا يعتمد اختباره');
+reset role;
+select pg_temp.login('a0000000-0000-0000-0000-000000000005');
+set local role authenticated;
+select is((public.review_exam(pg_temp.v('e9')::uuid, true, 1) ->> 'status'), 'draft', 'D93: المشرف يعتمد الاختبار');
 reset role;
 
 -- اختبار e1: المشرف العام للتحفيظ لم يرصد فيه فيعتمد

@@ -191,7 +191,13 @@
     "certificate_not_issued": "الشهادة ليست صادرة",
     "exam_not_pending_approval": "الاختبار ليس بانتظار الاعتماد",
     "exam_kind_no_certificate": "هذا النوع من الاختبارات لا تصدر عنه شهادة",
-    "no_certificate_template": "لا يوجد قالب شهادة نشط لهذا النوع؛ أنشئه من إعدادات الشهادات"
+    "no_certificate_template": "لا يوجد قالب شهادة نشط لهذا النوع؛ أنشئه من إعدادات الشهادات",
+    "journal_immutable": "القيد لا يُعدَّل ولا يُحذف؛ صحّحه بقيد عكسي",
+    "journal_unbalanced": "القيد غير متوازن: المدين لا يساوي الدائن",
+    "journal_mixed_currency": "كل حسابات القيد يجب أن تكون بعملته",
+    "period_closed": "الفترة المالية مقفلة",
+    "amount_precision": "المبلغ يتجاوز المنازل العشرية لهذه العملة",
+    "entry_already_reversed": "عُكس هذا القيد من قبل، أو هو قيد عكسي"
   },
   "internal_reasons": [
     "already_",
