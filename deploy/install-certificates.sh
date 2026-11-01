@@ -34,7 +34,7 @@ APP=$(readlink -f "$ROOT/current/app")
 [ -d "$APP" ] || { echo "لا إصدار حالي: شغّل release.sh أولاً ثم أعد هذا السكربت"; exit 1; }
 mkdir -p "$ROOT/browsers"
 PW=$(cd "$APP" && node -e "console.log(require.resolve('playwright-core/cli.js'))" 2>/dev/null || true)
-[ -n "$PW" ] || PW=$(find "$ROOT/current" -path '*playwright-core/cli.js' | head -1)
+[ -n "$PW" ] || PW=$(find -L "$ROOT/current/" -path '*playwright-core/cli.js' | head -1)
 [ -n "$PW" ] || { echo "لم يُعثر على playwright-core في الإصدار"; exit 1; }
 node "$PW" install-deps chromium
 PLAYWRIGHT_BROWSERS_PATH="$ROOT/browsers" node "$PW" install chromium
