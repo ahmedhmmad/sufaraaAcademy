@@ -1,6 +1,6 @@
 -- المرحلة 7ب/7ج: الطلبيات عبر محرك الاعتماد (D83، D84): المسودة، والمسار الافتراضي بخطوتين، والتعديل، والتنفيذ، وتحويل القائم
 begin;
-select plan(33);
+select plan(34);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -82,6 +82,8 @@ select is((select approved_total from public.requests where id = (select id from
 select is((select array_agg(action order by action) from public.request_events where request_id = (select id from t)),
   array['approved', 'created', 'edited', 'edited', 'step_approved', 'submitted'], 'سجل الأحداث كامل');
 select is((select a ->> 'actor_name' from jsonb_array_elements(public.get_workflow('request', (select id from t)) -> 'actions') a where a ->> 'step_no' = '2'), 'مدير', 'المسار يعرض من اعتمد');
+select is((select a ->> 'actor_title' from jsonb_array_elements(public.get_workflow('request', (select id from t)) -> 'actions') a where a ->> 'step_no' = '2'),
+  'مدير الأكاديمية', 'D88: كل إجراء يحمل صفة صاحبه للطباعة');
 reset role;
 
 -- ======================= التنفيذ =======================
