@@ -38,6 +38,6 @@
 **لا يُنفَّذ شيء**؛ تُعرض التعارضات على المالك بخياراتها وأثرها (والتوصية)، ويُنتظر قراره، ثم يُسجَّل القرار في `decisions.md`.
 
 ## مراجع
-- القرارات المعتمدة: `docs/decisions.md` (آخرها D77–D85). المواصفة: `docs/spec/`.
+- القرارات المعتمدة: `docs/decisions.md` (آخرها D77–D87). المواصفة: `docs/spec/`.
 - الصلاحيات: `docs/spec/permissions.yaml` هو المصدر؛ بعد تعديله: `node scripts/gen-permissions.mjs`.
 - الاختبارات: `cd apps/web && pnpm typecheck && pnpm test`، وقاعدة البيانات: `CONTAINER_RT=docker bash scripts/db-test.sh` (انظر `docs/ops/local-dev.md`).

@@ -12,7 +12,7 @@ export default async function WorkflowsPage() {
     return (
       <>
         <PageHeader title="مسارات الاعتماد" />
-        <Notice kind="error">هذه الصفحة للمدير (والسكرتير لأنواع الطلبيات).</Notice>
+        <Notice kind="error">هذه الصفحة للإدارة (المدير والمشرف العام والسكرتير).</Notice>
       </>
     );
   }

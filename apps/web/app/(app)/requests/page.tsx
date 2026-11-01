@@ -16,51 +16,84 @@ interface Req {
   estimated_total: number | null;
   approved_total: number | null;
   created_at: string;
-  decided_at: string | null;
 }
+interface Pending { entity_id: string }
+interface Progress { current_step: number; steps: number; step_name: string; escalated: boolean }
 
-const OUTBOX = ['approved', 'returned', 'in_execution'];
-// 7ح: أرشيف الطلبيات المنتهية (تمت أو أُغلقت أو رُفضت أو أُلغيت)، للقراءة لكل من يرى الطلبية
-const ARCHIVE = ['done', 'closed', 'rejected', 'cancelled'];
-const MGMT = ['admin', 'secretary', 'general_supervisor'];
+// D86: صناديق لكل من يرى الطلبيات (القراءة مقيَّدة في قاعدة البيانات: الإدارة الكل، ومشرف المركز مركزه، والمقدِّم طلباته)
+const BOXES = {
+  inbox: { label: 'بانتظار اعتمادي', statuses: null },
+  active: { label: 'قيد الاعتماد والمُعادة', statuses: ['draft', 'in_review', 'returned'] },
+  approved: { label: 'المعتمدة', statuses: ['approved', 'in_execution'] },
+  archive: { label: 'الأرشيف', statuses: ['done', 'closed', 'rejected', 'cancelled'] },
+} as const;
+type Box = keyof typeof BOXES;
 
-interface Pending { entity_id: string; step_name: string; current_step: number; steps: number; escalated: boolean }
+const SORTS = {
+  date: { label: 'التاريخ' },
+  title: { label: 'العنوان' },
+  center: { label: 'المركز' },
+  requester: { label: 'مقدِّم الطلب' },
+  priority: { label: 'الأولوية' },
+} as const;
+type Sort = keyof typeof SORTS;
 
-/** الاحتياجات: صندوق «بانتظار اعتمادي» لكل معتمِد في خطوته (مشرف المركز ثم الإدارة، D83)، و«الصادر» للإدارة، و«طلباتي» لمستخدمي المراكز. */
-export default async function NeedsPage({ searchParams }: { searchParams: Promise<{ box?: string }> }) {
+/** الطلبيات: «بانتظار اعتمادي»، وقيد الاعتماد، والمعتمدة، والأرشيف؛ بفرز حسب التاريخ والعنوان والمركز والمقدِّم والأولوية. */
+export default async function RequestsPage({ searchParams }: { searchParams: Promise<{ box?: string; sort?: string; dir?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   if (!me.global_roles.length && !me.memberships.length) notFound();
-  const mgmt = me.global_roles.some((r) => MGMT.includes(r));
   const { data: pendingData } = await supabase.rpc('my_pending_approvals', { p_entity_type: 'request' });
   const pending = (pendingData ?? []) as Pending[];
-  const pendingOf = new Map(pending.map((p) => [p.entity_id, p]));
-  const box =
-    sp.box === 'archive' ? 'archive' : sp.box === 'outbox' && mgmt ? 'outbox' : sp.box === 'mine' || (!pending.length && !mgmt) ? 'mine' : 'inbox';
+  const box: Box = sp.box && sp.box in BOXES ? (sp.box as Box) : pending.length ? 'inbox' : 'active';
+  const sort: Sort = sp.sort && sp.sort in SORTS ? (sp.sort as Sort) : 'date';
+  const dir = sp.dir === 'asc' ? 'asc' : sp.dir === 'desc' ? 'desc' : sort === 'date' ? 'desc' : 'asc';
 
-  let q = supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(200);
+  let q = supabase.from('requests').select('*').order('created_at', { ascending: false }).limit(300);
   if (box === 'inbox') q = q.in('id', pending.length ? pending.map((p) => p.entity_id) : ['00000000-0000-0000-0000-000000000000']);
-  else if (box === 'outbox') q = q.in('status', OUTBOX);
-  else if (box === 'archive') q = q.in('status', ARCHIVE);
-  else q = q.or(`requester_id.eq.${me.profile.id},status.in.(draft,in_review,returned)`);
-  const [{ data: rows, error }, { data: centers }, outCount, { data: types }] = await Promise.all([
+  else q = q.in('status', [...BOXES[box].statuses!]);
+  // المسودة لصاحبها وحده
+  q = q.or(`status.neq.draft,requester_id.eq.${me.profile.id}`);
+  const [{ data: rows, error }, { data: centers }, { data: types }] = await Promise.all([
     q,
-    supabase.from('centers').select('id, name').eq('active', true).order('name'),
-    mgmt ? supabase.from('requests').select('id', { count: 'exact', head: true }).in('status', OUTBOX) : Promise.resolve({ count: 0 }),
+    supabase.from('centers').select('id, name').order('name'),
     supabase.from('request_types').select('id, name').eq('active', true).order('name'),
   ]);
   if (error) throw new Error(error.message);
   const list = (rows ?? []) as Req[];
-  const tab = (key: string, label: string, count?: number) => (
-    <Link key={key} href={`/requests?box=${key}`} className={`rounded-lg px-5 py-2 ${box === key ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
-      {label} {count === undefined ? null : <span className="ms-1 tabular-nums opacity-70">({count})</span>}
-    </Link>
-  );
-  const centerName = new Map((centers ?? []).map((c) => [c.id as string, c.name as string]));
   const ids = [...new Set(list.map((r) => r.requester_id))];
-  const { data: people } = ids.length ? await supabase.from('profiles').select('id, full_name').in('id', ids) : { data: [] as { id: string; full_name: string }[] };
+  const inReview = list.filter((r) => r.status === 'in_review').map((r) => r.id);
+  const [{ data: people }, { data: progressData }] = await Promise.all([
+    ids.length ? supabase.from('profiles').select('id, full_name').in('id', ids) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+    inReview.length ? supabase.rpc('request_progress', { p_ids: inReview }) : Promise.resolve({ data: {} }),
+  ]);
+  const progress = (progressData ?? {}) as Record<string, Progress>;
+  const centerName = new Map((centers ?? []).map((c) => [c.id as string, c.name as string]));
   const nameOf = new Map((people ?? []).map((p) => [p.id as string, p.full_name as string]));
   const myCenters = (centers ?? []).filter((c) => me.memberships.some((m) => m.center_id === c.id));
+
+  const key = (r: Req): string | number =>
+    sort === 'title' ? r.title : sort === 'center' ? centerName.get(r.center_id) ?? '' : sort === 'requester' ? nameOf.get(r.requester_id) ?? '' : sort === 'priority' ? (r.priority === 'urgent' ? 0 : 1) : r.created_at;
+  const sorted = [...list].sort((a, b) => {
+    const x = key(a);
+    const y = key(b);
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'ar');
+    return (dir === 'asc' ? c : -c) || b.created_at.localeCompare(a.created_at);
+  });
+  const href = (p: { box?: Box; sort?: Sort; dir?: string }) => {
+    const u = new URLSearchParams({ box: p.box ?? box, sort: p.sort ?? sort, dir: p.dir ?? dir });
+    return `/requests?${u.toString()}`;
+  };
+  const head = (s: Sort | null, label: string) =>
+    s ? (
+      <Link href={href({ sort: s, dir: sort === s && dir === 'asc' ? 'desc' : 'asc' })} className="inline-flex items-center gap-1 hover:underline" aria-label={`فرز حسب ${label}`}>
+        {label}
+        {sort === s ? <span aria-hidden="true">{dir === 'asc' ? '▲' : '▼'}</span> : null}
+      </Link>
+    ) : (
+      label
+    );
+  const showApproved = box === 'approved' || box === 'archive';
 
   return (
     <>
@@ -72,19 +105,33 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
       ) : null}
 
       <nav className="mb-5 flex flex-wrap gap-1 rounded-xl bg-navy-50 p-1 text-sm font-bold" aria-label="صناديق الطلبيات">
-        {pending.length || mgmt ? tab('inbox', 'بانتظار اعتمادي', pending.length) : null}
-        {tab('mine', 'طلبات مركزي وطلباتي')}
-        {mgmt ? tab('outbox', 'الصادر', outCount.count ?? 0) : null}
-        {tab('archive', 'الأرشيف')}
+        {(Object.keys(BOXES) as Box[]).map((k) => (
+          <Link key={k} href={href({ box: k })} className={`rounded-lg px-5 py-2 ${box === k ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
+            {BOXES[k].label}
+            {k === 'inbox' ? <span className="ms-1 tabular-nums opacity-70">({pending.length})</span> : null}
+          </Link>
+        ))}
       </nav>
 
-      <Card title={box === 'inbox' ? 'بانتظار اعتمادي' : box === 'outbox' ? 'الصادر: معتمدة أو مُعادة أو قيد التنفيذ' : box === 'archive' ? 'أرشيف الطلبيات المنتهية' : 'طلبات مركزي وطلباتي'}>
-        {list.length ? (
-          <Table head={['الرقم', 'العنوان', 'المركز', 'مقدِّم الطلب', 'الأولوية', box === 'outbox' || box === 'archive' ? 'المعتمد' : 'التقديري', 'التاريخ', 'الحالة']}>
-            {list.map((r) => {
+      <Card title={BOXES[box].label}>
+        {sorted.length ? (
+          <Table
+            head={[
+              'الرقم',
+              head('title', 'العنوان'),
+              head('center', 'المركز'),
+              head('requester', 'مقدِّم الطلب'),
+              head('priority', 'الأولوية'),
+              showApproved ? 'المعتمد' : 'التقديري',
+              head('date', 'التاريخ'),
+              'الحالة',
+              '',
+            ]}
+          >
+            {sorted.map((r) => {
               const st = REQUEST_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const };
-              const total = box === 'outbox' || box === 'archive' ? (r.approved_total ?? r.estimated_total) : r.estimated_total;
-              const p = pendingOf.get(r.id);
+              const total = showApproved ? (r.approved_total ?? r.estimated_total) : r.estimated_total;
+              const p = progress[r.id];
               return (
                 <tr key={r.id}>
                   <td className={`${td} tabular-nums text-xs text-ink-muted`}>{r.number}</td>
@@ -100,14 +147,25 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
                   <td className={`${td} text-xs tabular-nums`}>{new Date(r.created_at).toLocaleDateString('ar-EG')}</td>
                   <td className={td}>
                     <Badge tone={st.tone}>{st.label}</Badge>
-                    {p ? <div className="mt-1 text-xs text-ink-muted">الخطوة {p.current_step}/{p.steps}: {p.step_name}{p.escalated ? ' · مُصعَّدة' : ''}</div> : null}
+                    {p ? (
+                      <div className="mt-1 text-xs text-ink-muted">
+                        الخطوة {p.current_step} من {p.steps}: {p.step_name}
+                        {p.current_step > 1 ? ' (اعتُمدت الخطوات السابقة)' : ''}
+                        {p.escalated ? ' · مُصعَّدة' : ''}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className={td}>
+                    <Link href={`/request-print/${r.id}`} target="_blank" className="text-xs font-bold text-gold-700 hover:underline">
+                      PDF
+                    </Link>
                   </td>
                 </tr>
               );
             })}
           </Table>
         ) : (
-          <Empty>{box === 'inbox' ? 'لا طلبيات بانتظار اعتمادك.' : box === 'outbox' ? 'لا طلبيات صادرة بعد.' : box === 'archive' ? 'لا طلبيات منتهية بعد.' : 'لا طلبيات بعد. أنشئ أول طلبية لمركزك.'}</Empty>
+          <Empty>{box === 'inbox' ? 'لا طلبيات بانتظار اعتمادك.' : 'لا طلبيات في هذا الصندوق.'}</Empty>
         )}
       </Card>
     </>

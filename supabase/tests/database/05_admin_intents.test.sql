@@ -68,10 +68,10 @@ select throws_ok($$select public.authorize_admin_action('users.create',
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000002', 'aal2');
 set local role authenticated;
-select throws_ok($$select public.authorize_admin_action('users.create', null,
+select lives_ok($$select public.authorize_admin_action('users.create', null,
   jsonb_build_object('kind', 'staff', 'full_name', 'مدير جديد', 'email', 'x@example.org',
   'global_roles', '["admin"]'::jsonb), '10000000-0000-0000-0000-000000000004')$$,
-  'P0001', 'forbidden', 'السكرتير لا يمنح دور admin');
+  'D87: السكرتير بصلاحيات المدير، فيمنح الأدوار العامة');
 select is((public.authorize_admin_action('users.create', 'c0000000-0000-0000-0000-00000000000b',
   pg_temp.teacher_payload('t.sec1'), '10000000-0000-0000-0000-000000000005')) ->> 'status',
   'authorized', 'السكرتير ينشئ معلماً في أي مركز');

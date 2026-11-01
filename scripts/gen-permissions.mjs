@@ -14,6 +14,7 @@ const OUT_BY_PHASE = {
   7: 'supabase/migrations/20261031000017_seed_permissions_phase7.sql',
   // منح لاحقة لصلاحية قائمة (grants_since)، لا تُعدَّل ملفات المراحل المطبَّقة
   85: 'supabase/migrations/20261031000020_seed_permissions_d85.sql',
+  87: 'supabase/migrations/20261101000002_seed_permissions_d87.sql',
 };
 
 const ROLES = {
@@ -71,13 +72,18 @@ for (const [phase, out] of Object.entries(OUT_BY_PHASE)) {
   const ps = perms.filter((p) => p.since === Number(phase));
   const rs = rows.filter((r) => r.since === Number(phase));
   if (!ps.length && !rs.length) continue;
-  const title = phase === '85' ? 'منح لاحقة لصلاحيات قائمة (D85)' : phase === '1' ? '04: كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية' : `كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية (المرحلة ${phase})`;
+  const late = Number(phase) >= 85;
+  const title = late ? `منح لاحقة لصلاحيات قائمة (D${phase})` : phase === '1' ? '04: كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية' : `كتالوج الصلاحيات وصلاحيات الأدوار الافتراضية (المرحلة ${phase})`;
   const sql = `-- ${title}
 -- *** ملف مولَّد: لا يُعدَّل يدوياً. المصدر: ${SRC} ***
 -- التوليد: node scripts/gen-permissions.mjs
 
 ${ps.length ? `insert into public.permissions (code, module, sensitive) values
 ${ps.map((p) => `  (${q(p.code)}, ${q(p.module)}, ${p.sensitive})`).join(',\n')};
+
+` : ''}${late ? `-- المنحة اللاحقة تحل محل أي صف سابق للدور نفسه (مثل نطاق مشروط أصبح كاملاً)
+delete from public.role_permissions where (role, permission) in (
+${rs.map((r) => `  (${q(r.role)}, ${q(r.permission)})`).join(',\n')});
 
 ` : ''}insert into public.role_permissions (role, permission, scope, qualifier, condition, requires_setting) values
 ${rs.map((r) => `  (${q(r.role)}, ${q(r.permission)}, ${q(r.scope)}, ${q(r.qualifier)}, ${q(r.condition)}, ${q(r.requires_setting)})`).join(',\n')};

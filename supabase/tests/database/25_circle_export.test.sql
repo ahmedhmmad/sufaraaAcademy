@@ -103,8 +103,8 @@ select is(jsonb_array_length(public.list_exportable_circles()), 2, 'ويرى ك�
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000008');
 set local role authenticated;
-select is(pg_temp.err($$select pg_temp.ex('c1000000-0000-0000-0000-00000000000a')$$), 'forbidden', 'المشرف العام ليس ضمن من يصدّر (D80)');
-select is(jsonb_array_length(public.list_exportable_circles()), 0, 'ولا تظهر له حلقات');
+select is(pg_temp.err($$select pg_temp.ex('c1000000-0000-0000-0000-00000000000a')$$), 'no_error', 'D87: المشرف العام يصدّر كالمدير والسكرتير');
+select is(jsonb_array_length(public.list_exportable_circles()), 2, 'وتظهر له الحلقات كلها');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;

@@ -16,7 +16,7 @@ export default async function SettingsPage() {
     return (
       <>
         <PageHeader title="الإعدادات" />
-        <Notice kind="error">إعدادات النظام للمدير فقط.</Notice>
+        <Notice kind="error">إعدادات النظام للإدارة (المدير والمشرف العام والسكرتير).</Notice>
       </>
     );
   }

@@ -82,9 +82,9 @@ select is(pg_temp.save('a0000000-0000-0000-0000-000000000003', null, '+201000000
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000009');
 set local role authenticated;
-select is(pg_temp.err($$select public.set_staff_details(p_user => 'a0000000-0000-0000-0000-000000000001', p_full_name => 'تغيير')$$), 'forbidden|forbidden:rank', 'السكرتير لا يعدّل بيانات المدير');
+select is(public.set_staff_details(p_user => 'a0000000-0000-0000-0000-000000000001', p_full_name => 'تغيير') ->> 'saved', 'true', 'D87: السكرتير بمرتبة المدير فيعدّل بياناته');
 reset role;
-select is((select full_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'مدير', 'ولم يتغير شيء');
+select is((select full_name from public.profiles where id = 'a0000000-0000-0000-0000-000000000001'), 'تغيير', 'وتغيّر الاسم');
 
 -- ======================= تعارض الجوال =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');

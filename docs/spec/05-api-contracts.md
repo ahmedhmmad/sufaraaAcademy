@@ -87,6 +87,8 @@
 | `review_update_items` **v2** | `p_id, p_items` | من يتصرف في الخطوة الحالية إن سمحت بالتعديل (`can_edit`: خطوة الإدارة) | | `forbidden` | تعديل الكمية والسعر المعتمدين |
 | `start_request_execution` / `mark_request_fulfilled` | `p_id, p_note?` | `requests.execute` أو الإدارة (كما في D67) | | `invalid_state` | `approved` ← `in_execution` ← `done` |
 | `my_notifications` / `unread_notification_count` / `mark_notifications_read` | `p_limit?` / — / `p_ids? (null = الكل)` | المستخدم نفسه | | | الإشعارات داخل التطبيق (D85)؛ و`messages_signal` يحمل `notifications` و`notif_latest` للتحديث الحي |
+| `request_progress` | `p_ids uuid[]` (≤ 200) | من يرى الطلبية | | | الخطوة الحالية وعدد الخطوات واسمها والتصعيد لكل طلبية قيد الاعتماد (D86) |
+| صفحة `/request-print/{id}` | — | من يرى الطلبية (RLS) | | | نسخة PDF على ورق الأكاديمية (D86) |
 | `save_request_type` / `set_request_type` | `p_id?, p_name, p_has_financial_value, p_active` / `p_id, p_type` | المدير والسكرتير / صاحب المسودة | | `conflict` (`name`) | أنواع الطلبيات (7د) |
 | `POST /api/v1/requests/{id}/attachments`، و `GET`/`DELETE /api/v1/request-attachments/{id}` | ملف (PDF أو Word أو Excel أو صورة، ≤ 15 م.ب) | الرفع والحذف: صاحب المسودة أو المُعادة؛ العرض: من يرى الطلبية | | `forbidden`، `validation_failed` (`too_many_attachments`) | مرفقات الطلبية (7هـ) |
 | `resubmit_request` **v1** | `p_id, p_title, ..., p_items` | المقدِّم أو مشرف المركز | | `invalid_state` (`request_not_returned`) | إعادة تقديم طلبية أُعيدت للتعديل (D67) |

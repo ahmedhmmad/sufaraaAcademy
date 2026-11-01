@@ -59,18 +59,19 @@ select public.decide_request((select id from t), 'approved');
 reset role;
 select is(pg_temp.n('a0000000-0000-0000-0000-000000000003', 'approval_approved'), 1, 'صاحب الطلب يُخطَر بالاعتماد');
 
--- ======================= طلبية مشرف المركز: المصعَّد للمدير أيضاً (D85) =======================
+-- ======================= طلبية مشرف المركز: اعتماد واحد من الإدارة (D87) =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
 create temp table t2 on commit drop as
   select (public.create_request('c0000000-0000-0000-0000-00000000000a', 'سبورة', null, null, 'normal', '[{"name": "سبورة", "quantity": 1}]') ->> 'id')::uuid as id;
 reset role;
-select is((select title from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000001' and entity_id = (select id from t2)), 'مُصعَّد إليك للاعتماد',
-  'المدير يُخطَر بالمصعَّد');
-select pg_temp.login('a0000000-0000-0000-0000-000000000001');
+select is((select count(*)::int from public.notifications where entity_id = (select id from t2) and kind = 'approval_pending'), 3,
+  'D87: خطوة مشرف المركز تُتخطى، فتُخطَر الإدارة الثلاثة مباشرة');
+select pg_temp.login('a0000000-0000-0000-0000-000000000009');
 set local role authenticated;
-select is((public.my_pending_approvals('request') -> 0 ->> 'escalated')::boolean, true, 'وتظهر في «بانتظار اعتمادي» للمدير');
-select is(public.decide_request((select id from t2), 'approved') -> 'workflow' ->> 'current_step', '2', 'ويعتمد الخطوة المصعَّدة');
+select is((public.my_pending_approvals('request') -> 0 ->> 'steps')::int, 1, 'مسار من خطوة واحدة (الإدارة)');
+select is(public.decide_request((select id from t2), 'approved') ->> 'status', 'approved', 'والسكرتير يعتمدها نهائياً');
+reset role;
 
 select * from finish();
 rollback;
