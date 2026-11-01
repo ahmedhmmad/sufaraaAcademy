@@ -33,9 +33,12 @@ printf '[Service]\nEnvironmentFile=%s\n' "$F" > /etc/systemd/system/sufraa-web.s
 APP=$(readlink -f "$ROOT/current/app")
 [ -d "$APP" ] || { echo "لا إصدار حالي: شغّل release.sh أولاً ثم أعد هذا السكربت"; exit 1; }
 mkdir -p "$ROOT/browsers"
-PW=$(cd "$APP" && node -e "console.log(require.resolve('playwright-core/cli.js'))" 2>/dev/null || true)
-[ -n "$PW" ] || PW=$(find -L "$ROOT/current/" -path '*playwright-core/cli.js' | head -1)
-[ -n "$PW" ] || { echo "لم يُعثر على playwright-core في الإصدار"; exit 1; }
+# cli.js لا تحمله الحزمة المستقلة (البناء يتتبّع ما يُستورد فقط)؛ نأخذه من مصدر الإصدار نفسه (فيه node_modules كاملة
+# بالإصدار المقفل نفسه)، فيطابق المتصفح ما يتوقعه playwright-core وقت التشغيل
+REL=$(dirname "$(readlink -f "$ROOT/current")")
+PW=$(find "$REL/src/node_modules/.pnpm" -maxdepth 4 -path '*playwright-core/cli.js' 2>/dev/null | head -1)
+[ -n "$PW" ] || { echo "لم يُعثر على playwright-core في مصدر الإصدار ($REL/src): أعد النشر من main المحدَّث"; exit 1; }
+echo "playwright-core: $PW"
 node "$PW" install-deps chromium
 PLAYWRIGHT_BROWSERS_PATH="$ROOT/browsers" node "$PW" install chromium
 chown -R sufraa:sufraa "$ROOT/browsers"
