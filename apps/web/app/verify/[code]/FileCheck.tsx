@@ -1,0 +1,28 @@
+'use client';
+
+import { useState } from 'react';
+
+/** مطابقة ملف الشهادة ببصمته (SHA-256) في المتصفح: لا يُرفع الملف إلى أي مكان. تغيير بايت واحد يجعله «غير مطابق» (AC-8.4) */
+export function FileCheck({ sha256 }: { sha256: string }) {
+  const [state, setState] = useState<null | 'match' | 'mismatch'>(null);
+  return (
+    <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+      <p className="mb-2 font-bold text-navy">مطابقة ملف الشهادة</p>
+      <p className="mb-3 text-ink-muted">اختر ملف PDF الذي بين يديك للتأكد أنه الملف الأصلي نفسه دون أي تعديل. الفحص في جهازك ولا يُرفع الملف.</p>
+      <input
+        type="file"
+        accept="application/pdf"
+        aria-label="ملف الشهادة"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const digest = await crypto.subtle.digest('SHA-256', await f.arrayBuffer());
+          const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+          setState(hex === sha256 ? 'match' : 'mismatch');
+        }}
+      />
+      {state === 'match' ? <p className="mt-3 font-extrabold text-ok-fg">✓ الملف مطابق للأصل</p> : null}
+      {state === 'mismatch' ? <p className="mt-3 font-extrabold text-bad-fg">✕ الملف غير مطابق: عُدِّل أو ليس ملف هذه الشهادة</p> : null}
+    </section>
+  );
+}

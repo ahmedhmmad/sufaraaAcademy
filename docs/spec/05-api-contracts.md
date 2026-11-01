@@ -230,3 +230,17 @@
 - v1 (المرحلة 2): تجميد دوال الهيكل الإداري كما نُفِّذت. الفروق عن v0 مفصلة في [13-phase2-notes.md](13-phase2-notes.md).
 - 2026-10-31 (D80): `get_circle_month_export(p_circle, p_period)` و `list_exportable_circles()`؛ حُذف `/reports/monthly/{id}/excel` و `/print`.
 - 2026-10-31 (معالجة المراجعة): `/me/password` يتطلب `current_password`؛ `set_student_start_juz(p_student, p_juz, p_direction)` (D78)؛ حُذفت `set_mfa_enforcement` (D77)؛ `create_document` تتحقق من بيانات الملف؛ `get_staff_details` تعيد `pii`.
+
+## الشهادات (المرحلة 8، D91)
+| الدالة / المسار | المدخلات | الصلاحية | الأخطاء | ملاحظات |
+|---|---|---|---|---|
+| `certificate_candidates` | `p_template` | منحة النوع بالنطاق | | المؤهَّلون آلياً بلا شهادة قائمة |
+| `request_certificate` | `p_template, p_student, p_related?, p_justification?, p_replaces?` | `certificates.grant:<نوع>` بنطاق مركز الطالب | `forbidden` (`sod_family`، `requester_is_signatory`)، `invalid_state` (`not_eligible`)، `duplicate` (`certificate_exists`)، `validation_failed` (`justification_required`) | مسار بخطوة لكل موقّع؛ بلا موقّعين ← `rendering` |
+| `act_on_approval` (certificate) | — | الموقّع بعينه | | آخر توقيع ← `rendering` |
+| `POST /api/v1/certificates/{id}/issue` | — | من يقرأ الشهادة | 409 إن لم تكن `rendering` | رسم PDF وختمه وإصداره مرة |
+| `GET /api/v1/certificates/{id}/pdf` | — | من يقرأ الشهادة | | الملف المختوم نفسه |
+| `revoke_certificate` / `set_certificate_name_hidden` | `p_cert, p_reason` / `p_cert, p_hidden` | `certificates.revoke` | `invalid_state` (`certificate_not_issued`) | BR-6.5، 6.6 |
+| `save_certificate_template` / `save_signatory` / `certificate_admin_data` | … | `certificates.templates.manage` / `signatories.manage` | | بلا مفاتيح الصور |
+| `POST /api/v1/signatories/{id}/signature` | ملف PNG/WebP/JPEG ≤ 2 م.ب | `signatories.manage` | | يُحفظ في مجلد التوقيعات |
+| صفحة `/verify/{code}` | — | عامة | | الحالة والختم ومطابقة الملف في المتصفح |
+| `list_certificates` / `certificate_detail` / `active_certificate_templates` | … | `certificates.read` بنطاقه، والأسرة للصادرة | | |

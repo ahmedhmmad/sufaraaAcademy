@@ -45,6 +45,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     teaching.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
   }
   teaching.push({ href: '/exams', label: 'الاختبارات والتقييم', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
+  // الشهادات (المرحلة 8): للطاقم السجل والطلب، وللطالب وولي الأمر شهاداتهم
+  if (can(me, 'certificates.read') && (me.global_roles.length || me.memberships.length)) teaching.push({ href: '/certificates', label: 'الشهادات', icon: 'exams', match: ['/certificates'] });
+  if (!me.global_roles.length && !me.memberships.length) teaching.push({ href: '/my-certificates', label: 'شهاداتي', icon: 'exams', match: ['/my-certificates'] });
   // نتائج الدورات المعتمدة للطالب وولي الأمر (4C)
   if (!me.global_roles.length && !me.memberships.length) teaching.push({ href: '/my-results', label: 'نتائج الدورات', icon: 'chart', match: ['/my-results'] });
   // التقارير الشهرية وتصديرها (D75، D80): الخادم يحدد ما يظهر لكل مستخدم من حلقات

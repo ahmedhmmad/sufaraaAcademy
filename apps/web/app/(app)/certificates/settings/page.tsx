@@ -1,0 +1,37 @@
+import { Notice, PageHeader, Card } from '@/components/ui';
+import { requireSession } from '@/lib/server/session';
+import { SignatoriesEditor, TemplateEditor, type Signatory, type Template } from './SettingsForms';
+
+/** قوالب الشهادات والموقّعون (الإدارة، D91) */
+export default async function CertificateSettingsPage() {
+  const { supabase } = await requireSession();
+  const { data, error } = await supabase.rpc('certificate_admin_data');
+  if (error) {
+    return (
+      <>
+        <PageHeader title="القوالب والموقّعون" />
+        <Notice kind="error">هذه الصفحة للإدارة.</Notice>
+      </>
+    );
+  }
+  const d = data as { templates: Template[]; signatories: Signatory[] };
+  const { data: staff } = await supabase.from('profiles').select('id, full_name').eq('account_kind', 'staff').eq('active', true).order('full_name').limit(1000);
+  return (
+    <>
+      <PageHeader title="القوالب والموقّعون" subtitle="نص كل شهادة وموقّعوها بالترتيب، وصور التوقيعات (لا يراها أحد؛ تُطبع في الشهادة فقط)" />
+      <div className="space-y-5">
+        <Card title="الموقّعون">
+          <SignatoriesEditor signatories={d.signatories} staff={(staff ?? []) as { id: string; full_name: string }[]} />
+        </Card>
+        {d.templates.map((t) => (
+          <Card key={t.id} title={t.name}>
+            <TemplateEditor initial={t} signatories={d.signatories.filter((s) => s.active)} />
+          </Card>
+        ))}
+        <Card title="قالب جديد">
+          <TemplateEditor signatories={d.signatories.filter((s) => s.active)} />
+        </Card>
+      </div>
+    </>
+  );
+}
