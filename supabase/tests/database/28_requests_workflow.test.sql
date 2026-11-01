@@ -1,6 +1,6 @@
 -- المرحلة 7ب/7ج: الطلبيات عبر محرك الاعتماد (D83، D84): المسودة، والمسار الافتراضي بخطوتين، والتعديل، والتنفيذ، وتحويل القائم
 begin;
-select plan(33);
+select plan(40);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -66,7 +66,7 @@ select is(pg_temp.err($$select public.review_update_items((select id from t), '[
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-select is(pg_temp.err($$select public.review_update_items((select id from t), '[]')$$), 'forbidden', 'خطوة المركز لا تسمح بتعديل البنود المعتمدة');
+select is(pg_temp.err($$select public.review_update_items((select id from t), '[]')$$), 'no_error', 'D89: مشرف المركز يعدّل البنود في خطوته');
 select is(public.decide_request((select id from t), 'approved') -> 'workflow' ->> 'current_step', '2', 'مشرف المركز يعتمد الخطوة 1');
 select is(public.request_progress(array[(select id from t)]) -> (select id from t)::text ->> 'step_name', 'الإدارة', 'D86: القائمة تعرف أنها في خطوة الإدارة');
 select is((public.request_progress(array[(select id from t)]) -> (select id from t)::text ->> 'current_step')::int, 2, 'الخطوة 2 من 2');
@@ -80,8 +80,10 @@ select public.review_update_items((select id from t), jsonb_build_array(jsonb_bu
 select is(public.decide_request((select id from t), 'approved') ->> 'status', 'approved', 'المدير يعتمد خطوة الإدارة: معتمدة');
 select is((select approved_total from public.requests where id = (select id from t)), 40.00::numeric(14,2), 'والمجموع المعتمد من البنود المعدَّلة');
 select is((select array_agg(action order by action) from public.request_events where request_id = (select id from t)),
-  array['approved', 'created', 'edited', 'edited', 'step_approved', 'submitted'], 'سجل الأحداث كامل');
+  array['approved', 'created', 'edited', 'edited', 'edited', 'step_approved', 'submitted'], 'سجل الأحداث كامل');
 select is((select a ->> 'actor_name' from jsonb_array_elements(public.get_workflow('request', (select id from t)) -> 'actions') a where a ->> 'step_no' = '2'), 'مدير', 'المسار يعرض من اعتمد');
+select is((select a ->> 'actor_title' from jsonb_array_elements(public.get_workflow('request', (select id from t)) -> 'actions') a where a ->> 'step_no' = '2'),
+  'مدير الأكاديمية', 'D88: كل إجراء يحمل صفة صاحبه للطباعة');
 reset role;
 
 -- ======================= التنفيذ =======================
@@ -119,6 +121,31 @@ set local role authenticated;
 select is(public.cancel_request((select id from t2)) ->> 'status', 'cancelled', 'صاحب الطلب يلغي المُعادة');
 reset role;
 select is((select status from public.workflow_instances where entity_id = (select id from t2)), 'cancelled', 'ومسارها يُلغى');
+
+-- ======================= D89: تعديل البنود في خطوة المركز، والإعادة للخطوة السابقة =======================
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+create temp table t4 on commit drop as
+  select (public.create_request('c0000000-0000-0000-0000-00000000000a', 'كراسٍ', null, null, 'normal', '[{"name": "كرسي", "quantity": 10, "unit_price": 50}, {"name": "طاولة", "quantity": 2}]') ->> 'id')::uuid as id;
+reset role;
+select pg_temp.login('a0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is(pg_temp.err($$select public.decide_request((select id from t4), 'returned_prev', 'لا خطوة قبلي')$$), 'invalid_state|no_previous_step', 'الخطوة الأولى لا تُعاد لخطوة سابقة');
+select public.review_update_items((select id from t4), (select jsonb_agg(jsonb_build_object('id', id, 'approved_quantity', case when name = 'كرسي' then 8 else 0 end))
+  from public.request_items where request_id = (select id from t4)));
+select is((select approved_quantity from public.request_items where request_id = (select id from t4) and name = 'كرسي'), 8.00::numeric(10,2), 'مشرف المركز يغيّر العدد');
+select public.decide_request((select id from t4), 'approved');
+reset role;
+select pg_temp.login('a0000000-0000-0000-0000-000000000009');
+set local role authenticated;
+select is(public.decide_request((select id from t4), 'returned_prev', 'راجع عدد الكراسي') -> 'workflow' ->> 'current_step', '1', 'الإدارة تعيدها لمشرف المركز');
+reset role;
+select is((select status from public.requests where id = (select id from t4)), 'in_review', 'وتبقى قيد الاعتماد (لا تعود لصاحبها)');
+select is((select approved_quantity from public.request_items where request_id = (select id from t4) and name = 'كرسي'), 8.00::numeric(10,2), 'وتعديلات البنود محفوظة');
+select pg_temp.login('a0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is(public.decide_request((select id from t4), 'approved') -> 'workflow' ->> 'current_step', '2', 'مشرف المركز يعتمد من جديد');
+reset role;
 
 -- ======================= مركز بلا مشرف: تصعيد الخطوة 1 =======================
 delete from public.center_memberships where user_id = 'a0000000-0000-0000-0000-000000000002';

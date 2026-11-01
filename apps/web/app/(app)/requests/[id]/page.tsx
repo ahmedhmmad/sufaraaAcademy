@@ -9,7 +9,7 @@ import { Attachments, FulfillButton, RequestForm, ReviewPanel, type Attachment, 
 // التنفيذ: الإدارة كما في D67، ومن يملك requests.execute (السكرتير والمحاسب)
 const EXEC = ['admin', 'secretary', 'general_supervisor', 'accountant'];
 const ACTION_AR: Record<string, string> = {
-  created: 'أُنشئت الطلبية', submitted: 'أُرسلت للاعتماد', edited: 'عُدِّلت', step_approved: 'اعتُمدت خطوة', returned: 'أُعيدت للتعديل',
+  created: 'أُنشئت الطلبية', submitted: 'أُرسلت للاعتماد', edited: 'عُدِّلت', step_approved: 'اعتُمدت خطوة', returned: 'أُعيدت لصاحب الطلب للتعديل', returned_to_step: 'أُعيدت للخطوة السابقة بالتعديلات',
   resubmitted: 'أُعيد تقديمها بعد التعديل', approved: 'اعتُمدت نهائياً', rejected: 'رُفضت', execution_started: 'بدأ التنفيذ', fulfilled: 'تم التنفيذ', cancelled: 'أُلغيت',
 };
 
@@ -46,6 +46,8 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const mine = req.requester_id === me.profile.id || me.memberships.some((m) => m.role === 'center_supervisor' && m.center_id === req.center_id);
   const editable = (req.status === 'draft' || req.status === 'returned') && mine;
   const decided = ['approved', 'in_execution', 'done', 'closed', 'rejected'].includes(req.status);
+  // D89: تعديلات المعتمِدين على البنود ظاهرة لصاحب الطلب وغيره قبل القرار النهائي أيضاً
+  const reviewed = decided || list.some((i) => i.approved_quantity !== null);
 
   return (
     <>
@@ -114,7 +116,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
 
         {canAct ? (
           <Card title={`اعتماد الخطوة: ${curStep!.name}${wf!.my_mode === 'escalated' ? ' (مُصعَّدة إليك)' : ''}`}>
-            <ReviewPanel requestId={id} items={list} canEdit={curStep!.can_edit} final={wf!.current_step === wf!.steps.length} />
+            <ReviewPanel requestId={id} items={list} canEdit={curStep!.can_edit} final={wf!.current_step === wf!.steps.length} hasPrev={wf!.current_step > 1} />
           </Card>
         ) : (
           <Card title="البنود">
@@ -122,20 +124,20 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               <table className="w-full min-w-[36rem] border-collapse text-sm">
                 <thead className="bg-navy-50 text-primary-container">
                   <tr>
-                    {['البند', 'طلب المركز', decided ? 'المعتمد' : '—', 'ملاحظة'].map((h) => (
+                    {['البند', 'طلب المركز', reviewed ? (decided ? 'المعتمد' : 'بعد مراجعة المعتمِدين') : '—', 'ملاحظة'].map((h) => (
                       <th key={h} className="px-3 py-2.5 text-right text-xs font-bold">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-soft">
                   {list.map((it) => {
-                    const dropped = decided && it.approved_quantity === 0;
+                    const dropped = reviewed && it.approved_quantity === 0;
                     return (
                       <tr key={it.id} className={dropped ? 'opacity-60' : ''}>
                         <td className="px-3 py-2.5 font-bold">{it.name}</td>
                         <td className="px-3 py-2.5 text-xs tabular-nums text-ink-muted">{it.quantity} {it.unit ?? ''}{it.unit_price !== null ? ` × ${it.unit_price}` : ''}</td>
                         <td className="px-3 py-2.5 text-xs tabular-nums">
-                          {decided ? (dropped ? <Badge tone="red">محذوف</Badge> : <b className={it.approved_quantity !== it.quantity ? 'text-warn-fg' : 'text-ok-fg'}>{it.approved_quantity ?? it.quantity} {it.unit ?? ''}{(it.approved_unit_price ?? it.unit_price) !== null ? ` × ${it.approved_unit_price ?? it.unit_price}` : ''}</b>) : '—'}
+                          {reviewed ? (dropped ? <Badge tone="red">محذوف</Badge> : <b className={it.approved_quantity !== it.quantity ? 'text-warn-fg' : 'text-ok-fg'}>{it.approved_quantity ?? it.quantity} {it.unit ?? ''}{(it.approved_unit_price ?? it.unit_price) !== null ? ` × ${it.approved_unit_price ?? it.unit_price}` : ''}</b>) : '—'}
                         </td>
                         <td className="px-3 py-2.5 text-xs text-ink-muted">{[it.note, it.approved_note && `الإدارة: ${it.approved_note}`].filter(Boolean).join(' · ') || '—'}</td>
                       </tr>
@@ -161,7 +163,10 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <RequestForm
             centers={[]}
             types={(types ?? []).filter((t) => t.active || t.id === req.type_id).map((t) => ({ id: t.id as string, name: t.name as string }))}
-            initial={{ id, status: req.status, type_id: req.type_id, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, unit_price: i.unit_price, note: i.note })) }}
+            initial={{ id, status: req.status, type_id: req.type_id, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list
+              // D89: يبدأ صاحب الطلب من المعتمد بعد التعديلات (البند المرفوض لا يظهر، وعدده وسعره المعدَّلان مكانهما)
+              .filter((i) => i.approved_quantity !== 0)
+              .map((i) => ({ name: i.name, quantity: i.approved_quantity ?? i.quantity, unit: i.unit, unit_price: i.approved_unit_price ?? i.unit_price, note: [i.note, i.approved_note].filter(Boolean).join(' · ') || null })) }}
           />
         ) : null}
 

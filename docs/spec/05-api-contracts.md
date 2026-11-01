@@ -83,12 +83,12 @@
 | `set_document_status` **v1** | `p_id, p_status` | كما سبق | | | أرشفة وثيقة أو إلغاء أرشفتها (D67) |
 | `create_request` **v2** | `p_center, p_title, p_justification, p_needed_by, p_priority, p_items, p_submit = true, p_type?` | عضو في المركز | | `invalid_state` (`no_workflow_definition`) | مسودة (`p_submit = false`) أو إرسال يبدأ مسار الاعتماد (D83) |
 | `save_request` / `resubmit_request` / `cancel_request` | `p_id, p_title, p_justification, p_needed_by, p_items, p_submit` | صاحب الطلب أو مشرف مركزه | | `invalid_state` (`request_not_editable`) | تعديل المسودة أو المُعادة وإرسالها، أو إلغاؤها |
-| `decide_request` **v2** | `p_id, p_decision (approved/returned/rejected), p_note` | من يتصرف في الخطوة الحالية (`act_on_approval`) | | `forbidden` (`sod_*`)، `invalid_state` | قرار الخطوة الحالية؛ الاعتماد الأخير يجعلها `approved` |
+| `decide_request` **v2** | `p_id, p_decision (approved/returned/returned_prev/rejected), p_note` (`returned_prev` للخطوة السابقة، D89) | من يتصرف في الخطوة الحالية (`act_on_approval`) | | `forbidden` (`sod_*`)، `invalid_state` | قرار الخطوة الحالية؛ الاعتماد الأخير يجعلها `approved` |
 | `review_update_items` **v2** | `p_id, p_items` | من يتصرف في الخطوة الحالية إن سمحت بالتعديل (`can_edit`: خطوة الإدارة) | | `forbidden` | تعديل الكمية والسعر المعتمدين |
 | `start_request_execution` / `mark_request_fulfilled` | `p_id, p_note?` | `requests.execute` أو الإدارة (كما في D67) | | `invalid_state` | `approved` ← `in_execution` ← `done` |
 | `my_notifications` / `unread_notification_count` / `mark_notifications_read` | `p_limit?` / — / `p_ids? (null = الكل)` | المستخدم نفسه | | | الإشعارات داخل التطبيق (D85)؛ و`messages_signal` يحمل `notifications` و`notif_latest` للتحديث الحي |
 | `request_progress` | `p_ids uuid[]` (≤ 200) | من يرى الطلبية | | | الخطوة الحالية وعدد الخطوات واسمها والتصعيد لكل طلبية قيد الاعتماد (D86) |
-| صفحة `/request-print/{id}` | — | من يرى الطلبية (RLS) | | | نسخة PDF على ورق الأكاديمية (D86) |
+| صفحة `/request-print/{id}` | — | من يرى الطلبية (RLS) | | | نسخة PDF على ورق الأكاديمية (D86)، بسطر «معتمد من: الصفة (الاسم)» (D88)؛ و`get_workflow` يحمل `actor_title` لكل إجراء |
 | `save_request_type` / `set_request_type` | `p_id?, p_name, p_has_financial_value, p_active` / `p_id, p_type` | المدير والسكرتير / صاحب المسودة | | `conflict` (`name`) | أنواع الطلبيات (7د) |
 | `POST /api/v1/requests/{id}/attachments`، و `GET`/`DELETE /api/v1/request-attachments/{id}` | ملف (PDF أو Word أو Excel أو صورة، ≤ 15 م.ب) | الرفع والحذف: صاحب المسودة أو المُعادة؛ العرض: من يرى الطلبية | | `forbidden`، `validation_failed` (`too_many_attachments`) | مرفقات الطلبية (7هـ) |
 | `resubmit_request` **v1** | `p_id, p_title, ..., p_items` | المقدِّم أو مشرف المركز | | `invalid_state` (`request_not_returned`) | إعادة تقديم طلبية أُعيدت للتعديل (D67) |

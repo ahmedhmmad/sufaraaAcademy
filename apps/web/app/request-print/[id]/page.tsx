@@ -19,7 +19,7 @@ interface Item {
   approved_note: string | null;
 }
 interface WfStep { step_no: number; name: string }
-interface WfAction { step_no: number; cycle: number; action: string; escalated: boolean; comment: string | null; at: string; actor_name: string | null }
+interface WfAction { step_no: number; cycle: number; action: string; escalated: boolean; comment: string | null; at: string; actor_name: string | null; actor_title: string | null }
 interface Workflow { status: string; current_step: number; cycle: number; steps: WfStep[]; actions: WfAction[] }
 
 const th = 'border border-navy bg-gold text-navy px-1.5 py-1 text-center text-[10px] font-extrabold';
@@ -28,7 +28,7 @@ const ROWS_FIRST = 12;
 const ROWS_REST = 22;
 const fmt = (n: number | null) => (n === null ? '—' : n.toLocaleString('ar-EG', { maximumFractionDigits: 2 }));
 const date = (s: string) => new Date(s).toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' });
-const ACTION: Record<string, string> = { approve: 'اعتُمدت', reject: 'رُفضت', return: 'أُعيدت للتعديل' };
+
 
 // نسخة PDF للطلبية (D86) على ورق الأكاديمية الرسمي: البيانات والبنود (المطلوب والمعتمد) وحالة الاعتماد بخطواتها.
 // القراءة مقيَّدة بصلاحية رؤية الطلبية (RLS)؛ والحفظ PDF من نافذة الطباعة كتقارير D80.
@@ -50,6 +50,18 @@ export default async function RequestPrint({ params, searchParams }: { params: P
   const wf = (wfData ?? null) as Workflow | null;
   const decided = ['approved', 'in_execution', 'done', 'closed'].includes(r.status);
   const status = REQUEST_STATUS[r.status]?.label ?? r.status;
+  // D88: سطر الاعتماد وحده (لا جدول المسار): «معتمد من: مشرف المركز (فلان) ثم مدير الأكاديمية (فلان)»
+  const acts = (wf?.actions ?? []).filter((a) => a.cycle === wf?.cycle);
+  const who = (a: WfAction) => `${a.actor_title ?? ''}${a.actor_name ? ` (${a.actor_name})` : ''}`;
+  const lastAct = acts.at(-1);
+  const approval =
+    wf?.status === 'approved' || decided
+      ? { label: 'معتمد من', who: acts.filter((a) => a.action === 'approve').map(who).join(' ثم '), at: lastAct ? date(lastAct.at) : null }
+      : wf?.status === 'rejected' && lastAct
+        ? { label: 'مرفوض من', who: who(lastAct), at: date(lastAct.at) }
+        : wf?.status === 'returned' && lastAct
+          ? { label: 'أُعيد للتعديل من', who: who(lastAct), at: date(lastAct.at) }
+          : null;
   const pages: Item[][] = [list.slice(0, ROWS_FIRST)];
   for (let i = ROWS_FIRST; i < list.length; i += ROWS_REST) pages.push(list.slice(i, i + ROWS_REST));
 
@@ -144,36 +156,12 @@ export default async function RequestPrint({ params, searchParams }: { params: P
                       </>
                     ) : null}
                   </p>
-                  {wf ? (
-                    <div>
-                      <p className="mb-1 font-bold text-navy">مسار الاعتماد{wf.cycle > 1 ? ` (الدورة ${wf.cycle})` : ''}</p>
-                      <table className="w-full border-collapse">
-                        <thead>
-                          <tr>
-                            <th className={th}>الخطوة</th>
-                            <th className={th}>الحالة</th>
-                            <th className={th}>بواسطة</th>
-                            <th className={th}>التاريخ</th>
-                            <th className={th}>الملاحظة</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {wf.steps.map((s, i) => {
-                            const a = wf.actions.filter((x) => x.step_no === s.step_no && x.cycle === wf.cycle).at(-1);
-                            const current = wf.status === 'in_progress' && s.step_no === wf.current_step;
-                            return (
-                              <tr key={s.step_no} className={i % 2 ? 'bg-navy-50/90' : 'bg-white/75'}>
-                                <td className={`${tdc} font-bold`}>{s.step_no}. {s.name}</td>
-                                <td className={tdc}>{a ? `${ACTION[a.action] ?? a.action}${a.escalated ? ' (بالتصعيد)' : ''}` : current ? 'بانتظار الاعتماد' : 'لم تبدأ'}</td>
-                                <td className={tdc}>{a?.actor_name ?? '—'}</td>
-                                <td className={`${tdc} tabular-nums`}>{a ? date(a.at) : '—'}</td>
-                                <td className={`${tdc} text-right`}>{a?.comment ?? ''}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                  {approval ? (
+                    <p className="font-bold">
+                      <span className="text-gold-700">{approval.label} : </span>
+                      <span className="text-navy">{approval.who}</span>
+                      {approval.at ? <span className="ms-3 text-[10px] font-normal text-ink-muted">بتاريخ {approval.at}</span> : null}
+                    </p>
                   ) : null}
                   {r.decision_note ? (
                     <p>
