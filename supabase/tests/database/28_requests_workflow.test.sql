@@ -1,6 +1,6 @@
 -- المرحلة 7ب/7ج: الطلبيات عبر محرك الاعتماد (D83، D84): المسودة، والمسار الافتراضي بخطوتين، والتعديل، والتنفيذ، وتحويل القائم
 begin;
-select plan(31);
+select plan(33);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -68,6 +68,8 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
 select is(pg_temp.err($$select public.review_update_items((select id from t), '[]')$$), 'forbidden', 'خطوة المركز لا تسمح بتعديل البنود المعتمدة');
 select is(public.decide_request((select id from t), 'approved') -> 'workflow' ->> 'current_step', '2', 'مشرف المركز يعتمد الخطوة 1');
+select is(public.request_progress(array[(select id from t)]) -> (select id from t)::text ->> 'step_name', 'الإدارة', 'D86: القائمة تعرف أنها في خطوة الإدارة');
+select is((public.request_progress(array[(select id from t)]) -> (select id from t)::text ->> 'current_step')::int, 2, 'الخطوة 2 من 2');
 select is(pg_temp.st((select id from t)), 'in_review', 'والطلبية ما زالت قيد المراجعة');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');

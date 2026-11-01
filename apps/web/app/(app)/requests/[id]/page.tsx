@@ -53,9 +53,14 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         title={req.title}
         subtitle={`${req.number} · ${center?.name ?? ''}`}
         actions={
-          <Link href="/requests" className="text-sm font-bold text-primary-container hover:underline">
-            رجوع إلى القائمة
-          </Link>
+          <span className="flex items-center gap-4">
+            <Link href={`/request-print/${id}?auto=1`} target="_blank" className="text-sm font-bold text-gold-700 hover:underline">
+              طباعة / PDF
+            </Link>
+            <Link href="/requests" className="text-sm font-bold text-primary-container hover:underline">
+              رجوع إلى القائمة
+            </Link>
+          </span>
         }
       />
       <div className="space-y-5">

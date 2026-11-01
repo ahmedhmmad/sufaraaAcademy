@@ -99,14 +99,14 @@ export function Meter({ value, max = 100, tone = 'gold', label }: { value: numbe
 }
 
 /** جدول بتمرير أفقي على الجوال: رأس #EEF2FB وصفوف بارتفاع سخي (لا تُقصّ الحركات) */
-export function Table({ head, children }: { head: string[]; children: ReactNode }) {
+export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (
     <div className="ui-table overflow-x-auto rounded-xl border border-line">
       <table className="w-full min-w-[32rem] border-collapse text-sm">
         <thead className="bg-navy-50 text-primary-container">
           <tr>
-            {head.map((h) => (
-              <th key={h} className="whitespace-nowrap px-4 py-3 text-right text-xs font-bold">
+            {head.map((h, i) => (
+              <th key={i} className="whitespace-nowrap px-4 py-3 text-right text-xs font-bold">
                 {h}
               </th>
             ))}
