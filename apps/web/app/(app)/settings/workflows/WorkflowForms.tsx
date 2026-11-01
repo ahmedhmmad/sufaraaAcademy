@@ -20,6 +20,7 @@ interface Step {
   scope: 'entity_center' | 'academy';
   can_edit: boolean;
   allow_same_actor_as_previous: boolean;
+  skip_if_requester_eligible?: boolean;
 }
 export interface Definition {
   id: string;
@@ -30,7 +31,7 @@ export interface Definition {
   steps: Step[] | null;
 }
 
-const NEW_STEP: Step = { name: '', approver_permissions: [], scope: 'academy', can_edit: false, allow_same_actor_as_previous: false };
+const NEW_STEP: Step = { name: '', approver_permissions: [], scope: 'academy', can_edit: false, allow_same_actor_as_previous: false, skip_if_requester_eligible: false };
 
 export function WorkflowEditor({ initial }: { initial?: Definition }) {
   const router = useRouter();
@@ -112,6 +113,9 @@ export function WorkflowEditor({ initial }: { initial?: Definition }) {
               </label>
               <label className="flex items-center gap-1">
                 <input type="checkbox" checked={s.allow_same_actor_as_previous} onChange={(e) => set(i, { allow_same_actor_as_previous: e.target.checked })} /> يجوز أن يعتمدها من اعتمد خطوة سابقة (D27)
+              </label>
+              <label className="flex items-center gap-1">
+                <input type="checkbox" checked={!!s.skip_if_requester_eligible} onChange={(e) => set(i, { skip_if_requester_eligible: e.target.checked })} /> تُتخطى إن كان صاحب الطلب ممن يعتمدها (مثل طلبية المشرف نفسه)
               </label>
             </div>
           </li>

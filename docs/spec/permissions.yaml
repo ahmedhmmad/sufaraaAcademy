@@ -15,17 +15,17 @@ permissions:
   - {code: users.create_student,      sensitive: false, AD: G, GS: G, SE: G, CSup: "C*"}
   - {code: users.create_guardian,     sensitive: false, AD: G, GS: G, SE: G, CSup: "C*"}
   - {code: users.disable,             sensitive: true,  AD: G, GS: G, SE: G, CSup: "C*"}
-  - {code: staff.reset_password,      sensitive: true,  AD: G, GS: G}  # D33 (معتمد): المدير والمشرف العام
+  - {code: staff.reset_password,      sensitive: true,  AD: G, GS: G, SE: G, grants_since: {SE: 87}}  # D33 (معتمد): المدير والمشرف العام
   - {code: students.reset_password,   sensitive: false, AD: G, GS: G, SE: G, CSup: C, T: O, Gu: K}
   - {code: guardians.reset_password,  sensitive: false, AD: G, GS: G, SE: G, CSup: C}
-  - {code: users.reset_mfa,           sensitive: true,  AD: G, dual_control_when_target: admin}
-  - {code: roles.assign_global,       sensitive: true,  AD: G}
+  - {code: users.reset_mfa,           sensitive: true,  AD: G, dual_control_when_target: admin, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: roles.assign_global,       sensitive: true,  AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: centers.assign_supervisor, sensitive: true,  AD: G, GS: G, SE: G}
-  - {code: permissions.grant,         sensitive: true,  AD: G}
-  - {code: settings.manage,           sensitive: true,  AD: G}
-  - {code: center_settings.manage,    sensitive: true,  AD: G, GS: G}
-  - {code: devices.revoke,            sensitive: true,  AD: G, GS: G, CSup: C}
-  - {code: audit.read,                sensitive: true,  AD: G, GS: G}
+  - {code: permissions.grant,         sensitive: true,  AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: settings.manage,           sensitive: true,  AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: center_settings.manage,    sensitive: true,  AD: G, GS: G, SE: G, grants_since: {SE: 87}}
+  - {code: devices.revoke,            sensitive: true,  AD: G, GS: G, CSup: C, SE: G, grants_since: {SE: 87}}
+  - {code: audit.read,                sensitive: true,  AD: G, GS: G, SE: G, grants_since: {SE: 87}}
 
   # --- الهيكل الإداري ---
   - {code: centers.manage,            sensitive: true,  AD: G, GS: G, SE: G}
@@ -37,103 +37,103 @@ permissions:
   - {code: circles.read,              AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
   - {code: students.manage,           AD: G, GS: G, SE: G, CSup: "C*"}
   - {code: students.read,             AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K}
-  - {code: students.read_pii,         sensitive: true, AD: G, SE: G, CSup: C, St: S, Gu: K}
-  - {code: pii.export,                sensitive: true, AD: G, SE: G}
+  - {code: students.read_pii,         sensitive: true, AD: G, SE: G, CSup: C, St: S, Gu: K, GS: G, grants_since: {GS: 87}}
+  - {code: pii.export,                sensitive: true, AD: G, SE: G, GS: G, grants_since: {GS: 87}}
   - {code: enrollments.manage,        AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C}
   - {code: enrollments.cross_center,  AD: G, GS: G, SE: G}
   - {code: guardians.link,            AD: G, GS: G, SE: G, CSup: C}
   - {code: consents.record,           AD: G, GS: G, SE: G, CSup: C, Gu: K}
 
   # --- الحضور والتسميع ---
-  - {code: attendance.write,          AD: G, HS: "G h", CS: "G c", CSup: C, T: O}
+  - {code: attendance.write,          AD: G, HS: "G h", CS: "G c", CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: attendance.read,           AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
-  - {code: recitation.write,          AD: G, HS: G, CSup: C, T: O}
+  - {code: recitation.write,          AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: recitation.edit_own,       T: O}
-  - {code: recitation.edit_any,       AD: G, HS: G, CSup: C}
-  - {code: recitation.void,           AD: G, HS: G, CSup: C, T: O}
-  - {code: recitation.backdate,       AD: G, HS: G, CSup: C}
+  - {code: recitation.edit_any,       AD: G, HS: G, CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: recitation.void,           AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: recitation.backdate,       AD: G, HS: G, CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: recitation.read,           AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
   # --- المرحلة 3 (خطة v2): حضور المعلم، جداول الحلقات، تسجيل الأعمال، الإغلاق الإداري ---
   - {code: teacher_attendance.record,   since: 3, T: S}
   - {code: teacher_attendance.read,     since: 3, AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: S}
-  - {code: teacher_attendance.correct,  since: 3, sensitive: true, AD: G, GS: G}
-  - {code: work.record_past_day,        since: 3, sensitive: true, AD: G, GS: G}   # «تسجيل الأعمال للأيام السابقة»
-  - {code: work.close_day,              since: 3, sensitive: true, AD: G, GS: G}
-  - {code: work.correct_closed_day,     since: 3, sensitive: true, AD: G, GS: G}
-  - {code: juz.confirm_completion,      since: 3, AD: G, HS: G, CSup: C, T: O}
-  - {code: plans.manage,             AD: G, HS: G, CSup: C, T: O}
+  - {code: teacher_attendance.correct,  since: 3, sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
+  - {code: work.record_past_day,        since: 3, sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}   # «تسجيل الأعمال للأيام السابقة»
+  - {code: work.close_day,              since: 3, sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
+  - {code: work.correct_closed_day,     since: 3, sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
+  - {code: juz.confirm_completion,      since: 3, AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: plans.manage,             AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: plans.read,                AD: G, GS: G, SE: G, HS: G, CSup: C, T: O, St: S, Gu: K}
-  - {code: sync.review,               AD: G, HS: G, CS: G, CSup: C}
+  - {code: sync.review,               AD: G, HS: G, CS: G, CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
 
   # --- الاختبارات والتقييم ---
-  - {code: evaluation_templates.manage, AD: G, HS: "G h", CS: "G c"}
-  - {code: exams.create,              AD: G, HS: "G h", CS: "G c", CSup: C}
-  - {code: exams.score,               AD: G, HS: "G h", CS: "G c", CSup: C, T: O, note: "والمختبِر المعيَّن"}
-  - {code: exams.approve,             AD: G, GS: G, HS: "G h", CS: "G c"}
-  - {code: exams.reopen,              AD: G, HS: "G h", CS: "G c"}
+  - {code: evaluation_templates.manage, AD: G, HS: "G h", CS: "G c", GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: exams.create,              AD: G, HS: "G h", CS: "G c", CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: exams.score,               AD: G, HS: "G h", CS: "G c", CSup: C, T: O, note: "والمختبِر المعيَّن", GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: exams.approve,             AD: G, GS: G, HS: "G h", CS: "G c", SE: G, grants_since: {SE: 87}}
+  - {code: exams.reopen,              AD: G, HS: "G h", CS: "G c", GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: exams.read,                AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}
-  - {code: course_grades.write,       AD: G, CS: G, CSup: C, T: O}
-  - {code: course_results.approve,    AD: G, GS: G, CS: G}
+  - {code: course_grades.write,       AD: G, CS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: course_results.approve,    AD: G, GS: G, CS: G, SE: G, grants_since: {SE: 87}}
   # --- المرحلة 4: قراءة درجات الدورات ونتائجها، واستيراد النتائج ---
-  - {code: course_grades.read,        since: 4, AD: G, GS: G, CS: G, CSup: C, T: O}
+  - {code: course_grades.read,        since: 4, AD: G, GS: G, CS: G, CSup: C, T: O, SE: G, grants_since: {SE: 87}}
   - {code: course_results.read,       since: 4, AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: "S approved", Gu: "K approved"}
-  - {code: exam_results.import,       since: 4, sensitive: true, AD: G, HS: "G h", CS: "G c"}
+  - {code: exam_results.import,       since: 4, sensitive: true, AD: G, HS: "G h", CS: "G c", GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: course_feedback.submit,    St: S}
-  - {code: course_feedback.read,      AD: G, GS: G, CS: G, CSup: C}
+  - {code: course_feedback.read,      AD: G, GS: G, CS: G, CSup: C, SE: G, grants_since: {SE: 87}}
 
   # --- الاعتماد والطلبيات ---
-  - {code: workflows.manage,          sensitive: true, AD: G}
+  - {code: workflows.manage,          sensitive: true, AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: requests.create,           AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: C}
   - {code: requests.read,             AD: G, GS: G, SE: G, AC: G, CSup: C, note: "وصاحب الطلب دائماً"}
   - {code: "requests.approve:center", CSup: C}
-  - {code: "requests.approve:secretary", SE: G}
-  - {code: "requests.approve:general", GS: G}
-  - {code: "requests.approve:admin",   since: 7, AD: G}   # D84: المدير يبقى معتمِداً لخطوة الإدارة (كما في D67)
-  - {code: requests.execute,          SE: G, AC: G}
-  - {code: approvals.escalated,       GS: G, AD: G, grants_since: {AD: 85}}   # D85: المدير يعتمد المصعَّد أيضاً
+  - {code: "requests.approve:secretary", SE: G, AD: G, GS: G, grants_since: {AD: 87, GS: 87}}
+  - {code: "requests.approve:general", GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: "requests.approve:admin",   since: 7, AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}   # D84: المدير يبقى معتمِداً لخطوة الإدارة (كما في D67)
+  - {code: requests.execute,          SE: G, AC: G, AD: G, GS: G, grants_since: {AD: 87, GS: 87}}
+  - {code: approvals.escalated,       GS: G, AD: G, SE: G, grants_since: {AD: 85, SE: 87}}   # D85: المدير يعتمد المصعَّد أيضاً
 
   # --- الشهادات ---
-  - {code: certificates.templates.manage, AD: G, GS: G}
-  - {code: "certificates.grant:hifz",   AD: "+", GS: G, HS: G, CSup: "+"}
-  - {code: "certificates.grant:course", AD: "+", GS: G, CS: G, CSup: "+"}
-  - {code: "certificates.grant:honor",  AD: "+", GS: G, CSup: "+"}
-  - {code: certificates.revoke,       sensitive: true, AD: G, GS: G}
+  - {code: certificates.templates.manage, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
+  - {code: "certificates.grant:hifz",   AD: G, GS: G, HS: G, CSup: "+", SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: "certificates.grant:course", AD: G, GS: G, CS: G, CSup: "+", SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: "certificates.grant:honor",  AD: G, GS: G, CSup: "+", SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: certificates.revoke,       sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
   - {code: certificates.read,         AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
-  - {code: signatories.manage,        sensitive: true, AD: G, GS: G}
+  - {code: signatories.manage,        sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
 
   # --- المالية (كلها sensitive) ---
-  - {code: finance.read,              sensitive: true, AD: "R G", GS: "R G", AC: G, CSup: "R C"}
+  - {code: finance.read,              sensitive: true, AD: G, GS: G, AC: G, CSup: "R C", SE: G, grants_since: {AD: 87, GS: 87, SE: 87}}
   - {code: finance.post_entry,        sensitive: true, AC: G}
   - {code: finance.reverse,           sensitive: true, AC: G}
   - {code: finance.pay,               sensitive: true, AC: G}
-  - {code: finance.close_period,      sensitive: true, GS: G}
-  - {code: finance.reopen_period,     sensitive: true, AD: G, GS: G, dual_control: true}
+  - {code: finance.close_period,      sensitive: true, GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: finance.reopen_period,     sensitive: true, AD: G, GS: G, dual_control: true, SE: G, grants_since: {SE: 87}}
   - {code: fx.manage,                 sensitive: true, AC: G}
   - {code: expenses.create,           sensitive: true, AC: G, CSup: C}
-  - {code: expenses.approve,          sensitive: true, GS: G, CSup: C}
-  - {code: donations.record,          sensitive: true, SE: G, AC: G}
-  - {code: donations.read,            sensitive: true, AD: "R G", GS: G, SE: G, AC: G}
+  - {code: expenses.approve,          sensitive: true, GS: G, CSup: C, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: donations.record,          sensitive: true, SE: G, AC: G, AD: G, GS: G, grants_since: {AD: 87, GS: 87}}
+  - {code: donations.read,            sensitive: true, AD: G, GS: G, SE: G, AC: G, grants_since: {AD: 87}}
   - {code: rewards.propose,           HS: G, CS: G, CSup: C, T: O}
-  - {code: rewards.approve,           sensitive: true, GS: G}
-  - {code: rewards.read,              AD: G, GS: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: rewards.approve,           sensitive: true, GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: rewards.read,              AD: G, GS: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K, SE: G, grants_since: {SE: 87}}
   - {code: payroll.prepare,           sensitive: true, AC: G}
-  - {code: payroll.approve,           sensitive: true, GS: G}
-  - {code: payroll.read,              sensitive: true, AD: "R G", GS: G, AC: G}
+  - {code: payroll.approve,           sensitive: true, GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: payroll.read,              sensitive: true, AD: G, GS: G, AC: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: payslip.read_own,          AD: S, GS: S, SE: S, HS: S, CS: S, AC: S, CSup: S, T: S}
-  - {code: budgets.manage,            sensitive: true, GS: G, AC: G}
-  - {code: compensation.manage,       sensitive: true, GS: G, AC: G}
+  - {code: budgets.manage,            sensitive: true, GS: G, AC: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
+  - {code: compensation.manage,       sensitive: true, GS: G, AC: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
 
   # --- المراسلات والأرشيف والخصوصية والإحصاءات ---
   - {code: circulars.send,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O}
-  - {code: archive.manage,            AD: G, SE: G}
+  - {code: archive.manage,            AD: G, SE: G, GS: G, grants_since: {GS: 87}}
   - {code: archive.read,              AD: G, GS: G, SE: G, HS: "G public", CS: "G public", AC: "G finance+public", CSup: "C public"}
   - {code: archive.read_restricted,   sensitive: true, AD: G, GS: G, SE: G}
-  - {code: messages.investigate,      sensitive: true, AD: G, GS: G, dual_control: true}
-  - {code: data_requests.create,      AD: G, SE: G, Gu: K}
-  - {code: data_requests.approve,     sensitive: true, GS: G}
+  - {code: messages.investigate,      sensitive: true, AD: G, GS: G, dual_control: true, SE: G, grants_since: {SE: 87}}
+  - {code: data_requests.create,      AD: G, SE: G, Gu: K, GS: G, grants_since: {GS: 87}}
+  - {code: data_requests.approve,     sensitive: true, GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: imports.use,               AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O}
   # D80: تصدير تقرير الحلقة/الدورة الشهري (Excel و PDF): مدير الأكاديمية والسكرتير العام للجميع، ومشرف المركز لمركزه، والمعلم لحلقاته
-  - {code: reports.export,            since: 5, AD: G, SE: G, CSup: C, T: O}
+  - {code: reports.export,            since: 5, AD: G, SE: G, CSup: C, T: O, GS: G, grants_since: {GS: 87}}
   - {code: stats.read,                AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: "G finance", CSup: C, T: O, St: S, Gu: K}
 
 separation_of_duties: [SoD-1, SoD-2, SoD-3, SoD-4, SoD-5, SoD-6, SoD-7, SoD-8, SoD-9]
