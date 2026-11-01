@@ -187,18 +187,32 @@ export interface ReviewItem {
   approved_note: string | null;
 }
 
-/** مراجعة الإدارة: تعديل الكمية والسعر المعتمدين قبل القرار، ثم اعتماد أو إعادة للتعديل أو رفض (بملاحظة) */
-export function ReviewPanel({ requestId, items, canEdit, final }: { requestId: string; items: ReviewItem[]; canEdit: boolean; final: boolean }) {
+/**
+ * مراجعة المعتمِد (D89): البنود ظاهرة لكل معتمِد بقرار لكل بند (موافق، غير موافق، تغيير العدد والسعر)،
+ * ثم اعتماد، أو إعادة للخطوة السابقة (المعتمِد الأدنى)، أو إعادة لصاحب الطلب، أو رفض. التعديلات تُحفظ قبل كل قرار.
+ */
+export function ReviewPanel({ requestId, items, canEdit, final, hasPrev }: { requestId: string; items: ReviewItem[]; canEdit: boolean; final: boolean; hasPrev: boolean }) {
   const router = useRouter();
   const { busy, error, ready, run, setError } = useAction();
+  type Choice = 'ok' | 'no' | 'change';
   const [rows, setRows] = useState(
-    items.map((i) => ({ id: i.id, q: String(i.approved_quantity ?? i.quantity), p: String(i.approved_unit_price ?? i.unit_price ?? ''), n: i.approved_note ?? '' })),
+    items.map((i) => {
+      const q = i.approved_quantity ?? i.quantity;
+      const choice: Choice = q === 0 ? 'no' : q !== i.quantity || (i.approved_unit_price !== null && i.approved_unit_price !== i.unit_price) ? 'change' : 'ok';
+      return { id: i.id, choice, q: String(q), p: String(i.approved_unit_price ?? i.unit_price ?? ''), n: i.approved_note ?? '' };
+    }),
   );
   const [note, setNote] = useState('');
   const set = (k: number, patch: Partial<(typeof rows)[number]>) => setRows((r) => r.map((x, i) => (i === k ? { ...x, ...patch } : x)));
-  const payload = () => rows.map((r) => ({ id: r.id, approved_quantity: Number(r.q), approved_unit_price: r.p.trim() === '' ? null : Number(r.p), approved_note: r.n }));
+  const payload = () =>
+    rows.map((r, k) => ({
+      id: r.id,
+      approved_quantity: r.choice === 'no' ? 0 : r.choice === 'ok' ? items[k]!.quantity : Number(r.q),
+      approved_unit_price: r.choice === 'change' ? (r.p.trim() === '' ? null : Number(r.p)) : (items[k]!.approved_unit_price ?? items[k]!.unit_price),
+      approved_note: r.n,
+    }));
 
-  async function decide(decision: 'approved' | 'returned' | 'rejected') {
+  async function decide(decision: 'approved' | 'returned' | 'returned_prev' | 'rejected') {
     if (decision !== 'approved' && note.trim().length < 3) {
       setError('اكتب ملاحظة القرار (3 أحرف فأكثر)');
       return;
@@ -214,61 +228,96 @@ export function ReviewPanel({ requestId, items, canEdit, final }: { requestId: s
 
   return (
     <div className="space-y-4">
-      {canEdit ? (
-      <>
       <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full min-w-[40rem] border-collapse text-sm">
-          <thead className="bg-navy-50 text-primary-container">
+        <table className="w-full min-w-[44rem] border-collapse text-sm">
+          <thead className="bg-gold text-navy">
             <tr>
-              {['البند', 'طلب المركز', 'الكمية المعتمدة', 'السعر المعتمد', 'ملاحظة الإدارة'].map((h) => (
-                <th key={h} className="whitespace-nowrap px-3 py-2.5 text-right text-xs font-bold">
+              {['البند', 'المطلوب', 'القرار', 'العدد المعتمد', 'السعر المعتمد', 'ملاحظة'].map((h) => (
+                <th key={h} className="whitespace-nowrap px-3 py-2.5 text-right text-xs font-extrabold">
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">
-            {items.map((it, k) => (
-              <tr key={it.id}>
-                <td className="px-3 py-2.5 font-bold">{it.name}</td>
-                <td className="px-3 py-2.5 text-xs text-ink-muted tabular-nums">
-                  {it.quantity} {it.unit ?? ''}
-                  {it.unit_price !== null ? ` × ${it.unit_price}` : ''}
-                  {it.note ? <div>{it.note}</div> : null}
-                </td>
-                <td className="px-3 py-2">
-                  <input value={rows[k]!.q} onChange={(e) => set(k, { q: e.target.value })} inputMode="decimal" dir="ltr" aria-label={`الكمية المعتمدة لـ ${it.name}`} className={`${inputCls} w-24`} />
-                </td>
-                <td className="px-3 py-2">
-                  <input value={rows[k]!.p} onChange={(e) => set(k, { p: e.target.value })} inputMode="decimal" dir="ltr" aria-label={`السعر المعتمد لـ ${it.name}`} className={`${inputCls} w-28`} />
-                </td>
-                <td className="px-3 py-2">
-                  <input value={rows[k]!.n} onChange={(e) => set(k, { n: e.target.value })} maxLength={500} aria-label={`ملاحظة ${it.name}`} className={`${inputCls} min-w-40`} />
-                </td>
-              </tr>
-            ))}
+            {items.map((it, k) => {
+              const r = rows[k]!;
+              return (
+                <tr key={it.id} className={k % 2 ? 'bg-navy-50/60' : ''}>
+                  <td className="px-3 py-2.5 font-bold text-navy">{it.name}</td>
+                  <td className="px-3 py-2.5 text-xs text-ink-muted tabular-nums">
+                    {it.quantity} {it.unit ?? ''}
+                    {it.unit_price !== null ? ` × ${it.unit_price}` : ''}
+                    {it.note ? <div>{it.note}</div> : null}
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex gap-1" role="radiogroup" aria-label={`القرار على ${it.name}`}>
+                      {(
+                        [
+                          ['ok', 'موافق'],
+                          ['no', 'غير موافق'],
+                          ['change', 'تغيير العدد'],
+                        ] as const
+                      ).map(([v, label]) => (
+                        <button
+                          key={v}
+                          type="button"
+                          role="radio"
+                          aria-checked={r.choice === v}
+                          disabled={!canEdit}
+                          onClick={() => set(k, { choice: v })}
+                          className={`rounded-lg border px-2 py-1 text-xs font-bold ${r.choice === v ? (v === 'no' ? 'border-bad-bd bg-bad-bg text-bad-fg' : 'border-gold bg-gold-soft text-navy') : 'border-line text-ink-muted'}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-3 py-2">
+                    {r.choice === 'change' ? (
+                      <input value={r.q} onChange={(e) => set(k, { q: e.target.value })} inputMode="decimal" dir="ltr" aria-label={`العدد المعتمد لـ ${it.name}`} className={`${inputCls} w-24`} />
+                    ) : (
+                      <span className="tabular-nums">{r.choice === 'no' ? 0 : it.quantity}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    {r.choice === 'change' ? (
+                      <input value={r.p} onChange={(e) => set(k, { p: e.target.value })} inputMode="decimal" dir="ltr" aria-label={`السعر المعتمد لـ ${it.name}`} className={`${inputCls} w-28`} />
+                    ) : (
+                      <span className="tabular-nums text-ink-muted">{it.approved_unit_price ?? it.unit_price ?? '—'}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2">
+                    <input value={r.n} onChange={(e) => set(k, { n: e.target.value })} maxLength={500} disabled={!canEdit} aria-label={`ملاحظة ${it.name}`} className={`${inputCls} min-w-40`} />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-ink-muted">الكمية 0 تعني حذف البند من المعتمد. الأصل الذي طلبه المركز يبقى ظاهراً له بجانب المعتمد.</p>
-      </>
-      ) : null}
-      <Field label="ملاحظة القرار" htmlFor="rv-note" hint="إلزامية عند الإعادة للتعديل أو الرفض، وتظهر للمركز">
+      <p className="text-xs text-ink-muted">قرارات البنود تُحفظ مع كل قرار وتنتقل مع الطلبية: يراها المعتمِد التالي، ومن تُعاد إليه. «غير موافق» يحذف البند من المعتمد.</p>
+      <Field label="ملاحظة القرار" htmlFor="rv-note" hint="إلزامية عند الإعادة أو الرفض، وتظهر لمن تُعاد إليه">
         <input id="rv-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} className={`${inputCls} w-full`} />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => decide('approved')}>
           {busy ? '…' : final ? 'اعتماد نهائي' : 'اعتماد وإحالة للخطوة التالية'}
         </button>
+        {hasPrev ? (
+          <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => decide('returned_prev')}>
+            إعادة للخطوة السابقة بالتعديلات
+          </button>
+        ) : null}
         <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => decide('returned')}>
-          إعادة للتعديل
+          إعادة لصاحب الطلب
         </button>
         <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => decide('rejected')}>
           رفض
         </button>
         {canEdit ? (
           <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => run(() => rpc('review_update_items', { p_id: requestId, p_items: payload() }), { success: 'حُفظت التعديلات' })}>
-            حفظ التعديلات فقط
+            حفظ مؤقت
           </button>
         ) : null}
       </div>

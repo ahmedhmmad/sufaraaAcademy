@@ -83,7 +83,7 @@
 | `set_document_status` **v1** | `p_id, p_status` | كما سبق | | | أرشفة وثيقة أو إلغاء أرشفتها (D67) |
 | `create_request` **v2** | `p_center, p_title, p_justification, p_needed_by, p_priority, p_items, p_submit = true, p_type?` | عضو في المركز | | `invalid_state` (`no_workflow_definition`) | مسودة (`p_submit = false`) أو إرسال يبدأ مسار الاعتماد (D83) |
 | `save_request` / `resubmit_request` / `cancel_request` | `p_id, p_title, p_justification, p_needed_by, p_items, p_submit` | صاحب الطلب أو مشرف مركزه | | `invalid_state` (`request_not_editable`) | تعديل المسودة أو المُعادة وإرسالها، أو إلغاؤها |
-| `decide_request` **v2** | `p_id, p_decision (approved/returned/rejected), p_note` | من يتصرف في الخطوة الحالية (`act_on_approval`) | | `forbidden` (`sod_*`)، `invalid_state` | قرار الخطوة الحالية؛ الاعتماد الأخير يجعلها `approved` |
+| `decide_request` **v2** | `p_id, p_decision (approved/returned/returned_prev/rejected), p_note` (`returned_prev` للخطوة السابقة، D89) | من يتصرف في الخطوة الحالية (`act_on_approval`) | | `forbidden` (`sod_*`)، `invalid_state` | قرار الخطوة الحالية؛ الاعتماد الأخير يجعلها `approved` |
 | `review_update_items` **v2** | `p_id, p_items` | من يتصرف في الخطوة الحالية إن سمحت بالتعديل (`can_edit`: خطوة الإدارة) | | `forbidden` | تعديل الكمية والسعر المعتمدين |
 | `start_request_execution` / `mark_request_fulfilled` | `p_id, p_note?` | `requests.execute` أو الإدارة (كما في D67) | | `invalid_state` | `approved` ← `in_execution` ← `done` |
 | `my_notifications` / `unread_notification_count` / `mark_notifications_read` | `p_limit?` / — / `p_ids? (null = الكل)` | المستخدم نفسه | | | الإشعارات داخل التطبيق (D85)؛ و`messages_signal` يحمل `notifications` و`notif_latest` للتحديث الحي |
