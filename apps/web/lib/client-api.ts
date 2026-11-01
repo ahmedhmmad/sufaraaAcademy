@@ -40,7 +40,9 @@ export async function rpc<T = unknown>(name: string, args: Record<string, unknow
   } catch {
     details = undefined;
   }
-  const code = error.code === 'P0001' ? error.message : error.code === '42501' ? 'forbidden' : 'internal';
+  // قيمة غير صالحة لنوعها (مثل معرّف فارغ) أو قيد تحقق: خطأ إدخال لا «خطأ غير متوقع»
+  const code =
+    error.code === 'P0001' ? error.message : error.code === '42501' ? 'forbidden' : ['22P02', '23514', '23502', '22007', '22008'].includes(error.code) ? 'validation_failed' : 'internal';
   return { ok: false, code, message: describe(code, details) };
 }
 
