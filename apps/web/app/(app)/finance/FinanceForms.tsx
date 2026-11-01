@@ -113,6 +113,78 @@ export function JournalForm({ accounts }: { accounts: Account[] }) {
   );
 }
 
+type Move = 'in' | 'out' | 'transfer';
+
+/** عملية بلغة بسيطة: قبض أو صرف أو نقل بين خزينتين؛ ويُبنى القيد المحاسبي تلقائياً */
+export function SimpleMoney({ accounts }: { accounts: Account[] }) {
+  const { busy, error, done, ready, run } = useAction();
+  const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
+  const [move, setMove] = useState<Move>('in');
+  const [treasury, setTreasury] = useState(treasuries[0]?.id ?? '');
+  const [other, setOther] = useState('');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const t = treasuries.find((a) => a.id === treasury);
+  const options =
+    move === 'transfer'
+      ? treasuries.filter((a) => a.id !== treasury && a.currency === t?.currency)
+      : accounts.filter((a) => a.currency === t?.currency && a.type === (move === 'in' ? 'income' : 'expense'));
+  const pick = (m: Move) => { setMove(m); setOther(''); };
+  const lines =
+    move === 'in'
+      ? [{ account_id: treasury, debit: amount }, { account_id: other, credit: amount }]
+      : [{ account_id: other, debit: amount }, { account_id: treasury, credit: amount }];
+  const tabs: [Move, string][] = [['in', 'استلام مبلغ'], ['out', 'صرف مبلغ'], ['transfer', 'نقل بين خزينتين']];
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {tabs.map(([m, l]) => (
+          <button key={m} type="button" className={move === m ? btnPrimary : btnGhost} onClick={() => pick(m)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label={move === 'transfer' ? 'من خزينة' : 'الخزينة'} htmlFor="sm-t">
+          <select id="sm-t" value={treasury} onChange={(e) => { setTreasury(e.target.value); setOther(''); }} className={inputCls}>
+            {treasuries.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+          </select>
+        </Field>
+        <Field label={move === 'transfer' ? 'إلى خزينة' : move === 'in' ? 'نوع الوارد' : 'بند الصرف'} htmlFor="sm-o">
+          <select id="sm-o" value={other} onChange={(e) => setOther(e.target.value)} className={inputCls}>
+            <option value="">اختر</option>
+            {options.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </Field>
+        <Field label={`المبلغ${t ? ` (${t.currency})` : ''}`} htmlFor="sm-a">
+          <input id="sm-a" dir="ltr" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} />
+        </Field>
+        <Field label="التاريخ" htmlFor="sm-d">
+          <input id="sm-d" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
+        </Field>
+        <Field label="ملاحظة" htmlFor="sm-n" hint="مثل: تبرع فاعل خير، فاتورة كهرباء">
+          <input id="sm-n" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className={inputCls} />
+        </Field>
+      </div>
+      <button
+        type="button"
+        className={btnPrimary}
+        disabled={busy || !ready || !treasury || !other || !(Number(amount) > 0) || note.trim().length < 2}
+        onClick={() =>
+          run(() => rpc('post_journal_entry', { p_date: date, p_currency: t!.currency, p_description: note, p_lines: lines, p_client_op_id: crypto.randomUUID() }), {
+            success: 'سُجّلت العملية',
+            onOk: () => { setAmount(''); setNote(''); setOther(''); },
+          })
+        }
+      >
+        تسجيل العملية
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+    </div>
+  );
+}
+
 export function ReverseEntry({ id }: { id: string }) {
   const { busy, error, ready, run } = useAction();
   const [reason, setReason] = useState('');
