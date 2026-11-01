@@ -99,7 +99,7 @@
 | `requests.approve:general` | — | G | — | — | — | — | — | — | — | — |
 | `requests.approve:admin` (D84) | G | — | — | — | — | — | — | — | — | — |
 | `requests.execute` | — | — | G | — | — | G | — | — | — | — |
-| `approvals.escalated` (المعتمِد البديل عند التصعيد) | — | G | — | — | — | — | — | — | — | — |
+| `approvals.escalated` (المعتمِد البديل عند التصعيد؛ المدير بـ D85) | G | G | — | — | — | — | — | — | — | — |
 
 ### 2.6 الشهادات
 | الصلاحية | AD | GS | SE | HS | CS | AC | CSup | T | St | Gu |

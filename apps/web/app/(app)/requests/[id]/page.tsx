@@ -53,7 +53,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
         title={req.title}
         subtitle={`${req.number} · ${center?.name ?? ''}`}
         actions={
-          <Link href="/correspondence/needs" className="text-sm font-bold text-primary-container hover:underline">
+          <Link href="/requests" className="text-sm font-bold text-primary-container hover:underline">
             رجوع إلى القائمة
           </Link>
         }

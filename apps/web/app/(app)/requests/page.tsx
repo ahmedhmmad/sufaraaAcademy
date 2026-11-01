@@ -52,7 +52,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
   if (error) throw new Error(error.message);
   const list = (rows ?? []) as Req[];
   const tab = (key: string, label: string, count?: number) => (
-    <Link key={key} href={`/correspondence/needs?box=${key}`} className={`rounded-lg px-5 py-2 ${box === key ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
+    <Link key={key} href={`/requests?box=${key}`} className={`rounded-lg px-5 py-2 ${box === key ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
       {label} {count === undefined ? null : <span className="ms-1 tabular-nums opacity-70">({count})</span>}
     </Link>
   );
@@ -64,7 +64,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="الاحتياجات" subtitle="طلبيات المراكز: تُعتمد من مشرف المركز ثم الإدارة" />
+      <PageHeader title="الطلبيات" subtitle="طلبيات المراكز: تُعتمد من مشرف المركز ثم الإدارة" />
       {myCenters.length ? (
         <div className="mb-5">
           <RequestForm centers={myCenters} types={(types ?? []) as { id: string; name: string }[]} />
@@ -89,7 +89,7 @@ export default async function NeedsPage({ searchParams }: { searchParams: Promis
                 <tr key={r.id}>
                   <td className={`${td} tabular-nums text-xs text-ink-muted`}>{r.number}</td>
                   <td className={td}>
-                    <Link href={`/correspondence/needs/${r.id}`} className="font-bold text-primary-container hover:underline">
+                    <Link href={`/requests/${r.id}`} className="font-bold text-primary-container hover:underline">
                       {r.title}
                     </Link>
                   </td>

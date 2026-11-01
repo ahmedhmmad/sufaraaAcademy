@@ -90,7 +90,7 @@ permissions:
   - {code: "requests.approve:general", GS: G}
   - {code: "requests.approve:admin",   since: 7, AD: G}   # D84: المدير يبقى معتمِداً لخطوة الإدارة (كما في D67)
   - {code: requests.execute,          SE: G, AC: G}
-  - {code: approvals.escalated,       GS: G}
+  - {code: approvals.escalated,       GS: G, AD: G, grants_since: {AD: 85}}   # D85: المدير يعتمد المصعَّد أيضاً
 
   # --- الشهادات ---
   - {code: certificates.templates.manage, AD: G, GS: G}

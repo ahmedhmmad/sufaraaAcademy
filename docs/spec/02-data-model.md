@@ -167,7 +167,7 @@ erDiagram
 | `messages` | `conversation_id`، و `sender_id`، و `body` CK(طول ≤ 10000)، و `created_at`، و `edited_at`، و `deleted_at` | — |
 | `message_attachments` | `message_id`، و `path`، و `mime`، و `size` | — |
 | `messaging_rules` | `from_role`، و `to_role`، و `scope` CK(same_circle, same_center, any)، و `active` | — |
-| `notifications` | `user_id`، و `type`، و `payload jsonb`، و `read_at`، و `created_at` | IX(user_id, read_at) |
+| `notifications` | `user_id`، و `kind`، و `title`، و `body`، و `link` (مسار داخلي)، و `entity_type`، و `entity_id`، و `read_at`، و `created_at` | IX(user_id, created_at)، وIX جزئي لغير المقروء. الإضافة من دوال النظام وحدها (`private.notify`)؛ كل مستخدم يقرأ إشعاراته فقط (D85، هجرة 20261031000021) |
 | `archive_documents` | `ref_number` U، و `category` CK(outgoing, incoming, decision, minutes, contract, other)، و `title`، و `date`، و `center_id`، و `tags text[]`، و `confidentiality` CK(public, restricted)، و `related_entity_type`، و `related_entity_id`، و `path`، و `search tsvector` (مولَّد)، و `retention_class` | IX GIN(search)، و IX GIN(title gin_trgm_ops) |
 
 ## 11. الاستيراد والمزامنة
