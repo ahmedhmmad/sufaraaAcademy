@@ -6,7 +6,7 @@ import { StaffCreateForm } from '@/components/StaffCreateForm';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { countryName } from '@/lib/countries';
 import { ROLE_LABELS_AR } from '@/lib/gate';
-import { can } from '@/lib/me';
+import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CenterEditForm } from './CenterEditForm';
 import { MembershipEnd } from './MembershipEnd';
@@ -17,6 +17,7 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
+  const catalog = centersWith(me, 'circles.manage') === 'all';
 
   const { data: center } = await supabase.from('centers').select('*').eq('id', id).maybeSingle().throwOnError();
   if (!center) notFound();
@@ -105,10 +106,15 @@ export default async function CenterPage({ params }: { params: Promise<{ id: str
 
         <Card title="الحلقات والدورات">
           <p className="mb-3 text-sm text-ink-muted">
-            {(circles ?? []).filter((x) => x.type === 'hifz').length} حلقة تحفيظ · {(circles ?? []).filter((x) => x.type === 'course').length} دورة. تُدار الحلقات والدورات وتصنيفها وإسناد معلميها من «برامج الأكاديمية».
+            {(circles ?? []).filter((x) => x.type === 'hifz').length} حلقة تحفيظ · {(circles ?? []).filter((x) => x.type === 'course').length} دورة.
+            {catalog ? ' تُدار الحلقات والدورات وتصنيفها وإسناد معلميها من «برامج الأكاديمية».' : ''}
           </p>
-          <Link href="/programs" className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
-            فتح برامج الأكاديمية
+          {/* كتالوج البرامج للأدوار العامة وحدها (D65)؛ ومشرف المركز يفتح حلقات مركزه */}
+          <Link
+            href={catalog ? '/programs' : `/circles?center=${id}`}
+            className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50"
+          >
+            {catalog ? 'فتح برامج الأكاديمية' : 'حلقات المركز ودوراته'}
           </Link>
         </Card>
       </div>

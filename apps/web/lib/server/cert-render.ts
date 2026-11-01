@@ -1,0 +1,119 @@
+// رسم الشهادة PDF على الخادم (D91-1، D91-2): HTML بهوية الأكاديمية (أفقي A4، إطار ذهبي، كحلي، الشعار، Tajawal)
+// يُطبع بـ Chromium خفي (playwright-core). صور التوقيعات تُقرأ من مجلدها على الخادم وتُضمَّن في الملف وحده (AC-8.6).
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import QRCode from 'qrcode';
+import { BRAND } from '@/lib/brand';
+import { readCertFile } from './cert-files';
+
+export interface RenderData {
+  id: string;
+  serial: string;
+  verify_code: string;
+  student: string;
+  center: string;
+  center_code: string;
+  created_at: string;
+  template: { kind: string; title: string; body: string; background_key: string | null };
+  data: Record<string, string | number | null>;
+  signatures: { title: string; name: string; signature_key: string | null; signed_at: string | null }[];
+}
+
+const esc = (s: unknown) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const KIND_AR: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن الكريم', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة' };
+
+/** يملأ متغيرات النص: {student} {course} {exam} {juz} {grade} {score} {center} {date} {reason} */
+export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
+  const vars: Record<string, string> = {
+    student: d.student,
+    course: String(d.data.course ?? ''),
+    exam: String(d.data.exam ?? ''),
+    juz: d.data.juz === null || d.data.juz === undefined ? '' : String(d.data.juz),
+    grade: String(d.data.grade ?? ''),
+    score: d.data.score === null || d.data.score === undefined ? '' : String(d.data.score),
+    center: d.center,
+    reason: String(d.data.reason ?? ''),
+    date: issuedAt.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }),
+  };
+  return esc(body).replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? `<b>${esc(vars[k])}</b>` : m));
+}
+
+async function dataUri(file: Buffer, ext: string) {
+  const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'png' ? 'image/png' : 'image/webp';
+  return `data:${mime};base64,${file.toString('base64')}`;
+}
+
+export async function certificateHtml(d: RenderData, issuedAt: Date, verifyUrl: string): Promise<string> {
+  const logo = await dataUri(await readFile(path.join(process.cwd(), 'public', 'logo-224.webp')), 'webp');
+  const bg = d.template.background_key ? await dataUri(await readCertFile('sig', d.template.background_key), d.template.background_key.split('.').pop()!) : null;
+  const qr = await QRCode.toString(verifyUrl, { type: 'svg', margin: 0, color: { dark: BRAND.navy, light: '#0000' } });
+  const sigs = await Promise.all(
+    d.signatures.map(async (s) => ({
+      ...s,
+      img: s.signature_key ? await dataUri(await readCertFile('sig', s.signature_key), s.signature_key.split('.').pop()!) : null,
+    })),
+  );
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=block" rel="stylesheet">
+<style>
+@page { size: A4 landscape; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: ${BRAND.ink}; }
+.page { width: 297mm; height: 210mm; position: relative; background: ${BRAND.white}; overflow: hidden; }
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.frame { position: absolute; inset: 9mm; border: 2.5mm solid ${BRAND.gold}; outline: 0.6mm solid ${BRAND.navy}; outline-offset: -4.5mm; }
+.corner { position: absolute; width: 22mm; height: 22mm; border: 1mm solid ${BRAND.goldDark}; }
+.c1 { top: 15mm; right: 15mm; border-left: 0; border-bottom: 0; } .c2 { top: 15mm; left: 15mm; border-right: 0; border-bottom: 0; }
+.c3 { bottom: 15mm; right: 15mm; border-left: 0; border-top: 0; } .c4 { bottom: 15mm; left: 15mm; border-right: 0; border-top: 0; }
+.content { position: absolute; inset: 22mm 28mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.logo { height: 28mm; }
+.academy { font-size: 15pt; font-weight: 800; color: ${BRAND.navy}; margin-top: 2mm; }
+.title { font-size: 32pt; font-weight: 800; color: ${BRAND.navy}; margin: 5mm 0 1mm; }
+.kind { font-size: 12pt; font-weight: 700; color: ${BRAND.goldText}; letter-spacing: .5mm; }
+.rule { width: 70mm; height: 1mm; background: linear-gradient(90deg, ${BRAND.goldLight}, ${BRAND.gold}, ${BRAND.goldDark}); margin: 4mm 0 6mm; border-radius: 1mm; }
+.body { font-size: 17pt; line-height: 1.9; max-width: 210mm; }
+.body b { color: ${BRAND.navy}; }
+.sigs { margin-top: auto; display: flex; gap: 22mm; justify-content: center; align-items: flex-end; width: 100%; }
+.sig { min-width: 50mm; font-size: 11pt; } .sig img { height: 16mm; display: block; margin: 0 auto 1mm; }
+.sig .line { border-top: 0.4mm solid ${BRAND.navy}; padding-top: 1mm; font-weight: 700; color: ${BRAND.navy}; }
+.sig .t { color: ${BRAND.goldText}; font-weight: 700; }
+.foot { position: absolute; bottom: 15mm; left: 22mm; right: 22mm; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; color: ${BRAND.inkMuted}; }
+.qr { width: 22mm; height: 22mm; } .qr svg { width: 100%; height: 100%; }
+.serial { font-weight: 700; color: ${BRAND.navy}; direction: ltr; }
+</style></head><body><div class="page">
+${bg ? `<img class="bg" src="${bg}">` : '<div class="frame"></div><div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>'}
+<div class="content">
+  <img class="logo" src="${logo}">
+  <div class="academy">أكاديمية سفراء القرآن</div>
+  <div class="title">${esc(d.template.title)}</div>
+  <div class="kind">${esc(KIND_AR[d.template.kind] ?? '')}</div>
+  <div class="rule"></div>
+  <div class="body">${fillBody(d.template.body, d, issuedAt)}</div>
+  <div class="sigs">${sigs
+    .map(
+      (s) => `<div class="sig">${s.img ? `<img src="${s.img}">` : '<div style="height:16mm"></div>'}<div class="line">${esc(s.name)}</div><div class="t">${esc(s.title)}</div></div>`,
+    )
+    .join('')}</div>
+</div>
+<div class="foot">
+  <div>الرقم: <span class="serial">${esc(d.serial)}</span><br>تاريخ الإصدار: ${esc(issuedAt.toLocaleDateString('ar-EG'))} · ${esc(d.center)}</div>
+  <div style="text-align:center"><div class="qr">${qr}</div>للتحقق من الشهادة</div>
+</div>
+</div></body></html>`;
+}
+
+/** يطبع HTML إلى PDF بـ Chromium خفي. CHROMIUM_PATH اختياري (وإلا متصفح playwright المثبَّت) */
+export async function htmlToPdf(html: string): Promise<Uint8Array> {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'networkidle', timeout: 30000 });
+    await page.evaluate(() => document.fonts.ready);
+    return await page.pdf({ format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+  } finally {
+    await browser.close();
+  }
+}

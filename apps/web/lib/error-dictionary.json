@@ -180,7 +180,15 @@
     "grades_incomplete": "بعض الطلاب بلا درجة في مكوّن؛ أكمل الرصد (للغائب صفر)",
     "course_results_not_approved": "نتائج الدورة ليست معتمدة",
     "feedback_already_submitted": "أرسلت رأيك في هذه الدورة من قبل",
-    "sod_preparer": "من رصد درجات الدورة لا يعتمد نتائجها"
+    "sod_preparer": "من رصد درجات الدورة لا يعتمد نتائجها",
+    "justification_required": "اكتب سبب التكريم أو الإجازة",
+    "not_eligible": "الطالب غير مؤهَّل لهذه الشهادة (النتيجة غير معتمدة أو غير ناجحة)",
+    "sod_family": "لا يُصدر الطالب أو ولي أمره شهادة له",
+    "requester_is_signatory": "أنت من موقّعي هذا القالب؛ يطلب الشهادة شخص آخر",
+    "signatory_inactive": "أحد موقّعي القالب موقوف؛ عدّل القالب",
+    "certificate_exists": "للطالب هذه الشهادة من قبل",
+    "certificate_not_rendering": "الشهادة ليست جاهزة للإصدار",
+    "certificate_not_issued": "الشهادة ليست صادرة"
   },
   "internal_reasons": [
     "already_",

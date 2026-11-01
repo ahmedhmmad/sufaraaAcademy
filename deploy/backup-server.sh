@@ -62,6 +62,11 @@ if [ -d "$ARCHIVE_DIR" ]; then
 else
   log "لا مجلد أرشيف ($ARCHIVE_DIR): يُتجاوز"
 fi
+# الشهادات الصادرة وصور التوقيعات (D91): تدخل النسخة المشفرة (age) كملفات الأرشيف
+DATA_DIR=$(dirname "$ARCHIVE_DIR")
+for sub in certificates signatures; do
+  if [ -d "$DATA_DIR/$sub" ]; then tar -C "$DATA_DIR/$sub" -cf "$WORK/$NAME/$sub-files.tar" .; fi
+done
 
 # ---------------------------------------------------------------- 3) البيان والحزمة والتشفير
 ( cd "$WORK/$NAME" && sha256sum -- * > MANIFEST.sha256 )

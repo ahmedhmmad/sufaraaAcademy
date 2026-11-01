@@ -126,8 +126,8 @@ erDiagram
 ## 8. الشهادات
 | الجدول | الأعمدة | القيود |
 |---|---|---|
-| `certificate_templates` | `name`، و `kind` CK(course_completion, khatm, juz_pass, honor, ijazah)، و `layout jsonb`، و `background_path`، و `required_signatory_ids uuid[]`، و `eligibility_rule jsonb`، و `active`، و `version` | — |
-| `signatories` | `user_id` U، و `title`، و `signature_path` (bucket `signatures`)، و `active`، و `deactivated_at` | — |
+| `certificate_templates` | `name`، و `kind` CK(course_completion, khatm, juz_pass, honor, ijazah)، و `title`، و `body` (بمتغيرات)، و `signatory_ids uuid[]` (بالترتيب، ≤ 4)، و `background_key`، و `active`، و `version` | الأهلية من النوع (BR-6.1) في `certificate_eligibility` (D91) |
+| `signatories` | `user_id` U، و `title`، و `signature_key` (ملف على قرص الخادم، D91)، و `active`، و `deactivated_at` | لا يُقرأ الجدول من أي حساب؛ الإدارة عبر الدوال بلا مفتاح الصورة (AC-8.6) |
 | `certificates` | `serial` U (`SQA-2026-000123`)، و `template_id`، و `template_version`، و `student_id`، و `center_id`، و `related_entity_type`، و `related_entity_id`، و `data_snapshot jsonb`، و `status` CK(pending_signatures, issued, revoked)، و `verify_code` U (128 بت base32)، و `pdf_path`، و `pdf_sha256`، و `seal_signature bytea`، و `key_id`، و `issued_by`، و `issued_at`، و `revoked_at`، و `revoked_by`، و `revoke_reason`، و `replaces_id` FK، و `public_name_hidden bool` | U(student_id, template_id, related_entity_id) where status ≠ revoked. CK(revoke_reason NN إذا كان revoked) |
 | `seal_keys` | `key_id PK`، و `public_key bytea`، و `active_from`، و `retired_at` | المفتاح الخاص **ليس** في القاعدة |
 
