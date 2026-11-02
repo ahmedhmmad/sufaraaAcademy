@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { Expenses, type Expense, type OpenRequest } from './Expenses';
 import { FinanceSetup, JournalForm, PeriodClose, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
 
 interface Entry {
@@ -28,6 +29,8 @@ export default async function FinancePage() {
   if (error) throw new Error(error.message);
   const { accounts, entries, centers } = data as { accounts: Account[]; entries: Entry[]; centers: CenterOpt[] };
   const canPost = can(me, 'finance.post_entry');
+  const { data: exp } = await supabase.rpc('expenses_data');
+  const ex = (exp ?? { expenses: [], requests: [], can_decide: false, can_pay: false }) as { expenses: Expense[]; requests: OpenRequest[]; can_decide: boolean; can_pay: boolean };
   const { data: closed } = await supabase.rpc('list_closed_periods');
   const canReverse = can(me, 'finance.reverse');
   const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
@@ -62,6 +65,10 @@ export default async function FinancePage() {
             <SimpleMoney accounts={accounts} />
           </Card>
         ) : null}
+
+        <Card title="المصروفات">
+          <Expenses expenses={ex.expenses} requests={ex.requests} accounts={accounts} centers={centers} canDecide={ex.can_decide} canPay={ex.can_pay} />
+        </Card>
 
         {entries.length ? (
           <Card title="آخر العمليات">

@@ -86,7 +86,7 @@
     "program_inactive": "البرنامج موقوف",
     "request_not_in_inbox": "الطلبية ليست قيد الاعتماد (سبق البت فيها)",
     "request_not_returned": "الطلبية ليست معادة للتعديل",
-    "request_not_approved": "الطلبية ليست موافقاً عليها بعد",
+    "request_not_approved": "الطلبية غير معتمدة",
     "recipient_not_allowed": "لا يحق لك مراسلة أحد المستلمين",
     "work_already_recorded_today": "سُجّل هذا النوع لهذا الطالب اليوم؛ عدّل السجل القائم أو ألغِه بدل تسجيل آخر فوقه",
     "circle_has_work_records": "لا يمكن تحويلها إلى دورة: فيها أعمال حفظ ومراجعة مسجَّلة",
@@ -197,7 +197,11 @@
     "journal_mixed_currency": "كل حسابات القيد يجب أن تكون بعملته",
     "period_closed": "الفترة المالية مقفلة",
     "amount_precision": "المبلغ يتجاوز المنازل العشرية لهذه العملة",
-    "entry_already_reversed": "عُكس هذا القيد من قبل، أو هو قيد عكسي"
+    "entry_already_reversed": "عُكس هذا القيد من قبل، أو هو قيد عكسي",
+    "expense_exists": "لهذه الطلبية مصروف من قبل",
+    "expense_not_pending": "سبق البت في هذا المصروف",
+    "expense_not_approved": "المصروف غير معتمد أو صُرف من قبل",
+    "insufficient_balance": "رصيد الخزينة لا يكفي"
   },
   "internal_reasons": [
     "already_",
