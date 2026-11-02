@@ -202,7 +202,11 @@
     "expense_not_pending": "سبق البت في هذا المصروف",
     "expense_not_approved": "المصروف غير معتمد أو صُرف من قبل",
     "insufficient_balance": "رصيد الخزينة لا يكفي",
-    "donation_account_missing": "لا يوجد حساب التبرعات لهذه العملة؛ أعدّ دليل العملة أولاً"
+    "donation_account_missing": "لا يوجد حساب التبرعات لهذه العملة؛ أعدّ دليل العملة أولاً",
+    "payroll_exists": "أُعدّ كشف هذا الشهر بهذه العملة من قبل",
+    "payroll_not_draft": "الكشف معتمد ولا يُعدَّل",
+    "payroll_empty": "الكشف فارغ",
+    "sod_preparer_cannot_approve": "من أعدّ الكشف لا يعتمده؛ يعتمده مسؤول آخر"
   },
   "internal_reasons": [
     "already_",

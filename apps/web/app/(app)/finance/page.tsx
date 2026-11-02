@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { Payroll, type PayrollData } from './Payroll';
 import { Advances, Rewards, type RA } from './RewardsAdvances';
 import { Donations, type Donation } from './Donations';
 import { Expenses, type Expense, type OpenRequest } from './Expenses';
@@ -36,6 +37,7 @@ export default async function FinancePage() {
   const ra = raData as RA;
   const { data: studs } = await supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').limit(1000);
   const students = ((studs ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[]).map((s) => ({ id: s.id, name: s.profiles?.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const { data: payData } = await supabase.rpc('payroll_data');
   const { data: exp } = await supabase.rpc('expenses_data');
   const ex = (exp ?? { expenses: [], requests: [], can_decide: false, can_pay: false }) as { expenses: Expense[]; requests: OpenRequest[]; can_decide: boolean; can_pay: boolean };
   const { data: closed } = await supabase.rpc('list_closed_periods');
@@ -89,6 +91,12 @@ export default async function FinancePage() {
         {ra.can_pay && treasuries.length ? (
           <Card title="سلف الموظفين">
             <Advances data={ra} accounts={accounts} />
+          </Card>
+        ) : null}
+
+        {payData && treasuries.length ? (
+          <Card title="الرواتب">
+            <Payroll data={payData as PayrollData} accounts={accounts} />
           </Card>
         ) : null}
 
