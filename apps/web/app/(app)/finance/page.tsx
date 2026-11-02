@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { Advances, Rewards, type RA } from './RewardsAdvances';
 import { Donations, type Donation } from './Donations';
 import { Expenses, type Expense, type OpenRequest } from './Expenses';
 import { FinanceSetup, JournalForm, PeriodClose, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
@@ -31,6 +32,10 @@ export default async function FinancePage() {
   const { accounts, entries, centers } = data as { accounts: Account[]; entries: Entry[]; centers: CenterOpt[] };
   const canPost = can(me, 'finance.post_entry');
   const { data: don } = await supabase.rpc('list_donations');
+  const { data: raData } = await supabase.rpc('rewards_advances_data');
+  const ra = raData as RA;
+  const { data: studs } = await supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').limit(1000);
+  const students = ((studs ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[]).map((s) => ({ id: s.id, name: s.profiles?.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const { data: exp } = await supabase.rpc('expenses_data');
   const ex = (exp ?? { expenses: [], requests: [], can_decide: false, can_pay: false }) as { expenses: Expense[]; requests: OpenRequest[]; can_decide: boolean; can_pay: boolean };
   const { data: closed } = await supabase.rpc('list_closed_periods');
@@ -77,6 +82,15 @@ export default async function FinancePage() {
         <Card title="المصروفات">
           <Expenses expenses={ex.expenses} requests={ex.requests} accounts={accounts} centers={centers} canDecide={ex.can_decide} canPay={ex.can_pay} />
         </Card>
+
+        <Card title="مكافآت الطلاب">
+          <Rewards data={ra} accounts={accounts} students={students} />
+        </Card>
+        {ra.can_pay && treasuries.length ? (
+          <Card title="سلف الموظفين">
+            <Advances data={ra} accounts={accounts} />
+          </Card>
+        ) : null}
 
         {entries.length ? (
           <Card title="آخر العمليات">
