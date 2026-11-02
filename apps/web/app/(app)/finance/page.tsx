@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
-import { FinanceSetup, JournalForm, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
+import { FinanceSetup, JournalForm, PeriodClose, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
 
 interface Entry {
   id: string;
@@ -28,6 +28,7 @@ export default async function FinancePage() {
   if (error) throw new Error(error.message);
   const { accounts, entries, centers } = data as { accounts: Account[]; entries: Entry[]; centers: CenterOpt[] };
   const canPost = can(me, 'finance.post_entry');
+  const { data: closed } = await supabase.rpc('list_closed_periods');
   const canReverse = can(me, 'finance.reverse');
   const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
 
@@ -82,6 +83,7 @@ export default async function FinancePage() {
           <summary className="cursor-pointer font-bold text-primary-container">أدوات المحاسب: الإعداد، والقيد اليدوي، ودليل الحسابات</summary>
           <div className="mt-4 space-y-5">
             {canPost ? <FinanceSetup centers={centers} /> : null}
+            {can(me, 'finance.close_period') ? <PeriodClose closed={(closed ?? []) as { year: number; month: number }[]} /> : null}
             {canPost && accounts.length ? <JournalForm accounts={accounts} /> : null}
             {accounts.length ? (
               <Table head={['الرمز', 'الحساب', 'النوع', 'المركز', 'الرصيد']}>

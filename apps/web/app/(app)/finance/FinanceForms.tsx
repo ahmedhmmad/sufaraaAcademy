@@ -185,6 +185,38 @@ export function SimpleMoney({ accounts }: { accounts: Account[] }) {
   );
 }
 
+/** إقفال شهر يمنع تسجيل أي عملية بتاريخه (D94) */
+export function PeriodClose({ closed }: { closed: { year: number; month: number }[] }) {
+  const { busy, error, done, ready, run } = useAction();
+  const [m, setM] = useState(new Date().toISOString().slice(0, 7));
+  const set = (year: number, month: number, on: boolean) => run(() => rpc('set_period_status', { p_year: year, p_month: month, p_closed: on }), { success: on ? 'أُقفل الشهر' : 'أُعيد فتح الشهر' });
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="إقفال شهر" htmlFor="pc-m">
+          <input id="pc-m" type="month" value={m} onChange={(e) => setM(e.target.value)} className={inputCls} />
+        </Field>
+        <button type="button" className={btnPrimary} disabled={busy || !ready || !m} onClick={() => set(Number(m.slice(0, 4)), Number(m.slice(5)), true)}>
+          إقفال
+        </button>
+      </div>
+      {closed.length ? (
+        <ul className="flex flex-wrap gap-2 text-sm">
+          {closed.map((c) => (
+            <li key={`${c.year}-${c.month}`} className="flex items-center gap-2 rounded-xl border border-line px-3 py-1">
+              {c.year}-{c.month}
+              <button type="button" className="font-bold text-gold-700" disabled={busy || !ready} onClick={() => set(c.year, c.month, false)}>
+                إعادة فتح
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+    </div>
+  );
+}
+
 export function ReverseEntry({ id }: { id: string }) {
   const { busy, error, ready, run } = useAction();
   const [reason, setReason] = useState('');
