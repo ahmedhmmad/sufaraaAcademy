@@ -201,7 +201,8 @@
     "expense_exists": "لهذه الطلبية مصروف من قبل",
     "expense_not_pending": "سبق البت في هذا المصروف",
     "expense_not_approved": "المصروف غير معتمد أو صُرف من قبل",
-    "insufficient_balance": "رصيد الخزينة لا يكفي"
+    "insufficient_balance": "رصيد الخزينة لا يكفي",
+    "donation_account_missing": "لا يوجد حساب التبرعات لهذه العملة؛ أعدّ دليل العملة أولاً"
   },
   "internal_reasons": [
     "already_",

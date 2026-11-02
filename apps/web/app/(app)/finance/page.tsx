@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { Donations, type Donation } from './Donations';
 import { Expenses, type Expense, type OpenRequest } from './Expenses';
 import { FinanceSetup, JournalForm, PeriodClose, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
 
@@ -29,6 +30,7 @@ export default async function FinancePage() {
   if (error) throw new Error(error.message);
   const { accounts, entries, centers } = data as { accounts: Account[]; entries: Entry[]; centers: CenterOpt[] };
   const canPost = can(me, 'finance.post_entry');
+  const { data: don } = await supabase.rpc('list_donations');
   const { data: exp } = await supabase.rpc('expenses_data');
   const ex = (exp ?? { expenses: [], requests: [], can_decide: false, can_pay: false }) as { expenses: Expense[]; requests: OpenRequest[]; can_decide: boolean; can_pay: boolean };
   const { data: closed } = await supabase.rpc('list_closed_periods');
@@ -63,6 +65,12 @@ export default async function FinancePage() {
         {canPost && treasuries.length ? (
           <Card title="تسجيل عملية">
             <SimpleMoney accounts={accounts} />
+          </Card>
+        ) : null}
+
+        {treasuries.length ? (
+          <Card title="التبرعات">
+            <Donations donations={(don ?? []) as Donation[]} accounts={accounts} canRecord={can(me, 'donations.record')} />
           </Card>
         ) : null}
 

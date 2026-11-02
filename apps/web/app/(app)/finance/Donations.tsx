@@ -1,0 +1,104 @@
+'use client';
+
+import { useState } from 'react';
+import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
+import { rpc } from '@/lib/client-api';
+import { useAction } from '@/lib/use-action';
+import type { Account } from './FinanceForms';
+
+export interface Donation { id: string; receipt_no: string; donor: string | null; kind: string; amount: number | null; currency: string; description: string | null; estimated_value: number | null; purpose: string | null; date: string }
+
+/** التبرعات: نقدي يدخل الخزينة، وعيني بوصف وقيمة تقديرية، ولكل تبرع إيصال */
+export function Donations({ donations, accounts, canRecord }: { donations: Donation[]; accounts: Account[]; canRecord: boolean }) {
+  const { busy, error, done, ready, run } = useAction();
+  const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
+  const [kind, setKind] = useState<'cash' | 'in_kind'>('cash');
+  const [anon, setAnon] = useState(false);
+  const [donor, setDonor] = useState('');
+  const [phone, setPhone] = useState('');
+  const [treasury, setTreasury] = useState(treasuries[0]?.id ?? '');
+  const [amount, setAmount] = useState('');
+  const [desc, setDesc] = useState('');
+  const [est, setEst] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const t = treasuries.find((a) => a.id === treasury);
+  const valid = (anon || donor.trim().length >= 2) && t && (kind === 'cash' ? Number(amount) > 0 : desc.trim().length >= 2);
+
+  return (
+    <div className="space-y-4">
+      {canRecord ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={kind === 'cash' ? btnPrimary : btnGhost} onClick={() => setKind('cash')}>تبرع نقدي</button>
+            <button type="button" className={kind === 'in_kind' ? btnPrimary : btnGhost} onClick={() => setKind('in_kind')}>تبرع عيني</button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="اسم المتبرع" htmlFor="dn-n">
+              <input id="dn-n" value={donor} disabled={anon} maxLength={160} onChange={(e) => setDonor(e.target.value)} className={inputCls} />
+            </Field>
+            <Field label="الجوال" htmlFor="dn-p">
+              <input id="dn-p" dir="ltr" value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)} className={inputCls} />
+            </Field>
+            <label className="flex items-center gap-2 self-end text-sm font-bold">
+              <input type="checkbox" checked={anon} onChange={() => setAnon(!anon)} /> فاعل خير
+            </label>
+            <Field label={kind === 'cash' ? 'الخزينة' : 'العملة (حسب الخزينة)'} htmlFor="dn-t">
+              <select id="dn-t" value={treasury} onChange={(e) => setTreasury(e.target.value)} className={inputCls}>
+                {treasuries.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+              </select>
+            </Field>
+            {kind === 'cash' ? (
+              <Field label="المبلغ" htmlFor="dn-a">
+                <input id="dn-a" dir="ltr" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputCls} />
+              </Field>
+            ) : (
+              <>
+                <Field label="وصف التبرع" htmlFor="dn-d">
+                  <input id="dn-d" value={desc} maxLength={500} onChange={(e) => setDesc(e.target.value)} className={inputCls} />
+                </Field>
+                <Field label="القيمة التقديرية" htmlFor="dn-e">
+                  <input id="dn-e" dir="ltr" inputMode="decimal" value={est} onChange={(e) => setEst(e.target.value)} className={inputCls} />
+                </Field>
+              </>
+            )}
+            <Field label="الغرض" htmlFor="dn-u">
+              <input id="dn-u" value={purpose} maxLength={300} onChange={(e) => setPurpose(e.target.value)} className={inputCls} />
+            </Field>
+          </div>
+          <button
+            type="button"
+            className={btnPrimary}
+            disabled={busy || !ready || !valid}
+            onClick={() =>
+              run(
+                () =>
+                  rpc('record_donation', {
+                    p_kind: kind, p_donor: donor, p_phone: phone, p_anonymous: anon, p_amount: kind === 'cash' ? Number(amount) : null, p_currency: t!.currency,
+                    p_treasury: kind === 'cash' ? treasury : null, p_description: desc, p_estimated: est ? Number(est) : null, p_purpose: purpose, p_date: null,
+                  }),
+                { success: 'سُجّل التبرع', onOk: () => { setDonor(''); setPhone(''); setAmount(''); setDesc(''); setEst(''); setPurpose(''); } },
+              )
+            }
+          >
+            تسجيل التبرع
+          </button>
+        </>
+      ) : null}
+      {donations.length ? (
+        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+          {donations.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span>
+                <b className="text-navy">{d.donor}</b> · {d.date} · <span dir="ltr">{d.kind === 'cash' ? `${d.amount} ${d.currency}` : d.description}</span>
+              </span>
+              <a href={`/donation-print/${d.id}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-gold-700 hover:underline">
+                الإيصال {d.receipt_no}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+    </div>
+  );
+}
