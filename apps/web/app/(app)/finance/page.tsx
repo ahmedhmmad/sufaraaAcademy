@@ -100,6 +100,14 @@ export default async function FinancePage() {
           </Card>
         ) : null}
 
+        <Card title="التقارير">
+          <form action="/finance-print" target="_blank" className="flex flex-wrap items-end gap-3">
+            <label className="text-sm font-bold text-navy">من <input type="date" name="from" className="ms-1 rounded-xl border border-line px-3 py-2" /></label>
+            <label className="text-sm font-bold text-navy">إلى <input type="date" name="to" className="ms-1 rounded-xl border border-line px-3 py-2" /></label>
+            <button type="submit" className="rounded-xl bg-primary-container px-4 py-2 text-sm font-bold text-white">عرض التقرير المالي</button>
+          </form>
+        </Card>
+
         {entries.length ? (
           <Card title="آخر العمليات">
             <Table head={['التاريخ', 'البيان', 'المبلغ', 'بواسطة', '']}>
