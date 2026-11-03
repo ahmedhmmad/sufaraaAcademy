@@ -206,7 +206,8 @@
     "payroll_exists": "أُعدّ كشف هذا الشهر بهذه العملة من قبل",
     "payroll_not_draft": "الكشف معتمد ولا يُعدَّل",
     "payroll_empty": "الكشف فارغ",
-    "sod_preparer_cannot_approve": "من أعدّ الكشف لا يعتمده؛ يعتمده مسؤول آخر"
+    "sod_preparer_cannot_approve": "من أعدّ الكشف لا يعتمده؛ يعتمده مسؤول آخر",
+    "nothing_to_import": "لا درجات للاستيراد في الملف"
   },
   "internal_reasons": [
     "already_",

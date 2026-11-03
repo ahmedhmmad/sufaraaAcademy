@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ResultsImport, type ResultsImportJob } from '@/components/ResultsImport';
 import { Badge, Card, Notice, PageHeader } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
@@ -31,9 +32,10 @@ export default async function CourseEvaluationPage({ params }: { params: Promise
     );
   }
   const ev = data as Evaluation;
-  const [{ data: wfData }, { data: fb }] = await Promise.all([
+  const [{ data: wfData }, { data: fb }, { data: importJobs }] = await Promise.all([
     supabase.rpc('get_workflow', { p_entity_type: 'course_result', p_entity_id: course.id }),
     supabase.rpc('get_course_feedback', { p_course: course.id }),
+    supabase.from('import_jobs').select('id, row_count, status, created_at').eq('target_id', course.id).order('created_at', { ascending: false }),
   ]);
   const wf = (wfData ?? null) as Workflow | null;
   const feedback = (fb ?? null) as Feedback | null;
@@ -82,6 +84,22 @@ export default async function CourseEvaluationPage({ params }: { params: Promise
             </div>
           ) : null}
         </Card>
+
+        {ev.can.grade && ev.assessments.length ? (
+          <Card title="استيراد الدرجات من Excel">
+            <ResultsImport
+              editable
+              jobs={(importJobs ?? []) as ResultsImportJob[]}
+              template={{
+                kind: 'course_grades',
+                targetId: ev.course.id,
+                title: ev.course.title,
+                columns: ev.assessments.map((a) => ({ key: a.id, label: a.title, max: Number(a.max_score) })),
+                students: ev.students.map((s) => ({ id: s.id, name: s.name })),
+              }}
+            />
+          </Card>
+        ) : null}
 
         {wf && wf.status === 'in_progress' ? (
           <Card title={`الاعتماد: الخطوة ${wf.current_step} من ${wf.steps.length} (${curStep?.name ?? ''})`}>

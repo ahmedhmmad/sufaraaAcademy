@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ResultsImport, type ResultsImportJob } from '@/components/ResultsImport';
 import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
@@ -77,6 +78,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
     const { data: m } = await supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', e.center_id).eq('active', true);
     examiners = (m ?? []).map((x) => ({ id: x.user_id, name: (x.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
   }
+  const { data: importJobs } = await supabase.from('import_jobs').select('id, row_count, status, created_at').eq('target_id', id).order('created_at', { ascending: false });
   const passed = rows.filter((r) => r.result?.passed).map((r) => ({ id: r.student_id, name: r.name }));
   const canRequest = e.status === 'approved' && ['juz_test', 'khatm', 'course_final'].includes(e.kind) && can(me, 'certificates.request', e.center_id) && passed.length > 0;
 
@@ -117,6 +119,20 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
 
         <Card title={`الرصد (${rows.length} مختبَر)`}>
           <ScoringSheet key={`${e.status}:${rows.map((r) => r.result?.version ?? 0).join('-')}`} examId={e.id} status={e.status} snapshot={e.template_snapshot} rows={rows} />
+        </Card>
+
+        <Card title="استيراد النتائج من Excel">
+          <ResultsImport
+            editable={e.status === 'scoring'}
+            jobs={(importJobs ?? []) as ResultsImportJob[]}
+            template={{
+              kind: 'exam_results',
+              targetId: e.id,
+              title: e.title,
+              columns: crit.items.map((i) => ({ key: i.key, label: i.label, max: i.max })),
+              students: rows.map((r) => ({ id: r.student_id, name: r.name })),
+            }}
+          />
         </Card>
       </div>
     </>
