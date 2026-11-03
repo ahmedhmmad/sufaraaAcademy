@@ -1,5 +1,5 @@
 # حزمة Supabase مصغّرة للإنتاج (D21): قاعدة البيانات + Auth + PostgREST + بوابة داخلية.
-# Realtime و Storage يُضافان عند حاجة المراحل التالية (لا يستخدمهما التطبيق الآن).
+# و Realtime لإشارة التحديث الحي (6-2). Storage لا يُستخدم (الملفات على قرص الخادم).
 # كل المنافذ على 127.0.0.1 فقط: التعريض للإنترنت عبر CloudPanel (nginx) وحده.
 name: sufraa
 
@@ -81,6 +81,31 @@ services:
       PGRST_APP_SETTINGS_JWT_EXP: 3600
       PGRST_DB_MAX_ROWS: 1000
 
+  # 6-2 (D97): التحديث الحي. المستأجر الوحيد realtime-dev (SEED_SELF_HOST)، والبوابة تمرره بترويسة Host
+  realtime:
+    image: public.ecr.aws/supabase/realtime:v2.34.47
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: "SET search_path TO _realtime"
+      DB_ENC_KEY: ${REALTIME_DB_ENC_KEY}
+      API_JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+
   # بوابة داخلية: تجمّع Auth و REST تحت عنوان واحد كما يتوقع supabase-js (/auth/v1 و /rest/v1)
   gateway:
     image: nginx:1.27-alpine
@@ -88,6 +113,7 @@ services:
     depends_on:
       - auth
       - rest
+      - realtime
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

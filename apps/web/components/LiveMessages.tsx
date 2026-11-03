@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { rpc } from '@/lib/client-api';
+import { createSupabaseBrowser } from '@/lib/supabase/client';
 
 interface Signal {
   unread: number;
@@ -12,7 +13,8 @@ interface Signal {
   notif_latest?: string | null;
 }
 
-const INTERVAL_MS = 8000;
+// 6-2 (D97): الإشارة الحية من Realtime هي الأصل، والاستطلاع احتياط بفاصل أطول إن انقطع الاتصال الحي
+const INTERVAL_MS = 30000;
 
 /**
  * تحديث حي للمراسلات دون إعادة تحميل: استعلام خفيف كل بضع ثوانٍ (يتوقف والتبويب مخفي، ويُستأنف فوراً عند العودة)،
@@ -64,8 +66,24 @@ export function LiveMessages() {
     };
     void tick();
     document.addEventListener('visibilitychange', onVisible);
+
+    const supabase = createSupabaseBrowser();
+    let channel: ReturnType<typeof supabase.channel> | undefined;
+    void supabase.auth.getUser().then(({ data }) => {
+      const uid = data.user?.id;
+      if (!uid || stopped) return;
+      channel = supabase
+        .channel(`signal:${uid}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'user_signals', filter: `user_id=eq.${uid}` }, () => {
+          clearTimeout(timer);
+          void tick();
+        })
+        .subscribe();
+    });
+
     return () => {
       stopped = true;
+      if (channel) void supabase.removeChannel(channel);
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };

@@ -61,6 +61,9 @@ else
   sed -i "s#^PUBLIC_URL=.*#PUBLIC_URL=$PUBLIC_URL#" "$STACK/.env"
   echo "الأسرار موجودة: لم تُمسّ"
 fi
+# 6-2 (D97): أسرار Realtime تُضاف مرة واحدة (والحزم القائمة تحصل عليها هنا)
+grep -q '^REALTIME_DB_ENC_KEY=' "$STACK/.env" || echo "REALTIME_DB_ENC_KEY=$(openssl rand -hex 8)" >> "$STACK/.env"
+grep -q '^REALTIME_SECRET_KEY_BASE=' "$STACK/.env" || echo "REALTIME_SECRET_KEY_BASE=$(openssl rand -hex 32)" >> "$STACK/.env"
 chmod 600 "$STACK/.env"
 
 cp "$SRC/docker-compose.yml" "$SRC/gateway.conf" "$STACK/"
@@ -100,7 +103,9 @@ done
 echo "طُبِّقت $applied migration جديدة"
 
 # ---------------------------------------------------------------- 5) PostgREST والبوابة (بعد وجود مخطط ref)
-docker compose up -d rest gateway
+docker compose exec -T db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -c "create schema if not exists _realtime; alter schema _realtime owner to supabase_admin;" >/dev/null
+docker compose up -d rest realtime
+docker compose up -d --force-recreate gateway
 sleep 4
 curl -fsS http://127.0.0.1:8000/health >/dev/null && echo "البوابة تعمل"
 curl -fsS -o /dev/null -w "Auth health: %{http_code}\n" http://127.0.0.1:9999/health
