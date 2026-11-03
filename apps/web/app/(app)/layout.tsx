@@ -55,8 +55,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   // التقارير الشهرية وتصديرها (D75، D80): الخادم يحدد ما يظهر لكل مستخدم من حلقات
   const canExportReports = isTeacher || can(me, 'reports.export');
   const canMonthlyReports = isTeacher || can(me, 'recitation.write') || can(me, 'circles.manage');
-  if (canExportReports || canMonthlyReports) {
-    teaching.push({ href: canMonthlyReports ? '/reports/monthly' : '/reports/export', label: 'التقارير', icon: 'chart', match: ['/reports'] });
+  // مقاييس الفترة ومقارنة الحلقات والمراكز (10-2) للطاقم ذي stats.read
+  const canMetrics = can(me, 'stats.read') && (me.global_roles.length > 0 || me.memberships.length > 0);
+  if (canExportReports || canMonthlyReports || canMetrics) {
+    teaching.push({ href: canMonthlyReports ? '/reports/monthly' : canExportReports ? '/reports/export' : '/reports/metrics', label: 'التقارير', icon: 'chart', match: ['/reports'] });
   }
 
   const system: NavGroup['items'] = [];
@@ -96,6 +98,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       tabs: [
         ...(canMonthlyReports ? [{ href: '/reports/monthly', label: 'التقارير الشهرية' }] : []),
         ...(canExportReports ? [{ href: '/reports/export', label: 'تصدير Excel و PDF' }] : []),
+        ...(canMetrics ? [{ href: '/reports/metrics', label: 'المقاييس والمقارنة' }] : []),
       ],
     },
     {

@@ -28,7 +28,7 @@ export async function CenterOverview({ supabase }: { supabase: Supabase }) {
   if (!rows.length) return null;
   const sum = (k: keyof Row) => rows.reduce((s, r) => s + (r[k] as number), 0);
   return (
-    <Card title="ملخص المراكز هذا الشهر" action={<Link href="/reports" className="text-sm font-bold text-gold-700 hover:underline">التقارير</Link>}>
+    <Card title="ملخص المراكز هذا الشهر" action={<Link href="/reports/metrics" className="text-sm font-bold text-gold-700 hover:underline">المقاييس والمقارنة</Link>}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[40rem] text-sm">
           <thead>
