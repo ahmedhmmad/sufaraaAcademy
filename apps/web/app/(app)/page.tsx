@@ -9,6 +9,7 @@ import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { AttendanceCard } from './AttendanceCard';
+import { CenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
@@ -135,6 +136,8 @@ async function StaffDashboard({ session }: { session: Session }) {
   ]);
 
   const tasks = pendingJuz?.length || liveExams?.length;
+  // 10-1 (D97): لوحة المراكز للإدارة ومشرف المركز (النطاق من القاعدة)
+  const overview = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor') ? <CenterOverview supabase={supabase} /> : null;
 
   // قالب Figma: نفس البيانات بشكل آخر (D60)
   if ((await getTemplate()) === 'figma') {
@@ -157,6 +160,7 @@ async function StaffDashboard({ session }: { session: Session }) {
       </Card>
     ) : null;
     return (
+      <div className="space-y-6">
       <FigmaHome
         name={me.profile.full_name}
         isTeacher={isTeacher}
@@ -185,6 +189,8 @@ async function StaffDashboard({ session }: { session: Session }) {
         attendanceCard={isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
         weekCard={weekCard}
       />
+      {overview}
+      </div>
     );
   }
 
@@ -225,6 +231,8 @@ async function StaffDashboard({ session }: { session: Session }) {
       </section>
 
       {isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
+
+      {overview}
 
       {/* مؤشرات اليوم */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
