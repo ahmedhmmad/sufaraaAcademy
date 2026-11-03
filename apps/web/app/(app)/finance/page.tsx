@@ -105,6 +105,25 @@ export default async function FinancePage() {
             <label className="text-sm font-bold text-navy">من <input type="date" name="from" className="ms-1 rounded-xl border border-line px-3 py-2" /></label>
             <label className="text-sm font-bold text-navy">إلى <input type="date" name="to" className="ms-1 rounded-xl border border-line px-3 py-2" /></label>
             <button type="submit" className="rounded-xl bg-primary-container px-4 py-2 text-sm font-bold text-white">عرض التقرير المالي</button>
+            {/* 10-3 (D97): Excel للتقرير المالي والمتبرعين وكشف الحساب */}
+            <button type="submit" name="kind" value="report" formAction="/finance-excel" formTarget="_self" className="rounded-xl border-[1.5px] border-navy px-4 py-2 text-sm font-bold text-navy">التقرير المالي Excel</button>
+            <button type="submit" name="kind" value="donors" formAction="/finance-excel" formTarget="_self" className="rounded-xl border-[1.5px] border-navy px-4 py-2 text-sm font-bold text-navy">المتبرعون Excel</button>
+          </form>
+          <form action="/finance-excel" className="mt-3 flex flex-wrap items-end gap-3">
+            <input type="hidden" name="kind" value="statement" />
+            <label className="text-sm font-bold text-navy">
+              كشف حساب{' '}
+              <select name="account" required className="ms-1 rounded-xl border border-line px-3 py-2">
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.currency})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-bold text-navy">من <input type="date" name="from" className="ms-1 rounded-xl border border-line px-3 py-2" /></label>
+            <label className="text-sm font-bold text-navy">إلى <input type="date" name="to" className="ms-1 rounded-xl border border-line px-3 py-2" /></label>
+            <button type="submit" className="rounded-xl border-[1.5px] border-navy px-4 py-2 text-sm font-bold text-navy">كشف الحساب Excel</button>
           </form>
         </Card>
 
