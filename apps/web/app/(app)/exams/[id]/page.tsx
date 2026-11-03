@@ -6,6 +6,7 @@ import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
+import { CandidatesEditor } from './CandidatesEditor';
 import { ExamActions } from './ExamActions';
 import { RequestExamCertificates } from './RequestExamCertificates';
 import { ScoringSheet, type SheetRow, type Snapshot } from './ScoringSheet';
@@ -78,6 +79,13 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
     const { data: m } = await supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', e.center_id).eq('active', true);
     examiners = (m ?? []).map((x) => ({ id: x.user_id, name: (x.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
   }
+  let centerStudents: { id: string; name: string }[] = [];
+  if (['draft', 'scheduled'].includes(e.status) && can(me, 'exams.create', e.center_id)) {
+    const { data: st } = await supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('home_center_id', e.center_id).eq('status', 'active');
+    centerStudents = (st ?? [])
+      .map((s) => ({ id: s.id as string, name: (s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  }
   const { data: importJobs } = await supabase.from('import_jobs').select('id, row_count, status, created_at').eq('target_id', id).order('created_at', { ascending: false });
   const passed = rows.filter((r) => r.result?.passed).map((r) => ({ id: r.student_id, name: r.name }));
   const canRequest = e.status === 'approved' && ['juz_test', 'khatm', 'course_final'].includes(e.kind) && can(me, 'certificates.request', e.center_id) && passed.length > 0;
@@ -114,6 +122,12 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
         {canRequest ? (
           <Card title="شهادات الناجحين">
             <RequestExamCertificates examId={e.id} students={passed} />
+          </Card>
+        ) : null}
+
+        {centerStudents.length ? (
+          <Card title="المختبَرون">
+            <CandidatesEditor key={e.version} examId={e.id} version={e.version} students={centerStudents} selected={rows.map((r) => r.student_id)} />
           </Card>
         ) : null}
 

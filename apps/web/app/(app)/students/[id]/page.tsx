@@ -67,6 +67,18 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const centerId = student.home_center_id as string;
   const profile = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; birth_date: string | null; active: boolean };
 
+  // نتائج الاختبارات المعتمدة فقط (الطاقم يرى المرصود قبل الاعتماد في صفحة الاختبار)
+  const { data: exRows } = await supabase
+    .from('exam_results')
+    .select('exam_id, total, grade, passed, exams!inner(title, status, approved_at)')
+    .eq('student_id', id)
+    .eq('exams.status', 'approved');
+  const examResults = (exRows ?? [])
+    .map((r) => {
+      const ex = r.exams as unknown as { title: string; approved_at: string | null };
+      return { exam_id: r.exam_id as string, total: r.total, grade: r.grade, passed: r.passed, title: ex.title, approved_at: ex.approved_at };
+    })
+    .sort((a, b) => (b.approved_at ?? '').localeCompare(a.approved_at ?? ''));
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
@@ -275,6 +287,31 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           ) : null}
 
           {details ? (figma ? (<section id="student-details" className="card"><h2 className="mb-3 text-base font-extrabold text-[#0f2352]">بيانات الطالب</h2><FigmaStudentEdit studentId={id} values={details} canManage={can(me, 'students.manage', centerId)} /></section>) : <StudentDetailsCard studentId={id} details={details} canManage={can(me, 'students.manage', centerId)} planDoneQuarters={planDone} placements={placements} />) : null}
+
+          {/* نتائج الاختبارات المعتمدة (4F-2) */}
+          <Card title="نتائج الاختبارات" action={<Badge tone="gray">{examResults.length}</Badge>}>
+            {examResults.length ? (
+              <Table head={['الاختبار', 'التاريخ', 'الدرجة', 'التقدير', 'النتيجة']}>
+                {examResults.map((r) => (
+                  <tr key={r.exam_id}>
+                    <td className={td}>
+                      <Link href={`/exams/${r.exam_id}`} className="font-bold text-navy hover:underline">
+                        {r.title}
+                      </Link>
+                    </td>
+                    <td className={`${td} tabular-nums`}>{r.approved_at?.slice(0, 10) ?? '—'}</td>
+                    <td className={`${td} font-bold tabular-nums`}>{r.total}</td>
+                    <td className={td}>{r.grade}</td>
+                    <td className={td}>
+                      <Badge tone={r.passed ? 'green' : 'red'}>{r.passed ? 'ناجح' : 'راسب'}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            ) : (
+              <Empty>لا نتائج معتمدة بعد.</Empty>
+            )}
+          </Card>
 
           {/* سجل الأعمال الأخيرة */}
           <Card title="سجل الأعمال الأخيرة" action={<Badge tone="gray">آخر {recentWork?.length ?? 0}</Badge>}>
