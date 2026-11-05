@@ -35,7 +35,7 @@ export function FilterBar({ action, children, clearHref }: { action: string; chi
 }
 
 /** جدول برؤوس وخانات بالمحاذاة نفسها (text-start وحشوة واحدة) */
-export function DataTable({ head, children, minWidth = '48rem' }: { head: string[]; children: ReactNode; minWidth?: string }) {
+export function DataTable({ head, children, minWidth = '48rem' }: { head: ReactNode[]; children: ReactNode; minWidth?: string }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
       <table className="w-full text-sm" style={{ minWidth }}>
