@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ResultsImport, type ResultsImportJob } from '@/components/ResultsImport';
-import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { Badge, Card, Empty, Meter, PageHeader, Table, td } from '@/components/ui';
+import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
@@ -26,8 +27,10 @@ interface Exam {
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
-export default async function ExamPage({ params }: { params: Promise<{ id: string }> }) {
+/** صفحة الاختبار (إعادة هيكلة بطلب المالك، spec/32): ترويسة، ومسار المراحل بالخطوة التالية، ومؤشرات الرصد والنجاح، وتبويبات. */
+export default async function ExamPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
+  const { tab: tabParam } = await searchParams;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
@@ -90,65 +93,165 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
   const passed = rows.filter((r) => r.result?.passed).map((r) => ({ id: r.student_id, name: r.name }));
   const canRequest = e.status === 'approved' && ['juz_test', 'khatm', 'course_final'].includes(e.kind) && can(me, 'certificates.request', e.center_id) && passed.length > 0;
 
+  const scored = rows.filter((r) => r.result);
+  const avg = scored.length ? Math.round((scored.reduce((s, r) => s + Number(r.result!.total), 0) / scored.length) * 10) / 10 : null;
+  const passPct = scored.length ? Math.round((passed.length / scored.length) * 100) : null;
+  const { data: centerRow } = await supabase.from('centers').select('name').eq('id', e.center_id).maybeSingle();
+
+  // المراحل بالترتيب، وما المطلوب في كل منها (BR-3.1، D93)
+  const STAGES: [string, string, string][] = [
+    ['draft', 'الإعداد', 'تحديد المختبَرين والموعد'],
+    ['scheduled', 'مجدول', 'بانتظار موعد الاختبار'],
+    ['scoring', 'الرصد', 'إدخال درجات كل مختبَر'],
+    ['scored', 'المراجعة', 'اعتماد النتائج من المشرف'],
+    ['approved', 'معتمد', 'النتائج ظاهرة للطلاب وأوليائهم'],
+  ];
+  const stageKey = e.status === 'pending_approval' ? 'draft' : e.status === 'reopened' ? 'scoring' : e.status;
+  const stageIdx = STAGES.findIndex(([k]) => k === stageKey);
+
+  const tabs = [
+    ['scoring', `الرصد (${rows.length})`],
+    ...(centerStudents.length ? [['candidates', 'المختبَرون']] : []),
+    ...(canRequest ? [['certificates', `شهادات الناجحين (${passed.length})`]] : []),
+    ['details', 'المعايير والسجل'],
+  ] as [string, string][];
+  const tab = tabs.some(([k]) => k === tabParam) ? (tabParam as string) : 'scoring';
+
   return (
-    <>
-      <PageHeader
+    <div className="space-y-6">
+      <EntityHero
+        back={{ href: '/exams', label: 'كل الاختبارات' }}
         title={e.title}
-        subtitle={`${EXAM_KIND_AR[e.kind] ?? e.kind} · القالب: ${e.template_snapshot.name} (الإصدار ${e.template_snapshot.version}) · ${fmt(e.scheduled_at)}`}
-        actions={<Link href="/exams" className="text-sm text-navy hover:underline">كل الاختبارات</Link>}
+        meta={
+          <>
+            <span>{EXAM_KIND_AR[e.kind] ?? e.kind}</span>
+            {centerRow?.name ? <Link href={`/centers/${e.center_id}`} className="hover:underline">{centerRow.name}</Link> : null}
+            <span>الموعد: {fmt(e.scheduled_at)}</span>
+            <span>القالب: {e.template_snapshot.name}</span>
+          </>
+        }
+        badges={<Badge tone={st.tone}>{st.label}</Badge>}
       />
-      <div className="space-y-5">
-        <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm">
-              <Badge tone={st.tone}>{st.label}</Badge>{' '}
-              <span className="text-slate-600">
-                {crit.items.map((i) => `${i.label} (${i.weight})`).join('، ')} · النجاح من {crit.pass_mark}
-              </span>
-            </span>
-            <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} />
-          </div>
-          {log?.length ? (
-            <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600">
-              {log.map((l) => (
-                <li key={l.id}>
-                  <Badge tone="red">إعادة فتح</Badge> {fmt(l.at)}: {l.reason}
+
+      {/* أين وصل الاختبار، وما الخطوة التالية */}
+      <section className="rounded-2xl border border-line bg-white p-5 shadow-card">
+        {e.status === 'cancelled' ? (
+          <p className="text-sm font-bold text-bad-fg">الاختبار ملغى.</p>
+        ) : (
+          <ol className="grid grid-cols-5 gap-2">
+            {STAGES.map(([k, label, hint], i) => {
+              const done = i < stageIdx;
+              const now = i === stageIdx;
+              return (
+                <li key={k} className="text-center">
+                  <div className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full text-sm font-extrabold ${done ? 'bg-navy text-gold-300' : now ? 'bg-gold-gradient text-navy-900 ring-4 ring-gold/25' : 'border border-line bg-navy-50 text-ink-muted'}`}>
+                    {done ? '✓' : i + 1}
+                  </div>
+                  <div className={`mt-1.5 text-xs font-extrabold ${now ? 'text-navy' : 'text-ink-muted'}`}>{label}</div>
+                  <div className="hidden text-[11px] text-ink-muted md:block">{hint}</div>
                 </li>
-              ))}
-            </ul>
-          ) : null}
-        </Card>
+              );
+            })}
+          </ol>
+        )}
+        {e.status === 'pending_approval' ? <p className="mt-3 text-sm font-bold text-gold-700">بانتظار اعتماد المشرف لإنشاء الاختبار.</p> : null}
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+          <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} />
+        </div>
+      </section>
 
-        {canRequest ? (
-          <Card title="شهادات الناجحين">
-            <RequestExamCertificates examId={e.id} students={passed} />
-          </Card>
-        ) : null}
-
-        {centerStudents.length ? (
-          <Card title="المختبَرون">
-            <CandidatesEditor key={e.version} examId={e.id} version={e.version} students={centerStudents} selected={rows.map((r) => r.student_id)} />
-          </Card>
-        ) : null}
-
-        <Card title={`الرصد (${rows.length} مختبَر)`}>
-          <ScoringSheet key={`${e.status}:${rows.map((r) => r.result?.version ?? 0).join('-')}`} examId={e.id} status={e.status} snapshot={e.template_snapshot} rows={rows} />
-        </Card>
-
-        <Card title="استيراد النتائج من Excel">
-          <ResultsImport
-            editable={e.status === 'scoring'}
-            jobs={(importJobs ?? []) as ResultsImportJob[]}
-            template={{
-              kind: 'exam_results',
-              targetId: e.id,
-              title: e.title,
-              columns: crit.items.map((i) => ({ key: i.key, label: i.label, max: i.max })),
-              students: rows.map((r) => ({ id: r.student_id, name: r.name })),
-            }}
-          />
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi label="المختبَرون" value={rows.length} unit="طالب" hint={`رُصد منهم ${scored.length}`} icon="students" accent="navy">
+          <div className="mt-3">
+            <Meter value={scored.length} max={rows.length || 1} label="تقدم الرصد" />
+          </div>
+        </Kpi>
+        <Kpi label="الناجحون" value={passed.length} unit={scored.length ? `من ${scored.length}` : undefined} hint={`درجة النجاح ${crit.pass_mark}`} icon="check" accent="green" />
+        <Kpi label="نسبة النجاح" value={passPct === null ? '—' : `${passPct}%`} hint={scored.length ? 'من المرصودين' : 'لم يُرصد أحد بعد'} icon="chart" accent="gold" />
+        <Kpi label="متوسط الدرجات" value={avg ?? '—'} unit={avg === null ? undefined : 'من 100'} hint={e.status === 'approved' ? `اعتُمد ${fmt(e.approved_at)}` : 'قبل الاعتماد'} icon="star" accent="info" />
       </div>
-    </>
+
+      <TabBar base={`/exams/${id}`} tabs={tabs} current={tab} label="أقسام الاختبار" />
+
+      {tab === 'scoring' ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <ScoringSheet key={`${e.status}:${rows.map((r) => r.result?.version ?? 0).join('-')}`} examId={e.id} status={e.status} snapshot={e.template_snapshot} rows={rows} />
+          </div>
+          {e.status === 'scoring' || importJobs?.length ? (
+            <details className="rounded-2xl border border-line bg-white p-5 shadow-card" open={false}>
+              <summary className="cursor-pointer text-sm font-bold text-navy">استيراد النتائج من Excel</summary>
+              <div className="mt-4">
+                <ResultsImport
+                  editable={e.status === 'scoring'}
+                  jobs={(importJobs ?? []) as ResultsImportJob[]}
+                  template={{
+                    kind: 'exam_results',
+                    targetId: e.id,
+                    title: e.title,
+                    columns: crit.items.map((i) => ({ key: i.key, label: i.label, max: i.max })),
+                    students: rows.map((r) => ({ id: r.student_id, name: r.name })),
+                  }}
+                />
+              </div>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+
+      {tab === 'candidates' ? (
+        <Section title="المختبَرون" subtitle="اختر طلاب المركز الذين يدخلون هذا الاختبار">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <CandidatesEditor key={e.version} examId={e.id} version={e.version} students={centerStudents} selected={rows.map((r) => r.student_id)} />
+          </div>
+        </Section>
+      ) : null}
+
+      {tab === 'certificates' ? (
+        <Section title="شهادات الناجحين" subtitle="اطلب الشهادات للناجحين؛ تصدر بموافقة الإدارة">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <RequestExamCertificates examId={e.id} students={passed} />
+          </div>
+        </Section>
+      ) : null}
+
+      {tab === 'details' ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Section title="معايير التقييم" subtitle={`من قالب «${e.template_snapshot.name}» الإصدار ${e.template_snapshot.version}`}>
+            <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              <ul className="divide-y divide-line text-sm">
+                {crit.items.map((i) => (
+                  <li key={i.key} className="flex justify-between py-2">
+                    <span className="font-bold text-navy">{i.label}</span>
+                    <span className="tabular-nums text-ink-muted">الوزن {i.weight} · من {i.max}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-sm">
+                <span className="font-bold text-gold-700">درجة النجاح : </span>
+                <span className="font-bold text-navy">{crit.pass_mark}</span>
+                {crit.penalties?.mistake ? <span className="ms-4 text-ink-muted">خصم الخطأ {crit.penalties.mistake}</span> : null}
+                {crit.penalties?.hesitation ? <span className="ms-4 text-ink-muted">خصم التنبيه {crit.penalties.hesitation}</span> : null}
+              </p>
+            </div>
+          </Section>
+          <Section title="سجل إعادة الفتح">
+            <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              {log?.length ? (
+                <ul className="space-y-2 text-sm">
+                  {log.map((l) => (
+                    <li key={l.id}>
+                      <Badge tone="red">إعادة فتح</Badge> <span className="tabular-nums text-ink-muted">{fmt(l.at)}</span>: {l.reason}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Empty>لم يُعد فتح الاختبار.</Empty>
+              )}
+            </div>
+          </Section>
+        </div>
+      ) : null}
+    </div>
   );
 }
