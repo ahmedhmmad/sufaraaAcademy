@@ -5,6 +5,8 @@ import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { checkedAll } from '@/lib/server/query';
 import { ExamCreateForm } from './ExamCreateForm';
+import { Kpi, TabBar } from '@/components/PageKit';
+import { cell, DataTable, ListHeader } from '@/components/ListKit';
 
 interface ExamRow {
   id: string;
@@ -25,7 +27,8 @@ interface ResultRow {
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
-export default async function ExamsPage() {
+export default async function ExamsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const { view: view0 } = await searchParams;
   const { supabase, me } = await requireSession();
   const isStaff = me.global_roles.length > 0 || me.memberships.length > 0;
   const direct = can(me, 'exams.create');
@@ -75,91 +78,136 @@ export default async function ExamsPage() {
     formCircles = formCircles.filter((c) => ids.has(c.id));
   }
 
+  if (!isStaff) {
+    return (
+      <>
+        <PageHeader title="الاختبارات" subtitle="نتائج اختباراتك المعتمدة" />
+        <Card title="النتائج المعتمدة">
+          {results.length ? (
+            <Table head={['الاختبار', 'الطالب', 'الدرجة', 'التقدير', 'النتيجة']}>
+              {results.map((r, i) => {
+                const exam = rows.find((e) => e.id === r.exam_id);
+                return (
+                  <tr key={`${r.exam_id}-${i}`}>
+                    <td className={td}>{exam ? <Link href={`/exams/${exam.id}`} className="text-navy hover:underline">{exam.title}</Link> : '—'}</td>
+                    <td className={td}>{r.students?.profiles?.full_name ?? '—'}</td>
+                    <td className={`${td} tabular-nums`}>{r.total}</td>
+                    <td className={td}>{r.grade}</td>
+                    <td className={td}>
+                      <Badge tone={r.passed ? 'green' : 'red'}>{r.passed ? 'ناجح' : 'راسب'}</Badge>
+                    </td>
+                  </tr>
+                );
+              })}
+            </Table>
+          ) : (
+            <Empty>لا نتائج معتمدة بعد.</Empty>
+          )}
+        </Card>
+      </>
+    );
+  }
+
+  // الطاقم (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تصفّي القائمة، وجدول بالخطوة التالية لكل اختبار
+  const ids = rows.map((e) => e.id);
+  const { data: res } = ids.length ? await supabase.from('exam_results').select('exam_id, passed').in('exam_id', ids).limit(20000) : { data: [] as { exam_id: string; passed: boolean }[] };
+  const { data: cand } = ids.length ? await supabase.from('exam_candidates').select('exam_id').in('exam_id', ids).limit(20000) : { data: [] as { exam_id: string }[] };
+  const scoredOf = new Map<string, { n: number; p: number }>();
+  for (const r of res ?? []) {
+    const x = scoredOf.get(r.exam_id) ?? { n: 0, p: 0 };
+    x.n += 1;
+    if (r.passed) x.p += 1;
+    scoredOf.set(r.exam_id, x);
+  }
+  const candOf = new Map<string, number>();
+  for (const c of cand ?? []) candOf.set(c.exam_id, (candOf.get(c.exam_id) ?? 0) + 1);
+
+  const NEXT: Record<string, string> = {
+    pending_approval: 'اعتماد إنشائه من المشرف',
+    draft: 'تحديد المختبَرين والموعد',
+    scheduled: 'بدء الرصد في موعده',
+    scoring: 'إكمال رصد الدرجات',
+    reopened: 'إكمال الرصد بعد إعادة الفتح',
+    scored: 'اعتماد النتائج',
+    approved: 'طلب شهادات الناجحين إن وُجدت',
+    cancelled: '—',
+  };
+  const by = (s: string[]) => rows.filter((e) => s.includes(e.status));
+  const VIEWS: Record<string, string[]> = {
+    active: ['pending_approval', 'draft', 'scheduled', 'scoring', 'reopened', 'scored'],
+    pending_approval: ['pending_approval'],
+    scoring: ['scoring', 'reopened'],
+    scored: ['scored'],
+    approved: ['approved'],
+    all: Object.keys(EXAM_STATUS),
+  };
+  const view = view0 && VIEWS[view0] ? view0 : 'active';
+  const list = by(VIEWS[view]!);
+  const card = (v: string, label: string, hint: string, icon: 'alert' | 'exams' | 'check' | 'star', accent: 'gold' | 'navy' | 'green' | 'info') => (
+    <Link href={`/exams?view=${v}`} className={`block rounded-2xl ${view === v ? 'ring-2 ring-gold' : ''}`}>
+      <Kpi label={label} value={by(VIEWS[v]!).length} hint={hint} icon={icon} accent={accent} />
+    </Link>
+  );
+
   return (
-    <>
-      <PageHeader title="الاختبارات" subtitle={isStaff ? 'اختبارات مراكزك وحلقاتك. الحساب والاعتماد في الخادم' : 'نتائج اختباراتك المعتمدة'} />
-      <div className="space-y-5">
-        {canCreate ? (
-          <ExamCreateForm
-            templates={templates}
-            circles={formCircles}
-            teacherId={direct ? undefined : me.profile.id}
-            centers={centers ?? []}
-            staff={staff}
-            students={students}
-          />
-        ) : null}
+    <div className="space-y-6">
+      <ListHeader title="الاختبارات" subtitle="اختبارات مراكزك وحلقاتك: أين وصل كل اختبار، وما خطوته التالية" />
 
-        {isStaff ? (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {(
-              [
-                ['كل الاختبارات', rows.length, 'text-primary-container'],
-                ['قيد الرصد', rows.filter((e) => e.status === 'scoring').length, 'text-warn-fg'],
-                ['مرصودة بانتظار الاعتماد', rows.filter((e) => e.status === 'scored').length, 'text-info-fg'],
-                ['معتمدة', rows.filter((e) => e.status === 'approved').length, 'text-ok-fg'],
-              ] as const
-            ).map(([label, n, cls]) => (
-              <div key={label} className="rounded-2xl border border-line bg-white p-5 shadow-card">
-                <div className="text-sm font-bold text-ink-muted">{label}</div>
-                <div className={`mt-1 text-3xl font-extrabold tabular-nums ${cls}`}>{n}</div>
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        {isStaff ? (
-          <Card title="قائمة الاختبارات">
-            {rows.length ? (
-              <Table head={['الاختبار', 'النوع', 'الحلقة/المركز', 'الموعد', 'الحالة']}>
-                {rows.map((e) => {
-                  const st = EXAM_STATUS[e.status]!;
-                  return (
-                    <tr key={e.id}>
-                      <td className={td}>
-                        <Link href={`/exams/${e.id}`} className="font-medium text-navy underline-offset-2 hover:underline">
-                          {e.title}
-                        </Link>
-                      </td>
-                      <td className={td}>{EXAM_KIND_AR[e.kind] ?? e.kind}</td>
-                      <td className={td}>{e.circle_id ? circleName.get(e.circle_id) ?? '—' : `كل المركز: ${centerName.get(e.center_id) ?? ''}`}</td>
-                      <td className={`${td} tabular-nums`}>{fmt(e.scheduled_at)}</td>
-                      <td className={td}>
-                        <Badge tone={st.tone}>{st.label}</Badge>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </Table>
-            ) : (
-              <Empty>لا اختبارات.</Empty>
-            )}
-          </Card>
-        ) : (
-          <Card title="النتائج المعتمدة">
-            {results.length ? (
-              <Table head={['الاختبار', 'الطالب', 'الدرجة', 'التقدير', 'النتيجة']}>
-                {results.map((r, i) => {
-                  const exam = rows.find((e) => e.id === r.exam_id);
-                  return (
-                    <tr key={`${r.exam_id}-${i}`}>
-                      <td className={td}>{exam ? <Link href={`/exams/${exam.id}`} className="text-navy hover:underline">{exam.title}</Link> : '—'}</td>
-                      <td className={td}>{r.students?.profiles?.full_name ?? '—'}</td>
-                      <td className={`${td} tabular-nums`}>{r.total}</td>
-                      <td className={td}>{r.grade}</td>
-                      <td className={td}>
-                        <Badge tone={r.passed ? 'green' : 'red'}>{r.passed ? 'ناجح' : 'راسب'}</Badge>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </Table>
-            ) : (
-              <Empty>لا نتائج معتمدة بعد.</Empty>
-            )}
-          </Card>
-        )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {card('pending_approval', 'بانتظار اعتماد الإنشاء', 'أنشأها معلمون وتنتظر المشرف', 'alert', 'gold')}
+        {card('scoring', 'قيد الرصد', 'تُرصد درجاتها الآن', 'exams', 'navy')}
+        {card('scored', 'بانتظار اعتماد النتائج', 'رُصدت وتنتظر الاعتماد', 'check', 'info')}
+        {card('approved', 'معتمدة', 'نتائجها ظاهرة للطلاب وأوليائهم', 'star', 'green')}
       </div>
-    </>
+
+      {canCreate ? (
+        <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
+          <summary className="cursor-pointer text-sm font-bold text-navy">اختبار جديد</summary>
+          <div className="mt-3">
+            <ExamCreateForm templates={templates} circles={formCircles} teacherId={direct ? undefined : me.profile.id} centers={centers ?? []} staff={staff} students={students} />
+          </div>
+        </details>
+      ) : null}
+
+      <TabBar
+        base="/exams"
+        param="view"
+        label="عرض الاختبارات"
+        current={['active', 'approved', 'all'].includes(view) ? view : ''}
+        tabs={[
+          ['active', `الجارية (${by(VIEWS.active!).length})`],
+          ['approved', `المعتمدة (${by(VIEWS.approved!).length})`],
+          ['all', `الكل (${rows.length})`],
+        ]}
+      />
+
+      {list.length ? (
+        <DataTable head={['الاختبار', 'النوع', 'الحلقة أو المركز', 'الموعد', 'المرصودون', 'الحالة', 'الخطوة التالية']} minWidth="60rem">
+          {list.map((e) => {
+            const st = EXAM_STATUS[e.status]!;
+            const s = scoredOf.get(e.id);
+            const c = candOf.get(e.id) ?? 0;
+            return (
+              <tr key={e.id} className="hover:bg-paper">
+                <td className={cell}>
+                  <Link href={`/exams/${e.id}`} className="font-bold text-navy hover:underline">{e.title}</Link>
+                </td>
+                <td className={cell}>{EXAM_KIND_AR[e.kind] ?? e.kind}</td>
+                <td className={cell}>{e.circle_id ? circleName.get(e.circle_id) ?? '—' : `كل المركز: ${centerName.get(e.center_id) ?? ''}`}</td>
+                <td className={`${cell} tabular-nums`}>{fmt(e.scheduled_at)}</td>
+                <td className={`${cell} tabular-nums`}>
+                  {s ? `${s.n} من ${c}` : c ? `0 من ${c}` : '—'}
+                  {s && e.status === 'approved' ? <span className="ms-1 text-xs text-ok-fg">(ناجح {s.p})</span> : null}
+                </td>
+                <td className={cell}><Badge tone={st.tone}>{st.label}</Badge></td>
+                <td className={`${cell} text-xs font-bold text-gold-700`}>{NEXT[e.status] ?? '—'}</td>
+              </tr>
+            );
+          })}
+        </DataTable>
+      ) : (
+        <Empty>لا اختبارات في هذا العرض.</Empty>
+      )}
+    </div>
   );
 }
