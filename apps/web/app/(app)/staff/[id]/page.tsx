@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AccountActions } from '@/components/AccountActions';
-import { Icon } from '@/components/icons';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
@@ -9,13 +8,12 @@ import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { readNationalId } from '@/lib/server/national-id';
 import { requireSession } from '@/lib/server/session';
-import { getTemplate } from '@/lib/server/template';
-import { FigmaStaffHero } from './FigmaStaffHero';
+import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { FigmaStaffEdit, type StaffEditValues } from '@/components/FigmaStaffEdit';
 import { UUID_RE } from '@/lib/uuid';
 import { AssignToCircle } from '../../circles/[id]/Members';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
-import { type DayRow, daysOfMonth, Kpi, MonthBar, monthOf, pct, pctLabel, STATUS_AR } from '../../attendance/parts';
+import { type DayRow, daysOfMonth, MonthBar, monthOf, pct, pctLabel, STATUS_AR } from '../../attendance/parts';
 
 interface Profile {
   id: string;
@@ -104,7 +102,14 @@ async function withFullNationalId<T extends { national_id: string | null; pii?: 
   }
 }
 
-export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
+const TABS = [
+  ['circles', 'الحلقات والطلاب'],
+  ['attendance', 'الحضور'],
+  ['info', 'البيانات والحساب'],
+] as const;
+
+/** صفحة عضو الطاقم (إعادة هيكلة بطلب المالك، spec/32): ترويسة، ومؤشرات للمعلم، وتبويبات؛ البيانات للقراءة والتعديل مطويّ. */
+export default async function StaffMemberPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string; tab?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   if (!UUID_RE.test(id)) notFound();
@@ -170,190 +175,186 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const canCorrect = teacherMembership ? can(me, 'teacher_attendance.correct', teacherMembership.center_id) : false;
   const roleLabels = [...(globals ?? []).map((g) => g.role), ...(memberships ?? []).filter((m) => m.active).map((m) => m.role)];
 
-  const figma = (await getTemplate()) === 'figma';
   const heroRoles = [...new Set(roleLabels)].map((r) => ({ key: r, label: ROLE_LABELS_AR[r] ?? r }));
   const heroCenters = (memberships ?? []).filter((m) => m.active).map((m) => ({ id: m.center_id as string, name: (m.centers as unknown as { name: string } | null)?.name ?? '—' }));
+  const tabs = (teacherMembership ? TABS : TABS.filter(([k]) => k === 'info')) as readonly (readonly [string, string])[];
+  const tab = tabs.some(([k]) => k === sp.tab) ? (sp.tab as string) : sp.m ? 'attendance' : tabs[0]![0];
+  const rosterBy = new Map<string, { id: string; name: string }[]>();
+  for (const e of roster ?? []) {
+    const s = e.students as unknown as { id: string; profiles: { full_name: string } | null } | null;
+    if (s) rosterBy.set(e.circle_id as string, [...(rosterBy.get(e.circle_id as string) ?? []), { id: s.id, name: s.profiles?.full_name ?? '—' }]);
+  }
+  const canEditDetails = can(me, 'staff.manage');
+  const facts: [string, string | null][] = details
+    ? [
+        ['رقم الهوية', details.national_id],
+        ['الحالة الاجتماعية', details.marital_status],
+        ['الإقامة', details.residence],
+        ['المؤهل العلمي', details.qualification],
+        ['التخصص', details.specialization],
+        ['المحفوظ من القرآن', details.quran_memorized_parts != null ? `${details.quran_memorized_parts} جزءاً` : details.memorized],
+        ['المثبَّت', details.full_quran_mastered ? 'القرآن كاملاً' : details.quran_mastered_parts != null ? `${details.quran_mastered_parts} جزءاً` : details.is_muthbit === null ? null : details.is_muthbit ? 'نعم' : 'لا'],
+        ['بداية العمل', details.work_start],
+        ['واتساب', details.whatsapp],
+        ['المكافأة الشهرية', details.monthly_reward],
+      ]
+    : [];
+
   return (
     <div className="space-y-6">
-      {figma ? (
-        <FigmaStaffHero
-          name={p.full_name}
-          initials={p.full_name.trim().split(/s+/).slice(0, 2).map((x) => x[0]).join('')}
-          login={p.username}
-          phone={p.phone}
-          email={p.email}
-          roles={heroRoles}
-          centers={heroCenters}
-          active={p.active}
-          canReset={can(me, 'staff.reset_password')}
-          canToggle={can(me, 'users.disable')}
-          isSelf={p.id === me.profile.id}
-          userId={p.id}
-        />
-      ) : null}
-      {figma ? (
-        <section id="staff-details" className="card">
-          <h2 className="mb-3 text-base font-extrabold text-[#0f2352]">بيانات العضو</h2>
-          <FigmaStaffEdit
-            userId={p.id}
-            canManage={can(me, 'staff.manage')}
-            values={staffEditValues(p, details)}
-          />
-        </section>
-      ) : null}
-      <section className={figma ? 'hidden' : 'relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card'}>
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4">
-            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl ui-avatar bg-navy-gradient text-4xl font-extrabold text-gold-300 shadow-md">{p.full_name.trim().charAt(0)}</span>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-extrabold text-primary-container sm:text-3xl">{p.full_name}</h1>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {[...new Set(roleLabels)].map((r) => (
-                  <Badge key={r} tone={r === 'center_supervisor' ? 'gold' : 'navy'}>
-                    {ROLE_LABELS_AR[r] ?? r}
-                  </Badge>
-                ))}
-              </div>
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
-                {(memberships ?? []).filter((m) => m.active).map((m) => {
-                  const c = m.centers as unknown as { id: string; name: string } | null;
-                  return c ? (
-                    <Link key={`${m.center_id}-${m.role}`} href={`/centers/${c.id}`} className="inline-flex items-center gap-1.5 font-bold text-primary-container hover:underline">
-                      {Icon.pin('h-4 w-4 text-gold-600')} {c.name}
-                    </Link>
-                  ) : null;
-                })}
-                {p.username ? <span dir="ltr" className="font-mono text-xs">@{p.username}</span> : null}
-                {p.phone ? <span dir="ltr" className="tabular-nums">{p.phone}</span> : null}
-                {p.email ? <span dir="ltr">{p.email}</span> : null}
-              </div>
-            </div>
-          </div>
-          <Link href="/staff" className="inline-flex h-10 items-center gap-2 self-start rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
-            كل الطاقم
-          </Link>
-        </div>
-      </section>
+      <EntityHero
+        back={{ href: '/staff', label: 'كل الطاقم' }}
+        title={p.full_name}
+        avatar={p.full_name.trim().charAt(0)}
+        meta={
+          <>
+            {heroCenters.map((c) => (
+              <Link key={c.id} href={`/centers/${c.id}`} className="font-bold text-gold-300 hover:underline">{c.name}</Link>
+            ))}
+            {p.username ? <span dir="ltr" className="font-mono text-xs">@{p.username}</span> : null}
+            {p.phone ? <span dir="ltr" className="tabular-nums">{p.phone.replace(/^\+/, '00')}</span> : null}
+            {p.email ? <span dir="ltr">{p.email}</span> : null}
+          </>
+        }
+        badges={
+          <>
+            {heroRoles.map((r) => (
+              <Badge key={r.key} tone={r.key === 'center_supervisor' ? 'gold' : 'navy'}>{r.label}</Badge>
+            ))}
+            {!p.active ? <Badge tone="red">الحساب معطَّل</Badge> : null}
+          </>
+        }
+      />
 
       {teacherMembership ? (
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <Kpi label="نسبة الحضور" value={attendanceVisible ? pctLabel(n('present') + n('excused'), decided) : '—'} tone={rate === null ? 'text-ink-muted' : rate >= 90 ? 'text-ok-fg' : rate >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint={month.label} />
-          <Kpi label="أيام الغياب" value={attendanceVisible ? n('absent') : '—'} tone="text-bad-fg" />
-          <Kpi label="حفظ مرصود (30 يوماً)" value={formatQuarters(sumQ('new_memorization'))} />
-          <Kpi label="مراجعة مرصودة (30 يوماً)" value={formatQuarters(sumQ('review'))} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label={`الحضور · ${month.label}`} value={attendanceVisible ? pctLabel(n('present') + n('excused'), decided) : '—'} hint={attendanceVisible ? `حاضر ${n('present')} · معذور ${n('excused')} · غائب ${n('absent')}` : undefined} icon="clock" accent={rate === null || rate >= 90 ? 'info' : 'gold'} />
+          <Kpi label="الحلقات" value={circles.length} unit={`حلقة · ${(roster ?? []).length} طالب`} hint={circles.filter((x) => x.kind === 'main').length ? `رئيسي في ${circles.filter((x) => x.kind === 'main').length}` : 'لا حلقة رئيسية'} icon="students" accent="navy" />
+          <Kpi label="حفظ طلابه (30 يوماً)" value={formatQuarters(sumQ('new_memorization'))} hint="ما رصده لطلابه من حفظ جديد" icon="book" accent="gold" />
+          <Kpi label="مراجعة طلابه (30 يوماً)" value={formatQuarters(sumQ('review'))} hint="ما رصده لطلابه من مراجعة" icon="check" accent="green" />
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
-          {teacherMembership && attendanceVisible ? (
-            <Card title={`حضور ${month.label}`}>
-              <div className="mb-4">
-                <MonthBar month={month} base={`/staff/${id}`} keep={{}} />
-              </div>
-              {days.length ? (
-                <Table head={['التاريخ', 'الحالة', canCorrect ? 'تصحيح إداري' : '']}>
-                  {days.map((r) => {
-                    const st = STATUS_AR[r.status];
-                    return (
-                      <tr key={r.date}>
-                        <td className={`${td} tabular-nums`}>{r.date}</td>
-                        <td className={td}>
-                          <Badge tone={st.tone}>{st.label}</Badge>
-                          {r.derived_absence ? <span className="ms-2 text-xs text-slate-500">مشتق: يوم مجدول بلا إقرار</span> : null}
-                        </td>
-                        <td className={td}>{canCorrect && r.status !== 'not_due' ? <CorrectAttendance teacherId={id} centerId={teacherMembership.center_id} date={r.date} /> : null}</td>
-                      </tr>
-                    );
-                  })}
-                </Table>
-              ) : (
-                <Empty>لا أيام في هذا الشهر.</Empty>
-              )}
-            </Card>
-          ) : null}
-        </div>
+      {tabs.length > 1 ? <TabBar base={`/staff/${id}`} tabs={tabs} current={tab} label="أقسام العضو" /> : null}
 
-        <div className="space-y-6">
-          {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable')) ? (
-            <Card title="إدارة الحساب">
-              <AccountActions userId={p.id} login={p.username ?? p.email ?? ''} active={p.active} canReset={can(me, 'staff.reset_password')} canToggle={can(me, 'users.disable')} />
-            </Card>
+      {tab === 'circles' ? (
+        <Section title="حلقاته وطلابه" subtitle="الحلقات المسندة إليه ومن فيها">
+          {can(me, 'circles.manage') ? (
+            <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
+              <summary className="cursor-pointer text-sm font-bold text-navy">إسناد إلى حلقة أو دورة</summary>
+              <div className="mt-3">
+                <AssignToCircle userId={id} circles={assignable} />
+              </div>
+            </details>
           ) : null}
-          {details ? (
-            <Card title="بيانات المعلم">
-              <dl className="space-y-2 text-sm">
-                {(
-                  [
-                    ['رقم الهوية', details.national_id],
-                    ['الحالة الاجتماعية', details.marital_status],
-                    ['الإقامة', details.residence],
-                    ['المؤهل العلمي', details.qualification],
-                    ['المحفوظ', details.memorized],
-                    ['مثبّت للقرآن', details.is_muthbit === null ? null : details.is_muthbit ? 'نعم' : 'لا'],
-                    ['المكافأة الشهرية', details.monthly_reward],
-                  ] as [string, string | null][]
-                ).map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3">
-                    <dt className="shrink-0 text-ink-muted">{k}</dt>
-                    <dd className="font-bold">{k === 'رقم الهوية' && v ? <span dir="ltr" className="tabular-nums">{v}</span> : (v ?? '—')}</dd>
-                  </div>
-                ))}
-                {details.ijaza ? (
-                  <div>
-                    <dt className="mb-1 text-ink-muted">الإجازات والدورات</dt>
-                    <dd className="whitespace-pre-line text-ink">{details.ijaza}</dd>
-                  </div>
-                ) : null}
-              </dl>
-            </Card>
-          ) : null}
-          {teacherMembership && can(me, 'circles.manage') ? (
-            <Card title="إسناد إلى حلقة أو دورة">
-              <AssignToCircle userId={id} circles={assignable} />
-            </Card>
-          ) : null}
-          <Card title="حلقاته">
-            {circles.length ? (
-              <ul className="space-y-2">
-                {circles.map(({ kind, c }) => (
-                  <li key={c!.id} className="flex items-center justify-between gap-2">
-                    <Link href={`/circles/${c!.id}`} className="font-bold text-primary-container hover:underline">
-                      {c!.name}
-                    </Link>
-                    <span className="flex items-center gap-1.5 text-xs text-ink-muted">
-                      {c!.type === 'hifz' ? 'تحفيظ' : 'دورة'}
-                      {kind === 'main' ? <Badge tone="gold">رئيسي</Badge> : <Badge tone="gray">مساعد</Badge>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>لا حلقات مسندة.</Empty>
-            )}
-          </Card>
           {circles.length ? (
-            <Card title="طلابه">
-              {(roster ?? []).length ? (
-                <ul className="space-y-1.5 text-sm">
-                  {(roster ?? []).map((e, i) => {
-                    const s = e.students as unknown as { id: string; profiles: { full_name: string } | null } | null;
-                    return s ? (
-                      <li key={`${s.id}-${i}`}>
-                        <Link href={`/students/${s.id}`} className="font-bold text-primary-container hover:underline">
-                          {s.profiles?.full_name ?? '—'}
-                        </Link>
-                      </li>
-                    ) : null;
-                  })}
-                </ul>
-              ) : (
-                <Empty>لا طلاب مسجَّلون.</Empty>
-              )}
-            </Card>
-          ) : null}
+            <ul className="grid gap-3 md:grid-cols-2">
+              {circles.map(({ kind, c }) => {
+                const list = rosterBy.get(c!.id) ?? [];
+                return (
+                  <li key={c!.id} className="rounded-2xl border border-line bg-white p-4 shadow-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link href={`/circles/${c!.id}`} className="block truncate text-base font-extrabold text-navy hover:underline">{c!.name}</Link>
+                        <p className="text-xs text-ink-muted">{c!.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}{c!.centers?.name ? ` · ${c!.centers.name}` : ''}</p>
+                      </div>
+                      <Badge tone={kind === 'main' ? 'gold' : 'gray'}>{kind === 'main' ? 'رئيسي' : 'مساعد'}</Badge>
+                    </div>
+                    {list.length ? (
+                      <ul className="mt-3 flex flex-wrap gap-1.5">
+                        {list.map((s) => (
+                          <li key={s.id}>
+                            <Link href={`/students/${s.id}`} className="inline-flex rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-bold text-navy hover:bg-gold-soft">{s.name}</Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3 text-xs text-ink-muted">لا طلاب مسجَّلون.</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <Empty>لا حلقات مسندة.</Empty>
+          )}
+        </Section>
+      ) : null}
+
+      {tab === 'attendance' ? (
+        <Section title={`حضور ${month.label}`} subtitle="إقراره اليومي، والغياب المشتق من الأيام المجدولة بلا إقرار">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <div className="mb-4">
+              <MonthBar month={month} base={`/staff/${id}`} keep={{ tab: 'attendance' }} />
+            </div>
+            {attendanceVisible && days.length ? (
+              <Table head={['التاريخ', 'الحالة', canCorrect ? 'تصحيح إداري' : '']}>
+                {days.map((r) => {
+                  const st = STATUS_AR[r.status];
+                  return (
+                    <tr key={r.date}>
+                      <td className={`${td} tabular-nums`}>{r.date}</td>
+                      <td className={td}>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                        {r.derived_absence ? <span className="ms-2 text-xs text-ink-muted">مشتق: يوم مجدول بلا إقرار</span> : null}
+                      </td>
+                      <td className={td}>{canCorrect && r.status !== 'not_due' ? <CorrectAttendance teacherId={id} centerId={teacherMembership!.center_id} date={r.date} /> : null}</td>
+                    </tr>
+                  );
+                })}
+              </Table>
+            ) : (
+              <Empty>لا أيام في هذا الشهر.</Empty>
+            )}
+          </div>
+        </Section>
+      ) : null}
+
+      {tab === 'info' ? (
+        <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
+          <div className="space-y-6">
+            {details ? (
+              <Section title="بيانات العضو">
+                <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+                  <dl className="grid gap-x-8 gap-y-3 text-sm md:grid-cols-2">
+                    {facts.map(([k, v]) => (
+                      <div key={k} className="flex flex-wrap gap-x-2">
+                        <dt className="font-bold text-gold-700">{k} :</dt>
+                        <dd className="font-bold text-navy" dir={k === 'رقم الهوية' || k === 'واتساب' ? 'ltr' : undefined}>{v || <span className="font-normal text-ink-muted">—</span>}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {details.ijaza || details.tajweed_courses?.length || details.quran_ijazat?.length ? (
+                    <div className="mt-4 border-t border-line pt-3 text-sm">
+                      <div className="font-bold text-gold-700">الإجازات والدورات :</div>
+                      <ul className="mt-1 list-inside list-disc text-navy">
+                        {(details.quran_ijazat ?? []).map((x, i) => <li key={`i${i}`}>{x.title}{x.sanad ? ` (${x.sanad})` : ''}</li>)}
+                        {(details.tajweed_courses ?? []).map((x, i) => <li key={`t${i}`}>{x.courseName}{x.issuer ? ` · ${x.issuer}` : ''}</li>)}
+                      </ul>
+                      {details.ijaza ? <p className="mt-1 whitespace-pre-line text-ink">{details.ijaza}</p> : null}
+                    </div>
+                  ) : null}
+                </div>
+              </Section>
+            ) : null}
+            {canEditDetails ? (
+              <details className="rounded-2xl border border-line bg-white p-5 shadow-card">
+                <summary className="cursor-pointer text-sm font-bold text-navy">تعديل بيانات العضو</summary>
+                <div className="mt-4">
+                  <FigmaStaffEdit userId={p.id} canManage values={staffEditValues(p, details)} />
+                </div>
+              </details>
+            ) : null}
+          </div>
+          <aside className="space-y-6">
+            {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable')) ? (
+              <Card title="الحساب">
+                <AccountActions userId={p.id} login={p.username ?? p.email ?? ''} active={p.active} canReset={can(me, 'staff.reset_password')} canToggle={can(me, 'users.disable')} />
+              </Card>
+            ) : null}
+          </aside>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
