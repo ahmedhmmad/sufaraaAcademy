@@ -6,11 +6,14 @@ import { requireSession } from '@/lib/server/session';
 import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
 import { StudentCreateForm } from './StudentCreateForm';
 import { getTemplate } from '@/lib/server/template';
-import { FigmaStudents, type FigmaStudentRow } from './FigmaStudents';
+import { Kpi } from '@/components/PageKit';
+import { cell, DataTable, field, FilterBar, ListHeader, primaryLink } from '@/components/ListKit';
+import { formatQuarters } from '@/lib/quarters';
 
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string }> }) {
-  const { center, status, q: search } = await searchParams;
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string }> }) {
+  const { center, status, q: search, unassigned } = await searchParams;
+  const unassignedOnly = unassigned === '1';
   const { supabase, me } = await requireSession();
 
   let q = supabase
@@ -38,36 +41,85 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const createCenters = (centers ?? []).filter((c) => creatable === 'all' || creatable.includes(c.id));
   const canCreate = can(me, 'users.create_student') && createCenters.length > 0;
 
-  // قالب Figma (D72): نفس البيانات بتصميم القالب
+  // قائمة الطلاب (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تقود إلى إجراء، وتصفية، وجدول بتقدّم كل طالب
   if ((await getTemplate()) === 'figma') {
     const ids = (students ?? []).map((s) => s.id);
-    const { data: prog } = ids.length ? await supabase.from('student_progress').select('student_id, total_new_quarters').in('student_id', ids) : { data: [] as { student_id: string; total_new_quarters: number }[] };
-    const quartersOf = new Map((prog ?? []).map((p) => [p.student_id, p.total_new_quarters]));
-    const rows: FigmaStudentRow[] = (students ?? []).map((s) => {
-      const pr = s.profiles as unknown as { full_name: string; username: string | null };
-      return {
-        id: s.id,
-        name: pr.full_name,
-        login: pr.username,
-        center: (s.centers as unknown as { name: string } | null)?.name ?? '—',
-        circles: circlesOf.get(s.id) ?? [],
-        status: s.status,
-        quarters: quartersOf.get(s.id) ?? 0,
-      };
-    });
+    const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
+    const [{ data: prog }, { data: monthWork }] = ids.length
+      ? await checkedAll([
+          supabase.from('student_progress').select('student_id, current_juz').in('student_id', ids),
+          supabase.from('student_work').select('student_id, quarters').in('student_id', ids).eq('kind', 'new_memorization').gte('work_date', monthStart).is('voided_at', null).limit(10000),
+        ])
+      : [{ data: [] as { student_id: string; current_juz: number }[] }, { data: [] as { student_id: string; quarters: number }[] }];
+    const juzOf = new Map((prog ?? []).map((p) => [p.student_id as string, p.current_juz as number]));
+    const monthOf = new Map<string, number>();
+    for (const w of monthWork ?? []) monthOf.set(w.student_id, (monthOf.get(w.student_id) ?? 0) + w.quarters);
+    const all = students ?? [];
+    const active = all.filter((s) => s.status === 'active');
+    const unassigned = active.filter((s) => !circlesOf.get(s.id)?.length);
+    const workedThisMonth = active.filter((s) => monthOf.get(s.id));
+    const list = unassignedOnly ? unassigned : all;
+    const keep = (extra: Record<string, string>) => `/students?${new URLSearchParams({ ...(center ? { center } : {}), ...extra }).toString()}`;
+
     return (
-      <FigmaStudents
-        rows={rows}
-        centers={centers ?? []}
-        filters={{ q: search ?? '', center: center ?? '', status: status ?? '' }}
-        createForm={
-          canCreate ? (
-            <Link href="/students/new" className="gold-button inline-flex">
-              إضافة طالب
-            </Link>
-          ) : null
-        }
-      />
+      <div className="space-y-6">
+        <ListHeader
+          title="الطلاب"
+          subtitle="طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر"
+          action={canCreate ? <Link href="/students/new" className={primaryLink}>إضافة طالب</Link> : null}
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label="الطلاب النشطون" value={active.length} unit="طالب" hint={`من ${all.length} في السجل`} icon="students" accent="navy" />
+          <Link href={keep({ unassigned: '1' })} className="block">
+            <Kpi label="غير مسجَّلين في حلقة" value={unassigned.length} hint={unassigned.length ? 'اضغط لعرضهم وتسجيلهم' : 'كل الطلاب النشطين في حلقات'} icon="alert" accent="gold" />
+          </Link>
+          <Kpi label="حفظوا هذا الشهر" value={workedThisMonth.length} unit={`من ${active.length}`} hint="طلاب سُجّل لهم حفظ جديد هذا الشهر" icon="book" accent="green" />
+          <Kpi label="موقوفون أو غادروا" value={all.filter((s) => s.status === 'suspended' || s.status === 'left').length} hint="قابلون لإعادة التفعيل من صفحاتهم" icon="clock" accent="info" />
+        </div>
+        <FilterBar action="/students" clearHref="/students">
+          <input name="q" defaultValue={search ?? ''} placeholder="بحث بالاسم" className={`${field} min-w-52`} />
+          <select name="center" defaultValue={center ?? ''} className={`${field} min-w-40`}>
+            <option value="">كل المراكز</option>
+            {centers?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select name="status" defaultValue={status ?? ''} className={`${field} min-w-32`}>
+            <option value="">كل الحالات</option>
+            {Object.entries(STATUS_AR).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+        </FilterBar>
+        {unassignedOnly ? (
+          <p className="text-sm font-bold text-gold-700">
+            تعرض الطلاب النشطين غير المسجَّلين في حلقة · <Link href={keep({})} className="underline">عرض الكل</Link>
+          </p>
+        ) : null}
+        {list.length ? (
+          <DataTable head={['الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
+            {list.map((s) => {
+              const p = s.profiles as unknown as { full_name: string; username: string | null };
+              const st = STATUS_AR[s.status]!;
+              const cs = circlesOf.get(s.id) ?? [];
+              return (
+                <tr key={s.id} className="hover:bg-paper">
+                  <td className={cell}>
+                    <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
+                    {p.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{p.username}</div> : null}
+                  </td>
+                  <td className={cell}>{(s.centers as unknown as { name: string } | null)?.name ?? '—'}</td>
+                  <td className={cell}>{cs.length ? cs.join('، ') : <span className="font-bold text-gold-700">غير مسجَّل</span>}</td>
+                  <td className={`${cell} tabular-nums`}>{juzOf.get(s.id) ? `الجزء ${juzOf.get(s.id)}` : '—'}</td>
+                  <td className={`${cell} font-bold tabular-nums text-gold-700`}>{monthOf.get(s.id) ? formatQuarters(monthOf.get(s.id)!) : '—'}</td>
+                  <td className={cell}><Badge tone={st.tone}>{st.label}</Badge></td>
+                  <td className={cell}>
+                    <Link href={`/students/${s.id}?tab=info`} className="text-xs font-bold text-gold-700 hover:underline">{cs.length ? 'البيانات' : 'تسجيل في حلقة'}</Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
+        ) : (
+          <Empty>لا طلاب مطابقون.</Empty>
+        )}
+      </div>
     );
   }
 

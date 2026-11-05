@@ -6,9 +6,11 @@ import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
-import { FigmaStaff, type FigmaStaffRow } from './FigmaStaff';
+import { Kpi } from '@/components/PageKit';
+import { cell, DataTable, field, FilterBar, ListHeader, primaryLink } from '@/components/ListKit';
+import { ResetPasswordButton } from '@/components/ResetPasswordButton';
 
-export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string; status?: string }> }) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string; status?: string; idle?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
 
@@ -38,60 +40,107 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   if (can(me, 'users.create_staff')) roles.push('teacher', 'staff');
   if (can(me, 'centers.assign_supervisor')) roles.push('center_supervisor');
 
-  // قالب Figma: قائمة الطاقم بالتصميم المرجعي (المعلمون والطاقم، مع الحلقات والطلاب لكل عضو)
+  // قائمة الطاقم (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تقود إلى إجراء، وتصفية، وجدول بحلقات كل عضو وطلابه وإجراءات مفيدة
   if ((await getTemplate()) === 'figma') {
     const userIds = [...new Set((members ?? []).map((m) => m.user_id))];
     const { data: teaching } = userIds.length
-      ? await supabase.from('circle_teachers').select('user_id, circle_id').in('user_id', userIds).is('valid_to', null)
-      : { data: [] as { user_id: string; circle_id: string }[] };
+      ? await supabase.from('circle_teachers').select('user_id, circle_id, circles(name)').in('user_id', userIds).is('valid_to', null)
+      : { data: [] as { user_id: string; circle_id: string; circles: unknown }[] };
     const circleIds = [...new Set((teaching ?? []).map((t) => t.circle_id))];
-    const { data: active } = circleIds.length
+    const { data: enr } = circleIds.length
       ? await supabase.from('enrollments').select('circle_id').in('circle_id', circleIds).eq('status', 'active')
       : { data: [] as { circle_id: string }[] };
     const studentsIn = new Map<string, number>();
-    for (const e of active ?? []) studentsIn.set(e.circle_id, (studentsIn.get(e.circle_id) ?? 0) + 1);
-    const circlesOf = new Map<string, string[]>();
-    for (const t of teaching ?? []) circlesOf.set(t.user_id, [...(circlesOf.get(t.user_id) ?? []), t.circle_id]);
+    for (const e of enr ?? []) studentsIn.set(e.circle_id, (studentsIn.get(e.circle_id) ?? 0) + 1);
+    const circlesOf = new Map<string, { id: string; name: string }[]>();
+    for (const t of teaching ?? []) circlesOf.set(t.user_id, [...(circlesOf.get(t.user_id) ?? []), { id: t.circle_id, name: (t.circles as unknown as { name: string } | null)?.name ?? '—' }]);
+    const teachers = (members ?? []).filter((m) => m.role === 'teacher');
+    const idle = teachers.filter((m) => !circlesOf.get(m.user_id)?.length);
+    const disabled = (members ?? []).filter((m) => !(m.profiles as unknown as { active: boolean } | null)?.active);
+    const list = sp.idle === '1' ? shown.filter((m) => m.role === 'teacher' && !circlesOf.get(m.user_id)?.length) : shown;
+    const canReset = can(me, 'staff.reset_password');
 
-    const rows: FigmaStaffRow[] = shown.map((m) => {
-      const p = m.profiles as unknown as { full_name: string; phone: string | null; active: boolean };
-      const c = m.centers as unknown as { id: string; name: string } | null;
-      const mine = circlesOf.get(m.user_id) ?? [];
-      const students = mine.reduce((n, id) => n + (studentsIn.get(id) ?? 0), 0);
-      return {
-        membershipId: m.id,
-        userId: m.user_id,
-        name: p.full_name,
-        phone: p.phone,
-        role: m.role,
-        center: c?.name ?? '—',
-        circleCount: mine.length,
-        studentCount: students,
-        active: p.active,
-      };
-    });
-    const withCircles = new Set((teaching ?? []).map((t) => t.user_id)).size;
-    const everyone = (members ?? []).map((m) => (m.profiles as unknown as { active: boolean }).active);
     return (
-      <FigmaStaff
-        rows={rows}
-        centers={centers ?? []}
-        filters={{ q, center: sp.center ?? '', role: sp.role ?? '', status: sp.status ?? '' }}
-        counts={{
-          total: everyone.length,
-          active: everyone.filter(Boolean).length,
-          inactive: everyone.filter((a) => !a).length,
-          withCircles,
-        }}
-        exportHref={null}
-        createForm={
-          roles.length && creatable.length ? (
-            <Link href="/staff/new" className="gold-button inline-flex">
-              إضافة معلم أو موظف
-            </Link>
-          ) : null
-        }
-      />
+      <div className="space-y-6">
+        <ListHeader
+          title="المعلمون والطاقم"
+          subtitle="من يعمل في مراكزك، وحلقات كل معلم وعدد طلابه"
+          action={roles.length && creatable.length ? <Link href="/staff/new" className={primaryLink}>إضافة معلم أو موظف</Link> : null}
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} مركز`} icon="staff" accent="navy" />
+          <Link href={`/staff?idle=1${sp.center ? `&center=${sp.center}` : ''}`} className="block">
+            <Kpi label="معلمون بلا حلقة" value={idle.length} hint={idle.length ? 'اضغط لعرضهم وإسنادهم' : 'كل المعلمين لهم حلقات'} icon="alert" accent="gold" />
+          </Link>
+          <Kpi label="مشرفو المراكز" value={countOf('center_supervisor')} hint={`والموظفون ${countOf('staff')}`} icon="structure" accent="green" />
+          <Kpi label="حسابات معطَّلة" value={disabled.length} hint="لا تستطيع الدخول حتى تُفعَّل" icon="shield" accent="info" />
+        </div>
+        <FilterBar action="/staff" clearHref="/staff">
+          <input name="q" defaultValue={q} placeholder="بحث بالاسم أو اسم الدخول" className={`${field} min-w-52`} />
+          <select name="center" defaultValue={sp.center ?? ''} className={`${field} min-w-40`}>
+            <option value="">كل المراكز</option>
+            {centers?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select name="role" defaultValue={sp.role ?? ''} className={`${field} min-w-36`}>
+            <option value="">كل الأدوار</option>
+            {(['teacher', 'center_supervisor', 'staff'] as const).map((r) => <option key={r} value={r}>{ROLE_LABELS_AR[r]}</option>)}
+          </select>
+          <select name="status" defaultValue={sp.status ?? ''} className={`${field} min-w-32`}>
+            <option value="">كل الحسابات</option>
+            <option value="active">مفعَّلة</option>
+            <option value="inactive">معطَّلة</option>
+          </select>
+        </FilterBar>
+        {sp.idle === '1' ? (
+          <p className="text-sm font-bold text-gold-700">
+            تعرض المعلمين بلا حلقة · <Link href="/staff" className="underline">عرض الكل</Link>
+          </p>
+        ) : null}
+        {list.length ? (
+          <DataTable head={['الاسم', 'الدور', 'المركز', 'الحلقات', 'الطلاب', 'الجوال', 'الإجراءات']} minWidth="56rem">
+            {list.map((m) => {
+              const p = m.profiles as unknown as { full_name: string; username: string | null; email: string | null; phone: string | null; active: boolean };
+              const c = m.centers as unknown as { id: string; name: string } | null;
+              const mine = circlesOf.get(m.user_id) ?? [];
+              const login = p.username ?? p.email ?? '';
+              return (
+                <tr key={m.id} className="hover:bg-paper">
+                  <td className={cell}>
+                    <Link href={`/staff/${m.user_id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
+                    {!p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}
+                  </td>
+                  <td className={cell}><Badge tone={m.role === 'center_supervisor' ? 'gold' : m.role === 'teacher' ? 'navy' : 'gray'}>{ROLE_LABELS_AR[m.role] ?? m.role}</Badge></td>
+                  <td className={cell}>{c ? <Link href={`/centers/${c.id}`} className="hover:underline">{c.name}</Link> : '—'}</td>
+                  <td className={cell}>
+                    {mine.length ? (
+                      mine.map((x, i) => (
+                        <span key={x.id}>
+                          {i ? '، ' : ''}
+                          <Link href={`/circles/${x.id}`} className="hover:underline">{x.name}</Link>
+                        </span>
+                      ))
+                    ) : m.role === 'teacher' ? (
+                      <span className="font-bold text-gold-700">بلا حلقة</span>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className={`${cell} tabular-nums`}>{mine.reduce((n, x) => n + (studentsIn.get(x.id) ?? 0), 0) || '—'}</td>
+                  <td className={cell}><span dir="ltr" className="tabular-nums text-ink-muted">{p.phone ? p.phone.replace(/^\+/, '00') : '—'}</span></td>
+                  <td className={cell}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canReset && login && m.user_id !== me.profile.id ? <ResetPasswordButton userId={m.user_id} login={login} /> : null}
+                      {m.role === 'teacher' && !mine.length ? <Link href={`/staff/${m.user_id}?tab=circles`} className="text-xs font-bold text-gold-700 hover:underline">إسناد حلقة</Link> : null}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
+        ) : (
+          <Empty>لا أحد مطابق.</Empty>
+        )}
+      </div>
     );
   }
 
