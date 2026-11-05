@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Icon } from '@/components/icons';
+import { EntityHero, Kpi, TabBar } from '@/components/PageKit';
+import { formatQuarters } from '@/lib/quarters';
 import { Badge, Card, Notice } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
@@ -26,11 +27,12 @@ interface CircleDay {
   students: DayStudent[];
 }
 
+/** شاشة «يومي» للمعلم (إعادة هيكلة بطلب المالك، spec/32): ترويسة بالتاريخ، وخطوات اليوم، ومؤشرات الحلقة، ثم لوحة التسجيل كما هي. */
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ circle?: string; date?: string }> }) {
   const { circle, date } = await searchParams;
   const { supabase, me } = await requireSession();
   if (!me.memberships.some((m) => m.role === 'teacher')) notFound();
-  const { data, error } = await supabase.rpc('list_teacher_day', { p_date: date && /^d{4}-d{2}-d{2}$/.test(date) ? date : null });
+  const { data, error } = await supabase.rpc('list_teacher_day', { p_date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null });
   if (error) {
     if (error.message === 'forbidden' || error.message === 'validation_failed') notFound();
     throw new Error(error.message);
@@ -64,67 +66,58 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   }
 
   const isCourse = active?.type === 'course';
-  const pageTitle = isCourse ? 'سجل الحضور اليومي' : 'سجل الحفظ والمراجعة اليومي';
-  const pageSub = isCourse ? 'سجّل حضور طلاب الدورة وملاحظاتك عليهم، وتُحفظ في سجل الحضور' : 'سجّل حفظ كل طالب ومراجعته في خطوات قليلة، وتُحفظ الأعمال في ملفه مباشرة';
   const dateLabel = new Date(day.date).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const teacherName = me.profile.full_name;
+  const isToday = day.date === day.today;
+
+  // أرقام اليوم للحلقة المختارة
+  const students = board?.students ?? [];
+  const present = students.filter((s) => s.attendance && (s.attendance.status === 'present' || s.attendance.status === 'late')).length;
+  const attended = students.filter((s) => s.attendance).length;
+  const worked = students.filter((s) => s.work.length).length;
+  const newToday = students.reduce((n, s) => n + s.work.filter((w) => w.kind === 'new_memorization').reduce((a, w) => a + w.quarters, 0), 0);
+  const follow = students.filter((s) => s.progress?.juz_completion_pending || s.open_assignments.length).length;
+
+  // خطوات اليوم: إقرار الحضور ثم حضور الطلاب ثم الأعمال
+  const steps: [string, boolean][] = [
+    ['إقرار حضورك', day.work_enabled],
+    [isCourse ? 'حضور الطلاب' : 'حضور الطلاب', !!students.length && attended === students.length],
+    ...(isCourse ? [] : ([['أعمال الطلاب', !!students.length && worked === students.length]] as [string, boolean][])),
+  ];
+  const firstOpen = steps.findIndex(([, ok]) => !ok);
 
   return (
     <div className="space-y-5">
-      {/* قالب Figma: بنر أخضر لرأس الصفحة مع بطاقة المعلم (يظهر في ذلك القالب فقط) */}
-      <section className="ui-only-figma relative overflow-hidden rounded-[20px] bg-navy-gradient p-6 text-white shadow-lift sm:p-8">
-        <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <span className="text-xs font-bold text-white/80">متابعة الحلقة اليومية</span>
-            <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">{pageTitle}</h1>
-            <p className="mt-2 text-sm text-white/80">{pageSub}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <DayPicker date={day.date} min={day.min_date} max={day.today} circle={active?.id} />
-              <span className="text-xs font-bold text-white/80">{dateLabel}</span>
-              {board && !board.closed ? <Badge tone="green">جلسة مباشرة</Badge> : null}
-            </div>
+      <EntityHero
+        back={{ href: '/', label: 'الرئيسية' }}
+        title={isCourse ? 'حضور الدورة اليومي' : 'الحفظ والمراجعة اليومية'}
+        meta={
+          <>
+            <span>المعلم: {me.profile.full_name}</span>
+            <span>{dateLabel}</span>
+            {!isToday ? <span className="font-bold text-gold-300">تسجيل ليوم سابق</span> : null}
+          </>
+        }
+        actions={
+          <div className="rounded-xl bg-white/10 p-2">
+            <DayPicker date={day.date} min={day.min_date} max={day.today} circle={active?.id} />
           </div>
-          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-white/20 bg-white/10 p-4">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/90 text-lg font-extrabold text-primary-container" aria-hidden="true">
-              {teacherName.trim().charAt(0)}
-            </span>
-            <div className="leading-tight">
-              <div className="text-[11px] text-white/70">المعلم</div>
-              <div className="text-base font-extrabold">{teacherName}</div>
-              {active ? <div className="text-xs text-white/80">{active.name}</div> : null}
-            </div>
-          </div>
-        </div>
-      </section>
-      <section className="ui-classic-only flex flex-col gap-4 rounded-2xl border border-line bg-white p-5 shadow-card lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-container text-gold-300">{Icon.book('h-6 w-6')}</span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold text-primary-container">{pageTitle}</h1>
-              {board && !board.closed ? <Badge tone="green">جلسة مباشرة</Badge> : null}
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">{pageSub}</p>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold text-primary-container">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy-50 px-3 py-1.5">{Icon.user('h-4 w-4 text-gold-600')} {teacherName}</span>
-              {active ? <span className="inline-flex items-center gap-1.5 rounded-lg bg-navy-50 px-3 py-1.5">{Icon.students('h-4 w-4 text-gold-600')} {active.name}</span> : null}
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-col items-start gap-2">
-          <DayPicker date={day.date} min={day.min_date} max={day.today} circle={active?.id} />
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-ink-muted">{Icon.clock('h-4 w-4 text-gold-600')} {dateLabel}</span>
-        </div>
-      </section>
+        }
+      />
+
+      {day.circles.length ? (
+        <ol className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-3 shadow-card">
+          {steps.map(([label, ok], i) => (
+            <li key={label} className="flex items-center gap-2">
+              {i ? <span className="h-px w-6 bg-line" aria-hidden="true" /> : null}
+              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-extrabold ${ok ? 'bg-navy text-gold-300' : i === firstOpen ? 'bg-gold-gradient text-navy-900' : 'border border-line bg-navy-50 text-ink-muted'}`}>{ok ? '✓' : i + 1}</span>
+              <span className={`text-sm font-bold ${i === firstOpen ? 'text-navy' : 'text-ink-muted'}`}>{label}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
 
       {day.circles.length > 1 ? (
-        <nav className="flex gap-1 overflow-x-auto rounded-xl bg-white p-1.5 shadow-card" aria-label="حلقاتي">
-          {day.circles.map((c) => (
-            <Link key={c.id} href={`/today?circle=${c.id}&date=${day.date}`} aria-current={c.id === active?.id ? 'page' : undefined} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold ${c.id === active?.id ? 'bg-primary-container text-white' : 'text-ink-muted hover:bg-navy-50'}`}>
-              {c.name}
-            </Link>
-          ))}
-        </nav>
+        <TabBar base="/today" tabs={day.circles.map((c) => [`${c.id}&date=${day.date}`, c.name] as const)} current={`${active?.id}&date=${day.date}`} label="حلقاتي" param="circle" />
       ) : null}
 
       {!day.circles.length ? (
@@ -137,23 +130,30 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           ))}
         </Card>
       ) : !day.work_enabled ? (
-        <Card title="الخطوة الأولى: إقرار الحضور">
-          <div className="space-y-3">
-            <p className="text-sm text-ink-muted">لا تظهر لك أسماء الطلاب ولا يُسجَّل لهم تقدم قبل إقرارك بحضورك في هذا اليوم ({dateLabel}). يمكنك تغيير اليوم من الأعلى لتسجيل يوم سابق. يُسجَّل مرة واحدة في اليوم مهما تعددت حلقاتك.</p>
+        <section className="rounded-2xl border-2 border-gold bg-gold-soft p-6 text-center">
+          <h2 className="text-xl font-extrabold text-navy">ابدأ بإقرار حضورك</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-ink">تظهر أسماء الطلاب ويُسجَّل لهم بعد إقرارك بحضورك يوم {dateLabel}. يُقَرّ مرة واحدة في اليوم مهما تعددت حلقاتك.</p>
+          <div className="mt-4 flex justify-center">
             <AttendanceButton date={day.date} label="أُقرّ بحضوري في هذا اليوم" />
           </div>
-        </Card>
+        </section>
       ) : board ? (
         <>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <Kpi label="الحاضرون" value={present} unit={`من ${students.length}`} hint={attended < students.length ? `${students.length - attended} لم يُرصد حضورهم` : 'رُصد حضور الجميع'} icon="students" accent="navy" />
+            {isCourse ? null : <Kpi label="سُجّلت أعمالهم" value={worked} unit={`من ${students.length}`} hint={worked < students.length ? `${students.length - worked} بلا عمل بعد` : 'اكتمل التسجيل'} icon="check" accent="green" />}
+            {isCourse ? null : <Kpi label="حفظ اليوم" value={formatQuarters(newToday)} hint="مجموع الحفظ الجديد في الحلقة" icon="book" accent="gold" />}
+            <Kpi label="يحتاجون متابعة" value={follow} hint="بلغوا حد الجزء أو لهم واجب مفتوح" icon="alert" accent="info" />
+          </div>
           {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
           {!board.scheduled || board.cancelled ? <Notice>لا تُسجَّل أعمال: الحلقة {board.cancelled ? 'لم تنعقد' : 'غير مجدولة'} في هذا اليوم.</Notice> : null}
           <TeacherBoard key={active!.id} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} />
-          <p className={`text-center text-xs text-ink-muted ${isCourse ? 'hidden' : ''}`}>
-            للتعديل أو إلغاء عمل مسجَّل، أو تأكيد إتمام جزء:{' '}
-            <Link href={`/circles/${active!.id}/day`} className="font-bold text-primary-container hover:underline">
-              شاشة الحلقة التفصيلية
-            </Link>
-          </p>
+          {isCourse ? null : (
+            <p className="text-center text-xs text-ink-muted">
+              لتعديل عمل مسجَّل أو إلغائه، أو تأكيد إتمام جزء:{' '}
+              <Link href={`/circles/${active!.id}/day`} className="font-bold text-navy hover:underline">شاشة الحلقة التفصيلية</Link>
+            </p>
+          )}
         </>
       ) : null}
     </div>
