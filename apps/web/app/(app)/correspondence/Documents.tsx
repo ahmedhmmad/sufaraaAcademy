@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Badge, btnGhost, Card, Empty, inputCls, PageHeader } from '@/components/ui';
+import { Badge, Empty } from '@/components/ui';
+import { field, FilterBar, ListHeader } from '@/components/ListKit';
 import { DOC_AUDIENCE, DOC_CATEGORY } from '@/lib/labels';
 import { requireSession } from '@/lib/server/session';
 import { DocActions, UploadForm } from './DocumentForms';
@@ -70,58 +71,42 @@ export async function DocumentsView({
 
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle} />
-      {canManage ? (
-        <div className="mb-5">
-          <UploadForm categories={categories} centers={centers ?? []} />
-        </div>
-      ) : null}
+      <div className="space-y-5">
+        <ListHeader title={title} subtitle={subtitle} />
+        {canManage ? <UploadForm categories={categories} centers={centers ?? []} /> : null}
 
-      <Card>
-        <form method="get" className="flex flex-wrap items-end gap-2">
-          <label className="text-sm">
-            <span className="mb-1 block text-slate-600">بحث</span>
-            <input name="q" defaultValue={sp.q ?? ''} placeholder="العنوان أو الرقم…" className={`${inputCls} min-w-52`} />
-          </label>
+        <FilterBar action={basePath} clearHref={basePath}>
+          <input name="q" defaultValue={sp.q ?? ''} placeholder="بحث بالعنوان أو الرقم" className={`${field} min-w-52`} />
           {categories.length > 1 ? (
-            <label className="text-sm">
-              <span className="mb-1 block text-slate-600">النوع</span>
-              <select name="t" defaultValue={sp.t ?? ''} className={`${inputCls} min-w-32`}>
-                <option value="">الكل</option>
-                {categories.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <label className="text-sm">
-            <span className="mb-1 block text-slate-600">السنة</span>
-            <select name="y" defaultValue={sp.y ?? ''} className={`${inputCls} min-w-28`}>
-              <option value="">كل السنوات</option>
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
+            <select name="t" defaultValue={sp.t ?? ''} className={`${field} min-w-32`}>
+              <option value="">كل الأنواع</option>
+              {categories.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
-          </label>
+          ) : null}
+          <select name="y" defaultValue={sp.y ?? ''} className={`${field} min-w-28`}>
+            <option value="">كل السنوات</option>
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
           <input type="hidden" name="s" value={status === 'archived' ? 'archived' : ''} />
-          <button type="submit" className={btnGhost}>
-            تصفية
-          </button>
-        </form>
-      </Card>
+        </FilterBar>
 
-      <nav className="mt-5 flex gap-1 rounded-xl bg-navy-50 p-1 text-sm font-bold" aria-label="حالة الوثائق">
-        <Link href={href({ s: '' })} className={`rounded-lg px-4 py-1.5 ${status === 'active' ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
-          الوثائق الحالية
-        </Link>
-        <Link href={href({ s: 'archived' })} className={`rounded-lg px-4 py-1.5 ${status === 'archived' ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
-          الأرشيف
-        </Link>
-      </nav>
+        <nav className="flex gap-1 rounded-2xl border border-line bg-white p-1.5 shadow-card" aria-label="حالة الوثائق">
+          {(
+            [
+              ['', 'الوثائق الحالية', status === 'active'],
+              ['archived', 'المؤرشفة', status === 'archived'],
+            ] as const
+          ).map(([s, label, on]) => (
+            <Link key={label} href={href({ s })} aria-current={on ? 'page' : undefined} className={`rounded-xl px-4 py-2 text-sm font-bold ${on ? 'bg-gold-gradient text-navy-900 shadow' : 'text-navy hover:bg-navy-50'}`}>
+              {label}{on ? ` (${list.length})` : ''}
+            </Link>
+          ))}
+        </nav>
+      </div>
 
       {list.length ? (
         <div className="mt-5 grid gap-4 xl:grid-cols-2">

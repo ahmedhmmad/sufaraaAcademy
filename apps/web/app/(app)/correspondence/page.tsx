@@ -1,5 +1,7 @@
 import Link from 'next/link';
-import { Card, Empty, PageHeader } from '@/components/ui';
+import { Card, Empty } from '@/components/ui';
+import { ListHeader, primaryLink } from '@/components/ListKit';
+import { TabBar } from '@/components/PageKit';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { ComposeForm, ReplyForm } from './Messenger';
@@ -23,14 +25,17 @@ interface Thread {
 const when = (iso: string) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** المراسلات الداخلية: بين مستخدمي النظام بحسب صلاحيات الدور (لا بريد خارجي) */
-export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ c?: string; new?: string }> }) {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ c?: string; new?: string; f?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   const compose = sp.new === '1';
 
   const { data: list, error } = await supabase.rpc('list_conversations');
   if (error) throw new Error(error.message);
-  const convs = (list ?? []) as Conv[];
+  const all = (list ?? []) as Conv[];
+  const unreadCount = all.filter((c) => c.unread).length;
+  const onlyUnread = sp.f === 'unread';
+  const convs = onlyUnread ? all.filter((c) => c.unread) : all;
 
   let thread: Thread | null = null;
   if (!compose && sp.c && UUID_RE.test(sp.c)) {
@@ -40,9 +45,29 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="الرسائل" subtitle="مراسلات داخلية بين مستخدمي النظام (لا بريد خارجي)" />
+      <div className="mb-5">
+        <ListHeader
+          title="الرسائل"
+          subtitle="مراسلات داخلية بين مستخدمي النظام بحسب أدوارهم (لا بريد خارجي)"
+          action={<Link href="/correspondence?new=1" className={primaryLink}>رسالة جديدة</Link>}
+        />
+      </div>
       <div className="grid items-start gap-5 lg:grid-cols-[22rem_1fr]">
-        <Card title="المحادثات" action={<Link href="/correspondence?new=1" className="text-sm font-bold text-primary-container hover:underline">رسالة جديدة</Link>}>
+        <Card title={unreadCount ? `المحادثات · ${unreadCount} غير مقروءة` : 'المحادثات'}>
+          {unreadCount ? (
+            <div className="-mt-1 mb-3">
+              <TabBar
+                base="/correspondence"
+                param="f"
+                label="تصفية المحادثات"
+                current={onlyUnread ? 'unread' : 'all'}
+                tabs={[
+                  ['all', `الكل (${all.length})`],
+                  ['unread', `غير المقروءة (${unreadCount})`],
+                ]}
+              />
+            </div>
+          ) : null}
           {convs.length ? (
             <ul className="-mx-2 divide-y divide-line-soft">
               {convs.map((c) => (
@@ -72,7 +97,12 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
           </Card>
         ) : thread ? (
           <Card title={thread.subject || 'محادثة'}>
-            <p className="mb-4 text-xs text-ink-muted">المشاركون: {thread.participants.map((p) => p.name).join('، ')}</p>
+            <div className="mb-4 flex flex-wrap items-center gap-1.5 border-b border-line pb-3 text-xs">
+              <span className="font-bold text-gold-700">المشاركون :</span>
+              {thread.participants.map((p) => (
+                <span key={p.id} className="rounded-full bg-navy-50 px-2.5 py-1 font-bold text-navy">{p.id === me.profile.id ? 'أنت' : p.name}</span>
+              ))}
+            </div>
             <ul className="mb-4 space-y-3">
               {thread.messages.map((m) => {
                 const mine = m.sender_id === me.profile.id;
