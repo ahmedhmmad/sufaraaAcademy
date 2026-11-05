@@ -2,24 +2,34 @@ import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Empty, Meter, PageHeader, Table, td } from '@/components/ui';
-import { DELIVERY_MODE, WEEKDAYS_ORDERED, WEEKDAY_AR } from '@/lib/labels';
+import { Badge, Empty, Meter } from '@/components/ui';
+import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
+import { formatQuarters } from '@/lib/quarters';
+import { DELIVERY_MODE, WEEKDAYS_ORDERED } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm, type SlotTimes } from './ScheduleForm';
-import { getTemplate } from '@/lib/server/template';
-import { AcademyIcon } from '@/components/AcademyIcon';
 
 interface Named {
   full_name: string;
   username: string | null;
 }
 
-export default async function CirclePage({ params }: { params: Promise<{ id: string }> }) {
+const TABS = [
+  ['students', 'الطلاب وتقدّمهم'],
+  ['team', 'المعلمون والجدول'],
+  ['info', 'بيانات الحلقة'],
+] as const;
+type Tab = (typeof TABS)[number][0];
+
+/** صفحة الحلقة (إعادة هيكلة بطلب المالك، spec/32): ترويسة بإجراء «أعمال اليوم»، وأربعة مؤشرات للشهر، وتبويبات. */
+export default async function CirclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
+  const { tab: tabParam } = await searchParams;
+  const tab: Tab = TABS.some(([k]) => k === tabParam) ? (tabParam as Tab) : 'students';
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
@@ -67,256 +77,236 @@ export default async function CirclePage({ params }: { params: Promise<{ id: str
     .map((s) => ({ id: s.id, name: (s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
 
   const row = circle as unknown as CircleRow & { centers: { name: string } | null };
-
-  const figma = (await getTemplate()) === 'figma';
   const mainTeacher = (teachers ?? []).find((t) => t.kind === 'main');
   const mainTeacherName = (mainTeacher?.profiles as unknown as { full_name: string } | null)?.full_name ?? null;
-  const actions = (
-    <>
-      {canWork ? (
-        <Link href={`/circles/${id}/day`} className="rounded-lg bg-navy px-3 py-1.5 text-sm text-white hover:bg-navy-700">
-          أعمال اليوم
-        </Link>
-      ) : null}
-      {circle.type === 'course' && course ? (
-        <Link href={`/circles/${id}/evaluation`} className="rounded-lg border border-gold bg-gold-soft px-3 py-1.5 text-sm font-bold text-navy hover:bg-gold/20">
-          التقييم والنتائج
-        </Link>
-      ) : null}
-      <Link href={`/circles?center=${centerId}`} className="text-sm text-navy underline-offset-2 hover:underline">
-        حلقات المركز
-      </Link>
-    </>
-  );
+
+  // تقدّم كل طالب هذا الشهر في هذه الحلقة، وجزؤه الحالي
+  const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
+  const studentIds = (enrollments ?? []).map((e) => (e.students as unknown as { id: string } | null)?.id).filter(Boolean) as string[];
+  const [{ data: monthWork }, { data: prog }] = await checkedAll([
+    supabase.from('student_work').select('student_id, kind, quarters').eq('circle_id', id).gte('work_date', monthStart).is('voided_at', null),
+    studentIds.length ? supabase.from('student_progress').select('student_id, current_juz').in('student_id', studentIds) : Promise.resolve({ data: [] as { student_id: string; current_juz: number }[] }),
+  ]);
+  const per = new Map<string, { n: number; r: number }>();
+  for (const w of monthWork ?? []) {
+    const x = per.get(w.student_id) ?? { n: 0, r: 0 };
+    if (w.kind === 'new_memorization') x.n += w.quarters;
+    else if (w.kind === 'review') x.r += w.quarters;
+    per.set(w.student_id, x);
+  }
+  const juzOf = new Map((prog ?? []).map((p) => [p.student_id as string, p.current_juz as number]));
+  const totalNew = [...per.values()].reduce((s, x) => s + x.n, 0);
+  const totalReview = [...per.values()].reduce((s, x) => s + x.r, 0);
+  const month = new Date().toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+  const days = WEEKDAYS_ORDERED.filter(([iso]) => weekdays.includes(iso));
+  // في سطر عربي: «من 16:00 إلى 18:00» لا «16:00–18:00» (CLAUDE.md)
+  const timeLine = days.filter(([iso]) => slotTimes[iso]?.start).map(([iso, l]) => `${l} من ${slotTimes[iso]!.start} إلى ${slotTimes[iso]!.end}`).join(' · ');
+  const count = enrollments?.length ?? 0;
 
   return (
-    <>
-      {figma ? (
-        <>
-          <div className="page-heading">
-            <div>
-              <h1>{row.name}</h1>
-              <span />
-              <p>{`${row.centers?.name ?? ''} · ${row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}`}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">{actions}</div>
+    <div className="space-y-6">
+      <EntityHero
+        back={{ href: `/centers/${centerId}`, label: row.centers?.name ?? 'المركز' }}
+        title={row.name}
+        meta={
+          <>
+            <span>{row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</span>
+            <span>المحفّظ: {mainTeacherName ?? <span className="text-gold-300">لم يُعيَّن</span>}</span>
+            {days.length ? <span>{days.map(([, l]) => l).join('، ')}</span> : <span className="text-gold-300">لم يُحدَّد جدول</span>}
+            {circle.location ? <span>{circle.location}</span> : null}
+          </>
+        }
+        badges={DELIVERY_MODE[circle.delivery_mode] ? <Badge tone={DELIVERY_MODE[circle.delivery_mode]!.tone}>{DELIVERY_MODE[circle.delivery_mode]!.label}</Badge> : undefined}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {canWork ? (
+              <Link href={`/circles/${id}/day`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900">
+                أعمال اليوم
+              </Link>
+            ) : null}
+            {circle.type === 'course' && course ? (
+              <Link href={`/circles/${id}/evaluation`} className="inline-flex h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 text-sm font-bold text-white">
+                التقييم والنتائج
+              </Link>
+            ) : null}
           </div>
-          <section className="relative overflow-hidden rounded-[18px] bg-gradient-to-l from-[#0a1838] to-[#0f2352] p-6 text-white shadow-[0_8px_28px_rgba(15,35,82,.12)] md:p-8">
-            <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h2 className="m-0 text-2xl font-extrabold md:text-[28px]">{row.name}</h2>
-                <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#c6cfe1]">
-                  <span className="flex items-center gap-1.5">
-                    <AcademyIcon name="building" size={16} />
-                    {row.centers?.name ?? '—'}
-                  </span>
-                  <span>{row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</span>
-                  <span>المحفّظ: {mainTeacherName ?? 'لم يُعيَّن'}</span>
-                </p>
-              </div>
-            </div>
-          </section>
-          <div className="stat-grid department-stats">
-            {[
-              { label: 'الطلاب المسجَّلون', value: `${enrollments?.length ?? 0}${row.capacity ? ` / ${row.capacity}` : ''}`, icon: 'users' as const },
-              { label: 'أيام الانعقاد', value: weekdays.length, icon: 'calendar' as const },
-              { label: 'المعلمون', value: teachers?.length ?? 0, icon: 'teacher' as const },
-            ].map((k) => (
-              <article className="stat-card" key={k.label}>
-                <span className="stat-icon blue">
-                  <AcademyIcon name={k.icon} />
-                </span>
-                <div>
-                  <p>{k.label}</p>
-                  <strong>{k.value}</strong>
-                </div>
-              </article>
-            ))}
-          </div>
-        </>
-      ) : (
-        <PageHeader
-          title={row.name}
-          subtitle={`${row.centers?.name ?? ''} · ${row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}`}
-          actions={actions}
-        />
-      )}
-      <div className="space-y-5">
-        <Card title="ملف الحلقة">
-          <dl className="grid gap-x-8 gap-y-2.5 text-sm md:grid-cols-2">
-            {(
-              [
-                ['المركز', row.centers?.name],
-                ['اسم الحلقة', row.name],
-                ['المحفظ', (teachers ?? []).find((t) => t.kind === 'main') ? ((teachers ?? []).find((t) => t.kind === 'main')!.profiles as unknown as { full_name: string } | null)?.full_name : null],
-                ['نوع الحلقة', DELIVERY_MODE[circle.delivery_mode]?.label],
-                ['مكان الحلقة', circle.location],
-                ['عدد الطلاب', `${enrollments?.length ?? 0}${row.capacity ? ` من ${row.capacity}` : ''}`],
-                ['منهج الحلقة', circle.curriculum],
-                ['تاريخ بداية الحلقة', circle.start_date],
-                ['عدد أيام الانعقاد', weekdays.length ? `${weekdays.length} في الأسبوع` : null],
-                ['أيام الحلقة', weekdays.length ? WEEKDAYS_ORDERED.filter(([iso]) => weekdays.includes(iso)).map(([, l]) => l).join('، ') : null],
-                [
-                  'توقيت الحلقة',
-                  WEEKDAYS_ORDERED.filter(([iso]) => slotTimes[iso]?.start).map(([iso, l]) => `${l} ${slotTimes[iso]!.start}–${slotTimes[iso]!.end}`).join(' · ') || null,
-                ],
-                [
-                  'خطة الحلقة',
-                  circle.plan_pages_per_day
-                    ? `${circle.plan_pages_per_day} صفحة يومياً لكل طالب`
-                    : circle.plan_juz_target
-                      ? `${circle.plan_juz_target} جزءاً${circle.plan_end_date ? ` حتى ${circle.plan_end_date}` : ''}`
-                      : null,
-                ],
-              ] as [string, string | null | undefined][]
-            ).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-3 border-b border-line-soft pb-2">
-                <dt className="shrink-0 text-ink-muted">{k}</dt>
-                <dd className="text-end font-bold">{v ?? <span className="font-normal text-ink-muted">—</span>}</dd>
-              </div>
-            ))}
-            <div className="flex justify-between gap-3 border-b border-line-soft pb-2 md:col-span-2">
-              <dt className="shrink-0 text-ink-muted">رابط جروب الحلقة</dt>
-              <dd dir="ltr" className="min-w-0 truncate font-bold">
-                {circle.group_link ? (
-                  <a href={circle.group_link} target="_blank" rel="noreferrer noopener" className="text-primary-container hover:underline">
-                    {circle.group_link}
-                  </a>
-                ) : (
-                  <span className="font-normal text-ink-muted">—</span>
-                )}
-              </dd>
-            </div>
-          </dl>
-          <div className="mt-4 rounded-xl bg-navy-50/60 p-3">
-            <div className="mb-1.5 flex items-center justify-between text-sm">
-              <span className="font-bold text-primary-container">مؤشر الإنجاز</span>
-              <span className="tabular-nums text-ink-muted">
-                {achievement?.indicator == null
-                  ? 'لا بيانات بعد'
-                  : achievement.basis === 'plan'
-                    ? `${achievement.indicator}% (محفوظ ${achievement.actual_pages} من ${achievement.expected_pages} صفحة متوقعة)`
-                    : `${achievement.indicator}% (نسبة الحضور)`}
-              </span>
-            </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi label="الطلاب" value={count} unit={row.capacity ? `من ${row.capacity}` : 'طالب'} hint={row.capacity ? `${Math.max(0, row.capacity - count)} مقعداً متاحاً` : 'بلا سعة محددة'} icon="students" accent="navy" />
+        <Kpi label={`الحفظ الجديد · ${month}`} value={formatQuarters(totalNew)} hint={`${per.size} من ${count} سُجّلت لهم أعمال هذا الشهر`} icon="book" accent="gold" />
+        <Kpi label={`المراجعة · ${month}`} value={formatQuarters(totalReview)} hint="مجموع مراجعة الطلاب هذا الشهر" icon="check" accent="green" />
+        <Kpi
+          label="مؤشر الإنجاز"
+          value={achievement?.indicator == null ? '—' : `${achievement.indicator}%`}
+          hint={achievement?.indicator == null ? 'لا بيانات بعد' : achievement.basis === 'plan' ? `محفوظ ${achievement.actual_pages} من ${achievement.expected_pages} صفحة متوقعة` : 'نسبة الحضور (لا خطة رقمية)'}
+          icon="chart"
+          accent="info"
+        >
+          <div className="mt-3">
             <Meter value={achievement?.indicator ?? 0} label="مؤشر الإنجاز" />
-            <p className="mt-1.5 text-xs text-ink-muted">يُحسب تلقائياً: التحفيظ مقابل الخطة الرقمية إن وُجدت، وإلا نسبة الحضور. الجلسات المنعقدة حتى اليوم: {achievement?.sessions ?? 0}.</p>
           </div>
-        </Card>
+        </Kpi>
+      </div>
 
-        <Card title="تفاصيل الانعقاد" action={<Badge tone={DELIVERY_MODE[circle.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[circle.delivery_mode]?.label ?? circle.delivery_mode}</Badge>}>
-          {manage ? (
-            <CircleDetailsForm circle={circle as never} />
-          ) : (
-            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-              {[
-                ['المكان', circle.location],
-                ['الفئة العمرية', circle.age_group],
-                ['المنهج', circle.curriculum],
-                ['موعد الانعقاد', circle.schedule_note],
-                ['المشرف', circle.supervisor_name],
-              ].map(([k, v]) => (
-                <div key={k as string} className="flex justify-between gap-3">
-                  <dt className="text-ink-muted">{k}</dt>
-                  <dd className="font-bold">{(v as string | null) ?? '—'}</dd>
-                </div>
-              ))}
-              {circle.meeting_link ? (
-                <div className="flex justify-between gap-3 sm:col-span-2">
-                  <dt className="text-ink-muted">رابط اللقاء</dt>
-                  <dd dir="ltr">
-                    <a href={circle.meeting_link} target="_blank" rel="noreferrer noopener" className="font-bold text-primary-container hover:underline">
-                      {circle.meeting_link}
-                    </a>
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-          )}
-        </Card>
-        {manage ? (
-          <Card title="بيانات الحلقة">
-            <CircleEditForm circle={row} />
-          </Card>
-        ) : null}
+      <TabBar base={`/circles/${id}`} tabs={TABS} current={tab} label="أقسام الحلقة" />
 
-        <Card title="المعلمون">
-          {teachers?.length ? (
-            <ul className="mb-3 divide-y divide-slate-100 text-sm">
-              {teachers.map((t) => (
-                <li key={t.user_id} className="flex items-center justify-between py-2">
-                  <span>
-                    {(t.profiles as unknown as { full_name: string } | null)?.full_name}{' '}
-                    <Badge tone={t.kind === 'main' ? 'gold' : 'gray'}>{t.kind === 'main' ? 'رئيسي' : 'مساعد'}</Badge>
-                  </span>
-                  {manage ? <EndTeacher circleId={id} userId={t.user_id} /> : null}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mb-3 text-sm text-slate-500">لم يُعيَّن معلم بعد.</p>
-          )}
-          {manage ? (
-            <div className="mt-4 border-t border-line-soft pt-4">
-              <AssignTeacher circleId={id} teachers={teacherOptions.map((t) => ({ id: t.user_id, name: t.name }))} />
-            </div>
+      {tab === 'students' ? (
+        <Section title="طلاب الحلقة" subtitle={`تقدّم كل طالب في ${month}، وجزؤه الحالي`}>
+          {canEnroll ? (
+            <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
+              <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل طلاب في الحلقة</summary>
+              <div className="mt-3">
+                <EnrollMany circleId={id} students={studentOptions} capacityLeft={row.capacity ? Math.max(0, row.capacity - count) : null} />
+              </div>
+            </details>
           ) : null}
-        </Card>
-
-        <Card title="جدول الحلقة">
-          {manage ? (
-            <ScheduleForm circleId={id} weekdays={weekdays} times={slotTimes} />
-          ) : weekdays.length ? (
-            <p className="text-sm">{[6, 7, 1, 2, 3, 4, 5].filter((d) => weekdays.includes(d)).map((d) => WEEKDAY_AR[d]).join('، ')}</p>
-          ) : (
-            <p className="text-sm text-slate-500">لم يُحدَّد جدول بعد.</p>
-          )}
-        </Card>
-
-        {row.type === 'course' ? (
-          <Card title="الدورة">
-            {manage || can(me, 'courses.manage', centerId) ? (
-              <CourseForm circleId={id} course={course as CourseRow | null} />
-            ) : course ? (
-              <p className="text-sm">{course.title}</p>
-            ) : (
-              <Empty>لم تُنشأ دورة بعد.</Empty>
-            )}
-          </Card>
-        ) : null}
-
-        <Card title={`الطلاب المسجلون (${enrollments?.length ?? 0}${row.capacity ? ` من ${row.capacity}` : ''})`}>
-          {enrollments?.length ? (
-            <Table head={['الطالب', 'منذ', '']}>
-              {enrollments.map((e) => {
-                const s = e.students as unknown as { id: string; profiles: Named | null } | null;
-                return (
-                  <tr key={e.id}>
-                    <td className={td}>
-                      {s ? (
-                        <Link href={`/students/${s.id}`} className="text-navy hover:underline">
-                          {s.profiles?.full_name}
-                        </Link>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className={`${td} tabular-nums`}>{e.start_date}</td>
-                    <td className={td}>{canEnroll ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : null}</td>
+          {count ? (
+            <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
+              <table className="w-full min-w-[40rem] text-sm">
+                <thead className="bg-navy-50 text-navy">
+                  <tr>
+                    {['الطالب', 'الجزء الحالي', 'حفظ الشهر', 'مراجعة الشهر', 'منذ', ''].map((h) => (
+                      <th key={h} className="px-4 py-3 text-start text-xs font-extrabold">{h}</th>
+                    ))}
                   </tr>
-                );
-              })}
-            </Table>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {enrollments!.map((e) => {
+                    const s = e.students as unknown as { id: string; profiles: Named | null } | null;
+                    const x = s ? per.get(s.id) : undefined;
+                    return (
+                      <tr key={e.id} className="hover:bg-paper">
+                        <td className="px-4 py-3 text-start">
+                          {s ? <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{s.profiles?.full_name}</Link> : '—'}
+                        </td>
+                        <td className="px-4 py-3 text-start tabular-nums">{s && juzOf.get(s.id) ? `الجزء ${juzOf.get(s.id)}` : '—'}</td>
+                        <td className="px-4 py-3 text-start font-bold tabular-nums text-gold-700">{x?.n ? formatQuarters(x.n) : '—'}</td>
+                        <td className="px-4 py-3 text-start font-bold tabular-nums text-ok-fg">{x?.r ? formatQuarters(x.r) : '—'}</td>
+                        <td className="px-4 py-3 text-start tabular-nums text-ink-muted">{e.start_date}</td>
+                        <td className="px-4 py-3 text-start">{canEnroll ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : null}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <Empty>لا طلاب مسجلون.</Empty>
           )}
-          {canEnroll ? (
-            <div className="mt-4">
-              <EnrollMany circleId={id} students={studentOptions} capacityLeft={row.capacity ? Math.max(0, row.capacity - (enrollments?.length ?? 0)) : null} />
+        </Section>
+      ) : null}
+
+      {tab === 'team' ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Section title="المعلمون">
+            <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              {teachers?.length ? (
+                <ul className="divide-y divide-line text-sm">
+                  {teachers.map((t) => (
+                    <li key={t.user_id} className="flex items-center justify-between gap-2 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <Link href={`/staff/${t.user_id}`} className="font-bold text-navy hover:underline">{(t.profiles as unknown as { full_name: string } | null)?.full_name}</Link>
+                        <Badge tone={t.kind === 'main' ? 'gold' : 'gray'}>{t.kind === 'main' ? 'رئيسي' : 'مساعد'}</Badge>
+                      </span>
+                      {manage ? <EndTeacher circleId={id} userId={t.user_id} /> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-ink-muted">لم يُعيَّن معلم بعد.</p>
+              )}
+              {manage ? (
+                <div className="mt-4 border-t border-line pt-4">
+                  <AssignTeacher circleId={id} teachers={teacherOptions.map((t) => ({ id: t.user_id, name: t.name }))} />
+                </div>
+              ) : null}
             </div>
+          </Section>
+          <Section title="جدول الحلقة" subtitle={timeLine || undefined}>
+            <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              {manage ? (
+                <ScheduleForm circleId={id} weekdays={weekdays} times={slotTimes} />
+              ) : days.length ? (
+                <p className="text-sm font-bold text-navy">{days.map(([, l]) => l).join('، ')}</p>
+              ) : (
+                <p className="text-sm text-ink-muted">لم يُحدَّد جدول بعد.</p>
+              )}
+            </div>
+          </Section>
+        </div>
+      ) : null}
+
+      {tab === 'info' ? (
+        <div className="space-y-6">
+          <Section title="ملف الحلقة">
+            <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              <dl className="grid gap-x-8 gap-y-3 text-sm md:grid-cols-2">
+                {(
+                  [
+                    ['المركز', row.centers?.name],
+                    ['نوع الحلقة', DELIVERY_MODE[circle.delivery_mode]?.label],
+                    ['المكان', circle.location],
+                    ['الفئة العمرية', circle.age_group],
+                    ['المنهج', circle.curriculum],
+                    ['تاريخ البداية', circle.start_date],
+                    ['المواعيد', timeLine || null],
+                    ['المشرف', circle.supervisor_name],
+                    [
+                      'خطة الحلقة',
+                      circle.plan_pages_per_day
+                        ? `${circle.plan_pages_per_day} صفحة يومياً لكل طالب`
+                        : circle.plan_juz_target
+                          ? `${circle.plan_juz_target} جزءاً${circle.plan_end_date ? ` حتى ${circle.plan_end_date}` : ''}`
+                          : null,
+                    ],
+                  ] as [string, string | null | undefined][]
+                ).map(([k, v]) => (
+                  <div key={k} className="flex flex-wrap gap-x-2">
+                    <dt className="font-bold text-gold-700">{k} :</dt>
+                    <dd className="font-bold text-navy">{v || <span className="font-normal text-ink-muted">—</span>}</dd>
+                  </div>
+                ))}
+                {circle.group_link || circle.meeting_link ? (
+                  <div className="flex flex-wrap gap-x-2 md:col-span-2">
+                    <dt className="font-bold text-gold-700">الروابط :</dt>
+                    <dd dir="ltr" className="flex min-w-0 flex-wrap gap-3">
+                      {[circle.group_link, circle.meeting_link].filter(Boolean).map((l) => (
+                        <a key={l as string} href={l as string} target="_blank" rel="noreferrer noopener" className="truncate font-bold text-navy hover:underline">{l as string}</a>
+                      ))}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </div>
+          </Section>
+
+          {manage ? (
+            <details className="rounded-2xl border border-line bg-white p-5 shadow-card">
+              <summary className="cursor-pointer text-sm font-bold text-navy">تعديل بيانات الحلقة وتفاصيل انعقادها</summary>
+              <div className="mt-4 space-y-6">
+                <CircleEditForm circle={row} />
+                <CircleDetailsForm circle={circle as never} />
+              </div>
+            </details>
           ) : null}
-        </Card>
-      </div>
-    </>
+
+          {row.type === 'course' ? (
+            <Section title="الدورة">
+              <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+                {manage || can(me, 'courses.manage', centerId) ? (
+                  <CourseForm circleId={id} course={course as CourseRow | null} />
+                ) : course ? (
+                  <p className="text-sm">{course.title}</p>
+                ) : (
+                  <Empty>لم تُنشأ دورة بعد.</Empty>
+                )}
+              </div>
+            </Section>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
