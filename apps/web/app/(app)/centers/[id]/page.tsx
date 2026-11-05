@@ -2,8 +2,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
-import { Icon } from '@/components/icons';
+import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { ResetPasswordButton } from '@/components/ResetPasswordButton';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
 import { Badge, Card, Empty, Meter } from '@/components/ui';
@@ -36,40 +35,6 @@ const TABS = [
 type Tab = (typeof TABS)[number][0];
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null);
-
-/** مؤشر رئيسي: لون ومعنى مختلفان لكل مؤشر، والرقم أكبر عنصر في البطاقة (ملاحظة المالك 2026-11-05) */
-function Kpi({ label, value, unit, hint, icon, accent }: { label: string; value: string | number; unit?: string; hint: string; icon: keyof typeof Icon; accent: 'navy' | 'gold' | 'green' | 'info' }) {
-  const ring = { navy: 'border-s-navy', gold: 'border-s-gold', green: 'border-s-emerald-600', info: 'border-s-sky-600' }[accent];
-  const chip = { navy: 'bg-navy-50 text-navy', gold: 'bg-gold-soft text-gold-700', green: 'bg-ok-bg text-ok-fg', info: 'bg-info-bg text-info-fg' }[accent];
-  return (
-    <div className={`rounded-2xl border border-line border-s-4 ${ring} bg-white p-5 shadow-card`}>
-      <div className="flex items-center gap-2 text-sm font-bold text-ink-muted">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${chip}`}>{Icon[icon]('h-4 w-4')}</span>
-        {label}
-      </div>
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="text-4xl font-extrabold tabular-nums leading-none text-navy">{value}</span>
-        {unit ? <span className="text-sm font-bold text-ink-muted">{unit}</span> : null}
-      </div>
-      <p className="mt-2 text-xs text-ink-muted">{hint}</p>
-    </div>
-  );
-}
-
-function Section({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-gold/60 pb-2">
-        <div>
-          <h2 className="text-lg font-extrabold text-navy">{title}</h2>
-          {subtitle ? <p className="text-sm text-ink-muted">{subtitle}</p> : null}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 /**
  * صفحة المركز (إعادة هيكلة بطلب المالك، spec/32): ترويسة بهوية المركز، ثم أربعة مؤشرات للشهر الحالي بمعانٍ واضحة،
@@ -156,24 +121,19 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="space-y-6">
-      {/* الترويسة: هوية المركز وما يميزه */}
-      <section className="relative overflow-hidden rounded-[18px] bg-navy-gradient p-6 text-white shadow-lift md:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <Link href="/centers" className="inline-flex items-center gap-1 text-xs font-bold text-gold-300 hover:underline">
-              مراكز الأكاديمية
-            </Link>
-            <h1 className="mt-1 text-2xl font-extrabold md:text-3xl">{center.name}</h1>
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/75">
-              <span>{countryName(center.country_code)}</span>
-              <span>العملة: {center.currency}</span>
-              <span>{hifz.length} حلقة تحفيظ · {courses.length} دورة · {(staff ?? []).length} من الطاقم</span>
-              {supervisors.length ? <span>المشرف: {supervisors.join('، ')}</span> : <span className="text-gold-300">لا مشرف للمركز بعد</span>}
-            </p>
-          </div>
-          {!center.active ? <Badge tone="red">المركز متوقف</Badge> : null}
-        </div>
-      </section>
+      <EntityHero
+        back={{ href: '/centers', label: 'مراكز الأكاديمية' }}
+        title={center.name}
+        meta={
+          <>
+            <span>{countryName(center.country_code)}</span>
+            <span>العملة: {center.currency}</span>
+            <span>{hifz.length} حلقة تحفيظ · {courses.length} دورة · {(staff ?? []).length} من الطاقم</span>
+            {supervisors.length ? <span>المشرف: {supervisors.join('، ')}</span> : <span className="text-gold-300">لا مشرف للمركز بعد</span>}
+          </>
+        }
+        actions={!center.active ? <Badge tone="red">المركز متوقف</Badge> : undefined}
+      />
 
       {/* أربعة مؤشرات للشهر الحالي، لكل منها لون ومعنى */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -184,18 +144,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
       </div>
 
       {/* تبويبات المركز */}
-      <nav className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" aria-label="أقسام المركز">
-        {TABS.map(([k, label]) => (
-          <Link
-            key={k}
-            href={`/centers/${id}?tab=${k}`}
-            aria-current={tab === k ? 'page' : undefined}
-            className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold transition ${tab === k ? 'bg-gold-gradient text-navy-900 shadow' : 'text-navy hover:bg-navy-50'}`}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <TabBar base={`/centers/${id}`} tabs={TABS} current={tab} label="أقسام المركز" />
 
       {tab === 'circles' ? (
         <div className="space-y-6">

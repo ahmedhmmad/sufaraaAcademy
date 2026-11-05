@@ -1,0 +1,83 @@
+// عناصر صفحات التفاصيل الموحّدة (إعادة الهيكلة بطلب المالك 2026-11-05): ترويسة الكيان، ومؤشرات بألوان ومعانٍ مختلفة،
+// وعناوين أقسام واضحة، وتبويبات بروابط. تُستعمل في صفحات المركز والطالب، وتُطبَّق على بقية الصفحات لاحقاً.
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Icon } from '@/components/icons';
+
+export type Accent = 'navy' | 'gold' | 'green' | 'info';
+
+/** مؤشر رئيسي: الرقم أكبر عنصر، وشريط جانبي ولون يميزان معناه، وجملة تشرحه */
+export function Kpi({ label, value, unit, hint, icon, accent, children }: { label: string; value: string | number; unit?: string; hint?: string; icon: keyof typeof Icon; accent: Accent; children?: ReactNode }) {
+  const ring = { navy: 'border-s-navy', gold: 'border-s-gold', green: 'border-s-emerald-600', info: 'border-s-sky-600' }[accent];
+  const chip = { navy: 'bg-navy-50 text-navy', gold: 'bg-gold-soft text-gold-700', green: 'bg-ok-bg text-ok-fg', info: 'bg-info-bg text-info-fg' }[accent];
+  return (
+    <div className={`rounded-2xl border border-line border-s-4 ${ring} bg-white p-5 shadow-card`}>
+      <div className="flex items-center gap-2 text-sm font-bold text-ink-muted">
+        <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${chip}`}>{Icon[icon]('h-4 w-4')}</span>
+        {label}
+      </div>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="text-4xl font-extrabold tabular-nums leading-none text-navy">{value}</span>
+        {unit ? <span className="text-sm font-bold text-ink-muted">{unit}</span> : null}
+      </div>
+      {hint ? <p className="mt-2 text-xs text-ink-muted">{hint}</p> : null}
+      {children}
+    </div>
+  );
+}
+
+/** عنوان قسم بخط ذهبي يفصله عما قبله */
+export function Section({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-gold/60 pb-2">
+        <div>
+          <h2 className="text-lg font-extrabold text-navy">{title}</h2>
+          {subtitle ? <p className="text-sm text-ink-muted">{subtitle}</p> : null}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** تبويبات صفحة الكيان بروابط (?tab=) */
+export function TabBar({ base, tabs, current, label }: { base: string; tabs: readonly (readonly [string, string])[]; current: string; label: string }) {
+  return (
+    <nav className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" aria-label={label}>
+      {tabs.map(([k, text]) => (
+        <Link
+          key={k}
+          href={`${base}?tab=${k}`}
+          aria-current={current === k ? 'page' : undefined}
+          className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold transition ${current === k ? 'bg-gold-gradient text-navy-900 shadow' : 'text-navy hover:bg-navy-50'}`}
+        >
+          {text}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** ترويسة كحلية: رابط العودة، والاسم، وسطر التعريف، وشارات، وإجراءات */
+export function EntityHero({ back, title, avatar, meta, badges, actions }: { back: { href: string; label: string }; title: string; avatar?: string; meta: ReactNode; badges?: ReactNode; actions?: ReactNode }) {
+  return (
+    <section className="relative overflow-hidden rounded-[18px] bg-navy-gradient p-6 text-white shadow-lift md:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-4">
+          {avatar ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-3xl font-extrabold text-gold-300">{avatar}</span> : null}
+          <div className="min-w-0">
+            <Link href={back.href} className="inline-flex items-center gap-1 text-xs font-bold text-gold-300 hover:underline">
+              {back.label}
+            </Link>
+            <h1 className="mt-1 text-2xl font-extrabold md:text-3xl">{title}</h1>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/75">{meta}</div>
+            {badges ? <div className="mt-3 flex flex-wrap gap-2">{badges}</div> : null}
+          </div>
+        </div>
+        {actions}
+      </div>
+    </section>
+  );
+}
