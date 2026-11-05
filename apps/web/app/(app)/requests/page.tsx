@@ -113,7 +113,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(Object.keys(BOXES) as Box[]).map((k) => (
-          <Link key={k} href={href({ box: k })} className={`block rounded-2xl ${box === k ? 'ring-2 ring-gold' : ''}`}>
+          <Link key={k} href={href({ box: k })} className={`block h-full rounded-2xl ${box === k ? 'ring-2 ring-gold' : ''}`}>
             <Kpi label={BOXES[k].label} value={countBox(k)} hint={BOX_KPI[k].hint} icon={BOX_KPI[k].icon} accent={BOX_KPI[k].accent} />
           </Link>
         ))}

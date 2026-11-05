@@ -56,7 +56,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     </Link>
   );
   const kpi = (status: string, node: ReactNode) => (
-    <Link href={status === 'pending' ? '/certificates?tab=pending' : `/certificates?tab=log&status=${status}`} className={`block rounded-2xl ${(tab === 'pending' && status === 'pending') || (tab === 'log' && show === status) ? 'ring-2 ring-gold' : ''}`}>
+    <Link href={status === 'pending' ? '/certificates?tab=pending' : `/certificates?tab=log&status=${status}`} className={`block h-full rounded-2xl ${(tab === 'pending' && status === 'pending') || (tab === 'log' && show === status) ? 'ring-2 ring-gold' : ''}`}>
       {node}
     </Link>
   );

@@ -144,7 +144,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   const view = view0 && VIEWS[view0] ? view0 : 'active';
   const list = by(VIEWS[view]!);
   const card = (v: string, label: string, hint: string, icon: 'alert' | 'exams' | 'check' | 'star', accent: 'gold' | 'navy' | 'green' | 'info') => (
-    <Link href={`/exams?view=${v}`} className={`block rounded-2xl ${view === v ? 'ring-2 ring-gold' : ''}`}>
+    <Link href={`/exams?view=${v}`} className={`block h-full rounded-2xl ${view === v ? 'ring-2 ring-gold' : ''}`}>
       <Kpi label={label} value={by(VIEWS[v]!).length} hint={hint} icon={icon} accent={accent} />
     </Link>
   );

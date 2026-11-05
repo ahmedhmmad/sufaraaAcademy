@@ -69,7 +69,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} مركز`} icon="staff" accent="navy" />
-          <Link href={`/staff?idle=1${sp.center ? `&center=${sp.center}` : ''}`} className="block">
+          <Link href={`/staff?idle=1${sp.center ? `&center=${sp.center}` : ''}`} className="block h-full">
             <Kpi label="معلمون بلا حلقة" value={idle.length} hint={idle.length ? 'اضغط لعرضهم وإسنادهم' : 'كل المعلمين لهم حلقات'} icon="alert" accent="gold" />
           </Link>
           <Kpi label="مشرفو المراكز" value={countOf('center_supervisor')} hint={`والموظفون ${countOf('staff')}`} icon="structure" accent="green" />

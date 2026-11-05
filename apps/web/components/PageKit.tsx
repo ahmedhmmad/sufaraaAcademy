@@ -7,17 +7,20 @@ import { Icon } from '@/components/icons';
 export type Accent = 'navy' | 'gold' | 'green' | 'info';
 
 /** مؤشر رئيسي: الرقم أكبر عنصر، وشريط جانبي ولون يميزان معناه، وجملة تشرحه */
-export function Kpi({ label, value, unit, hint, icon, accent, children }: { label: string; value: string | number; unit?: string; hint?: string; icon: keyof typeof Icon; accent: Accent; children?: ReactNode }) {
-  const ring = { navy: 'border-s-navy', gold: 'border-s-gold', green: 'border-s-emerald-600', info: 'border-s-sky-600' }[accent];
-  const chip = { navy: 'bg-navy-50 text-navy', gold: 'bg-gold-soft text-gold-700', green: 'bg-ok-bg text-ok-fg', info: 'bg-info-bg text-info-fg' }[accent];
+export function Kpi({ label, value, unit, hint, icon, accent, selected = false, children }: { label: string; value: string | number; unit?: string; hint?: string; icon: keyof typeof Icon; accent: Accent; selected?: boolean; children?: ReactNode }) {
+  // شريط علوي ملوّن وأيقونة ملوّنة ورقم بلون المعنى: تمييز واضح بين المؤشرات من النظرة الأولى (ملاحظة المالك)
+  const bar = { navy: 'bg-navy', gold: 'bg-gold-gradient', green: 'bg-emerald-600', info: 'bg-sky-600' }[accent];
+  const chip = { navy: 'bg-navy text-gold-300', gold: 'bg-gold-gradient text-navy-900', green: 'bg-emerald-600 text-white', info: 'bg-sky-600 text-white' }[accent];
+  const num = { navy: 'text-navy', gold: 'text-gold-700', green: 'text-emerald-700', info: 'text-sky-700' }[accent];
   return (
-    <div className={`rounded-2xl border border-line border-s-4 ${ring} bg-white p-5 shadow-card`}>
+    <div className={`relative h-full overflow-hidden rounded-2xl border border-line bg-white p-5 pt-6 shadow-card ${selected ? 'ring-2 ring-gold ring-offset-2 ring-offset-paper' : ''}`}>
+      <span className={`absolute inset-x-0 top-0 h-1.5 ${bar}`} aria-hidden="true" />
       <div className="flex items-center gap-2 text-sm font-bold text-ink-muted">
         <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${chip}`}>{Icon[icon]('h-4 w-4')}</span>
         {label}
       </div>
       <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="text-4xl font-extrabold tabular-nums leading-none text-navy">{value}</span>
+        <span className={`text-4xl font-extrabold tabular-nums leading-none ${num}`}>{value}</span>
         {unit ? <span className="text-sm font-bold text-ink-muted">{unit}</span> : null}
       </div>
       {hint ? <p className="mt-2 text-xs text-ink-muted">{hint}</p> : null}

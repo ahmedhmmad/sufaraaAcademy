@@ -52,7 +52,7 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
   for (const r of list) byCenter.set(r.center, [...(byCenter.get(r.center) ?? []), r]);
 
   const pick = (status: string, kpi: ReactNode) => (
-    <Link href={`/reports/monthly?m=${m}${status ? `&status=${status}` : ''}`} className={`block rounded-2xl ${(sp.status ?? '') === status ? 'ring-2 ring-gold' : ''}`}>
+    <Link href={`/reports/monthly?m=${m}${status ? `&status=${status}` : ''}`} className={`block h-full rounded-2xl ${(sp.status ?? '') === status ? 'ring-2 ring-gold' : ''}`}>
       {kpi}
     </Link>
   );
@@ -72,7 +72,7 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
         {pick('', <Kpi label="تقارير الشهر" value={all.length} unit={`من ${(circles ?? []).length} حلقة`} icon="clipboard" accent="navy" />)}
         {pick('draft', <Kpi label="مسودات بانتظار الاعتماد" value={drafts.length} hint={drafts.length ? 'اضغط لعرضها' : 'لا مسودات'} icon="alert" accent="gold" />)}
         {pick('approved', <Kpi label="معتمدة" value={approved.length} icon="check" accent="green" />)}
-        <a href="#missing" className="block">
+        <a href="#missing" className="block h-full">
           <Kpi label="حلقات بلا تقرير" value={missing.length} hint={missing.length ? 'أعدّ تقاريرها من الأسفل' : 'لكل حلقة تقرير'} icon="book" accent="info" />
         </a>
       </div>

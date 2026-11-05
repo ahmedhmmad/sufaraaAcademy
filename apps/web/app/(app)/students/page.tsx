@@ -70,7 +70,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="الطلاب النشطون" value={active.length} unit="طالب" hint={`من ${all.length} في السجل`} icon="students" accent="navy" />
-          <Link href={keep({ unassigned: '1' })} className="block">
+          <Link href={keep({ unassigned: '1' })} className="block h-full">
             <Kpi label="غير مسجَّلين في حلقة" value={unassigned.length} hint={unassigned.length ? 'اضغط لعرضهم وتسجيلهم' : 'كل الطلاب النشطين في حلقات'} icon="alert" accent="gold" />
           </Link>
           <Kpi label="حفظوا هذا الشهر" value={workedThisMonth.length} unit={`من ${active.length}`} hint="طلاب سُجّل لهم حفظ جديد هذا الشهر" icon="book" accent="green" />
