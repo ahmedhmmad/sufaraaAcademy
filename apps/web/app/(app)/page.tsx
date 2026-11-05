@@ -140,7 +140,7 @@ async function StaffDashboard({ session }: { session: Session }) {
   const manager = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor');
   // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
   const { data: pendingRaw } = await supabase.rpc('my_pending_actions');
-  const pending = (pendingRaw ?? []) as { kind: string }[];
+  const pending = (pendingRaw ?? []) as { kind: string; title: string; detail: string; link: string }[];
   const overview = manager ? (
     <>
       {pending.length ? (
@@ -177,8 +177,14 @@ async function StaffDashboard({ session }: { session: Session }) {
         <p className="mt-3 text-xs text-ink-muted">الغياب مشتق: يوم مجدول بلا إقرار يعقبه إقرار في يوم لاحق.</p>
       </Card>
     ) : null;
+    // spec/32: المراكز بطاقةً بنمط القالب لا جدولاً ملحقاً
+    let centersCard: { id: string; name: string; students: number; newQuarters: number; attPct: number | null }[] | null = null;
+    if (manager) {
+      const { data: ov } = await supabase.rpc('center_overview');
+      const rows = ((ov as { centers?: { id: string; name: string; students: number; new_quarters: number; att_total: number; att_present: number }[] } | null)?.centers ?? []);
+      centersCard = rows.map((r) => ({ id: r.id, name: r.name, students: r.students, newQuarters: r.new_quarters, attPct: r.att_total ? Math.round((r.att_present / r.att_total) * 100) : null }));
+    }
     return (
-      <div className="space-y-6">
       <FigmaHome
         name={me.profile.full_name}
         isTeacher={isTeacher}
@@ -206,9 +212,11 @@ async function StaffDashboard({ session }: { session: Session }) {
         liveExams={(liveExams ?? []) as { id: string; title: string; kind: string; status: string }[]}
         attendanceCard={isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
         weekCard={weekCard}
+        pending={pending.slice(0, 5)}
+        pendingCount={pending.length}
+        centers={centersCard}
+        showCircles={isTeacher || me.memberships.some((m) => m.role === 'center_supervisor')}
       />
-      {overview}
-      </div>
     );
   }
 

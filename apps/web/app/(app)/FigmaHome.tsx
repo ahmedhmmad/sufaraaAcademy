@@ -3,7 +3,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { Badge, Card, Empty, Meter } from '@/components/ui';
-import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { formatQuarters } from '@/lib/quarters';
 
 export interface FigmaCircle {
@@ -24,9 +23,17 @@ export interface FigmaHomeProps {
   circles: FigmaCircle[];
   pendingJuz: { student_id: string; current_juz: number; quarters_in_current_juz: number; juz_limit_quarters: number; studentId: string | null; studentName: string | null }[];
   pendingJuzCount: number;
-  liveExams: { id: string; title: string; kind: string; status: string }[];
+  /** لم تعد تُعرض هنا: الاختبارات بانتظار الاعتماد ضمن «بانتظار إجرائك» */
+  liveExams?: { id: string; title: string; kind: string; status: string }[];
   attendanceCard: ReactNode;
   weekCard: ReactNode;
+  /** spec/32: ما ينتظر قرار المستخدم (أول البنود والعدد الكلي) */
+  pending: { title: string; detail: string; link: string }[];
+  pendingCount: number;
+  /** ملخص المراكز هذا الشهر للإدارة ومشرف المركز (بطاقات لا جدول) */
+  centers: { id: string; name: string; students: number; newQuarters: number; attPct: number | null }[] | null;
+  /** جدول حلقات اليوم لمن يدير حلقات بنفسه (المعلم ومشرف المركز)؛ الإدارة العامة تصل إليه من «متابعة أعمال اليوم» */
+  showCircles: boolean;
 }
 
 const TILE = {
@@ -97,64 +104,59 @@ export function FigmaHome(p: FigmaHomeProps) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-        <Card title="ملخص اليوم" action={<span className="text-xs text-ink-muted">نظرة سريعة على سير العمل</span>}>
-          <div className="grid grid-cols-3 divide-x divide-x-reverse divide-line">
-            {[
-              [s.circlesToday, 'حلقة منعقدة', 'حسب جداول اليوم', ''],
-              [s.teachersAttended, 'معلماً أقرّ حضوره', 'إقرار ذاتي', ''],
-              [s.workToday, 'عملاً سُجّل', 'حفظ ومراجعة وواجبات', 'حتى الآن'],
-            ].map(([n, t, d, e]) => (
-              <div key={t as string} className="flex items-center gap-2.5 px-3 first:ps-0 last:pe-0">
-                <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border-4 border-[#dce4f4] border-t-gold text-xs font-extrabold tabular-nums">{n}</span>
-                <p className="min-w-0 text-xs">
-                  <b className="block">{t}</b>
-                  <small className="block text-[10px] text-ink-muted">{d}</small>
-                  {e ? <small className="block text-[10px] font-bold text-ok-fg">{e}</small> : null}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card title="يحتاج متابعتك" action={p.pendingJuzCount + p.liveExams.length ? <Badge tone="gold">{p.pendingJuzCount + p.liveExams.length}</Badge> : undefined}>
-          {p.pendingJuz.length || p.liveExams.length ? (
+        <Card title="بانتظار إجرائك" action={p.pendingCount + p.pendingJuzCount ? <Badge tone="gold">{p.pendingCount + p.pendingJuzCount}</Badge> : undefined}>
+          {p.pending.length || p.pendingJuz.length ? (
             <ul className="divide-y divide-line">
+              {p.pending.map((i, n) => (
+                <li key={`${i.link}-${n}`} className="flex items-center gap-2.5 py-2.5">
+                  <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-gold-100 text-gold-700">{Icon.alert('h-4 w-4')}</span>
+                  <p className="min-w-0 flex-1 text-xs">
+                    <Link href={i.link} className="block truncate font-bold hover:underline">{i.title}</Link>
+                    <small className="block truncate text-[10px] text-ink-muted">{i.detail}</small>
+                  </p>
+                </li>
+              ))}
               {p.pendingJuz.map((j) => (
                 <li key={j.student_id} className="flex items-center gap-2.5 py-2.5">
                   <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-warn-bg text-warn-fg">{Icon.alert('h-4 w-4')}</span>
                   <p className="min-w-0 flex-1 text-xs">
                     <b className="block">متابعة تثبيت: الجزء {j.current_juz}</b>
                     <small className="block text-[10px] text-ink-muted">
-                      بلغ{' '}
-                      <Link href={`/students/${j.studentId}`} className="font-bold text-primary-container hover:underline">
-                        {j.studentName}
-                      </Link>{' '}
-                      حد الجزء ({formatQuarters(j.quarters_in_current_juz)} من {formatQuarters(j.juz_limit_quarters)})
+                      <Link href={`/students/${j.studentId}`} className="font-bold text-primary-container hover:underline">{j.studentName}</Link> بلغ حد الجزء ({formatQuarters(j.quarters_in_current_juz)} من {formatQuarters(j.juz_limit_quarters)})
                     </small>
                   </p>
                 </li>
               ))}
-              {p.liveExams.map((e) => {
-                const st = EXAM_STATUS[e.status]!;
-                return (
-                  <li key={e.id} className="flex items-center gap-2.5 py-2.5">
-                    <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-navy-50 text-primary-container">{Icon.exams('h-4 w-4')}</span>
-                    <p className="min-w-0 flex-1 text-xs">
-                      <Link href={`/exams/${e.id}`} className="block truncate font-bold hover:underline">
-                        {e.title}
-                      </Link>
-                      <small className="block text-[10px] text-ink-muted">{EXAM_KIND_AR[e.kind] ?? e.kind}</small>
-                    </p>
-                    <Badge tone={st.tone}>{st.label}</Badge>
-                  </li>
-                );
-              })}
             </ul>
           ) : (
             <p className="rounded-xl bg-ok-bg px-3 py-4 text-sm text-ok-fg">لا شيء معلَّق الآن. بارك الله في جهودكم.</p>
           )}
+          {p.pendingCount > p.pending.length ? (
+            <Link href="/pending" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-gold-700 hover:underline">عرض الكل ({p.pendingCount}) {Icon.arrow('h-3.5 w-3.5')}</Link>
+          ) : null}
         </Card>
 
+        {p.centers ? (
+          <Card title="المراكز هذا الشهر" action={<Link href="/reports/metrics" className="text-xs font-bold text-gold-700 hover:underline">المقاييس والمقارنة</Link>}>
+            {p.centers.length ? (
+              <ul className="divide-y divide-line">
+                {p.centers.map((c) => (
+                  <li key={c.id} className="flex items-center gap-2.5 py-2.5">
+                    <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-navy-50 text-primary-container">{Icon.pin('h-4 w-4')}</span>
+                    <Link href={`/centers/${c.id}`} className="min-w-0 flex-1 truncate text-sm font-bold hover:underline">{c.name}</Link>
+                    <span className="text-[11px] text-ink-muted"><b className="tabular-nums text-ink">{c.students}</b> طالب</span>
+                    <span className="hidden text-[11px] text-ink-muted sm:inline"><b className="tabular-nums text-ink">{formatQuarters(c.newQuarters)}</b> حفظ</span>
+                    <span className="text-[11px] text-ink-muted">حضور <b className="tabular-nums text-ink">{c.attPct === null ? '—' : `${c.attPct}%`}</b></span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>لا مراكز في نطاقك.</Empty>
+            )}
+          </Card>
+        ) : null}
+
+        {p.showCircles ? (
         <div className="xl:col-span-2">
           <Card title="جدول حلقات اليوم" action={<Badge tone="gray">{p.circles.length} حلقة</Badge>}>
             {p.circles.length ? (
@@ -190,6 +192,7 @@ export function FigmaHome(p: FigmaHomeProps) {
             )}
           </Card>
         </div>
+        ) : null}
         {p.weekCard}
       </div>
     </div>
