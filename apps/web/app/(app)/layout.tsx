@@ -24,68 +24,85 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canTemplates = can(me, 'evaluation_templates.manage') || can(me, 'exams.create');
   const canImport = can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct');
 
-  const academy: NavGroup['items'] = [];
-  if (canCircles) {
-    academy.push({ href: '/sections/hifz', label: 'قسم التحفيظ', icon: 'book', match: ['/sections/hifz'] });
-    academy.push({ href: '/sections/courses', label: 'قسم الدورات', icon: 'exams', match: ['/sections/courses'] });
-  }
-  if (canCenters || canCircles) {
-    academy.push({ href: canCenters ? '/centers' : '/circles', label: 'مراكز الأكاديمية', icon: 'structure', match: ['/centers', '/circles'] });
-  }
-  // المعلمون وكل ما يخصهم تحت عنصر واحد، والطلاب وكل ما يخصهم تحت عنصر واحد (التبويبات داخل الصفحة)
-  if (canStaff || canAttendance) academy.push({ href: canStaff ? '/staff' : '/attendance', label: 'المعلمون والطاقم', icon: 'staff', match: ['/staff', '/attendance'] });
-  // كتالوج البرامج: للأدوار العامة التي تُنشئ الحلقات والدورات وتسمح بها للمراكز
-  if (me.effective_permissions.some((p) => p.permission === 'circles.manage' && p.center_id === null)) academy.push({ href: '/programs', label: 'برامج الأكاديمية', icon: 'exams', match: ['/programs'] });
-  if (canStudents || canStudentAttendance || canImport) academy.push({ href: canStudents ? '/students' : canStudentAttendance ? '/student-attendance' : '/import', label: 'الطلاب', icon: 'students', match: ['/students', '/import', '/student-attendance'] });
-
-  const teaching: NavGroup['items'] = [];
-  if (isTeacher) teaching.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
-  if (isTeacher && !manager) {
-    teaching.push({ href: '/attendance', label: 'سجل حضوري', icon: 'staff', match: ['/attendance'] });
-    teaching.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
-  }
-  teaching.push({ href: '/exams', label: 'الاختبارات والتقييم', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
-  if (can(me, 'finance.read')) teaching.push({ href: '/finance', label: 'المالية', icon: 'clipboard', match: ['/finance'] });
-  if (me.global_roles.length || me.memberships.length) teaching.push({ href: '/my-payslips', label: 'كشف راتبي', icon: 'clipboard', match: ['/my-payslips'] });
-  // الشهادات (المرحلة 8): للطاقم السجل والطلب، وللطالب وولي الأمر شهاداتهم
-  if (can(me, 'certificates.read') && (me.global_roles.length || me.memberships.length)) teaching.push({ href: '/certificates', label: 'الشهادات', icon: 'exams', match: ['/certificates'] });
-  if (!me.global_roles.length && !me.memberships.length) teaching.push({ href: '/my-certificates', label: 'شهاداتي', icon: 'exams', match: ['/my-certificates'] });
-  // نتائج الدورات المعتمدة للطالب وولي الأمر (4C)
-  if (!me.global_roles.length && !me.memberships.length) teaching.push({ href: '/my-results', label: 'نتائج الدورات', icon: 'chart', match: ['/my-results'] });
-  // التقارير الشهرية وتصديرها (D75، D80): الخادم يحدد ما يظهر لكل مستخدم من حلقات
+  // spec/32 (D98): القائمة بحسب العمل: المراكز والحلقات، ثم التقييم والإنجاز، ثم الإدارة، ثم الأدوات، ثم حسابي
+  const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
+  const canPrograms = me.effective_permissions.some((p) => p.permission === 'circles.manage' && p.center_id === null);
   const canExportReports = isTeacher || can(me, 'reports.export');
   const canMonthlyReports = isTeacher || can(me, 'recitation.write') || can(me, 'circles.manage');
-  // مقاييس الفترة ومقارنة الحلقات والمراكز (10-2) للطاقم ذي stats.read
-  const canMetrics = can(me, 'stats.read') && (me.global_roles.length > 0 || me.memberships.length > 0);
+  const canMetrics = can(me, 'stats.read') && isStaffUser;
+
+  const structure: NavGroup['items'] = [];
+  if (canCenters || canCircles) structure.push({ href: canCenters ? '/centers' : '/circles', label: 'المراكز والحلقات', icon: 'structure', match: ['/centers', '/circles', '/sections', '/programs'] });
+  if (canStudents || canStudentAttendance) structure.push({ href: canStudents ? '/students' : '/student-attendance', label: 'الطلاب', icon: 'students', match: ['/students', '/student-attendance'] });
+  else if (isTeacher) structure.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
+  if (canStaff || canAttendance) structure.push({ href: canStaff ? '/staff' : '/attendance', label: 'المعلمون والطاقم', icon: 'staff', match: ['/staff', '/attendance'] });
+  else if (isTeacher) structure.push({ href: '/attendance', label: 'سجل حضوري', icon: 'staff', match: ['/attendance'] });
+
+  const evaluation: NavGroup['items'] = [];
+  if (isStaffUser) evaluation.push({ href: '/exams', label: 'الاختبارات', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
+  else {
+    evaluation.push({ href: '/exams', label: 'نتائج الاختبارات', icon: 'exams', match: ['/exams'] });
+    evaluation.push({ href: '/my-results', label: 'نتائج الدورات', icon: 'chart', match: ['/my-results'] });
+  }
+  if (can(me, 'certificates.read') && isStaffUser) evaluation.push({ href: '/certificates', label: 'الشهادات', icon: 'star', match: ['/certificates'] });
+  if (!isStaffUser) evaluation.push({ href: '/my-certificates', label: 'شهاداتي', icon: 'star', match: ['/my-certificates'] });
   if (canExportReports || canMonthlyReports || canMetrics) {
-    teaching.push({ href: canMonthlyReports ? '/reports/monthly' : canExportReports ? '/reports/export' : '/reports/metrics', label: 'التقارير', icon: 'chart', match: ['/reports'] });
+    evaluation.push({ href: canMonthlyReports ? '/reports/monthly' : canExportReports ? '/reports/export' : '/reports/metrics', label: 'التقارير', icon: 'chart', match: ['/reports'] });
   }
 
-  const system: NavGroup['items'] = [];
-  if (can(me, 'settings.manage')) system.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
-  // أمان الحساب لكل مستخدم: كلمة المرور والتحقق بخطوتين الاختياري (D77)
-  system.push({ href: '/security', label: 'أمان الحساب', icon: 'shield', match: ['/security'] });
-
-  const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
   const [{ data: unreadRaw }, { data: notifRaw }, { data: pendingRaw }] = await Promise.all([
     supabase.rpc('unread_message_count'),
     supabase.rpc('unread_notification_count'),
-    isStaffUser ? supabase.rpc('my_pending_approvals', { p_entity_type: 'request' }) : Promise.resolve({ data: [] }),
+    isStaffUser ? supabase.rpc('my_pending_actions') : Promise.resolve({ data: [] }),
   ]);
   const unread = typeof unreadRaw === 'number' ? unreadRaw : 0;
   const notifications = typeof notifRaw === 'number' ? notifRaw : 0;
-  const pendingApprovals = Array.isArray(pendingRaw) ? pendingRaw.length : 0;
+  const pendingCount = Array.isArray(pendingRaw) ? pendingRaw.length : 0;
+
+  const admin: NavGroup['items'] = [];
+  if (isStaffUser) admin.push({ href: '/requests', label: 'الطلبيات', icon: 'clipboard', match: ['/requests', '/settings/workflows'] });
+  if (can(me, 'finance.read')) admin.push({ href: '/finance', label: 'المالية', icon: 'clipboard', match: ['/finance'] });
+  admin.push({ href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] });
+  if (isStaffUser) admin.push({ href: '/correspondence/minutes', label: 'الأرشيف', icon: 'book', match: ['/correspondence/minutes', '/correspondence/circulars'] });
+
+  const tools: NavGroup['items'] = [];
+  if (canImport) tools.push({ href: '/import', label: 'استيراد من Excel', icon: 'import', match: ['/import'] });
+  if (can(me, 'settings.manage')) tools.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
+
+  const mine: NavGroup['items'] = [];
+  if (isStaffUser) mine.push({ href: '/my-payslips', label: 'كشف راتبي', icon: 'clipboard', match: ['/my-payslips'] });
+  mine.push({ href: '/notifications', label: notifications ? `الإشعارات (${notifications})` : 'الإشعارات', icon: 'bell', match: ['/notifications'] });
+  mine.push({ href: '/security', label: 'أمان الحساب', icon: 'shield', match: ['/security'] });
+
+  const top: NavGroup['items'] = [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }];
+  if (isStaffUser) top.push({ href: '/pending', label: pendingCount ? `بانتظار إجرائي (${pendingCount})` : 'بانتظار إجرائي', icon: 'alert', match: ['/pending'] });
+  if (isTeacher) top.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
 
   const groups: NavGroup[] = [
-    { items: [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }, { href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] },
-      // D85: الطلبيات عنصر مستقل بعدّاد «بانتظار اعتمادي»
-      ...(isStaffUser ? [{ href: '/requests', label: pendingApprovals ? `الطلبيات (${pendingApprovals})` : 'الطلبيات', icon: 'clipboard' as const, match: ['/requests', '/settings/workflows'] }] : [])] },
-    ...(academy.length ? [{ title: 'الأكاديمية', items: academy }] : []),
-    { title: 'التعليم والقرآن', items: teaching },
-    ...(system.length ? [{ title: 'النظام', items: system }] : []),
+    { items: top },
+    ...(structure.length ? [{ title: 'المراكز والحلقات', items: structure }] : []),
+    ...(evaluation.length ? [{ title: 'التقييم والإنجاز', items: evaluation }] : []),
+    { title: 'الإدارة والتواصل', items: admin },
+    ...(tools.length ? [{ title: 'الأدوات', items: tools }] : []),
+    { title: 'حسابي', items: mine },
   ];
 
   const sections: Section[] = [
+    {
+      match: ['/correspondence/minutes', '/correspondence/circulars'],
+      tabs: [
+        { href: '/correspondence/minutes', label: 'محاضر الاجتماعات' },
+        { href: '/correspondence/circulars', label: 'التعاميم والخطط' },
+      ],
+    },
+    {
+      match: ['/centers', '/circles', '/sections', '/programs'],
+      tabs: [
+        ...(canCenters ? [{ href: '/centers', label: 'المراكز' }] : []),
+        ...(canCircles ? [{ href: '/sections/hifz', label: 'حلقات التحفيظ' }, { href: '/sections/courses', label: 'الدورات' }] : []),
+        ...(canPrograms ? [{ href: '/programs', label: 'برامج الأكاديمية' }] : []),
+      ],
+    },
     {
       match: ['/requests', '/settings/workflows'],
       tabs: [
@@ -97,29 +114,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       match: ['/reports'],
       tabs: [
         ...(canMonthlyReports ? [{ href: '/reports/monthly', label: 'التقارير الشهرية' }] : []),
-        ...(canExportReports ? [{ href: '/reports/export', label: 'تصدير Excel و PDF' }] : []),
         ...(canMetrics ? [{ href: '/reports/metrics', label: 'المقاييس والمقارنة' }] : []),
+        ...(canExportReports ? [{ href: '/reports/export', label: 'تصدير Excel و PDF' }] : []),
       ],
     },
     {
-      match: ['/correspondence'],
-      tabs: [
-        { href: '/correspondence', label: unread ? `الرسائل (${unread})` : 'الرسائل' },
-        ...(isStaffUser
-          ? [
-              { href: '/correspondence/minutes', label: 'محاضر الاجتماعات' },
-              { href: '/correspondence/circulars', label: 'التعاميم والخطط' },
-            ]
-          : []),
-      ],
-    },
-    {
-      match: ['/students', '/import', '/student-attendance'],
-      tabs: [
-        ...(canStudents ? [{ href: '/students', label: 'الطلاب' }] : []),
-        ...(canStudentAttendance ? [{ href: '/student-attendance', label: 'سجل الحضور' }] : []),
-        ...(canImport ? [{ href: '/import', label: 'استيراد من Excel' }] : []),
-      ],
+      match: ['/students', '/student-attendance'],
+      tabs: [...(canStudents ? [{ href: '/students', label: 'الطلاب' }] : []), ...(canStudentAttendance ? [{ href: '/student-attendance', label: 'سجل الحضور' }] : [])],
     },
     {
       match: ['/staff', '/attendance'],
@@ -144,10 +145,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const dateLine = `${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} | ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`;
 
   const quick: QuickAction[] = [];
+  // spec/32 ب-4: إجراءات بحسب الدور، وما ينتظر القرار أولاً
   if (isTeacher) quick.push({ href: '/today', label: 'تسجيل حضوري وأعمال اليوم' });
+  if (pendingCount) quick.push({ href: '/pending', label: `بانتظار إجرائي (${pendingCount})` });
+  if (me.memberships.some((m) => m.role === 'center_supervisor')) quick.push({ href: '/reports/monthly', label: 'التقارير الشهرية واعتمادها' });
+  if (canCenters && me.global_roles.length) quick.push({ href: '/centers', label: 'إضافة مركز' });
   if (can(me, 'users.create_student')) quick.push({ href: '/students', label: 'إضافة طالب' });
   if (can(me, 'exams.create')) quick.push({ href: '/exams', label: 'اختبار جديد' });
-  if (can(me, 'circles.manage')) quick.push({ href: '/circles', label: 'إدارة الحلقات' });
   if (canImport) quick.push({ href: '/import', label: 'استيراد من Excel' });
 
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r).join('، ') || 'طالب أو ولي أمر';

@@ -7,7 +7,7 @@ import { Icon } from '@/components/icons';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
 import { SignOutButton } from '@/components/SignOutButton';
 
-export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield' | 'mail' | 'clipboard';
+export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield' | 'mail' | 'clipboard' | 'star' | 'bell' | 'alert';
 
 export interface NavEntry {
   href: string;
@@ -49,7 +49,19 @@ function Brand() {
   );
 }
 
+/** أطول بادئة مطابقة تحدد العنصر النشط وحده (الأرشيف داخل /correspondence لا يُبرز «المراسلات» معه) */
+function activeHref(groups: NavGroup[], pathname: string): string | null {
+  let best: { href: string; len: number } | null = null;
+  for (const it of groups.flatMap((g) => g.items)) {
+    for (const m of it.match) {
+      if (isActive(pathname, [m]) && (!best || m.length > best.len)) best = { href: it.href, len: m.length };
+    }
+  }
+  return best?.href ?? null;
+}
+
 function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathname: string; onNavigate?: () => void }) {
+  const current = activeHref(groups, pathname);
   return (
     <nav aria-label="التنقل الرئيسي" className="space-y-6">
       {groups.map((g, gi) => (
@@ -57,7 +69,7 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
           {g.title ? <div className="ui-navgroup mb-2 px-3 text-xs font-bold text-gold-300">{g.title}</div> : null}
           <ul className="space-y-1">
             {g.items.map((it) => {
-              const active = isActive(pathname, it.match);
+              const active = it.href === current;
               return (
                 <li key={it.href}>
                   <Link

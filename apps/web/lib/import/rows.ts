@@ -12,12 +12,15 @@ export interface RawRow {
   gender: string;
   birth_date: string;
   email: string;
+  /** spec/32 ب-2: اسم الحلقة (اختياري): يُسجَّل الطالب فيها أو يُعيَّن المعلم لها بعد إنشاء الحساب */
+  circle?: string;
 }
 
 export interface ValidRow {
   rowNumber: number;
   body: Record<string, unknown>;
   username: string;
+  circle?: string;
 }
 export interface RowIssue {
   rowNumber: number;
@@ -69,6 +72,7 @@ export function validateRows(kind: ImportKind, centerId: string, rows: RawRow[])
     valid.push({
       rowNumber: r.rowNumber,
       username,
+      ...(r.circle?.trim() ? { circle: r.circle.trim() } : {}),
       body:
         kind === 'student'
           ? { kind: 'student', full_name: name, username, center_id: centerId, ...(gender ? { gender } : {}), ...(birth ? { birth_date: birth } : {}) }

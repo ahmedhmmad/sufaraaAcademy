@@ -79,6 +79,17 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       return { exam_id: r.exam_id as string, total: r.total, grade: r.grade, passed: r.passed, title: ex.title, approved_at: ex.approved_at };
     })
     .sort((a, b) => (b.approved_at ?? '').localeCompare(a.approved_at ?? ''));
+  // spec/32 ب-3 (D98): سطر الطالب في التقارير الشهرية (السياسة تحصرها في طاقم الحلقة والمركز)
+  const { data: mrRows } = await supabase
+    .from('monthly_report_rows')
+    .select('report_id, new_quarters, review_quarters, attendance_days, teacher_notes, monthly_reports!inner(period, status, circles(name))')
+    .eq('student_id', id);
+  const monthly = (mrRows ?? [])
+    .map((r) => {
+      const m = r.monthly_reports as unknown as { period: string; status: string; circles: { name: string } | null };
+      return { id: r.report_id as string, period: m.period, status: m.status, circle: m.circles?.name ?? '', newQ: r.new_quarters as number, reviewQ: r.review_quarters as number, notes: r.teacher_notes as string | null };
+    })
+    .sort((a, b) => b.period.localeCompare(a.period));
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
@@ -287,6 +298,30 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           ) : null}
 
           {details ? (figma ? (<section id="student-details" className="card"><h2 className="mb-3 text-base font-extrabold text-[#0f2352]">بيانات الطالب</h2><FigmaStudentEdit studentId={id} values={details} canManage={can(me, 'students.manage', centerId)} /></section>) : <StudentDetailsCard studentId={id} details={details} canManage={can(me, 'students.manage', centerId)} planDoneQuarters={planDone} placements={placements} />) : null}
+
+          {monthly.length ? (
+            <Card title="التقارير الشهرية" action={<Badge tone="gray">{monthly.length}</Badge>}>
+              <ul className="divide-y divide-line">
+                {monthly.map((m) => (
+                  <li key={m.id} className="py-3 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Link href={`/reports/monthly/${m.id}`} className="font-bold text-navy hover:underline">
+                        {new Date(`${m.period}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' })} · {m.circle}
+                      </Link>
+                      <Badge tone={m.status === 'approved' ? 'green' : 'gold'}>{m.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge>
+                    </div>
+                    <p className="mt-1">
+                      <span className="font-bold text-gold-700">الحفظ : </span>
+                      <span className="text-navy">{formatQuarters(m.newQ)}</span>
+                      <span className="ms-4 font-bold text-gold-700">المراجعة : </span>
+                      <span className="text-navy">{formatQuarters(m.reviewQ)}</span>
+                    </p>
+                    {m.notes ? <p className="mt-1 text-ink-muted">{m.notes}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           {/* نتائج الاختبارات المعتمدة (4F-2) */}
           <Card title="نتائج الاختبارات" action={<Badge tone="gray">{examResults.length}</Badge>}>

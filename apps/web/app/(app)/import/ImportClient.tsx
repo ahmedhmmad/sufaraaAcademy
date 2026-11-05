@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice, Table, td } from '@/components/ui';
 import { useHydrated } from '@/components/useHydrated';
-import { adminApi } from '@/lib/client-api';
+import { adminApi, rpc } from '@/lib/client-api';
 import { validateRows, type ImportKind, type RowIssue, type ValidRow } from '@/lib/import/rows';
 import { downloadResults, downloadTemplate, parseWorkbook } from '@/lib/import/xlsx';
 
@@ -58,10 +58,16 @@ export function ImportClient({ studentCenters, teacherCenters }: { studentCenter
     const done: Outcome[] = [];
     for (const [i, row] of valid.entries()) {
       const res = await adminApi<{ temporary_password: string }>('/users', row.body);
+      let status = res.ok ? 'أُنشئ' : res.message;
+      // spec/32 ب-2: التسجيل في الحلقة أو التعيين لها في الخطوة نفسها
+      if (res.ok && row.circle) {
+        const placed = await rpc<{ circle: string }>('import_place_in_circle', { p_center: centerId, p_username: row.username, p_circle: row.circle });
+        status = placed.ok ? `أُنشئ و${kind === 'student' ? 'سُجّل في' : 'عُيّن لـ'} ${placed.data.circle}` : `أُنشئ، ولم يُضف للحلقة: ${placed.message}`;
+      }
       done.push(
         res.ok
-          ? { rowNumber: row.rowNumber, username: row.username, status: 'أُنشئ', ok: true, password: res.data.temporary_password }
-          : { rowNumber: row.rowNumber, username: row.username, status: res.message, ok: false },
+          ? { rowNumber: row.rowNumber, username: row.username, status, ok: true, password: res.data.temporary_password }
+          : { rowNumber: row.rowNumber, username: row.username, status, ok: false },
       );
       setProgress(i + 1);
       // الصلاحية أو الجلسة انتهت: لا فائدة من مواصلة بقية الصفوف

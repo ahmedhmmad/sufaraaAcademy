@@ -207,7 +207,8 @@
     "payroll_not_draft": "الكشف معتمد ولا يُعدَّل",
     "payroll_empty": "الكشف فارغ",
     "sod_preparer_cannot_approve": "من أعدّ الكشف لا يعتمده؛ يعتمده مسؤول آخر",
-    "nothing_to_import": "لا درجات للاستيراد في الملف"
+    "nothing_to_import": "لا درجات للاستيراد في الملف",
+    "circle_not_in_center": "الحلقة غير موجودة في هذا المركز؛ أنشئها أولاً من برامج الأكاديمية"
   },
   "internal_reasons": [
     "already_",

@@ -6,8 +6,8 @@ const DATA = 'البيانات';
 const HELP = 'تعليمات';
 const META = 'meta';
 const COLS: Record<ImportKind, string[]> = {
-  student: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد'],
-  teacher: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد', 'البريد'],
+  student: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد', 'الحلقة'],
+  teacher: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد', 'البريد', 'الحلقة'],
 };
 
 async function excel() {
@@ -41,6 +41,7 @@ export async function buildTemplate(kind: ImportKind) {
     [`ابدأ من الصف 2 في ورقة «${DATA}»، بحد أقصى ${MAX_ROWS} صف.`],
     ['اسم المستخدم: حروف لاتينية صغيرة وأرقام ونقطة وشرطة سفلية، من 4 إلى 30 حرفاً، ولا يتكرر.'],
     ['الجنس: اختر «ذكر» أو «أنثى» (اختياري). تاريخ الميلاد: YYYY-MM-DD (اختياري).'],
+    ['الحلقة (اختياري): اسمها كما في النظام؛ يُسجَّل الطالب فيها أو يُعيَّن المعلم لها بعد إنشاء الحساب.'],
     kind === 'teacher' ? ['البريد اختياري للمعلم. كلمات المرور المؤقتة تُولَّد عند الاستيراد وتظهر مرة واحدة.'] : ['كلمات المرور المؤقتة تُولَّد عند الاستيراد وتظهر مرة واحدة.'],
     ['لا تغيّر أسماء الأعمدة ولا تحذف ورقة «meta».'],
   ].forEach((r) => help.addRow(r));
@@ -82,15 +83,19 @@ export async function parseWorkbook(file: File, kind: ImportKind): Promise<{ row
   if (cellText(meta.getCell('B1').value) !== kind) return { error: kind === 'student' ? 'هذا قالب المعلمين، اخترت استيراد الطلاب' : 'هذا قالب الطلاب، اخترت استيراد المعلمين' };
   const ws = wb.getWorksheet(DATA);
   if (!ws) return { error: `لا توجد ورقة «${DATA}»` };
+  // القوالب السابقة بلا عمود «الحلقة» مقبولة (spec/32 ب-2)
   const header = COLS[kind].map((_, i) => cellText(ws.getRow(1).getCell(i + 1).value));
-  if (header.join('|') !== COLS[kind].join('|')) return { error: 'أسماء الأعمدة تغيّرت: استخدم القالب كما نُزِّل' };
+  const hasCircle = header[header.length - 1] === 'الحلقة';
+  const expect = hasCircle ? COLS[kind] : COLS[kind].slice(0, -1);
+  if (header.slice(0, expect.length).join('|') !== expect.join('|')) return { error: 'أسماء الأعمدة تغيّرت: استخدم القالب كما نُزِّل' };
+  const circleCol = COLS[kind].length;
 
   const rows: RawRow[] = [];
   for (let r = 2; r <= ws.rowCount; r++) {
     const row = ws.getRow(r);
     const get = (c: number) => cellText(row.getCell(c).value);
-    const raw: RawRow = { rowNumber: r, full_name: get(1), username: get(2), gender: get(3), birth_date: get(4), email: kind === 'teacher' ? get(5) : '' };
-    if (!raw.full_name && !raw.username && !raw.gender && !raw.birth_date && !raw.email) continue;
+    const raw: RawRow = { rowNumber: r, full_name: get(1), username: get(2), gender: get(3), birth_date: get(4), email: kind === 'teacher' ? get(5) : '', circle: hasCircle ? get(circleCol) : '' };
+    if (!raw.full_name && !raw.username && !raw.gender && !raw.birth_date && !raw.email && !raw.circle) continue;
     rows.push(raw);
   }
   if (!rows.length) return { error: 'لا صفوف في الملف' };

@@ -137,7 +137,25 @@ async function StaffDashboard({ session }: { session: Session }) {
 
   const tasks = pendingJuz?.length || liveExams?.length;
   // 10-1 (D97): لوحة المراكز للإدارة ومشرف المركز (النطاق من القاعدة)
-  const overview = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor') ? <CenterOverview supabase={supabase} /> : null;
+  const manager = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor');
+  // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
+  const { data: pendingRaw } = await supabase.rpc('my_pending_actions');
+  const pending = (pendingRaw ?? []) as { kind: string }[];
+  const overview = manager ? (
+    <>
+      {pending.length ? (
+        <Link href="/pending" className="flex items-center justify-between gap-3 rounded-2xl border border-gold bg-gold-soft px-5 py-4 shadow-card transition hover:shadow-hover">
+          <span className="flex items-center gap-3 font-bold text-navy">
+            {Icon.alert('h-5 w-5')} بانتظار إجرائك: {pending.length} {pending.length > 10 ? 'بنداً' : 'بنود'}
+          </span>
+          <span className="inline-flex items-center gap-1 text-sm font-bold text-gold-700">
+            افتح {Icon.arrow('h-4 w-4')}
+          </span>
+        </Link>
+      ) : null}
+      <CenterOverview supabase={supabase} />
+    </>
+  ) : null;
 
   // قالب Figma: نفس البيانات بشكل آخر (D60)
   if ((await getTemplate()) === 'figma') {
