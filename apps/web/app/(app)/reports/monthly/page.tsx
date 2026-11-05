@@ -1,5 +1,9 @@
 import Link from 'next/link';
-import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { Fragment, type ReactNode } from 'react';
+import { Badge, Empty } from '@/components/ui';
+import { cell, DataTable, field, FilterBar, ListHeader } from '@/components/ListKit';
+import { Kpi } from '@/components/PageKit';
+import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { MonthlyBuild } from './MonthlyBuild';
@@ -15,63 +19,105 @@ interface ReportRow {
   students: number;
 }
 
-/** التقارير الشهرية للحلقات: قائمة الشهر، وإعداد تقرير لحلقة (يُبنى تلقائياً من سجلات الشهر). */
-export default async function MonthlyReportsPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+/**
+ * التقارير الشهرية (إعادة هيكلة بطلب المالك، spec/32): مؤشرات الشهر (المعتمد، والمسودات، والحلقات بلا تقرير)،
+ * وجدول بحفظ ومراجعة كل حلقة مجمَّعاً بالمركز، وإعداد التقارير الناقصة.
+ */
+export default async function MonthlyReportsPage({ searchParams }: { searchParams: Promise<{ m?: string; status?: string }> }) {
   const sp = await searchParams;
-  const { supabase, me } = await requireSession();
+  const { supabase } = await requireSession();
   const month = sp.m && /^\d{4}-\d{2}$/.test(sp.m) ? `${sp.m}-01` : `${new Date().toISOString().slice(0, 7)}-01`;
   const [{ data: reports }, { data: circles }] = await checkedAll([
     supabase.rpc('list_monthly_reports', { p_center: null, p_period: month }),
     supabase.from('circles').select('id, name, type, centers(name)').eq('active', true).order('name'),
   ]);
-  const list = (reports ?? []) as ReportRow[];
-  const haveIds = new Set(list.map((r) => r.circle_id));
+  const all = (reports ?? []) as ReportRow[];
+  const ids = all.map((r) => r.id);
+  const { data: rows } = ids.length ? await supabase.from('monthly_report_rows').select('report_id, new_quarters, review_quarters').in('report_id', ids).limit(20000) : { data: [] as { report_id: string; new_quarters: number; review_quarters: number }[] };
+  const sums = new Map<string, { n: number; r: number }>();
+  for (const x of rows ?? []) {
+    const s = sums.get(x.report_id) ?? { n: 0, r: 0 };
+    s.n += x.new_quarters;
+    s.r += x.review_quarters;
+    sums.set(x.report_id, s);
+  }
+  const haveIds = new Set(all.map((r) => r.circle_id));
+  const missing = (circles ?? []).filter((c) => !haveIds.has(c.id));
+  const drafts = all.filter((r) => r.status !== 'approved');
+  const approved = all.filter((r) => r.status === 'approved');
+  const list = sp.status === 'draft' ? drafts : sp.status === 'approved' ? approved : all;
   const label = new Date(`${month}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const m = month.slice(0, 7);
+  const byCenter = new Map<string, ReportRow[]>();
+  for (const r of list) byCenter.set(r.center, [...(byCenter.get(r.center) ?? []), r]);
+
+  const pick = (status: string, kpi: ReactNode) => (
+    <Link href={`/reports/monthly?m=${m}${status ? `&status=${status}` : ''}`} className={`block rounded-2xl ${(sp.status ?? '') === status ? 'ring-2 ring-gold' : ''}`}>
+      {kpi}
+    </Link>
+  );
+
   return (
-    <>
-      <PageHeader title="التقارير الشهرية" subtitle={`تقارير حلقات ${label}. تُبنى من أعمال الطلاب المسجَّلة وحضورهم، ثم يضيف المعلم ملاحظاته وتعتمدها الإدارة`} />
-      <Card>
-        <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
-          <label className="text-sm">
-            <span className="mb-1 block text-slate-600">الشهر</span>
-            <input name="m" type="month" defaultValue={month.slice(0, 7)} className="h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm" />
-          </label>
-          <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container">
-            عرض
-          </button>
-        </form>
-        {list.length ? (
-          <Table head={['الحلقة', 'المركز', 'الطلاب', 'الحالة', '']}>
-            {list.map((r) => (
-              <tr key={r.id}>
-                <td className={td}>
-                  <b className="text-primary-container">{r.circle}</b>
-                  <div className="text-xs text-ink-muted">{r.circle_type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</div>
-                </td>
-                <td className={td}>{r.center}</td>
-                <td className={`${td} tabular-nums`}>{r.students}</td>
-                <td className={td}>
-                  <Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{r.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge>
-                </td>
-                <td className={td}>
-                  <Link href={`/reports/monthly/${r.id}`} className="font-bold text-primary-container hover:underline">
-                    فتح التقرير
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </Table>
-        ) : (
-          <Empty>لا تقارير لهذا الشهر بعد. اختر حلقة من الأسفل لإعداد تقريرها.</Empty>
-        )}
-      </Card>
-      <div className="mt-5">
-        <MonthlyBuild
-          month={month}
-          circles={(circles ?? []).filter((c) => !haveIds.has(c.id)).map((c) => ({ id: c.id, name: `${c.name} — ${(c.centers as unknown as { name: string } | null)?.name ?? ''}` }))}
-        />
+    <div className="space-y-6">
+      <ListHeader title={`التقارير الشهرية · ${label}`} subtitle="تُبنى من أعمال الطلاب وحضورهم، ثم يضيف المعلم ملاحظاته وتعتمدها الإدارة" />
+
+      <FilterBar action="/reports/monthly">
+        <label className="text-sm font-bold text-gold-700">
+          الشهر :
+          <input name="m" type="month" defaultValue={m} className={`${field} ms-2`} />
+        </label>
+      </FilterBar>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {pick('', <Kpi label="تقارير الشهر" value={all.length} unit={`من ${(circles ?? []).length} حلقة`} icon="clipboard" accent="navy" />)}
+        {pick('draft', <Kpi label="مسودات بانتظار الاعتماد" value={drafts.length} hint={drafts.length ? 'اضغط لعرضها' : 'لا مسودات'} icon="alert" accent="gold" />)}
+        {pick('approved', <Kpi label="معتمدة" value={approved.length} icon="check" accent="green" />)}
+        <a href="#missing" className="block">
+          <Kpi label="حلقات بلا تقرير" value={missing.length} hint={missing.length ? 'أعدّ تقاريرها من الأسفل' : 'لكل حلقة تقرير'} icon="book" accent="info" />
+        </a>
       </div>
-      {me.profile.full_name ? null : null}
-    </>
+
+      {list.length ? (
+        <DataTable head={['الحلقة', 'الطلاب', 'الحفظ', 'المراجعة', 'الحالة', '']}>
+          {[...byCenter.entries()].map(([center, rs]) => (
+            <Fragment key={center}>
+              <tr className="bg-navy text-white">
+                <td colSpan={6} className="px-4 py-2 text-start text-sm font-extrabold">{center}</td>
+              </tr>
+              {rs.map((r) => {
+                const s = sums.get(r.id);
+                return (
+                  <tr key={r.id} className="hover:bg-paper">
+                    <td className={cell}>
+                      <Link href={`/reports/monthly/${r.id}`} className="font-bold text-navy hover:underline">{r.circle}</Link>
+                      <div className="text-xs text-ink-muted">{r.circle_type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</div>
+                    </td>
+                    <td className={`${cell} tabular-nums`}>{r.students}</td>
+                    <td className={`${cell} font-bold tabular-nums text-gold-700`}>{formatQuarters(s?.n ?? 0)}</td>
+                    <td className={`${cell} font-bold tabular-nums text-ok-fg`}>{formatQuarters(s?.r ?? 0)}</td>
+                    <td className={cell}><Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{r.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge></td>
+                    <td className={cell}>
+                      <Link href={`/reports/monthly/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">{r.status === 'approved' ? 'عرض' : 'مراجعة واعتماد'}</Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </Fragment>
+          ))}
+        </DataTable>
+      ) : (
+        <Empty>لا تقارير في هذا العرض.</Empty>
+      )}
+
+      <section id="missing" className="space-y-3">
+        <div className="border-b-2 border-gold/60 pb-2">
+          <h2 className="text-lg font-extrabold text-navy">إعداد تقرير لحلقة</h2>
+          <p className="text-sm text-ink-muted">{missing.length ? `${missing.length} حلقة بلا تقرير في ${label}` : 'لكل الحلقات تقارير هذا الشهر'}</p>
+        </div>
+        {missing.length ? (
+          <MonthlyBuild month={month} circles={missing.map((c) => ({ id: c.id, name: `${c.name} — ${(c.centers as unknown as { name: string } | null)?.name ?? ''}` }))} />
+        ) : null}
+      </section>
+    </div>
   );
 }
