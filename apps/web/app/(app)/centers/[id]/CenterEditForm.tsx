@@ -1,7 +1,7 @@
 'use client';
 
-import type { FormEvent } from 'react';
-import { btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
+import { useState, type FormEvent } from 'react';
+import { btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
@@ -19,6 +19,8 @@ interface CenterRow {
 
 export function CenterEditForm({ center, canManage, canSettings }: { center: CenterRow; canManage: boolean; canSettings: boolean }) {
   const { busy, error, done, ready, run } = useAction();
+  // spec/32 (ملاحظة المالك): البيانات تُعرض للقراءة، والتعديل بزر صريح لا نموذجاً مفتوحاً كأنه إنشاء جديد
+  const [editing, setEditing] = useState(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,12 +38,37 @@ export function CenterEditForm({ center, canManage, canSettings }: { center: Cen
           ...(canSettings ? { p_settings: { allow_supervisor_manage: f.get('allow_supervisor_manage') === 'on' } } : {}),
           p_expected_version: center.version,
         }),
-      { success: 'حُفظت التعديلات' },
+      { success: 'حُفظت التعديلات', onOk: () => setEditing(false) },
+    );
+  }
+
+  const canEdit = canManage || canSettings;
+  if (!editing) {
+    const rows: [string, string, boolean?][] = [
+      ['الرمز', center.code, true],
+      ['الهاتف', center.phone || '—', true],
+      ['العنوان', center.address || '—'],
+      ['المنطقة الزمنية', center.timezone, true],
+      ['الحالة', center.active ? 'نشط' : 'متوقف'],
+      ['إضافة مشرف المركز للمعلمين والطلاب', center.settings.allow_supervisor_manage === true ? 'مسموحة' : 'غير مسموحة'],
+    ];
+    return (
+      <Card title="بيانات المركز" action={canEdit ? <button type="button" className={btnGhost} onClick={() => setEditing(true)}>تعديل البيانات</button> : undefined}>
+        <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+          {rows.map(([k, v, ltr]) => (
+            <div key={k} className="flex flex-wrap gap-x-2">
+              <dt className="font-bold text-gold-700">{k} :</dt>
+              <dd className="font-bold text-navy" dir={ltr ? 'ltr' : undefined}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {done ? <div className="mt-3"><Notice kind="success">{done}</Notice></div> : null}
+      </Card>
     );
   }
 
   return (
-    <Card title="بيانات المركز">
+    <Card title="تعديل بيانات المركز" action={<button type="button" className={btnGhost} onClick={() => setEditing(false)}>إلغاء</button>}>
       <form method="post" onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" noValidate>
         <Field label="الاسم" htmlFor="e-name">
           <input id="e-name" name="name" defaultValue={center.name} disabled={!canManage} required className={inputCls} />
