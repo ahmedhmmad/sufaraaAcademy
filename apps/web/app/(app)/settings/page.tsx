@@ -1,6 +1,9 @@
 import Link from 'next/link';
-import { Badge, Card, Notice, PageHeader } from '@/components/ui';
-import { can } from '@/lib/me';
+import { Icon } from '@/components/icons';
+import { Badge, Notice } from '@/components/ui';
+import { ListHeader } from '@/components/ListKit';
+import { Section } from '@/components/PageKit';
+import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { TemplateForm } from './TemplateForm';
@@ -10,14 +13,18 @@ interface Policy {
   mfa_mode: string;
 }
 
+/**
+ * الإعدادات (إعادة هيكلة بطلب المالك، spec/32): مركز واحد لكل ما يُضبط في النظام، وكان متفرقاً في صفحاته:
+ * بطاقة لكل إعداد بوصف ما يفعله ورابطه، ثم القالب والأمان.
+ */
 export default async function SettingsPage() {
   const { supabase, me } = await requireSession();
   if (!can(me, 'settings.manage')) {
     return (
-      <>
-        <PageHeader title="الإعدادات" />
+      <div className="space-y-5">
+        <ListHeader title="الإعدادات" subtitle="إعدادات النظام" />
         <Notice kind="error">إعدادات النظام للإدارة (المدير والمشرف العام والسكرتير).</Notice>
-      </>
+      </div>
     );
   }
   const { data, error } = await supabase.rpc('get_security_policy');
@@ -25,32 +32,50 @@ export default async function SettingsPage() {
   const policy = data as Policy;
   const template = await getTemplate();
 
+  const tiles: { href: string; title: string; text: string; icon: keyof typeof Icon; show: boolean }[] = [
+    { href: '/centers', title: 'المراكز', text: 'إضافة مركز، وبلده وعملته، ومشرفه، وسماح المشرف بإضافة المعلمين والطلاب', icon: 'structure', show: can(me, 'centers.manage') },
+    { href: '/programs', title: 'برامج الأكاديمية', text: 'برامج حلقات التحفيظ والدورات، والسماح لكل مركز بتنفيذها، وإسناد معلميها', icon: 'book', show: centersWith(me, 'circles.manage') === 'all' },
+    { href: '/settings/workflows', title: 'مسارات الاعتماد', text: 'من يعتمد الطلبيات وبأي ترتيب، ومدة كل خطوة قبل التذكير، وأنواع الطلبيات', icon: 'clipboard', show: true },
+    { href: '/evaluation-templates', title: 'قوالب التقييم', text: 'معايير الاختبارات وأوزانها ودرجة النجاح وخصم الأخطاء والتنبيهات', icon: 'exams', show: can(me, 'evaluation_templates.manage') },
+    { href: '/certificates/settings', title: 'الشهادات', text: 'قوالب الشهادات وأنواعها، والموقّعون وصور توقيعاتهم', icon: 'star', show: can(me, 'certificates.approve') },
+    { href: '/import', title: 'الاستيراد من Excel', text: 'المعلمون والطلاب (مع حلقاتهم)، وأعمال الطلاب، وحضور المعلمين', icon: 'import', show: can(me, 'users.create_student') || can(me, 'users.create_staff') },
+  ];
+
   return (
-    <>
-      <PageHeader title="الإعدادات" subtitle="القالب وسياسات الأمان على مستوى الأكاديمية" />
-      <div className="space-y-5">
-        <Card title="مسارات الاعتماد">
-          <p className="text-sm leading-7 text-ink-muted">
-            من يعتمد الطلبيات وبأي ترتيب، وأنواع الطلبيات:{' '}
-            <Link href="/settings/workflows" className="font-bold text-primary-container underline">
-              إدارة المسارات
-            </Link>
-          </p>
-        </Card>
-        <Card title="قالب التصميم">
-          <p className="mb-4 text-sm leading-7 text-ink-muted">يغيّر الشكل فقط (الألوان والأسطح)؛ طريقة العمل والصلاحيات والبيانات كما هي. يسري على كل المستخدمين فور الاعتماد، ويمكن الرجوع في أي وقت.</p>
-          <TemplateForm current={template} />
-        </Card>
-        <Card title="المصادقة الثنائية (MFA)" action={<Badge tone="gray">{policy.mfa_enforced ? 'إلزامية' : 'اختيارية لكل مستخدم'}</Badge>}>
-          <p className="text-sm leading-7 text-ink-muted">
-            المصادقة الثنائية اختيارية (D77): كل مستخدم يفعّلها لحسابه أو يعطّلها من صفحة{' '}
-            <Link href="/security" className="font-bold text-primary-container underline">
-              أمان الحساب
-            </Link>
-            ، ولا يتوقف عليها الدخول ولا الصلاحيات ولا العمليات الإدارية. من فقد جهاز المصادقة يُعاد تعيينه من ملفه (إعادة تعيين MFA).
-          </p>
-        </Card>
+    <div className="space-y-6">
+      <ListHeader title="الإعدادات" subtitle="كل ما يُضبط في الأكاديمية في مكان واحد" />
+
+      <Section title="إعدادات الأكاديمية">
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {tiles
+            .filter((t) => t.show)
+            .map((t) => (
+              <li key={t.href}>
+                <Link href={t.href} className="group flex h-full gap-4 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy group-hover:bg-gold-soft group-hover:text-gold-700">{Icon[t.icon]('h-5 w-5')}</span>
+                  <span className="min-w-0">
+                    <span className="block text-base font-extrabold text-navy group-hover:underline">{t.title}</span>
+                    <span className="mt-1 block text-sm leading-6 text-ink-muted">{t.text}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+        </ul>
+      </Section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title="قالب التصميم" subtitle="يغيّر الشكل فقط؛ العمل والصلاحيات والبيانات كما هي، ويسري على الجميع فوراً">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <TemplateForm current={template} />
+          </div>
+        </Section>
+        <Section title="المصادقة الثنائية" action={<Badge tone="gray">{policy.mfa_enforced ? 'إلزامية' : 'اختيارية لكل مستخدم'}</Badge>}>
+          <div className="rounded-2xl border border-line bg-white p-5 text-sm leading-7 text-ink-muted shadow-card">
+            اختيارية (D77): يفعّلها كل مستخدم لحسابه أو يعطّلها من{' '}
+            <Link href="/security" className="font-bold text-navy underline">أمان الحساب</Link>، ولا يتوقف عليها الدخول ولا الصلاحيات. من فقد جهاز المصادقة يُعاد تعيينه من ملفه.
+          </div>
+        </Section>
       </div>
-    </>
+    </div>
   );
 }
