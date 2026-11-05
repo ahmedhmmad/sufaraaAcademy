@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Notice, PageHeader } from '@/components/ui';
+import { Badge, Card, Notice } from '@/components/ui';
+import { EntityHero } from '@/components/PageKit';
 import { REQUEST_STATUS } from '@/lib/labels';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
@@ -51,32 +52,36 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <PageHeader
+      <EntityHero
+        back={{ href: '/requests', label: 'الطلبيات' }}
         title={req.title}
-        subtitle={`${req.number} · ${center?.name ?? ''}`}
-        actions={
-          <span className="flex items-center gap-4">
-            <Link href={`/request-print/${id}?auto=1`} target="_blank" className="text-sm font-bold text-gold-700 hover:underline">
-              طباعة / PDF
-            </Link>
-            <Link href="/requests" className="text-sm font-bold text-primary-container hover:underline">
-              رجوع إلى القائمة
-            </Link>
-          </span>
+        meta={
+          <>
+            <span className="tabular-nums">{req.number}</span>
+            {center?.name ? <Link href={`/centers/${req.center_id}`} className="hover:underline">{center.name}</Link> : null}
+            <span>مقدِّم الطلب: {nameOf.get(req.requester_id) ?? '—'}</span>
+          </>
         }
-      />
-      <div className="space-y-5">
-        <Card>
-          <div className="flex flex-wrap items-center gap-2">
+        badges={
+          <>
             <Badge tone={st.tone}>{st.label}</Badge>
             {req.priority === 'urgent' ? <Badge tone="red">عاجلة</Badge> : null}
             {typeName ? <Badge tone="navy">{typeName}</Badge> : null}
-          </div>
-          <dl className="mt-4 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><dt className="text-ink-muted">مقدِّم الطلب</dt><dd className="font-bold">{nameOf.get(req.requester_id) ?? '—'}</dd></div>
-            <div><dt className="text-ink-muted">تاريخ التقديم</dt><dd className="font-bold tabular-nums">{new Date(req.created_at).toLocaleDateString('ar-EG')}</dd></div>
-            <div><dt className="text-ink-muted">مطلوبة قبل</dt><dd className="font-bold tabular-nums">{req.needed_by ? new Date(`${req.needed_by}T00:00:00Z`).toLocaleDateString('ar-EG', { timeZone: 'UTC' }) : '—'}</dd></div>
-            <div><dt className="text-ink-muted">{decided && req.approved_total !== null ? 'المعتمد (تقديري)' : 'التقديري'}</dt><dd className="font-bold tabular-nums">{money(decided && req.approved_total !== null ? req.approved_total : req.estimated_total)}</dd></div>
+          </>
+        }
+        actions={
+          <Link href={`/request-print/${id}?auto=1`} target="_blank" className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
+            طباعة / PDF
+          </Link>
+        }
+      />
+      <div className="mt-6 space-y-5">
+        <Card>
+          <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div><dt className="font-bold text-gold-700">تاريخ التقديم :</dt><dd className="font-bold tabular-nums text-navy">{new Date(req.created_at).toLocaleDateString('ar-EG')}</dd></div>
+            <div><dt className="font-bold text-gold-700">مطلوبة قبل :</dt><dd className="font-bold tabular-nums text-navy">{req.needed_by ? new Date(`${req.needed_by}T00:00:00Z`).toLocaleDateString('ar-EG', { timeZone: 'UTC' }) : '—'}</dd></div>
+            <div><dt className="font-bold text-gold-700">{decided && req.approved_total !== null ? 'المعتمد (تقديري) :' : 'التقديري :'}</dt><dd className="font-bold tabular-nums text-navy">{money(decided && req.approved_total !== null ? req.approved_total : req.estimated_total)}</dd></div>
+            <div><dt className="font-bold text-gold-700">عدد البنود :</dt><dd className="font-bold tabular-nums text-navy">{list.length}</dd></div>
           </dl>
           {req.justification ? <p className="mt-4 rounded-xl bg-navy-50/60 p-3 text-sm leading-7">{req.justification}</p> : null}
           {req.decision_note ? (

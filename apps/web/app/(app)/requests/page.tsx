@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { Badge, Empty } from '@/components/ui';
+import { Kpi, Section } from '@/components/PageKit';
+import { cell, ListHeader } from '@/components/ListKit';
 import { REQUEST_STATUS } from '@/lib/labels';
 import { requireSession } from '@/lib/server/session';
 import { RequestForm } from './NeedsForms';
@@ -94,80 +96,94 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
       label
     );
   const showApproved = box === 'approved' || box === 'archive';
+  // عدد كل صندوق (القراءة مقيَّدة بالقاعدة كما في القائمة)
+  const { data: allStatuses } = await supabase.from('requests').select('status').or(`status.neq.draft,requester_id.eq.${me.profile.id}`).limit(5000);
+  const countBox = (k: Box) => (k === 'inbox' ? pending.length : (allStatuses ?? []).filter((r) => (BOXES[k].statuses as readonly string[]).includes(r.status as string)).length);
+  const urgent = (allStatuses ?? []).length ? list.filter((r) => r.priority === 'urgent').length : 0;
+  const BOX_KPI: Record<Box, { icon: 'alert' | 'clock' | 'check' | 'clipboard'; accent: 'gold' | 'navy' | 'green' | 'info'; hint: string }> = {
+    inbox: { icon: 'alert', accent: 'gold', hint: 'تنتظر قرارك الآن' },
+    active: { icon: 'clock', accent: 'navy', hint: 'في مسار الاعتماد أو أُعيدت للتعديل' },
+    approved: { icon: 'check', accent: 'green', hint: 'معتمدة أو قيد التنفيذ' },
+    archive: { icon: 'clipboard', accent: 'info', hint: 'منفَّذة أو مرفوضة أو ملغاة' },
+  };
 
   return (
-    <>
-      <PageHeader title="الطلبيات" subtitle="طلبيات المراكز: تُعتمد من مشرف المركز ثم الإدارة" />
-      {myCenters.length ? (
-        <div className="mb-5">
-          <RequestForm centers={myCenters} types={(types ?? []) as { id: string; name: string }[]} />
-        </div>
-      ) : null}
+    <div className="space-y-6">
+      <ListHeader title="الطلبيات" subtitle="احتياجات المراكز: يقدّمها المركز، ويعتمدها مشرفه ثم الإدارة، ثم تُنفَّذ" />
 
-      <nav className="mb-5 flex flex-wrap gap-1 rounded-xl bg-navy-50 p-1 text-sm font-bold" aria-label="صناديق الطلبيات">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {(Object.keys(BOXES) as Box[]).map((k) => (
-          <Link key={k} href={href({ box: k })} className={`rounded-lg px-5 py-2 ${box === k ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
-            {BOXES[k].label}
-            {k === 'inbox' ? <span className="ms-1 tabular-nums opacity-70">({pending.length})</span> : null}
+          <Link key={k} href={href({ box: k })} className={`block rounded-2xl ${box === k ? 'ring-2 ring-gold' : ''}`}>
+            <Kpi label={BOXES[k].label} value={countBox(k)} hint={BOX_KPI[k].hint} icon={BOX_KPI[k].icon} accent={BOX_KPI[k].accent} />
           </Link>
         ))}
-      </nav>
+      </div>
 
-      <Card title={BOXES[box].label}>
+      {myCenters.length ? <RequestForm centers={myCenters} types={(types ?? []) as { id: string; name: string }[]} /> : null}
+
+      <Section title={BOXES[box].label} subtitle={urgent ? `${urgent} عاجلة في هذا الصندوق` : 'اضغط رأس العمود للفرز'}>
         {sorted.length ? (
-          <Table
-            head={[
-              'الرقم',
-              head('title', 'العنوان'),
-              head('center', 'المركز'),
-              head('requester', 'مقدِّم الطلب'),
-              head('priority', 'الأولوية'),
-              showApproved ? 'المعتمد' : 'التقديري',
-              head('date', 'التاريخ'),
-              'الحالة',
-              '',
-            ]}
-          >
-            {sorted.map((r) => {
-              const st = REQUEST_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const };
-              const total = showApproved ? (r.approved_total ?? r.estimated_total) : r.estimated_total;
-              const p = progress[r.id];
-              return (
-                <tr key={r.id}>
-                  <td className={`${td} tabular-nums text-xs text-ink-muted`}>{r.number}</td>
-                  <td className={td}>
-                    <Link href={`/requests/${r.id}`} className="font-bold text-primary-container hover:underline">
-                      {r.title}
-                    </Link>
-                  </td>
-                  <td className={td}>{centerName.get(r.center_id) ?? '—'}</td>
-                  <td className={td}>{nameOf.get(r.requester_id) ?? '—'}</td>
-                  <td className={td}>{r.priority === 'urgent' ? <Badge tone="red">عاجلة</Badge> : <span className="text-xs text-ink-muted">عادية</span>}</td>
-                  <td className={`${td} tabular-nums`}>{total === null ? '—' : total.toLocaleString('ar-EG')}</td>
-                  <td className={`${td} text-xs tabular-nums`}>{new Date(r.created_at).toLocaleDateString('ar-EG')}</td>
-                  <td className={td}>
-                    <Badge tone={st.tone}>{st.label}</Badge>
-                    {p ? (
-                      <div className="mt-1 text-xs text-ink-muted">
-                        الخطوة {p.current_step} من {p.steps}: {p.step_name}
-                        {p.current_step > 1 ? ' (اعتُمدت الخطوات السابقة)' : ''}
-                        {p.escalated ? ' · مُصعَّدة' : ''}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className={td}>
-                    <Link href={`/request-print/${r.id}`} target="_blank" className="text-xs font-bold text-gold-700 hover:underline">
-                      PDF
-                    </Link>
-                  </td>
+          <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
+            <table className="w-full min-w-[60rem] text-sm">
+              <thead className="bg-navy-50 text-navy">
+                <tr>
+                  {[
+                    'الرقم',
+                    head('title', 'العنوان'),
+                    head('center', 'المركز'),
+                    head('requester', 'مقدِّم الطلب'),
+                    head('priority', 'الأولوية'),
+                    showApproved ? 'المعتمد' : 'التقديري',
+                    head('date', 'التاريخ'),
+                    'الحالة',
+                    '',
+                  ].map((h, i) => (
+                    <th key={i} className="whitespace-nowrap px-4 py-3 text-start text-xs font-extrabold">{h}</th>
+                  ))}
                 </tr>
-              );
-            })}
-          </Table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {sorted.map((r) => {
+                  const st = REQUEST_STATUS[r.status] ?? { label: r.status, tone: 'gray' as const };
+                  const total = showApproved ? (r.approved_total ?? r.estimated_total) : r.estimated_total;
+                  const p = progress[r.id];
+                  return (
+                    <tr key={r.id} className="hover:bg-paper">
+                      <td className={`${cell} tabular-nums text-xs text-ink-muted`}>{r.number}</td>
+                      <td className={cell}>
+                        <Link href={`/requests/${r.id}`} className="font-bold text-navy hover:underline">{r.title}</Link>
+                      </td>
+                      <td className={cell}>{centerName.get(r.center_id) ?? '—'}</td>
+                      <td className={cell}>{nameOf.get(r.requester_id) ?? '—'}</td>
+                      <td className={cell}>{r.priority === 'urgent' ? <Badge tone="red">عاجلة</Badge> : <span className="text-xs text-ink-muted">عادية</span>}</td>
+                      <td className={`${cell} tabular-nums`}>{total === null ? '—' : total.toLocaleString('ar-EG')}</td>
+                      <td className={`${cell} text-xs tabular-nums`}>{new Date(r.created_at).toLocaleDateString('ar-EG')}</td>
+                      <td className={cell}>
+                        <Badge tone={st.tone}>{st.label}</Badge>
+                        {p ? (
+                          <div className="mt-1 text-xs text-ink-muted">
+                            الخطوة {p.current_step} من {p.steps}: {p.step_name}
+                            {p.escalated ? ' · مُصعَّدة' : ''}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className={cell}>
+                        {box === 'inbox' ? (
+                          <Link href={`/requests/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">مراجعة واعتماد</Link>
+                        ) : (
+                          <Link href={`/request-print/${r.id}`} target="_blank" className="text-xs font-bold text-gold-700 hover:underline">PDF</Link>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <Empty>{box === 'inbox' ? 'لا طلبيات بانتظار اعتمادك.' : 'لا طلبيات في هذا الصندوق.'}</Empty>
         )}
-      </Card>
-    </>
+      </Section>
+    </div>
   );
 }
