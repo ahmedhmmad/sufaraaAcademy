@@ -97,14 +97,15 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </p>
         ) : null}
         {list.length ? (
-          <DataTable head={['الاسم', 'الدور', 'المركز', 'الحلقات', 'الطلاب', 'الجوال', 'الإجراءات']} minWidth="56rem">
-            {list.map((m) => {
+          <DataTable head={['م', 'الاسم', 'الدور', 'المركز', 'الحلقات', 'الطلاب', 'الجوال', 'الإجراءات']} minWidth="56rem">
+            {list.map((m, i) => {
               const p = m.profiles as unknown as { full_name: string; username: string | null; email: string | null; phone: string | null; active: boolean };
               const c = m.centers as unknown as { id: string; name: string } | null;
               const mine = circlesOf.get(m.user_id) ?? [];
               const login = p.username ?? p.email ?? '';
               return (
                 <tr key={m.id} className="hover:bg-paper">
+                  <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{i + 1}</td>
                   <td className={cell}>
                     <Link href={`/staff/${m.user_id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
                     {!p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}

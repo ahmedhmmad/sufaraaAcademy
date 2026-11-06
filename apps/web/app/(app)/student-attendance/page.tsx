@@ -1,3 +1,4 @@
+import { CircleFilter } from './CircleFilter';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader } from '@/components/ui';
@@ -60,45 +61,16 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
         subtitle="كشف شهري لكل حلقة أو دورة: صفوف الطلاب وأعمدة الأيام المجدولة، مبني من رصد المعلم"
       />
       <Card>
-        <form method="get" className="flex flex-wrap items-end gap-2">
-          <input type="hidden" name="m" value={month.key} />
-          {manager ? (
-            <label className="text-sm">
-              <span className="mb-1 block text-slate-600">المركز</span>
-              <select name="center" defaultValue={centerId ?? ''} className={`${inputCls} min-w-40`}>
-                <option value="">كل المراكز</option>
-                {(centers ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {manager && !locked ? (
-            <label className="text-sm">
-              <span className="mb-1 block text-slate-600">القسم</span>
-              <select name="type" defaultValue={type ?? ''} className={`${inputCls} min-w-32`}>
-                <option value="">الكل</option>
-                <option value="hifz">التحفيظ</option>
-                <option value="course">الدورات</option>
-              </select>
-            </label>
-          ) : null}
-          <label className="text-sm">
-            <span className="mb-1 block text-slate-600">الحلقة / الدورة</span>
-            <select name="circle" defaultValue={circle?.id ?? ''} className={`${inputCls} min-w-52`}>
-              {choices.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} {c.type === 'course' ? '(دورة)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className={btnGhost}>
-            عرض
-          </button>
-        </form>
+        <CircleFilter
+          month={month.key}
+          centers={centers ?? []}
+          circles={((circles ?? []) as { id: string; name: string; type: string; center_id: string }[]).filter((c) => !locked || c.type === locked)}
+          center={centerId ?? ''}
+          type={type ?? ''}
+          circle={circle?.id ?? ''}
+          showCenter={manager}
+          showType={manager && !locked}
+        />
       </Card>
 
       {circle && reg ? (

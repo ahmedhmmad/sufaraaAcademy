@@ -20,7 +20,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     .from('students')
     .select('id, status, home_center_id, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)')
     .order('created_at', { ascending: false })
-    .limit(200);
+    .limit(3000); // كل طلاب النطاق (كان 200 فيُخفي معظمهم بعد استيراد المراكز)
   if (center) q = q.eq('home_center_id', center);
   if (status && STATUS_AR[status]) q = q.eq('status', status);
   if (search?.trim()) q = q.ilike('profiles.full_name', `%${search.trim().replace(/[%_]/g, '')}%`);
@@ -55,7 +55,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const juzOf = new Map((prog ?? []).map((p) => [p.student_id as string, p.current_juz as number]));
     const monthOf = new Map<string, number>();
     for (const w of monthWork ?? []) monthOf.set(w.student_id, (monthOf.get(w.student_id) ?? 0) + w.quarters);
-    const all = students ?? [];
+    // الترتيب بالمركز ثم الاسم: الترقيم المسلسل يتبع ترتيباً مقروءاً
+    const nm = (x: { profiles: unknown }) => (x.profiles as { full_name: string }).full_name;
+    const cn = (x: { centers: unknown }) => (x.centers as { name: string } | null)?.name ?? '';
+    const all = [...(students ?? [])].sort((a, b) => cn(a).localeCompare(cn(b), 'ar') || nm(a).localeCompare(nm(b), 'ar'));
     const active = all.filter((s) => s.status === 'active');
     const unassigned = active.filter((s) => !circlesOf.get(s.id)?.length);
     const workedThisMonth = active.filter((s) => monthOf.get(s.id));
@@ -94,13 +97,14 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           </p>
         ) : null}
         {list.length ? (
-          <DataTable head={['الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
-            {list.map((s) => {
+          <DataTable head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
+            {list.map((s, i) => {
               const p = s.profiles as unknown as { full_name: string; username: string | null };
               const st = STATUS_AR[s.status]!;
               const cs = circlesOf.get(s.id) ?? [];
               return (
                 <tr key={s.id} className="hover:bg-paper">
+                  <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{i + 1}</td>
                   <td className={cell}>
                     <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
                     {p.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{p.username}</div> : null}
