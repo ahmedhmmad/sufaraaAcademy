@@ -61,7 +61,7 @@ export function ImportClient({ studentCenters, teacherCenters }: { studentCenter
       let status = res.ok ? 'أُنشئ' : res.message;
       // spec/32 ب-2: التسجيل في الحلقة أو التعيين لها في الخطوة نفسها
       if (res.ok && row.circle) {
-        const placed = await rpc<{ circle: string }>('import_place_in_circle', { p_center: centerId, p_username: row.username, p_circle: row.circle });
+        const placed = await rpc<{ circle: string }>('import_place_in_circle', { p_center: centerId, p_username: row.username, p_circle: row.circle, p_start: row.start_date ?? null });
         status = placed.ok ? `أُنشئ و${kind === 'student' ? 'سُجّل في' : 'عُيّن لـ'} ${placed.data.circle}` : `أُنشئ، ولم يُضف للحلقة: ${placed.message}`;
       }
       done.push(

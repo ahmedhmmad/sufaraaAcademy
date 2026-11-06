@@ -14,6 +14,8 @@ export interface RawRow {
   email: string;
   /** spec/32 ب-2: اسم الحلقة (اختياري): يُسجَّل الطالب فيها أو يُعيَّن المعلم لها بعد إنشاء الحساب */
   circle?: string;
+  /** تاريخ بداية التسجيل أو التكليف (اختياري) */
+  start_date?: string;
 }
 
 export interface ValidRow {
@@ -21,6 +23,7 @@ export interface ValidRow {
   body: Record<string, unknown>;
   username: string;
   circle?: string;
+  start_date?: string;
 }
 export interface RowIssue {
   rowNumber: number;
@@ -63,6 +66,10 @@ export function validateRows(kind: ImportKind, centerId: string, rows: RawRow[])
       else email = e;
     }
 
+    const start = r.start_date?.trim() ?? '';
+    if (start && (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(Date.parse(start)))) msgs.push('تاريخ البداية بصيغة YYYY-MM-DD');
+    else if (start && !r.circle?.trim()) msgs.push('تاريخ البداية يحتاج اسم الحلقة');
+
     if (msgs.length) {
       issues.push({ rowNumber: r.rowNumber, messages: msgs });
       continue;
@@ -73,6 +80,7 @@ export function validateRows(kind: ImportKind, centerId: string, rows: RawRow[])
       rowNumber: r.rowNumber,
       username,
       ...(r.circle?.trim() ? { circle: r.circle.trim() } : {}),
+      ...(start ? { start_date: start } : {}),
       body:
         kind === 'student'
           ? { kind: 'student', full_name: name, username, center_id: centerId, ...(gender ? { gender } : {}), ...(birth ? { birth_date: birth } : {}) }

@@ -6,8 +6,8 @@ const DATA = 'البيانات';
 const HELP = 'تعليمات';
 const META = 'meta';
 const COLS: Record<ImportKind, string[]> = {
-  student: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد', 'الحلقة'],
-  teacher: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد', 'البريد', 'الحلقة'],
+  student: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد', 'الحلقة', 'تاريخ البداية'],
+  teacher: ['الاسم الكامل', 'اسم المستخدم', 'الجنس', 'تاريخ الميلاد', 'البريد', 'الحلقة', 'تاريخ البداية'],
 };
 
 async function excel() {
@@ -34,6 +34,7 @@ export async function buildTemplate(kind: ImportKind) {
   for (let r = 2; r <= MAX_ROWS + 1; r++) {
     ws.getCell(`C${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: ['"ذكر,أنثى"'] };
     ws.getCell(`D${r}`).numFmt = '@'; // نص: يمنع تحويل التاريخ إلى رقم
+    ws.getCell(r, COLS[kind].length).numFmt = '@'; // تاريخ البداية كذلك
   }
   const help = wb.addWorksheet(HELP, { views: [{ rightToLeft: true }] });
   [
@@ -42,6 +43,7 @@ export async function buildTemplate(kind: ImportKind) {
     ['اسم المستخدم: حروف لاتينية صغيرة وأرقام ونقطة وشرطة سفلية، من 4 إلى 30 حرفاً، ولا يتكرر.'],
     ['الجنس: اختر «ذكر» أو «أنثى» (اختياري). تاريخ الميلاد: YYYY-MM-DD (اختياري).'],
     ['الحلقة (اختياري): اسمها كما في النظام؛ يُسجَّل الطالب فيها أو يُعيَّن المعلم لها بعد إنشاء الحساب.'],
+    ['تاريخ البداية (اختياري، YYYY-MM-DD): منذ متى هو في الحلقة؛ إن نقلت سجلات سابقة فاجعله قبلها، وإلا يُعدّ يوم الاستيراد.'],
     kind === 'teacher' ? ['البريد اختياري للمعلم. كلمات المرور المؤقتة تُولَّد عند الاستيراد وتظهر مرة واحدة.'] : ['كلمات المرور المؤقتة تُولَّد عند الاستيراد وتظهر مرة واحدة.'],
     ['لا تغيّر أسماء الأعمدة ولا تحذف ورقة «meta».'],
   ].forEach((r) => help.addRow(r));
@@ -83,18 +85,20 @@ export async function parseWorkbook(file: File, kind: ImportKind): Promise<{ row
   if (cellText(meta.getCell('B1').value) !== kind) return { error: kind === 'student' ? 'هذا قالب المعلمين، اخترت استيراد الطلاب' : 'هذا قالب الطلاب، اخترت استيراد المعلمين' };
   const ws = wb.getWorksheet(DATA);
   if (!ws) return { error: `لا توجد ورقة «${DATA}»` };
-  // القوالب السابقة بلا عمود «الحلقة» مقبولة (spec/32 ب-2)
+  // القوالب السابقة بلا «الحلقة» أو بلا «تاريخ البداية» مقبولة (spec/32 ب-2، وطلب المالك 2026-11-06)
+  const base = COLS[kind].length - 2;
   const header = COLS[kind].map((_, i) => cellText(ws.getRow(1).getCell(i + 1).value));
-  const hasCircle = header[header.length - 1] === 'الحلقة';
-  const expect = hasCircle ? COLS[kind] : COLS[kind].slice(0, -1);
-  if (header.slice(0, expect.length).join('|') !== expect.join('|')) return { error: 'أسماء الأعمدة تغيّرت: استخدم القالب كما نُزِّل' };
-  const circleCol = COLS[kind].length;
+  if (header.slice(0, base).join('|') !== COLS[kind].slice(0, base).join('|')) return { error: 'أسماء الأعمدة تغيّرت: استخدم القالب كما نُزِّل' };
+  const hasCircle = header[base] === 'الحلقة';
+  const hasStart = hasCircle && header[base + 1] === 'تاريخ البداية';
+  const circleCol = base + 1;
+  const startCol = base + 2;
 
   const rows: RawRow[] = [];
   for (let r = 2; r <= ws.rowCount; r++) {
     const row = ws.getRow(r);
     const get = (c: number) => cellText(row.getCell(c).value);
-    const raw: RawRow = { rowNumber: r, full_name: get(1), username: get(2), gender: get(3), birth_date: get(4), email: kind === 'teacher' ? get(5) : '', circle: hasCircle ? get(circleCol) : '' };
+    const raw: RawRow = { rowNumber: r, full_name: get(1), username: get(2), gender: get(3), birth_date: get(4), email: kind === 'teacher' ? get(5) : '', circle: hasCircle ? get(circleCol) : '', start_date: hasStart ? get(startCol) : '' };
     if (!raw.full_name && !raw.username && !raw.gender && !raw.birth_date && !raw.email && !raw.circle) continue;
     rows.push(raw);
   }
