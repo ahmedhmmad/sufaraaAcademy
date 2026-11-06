@@ -110,8 +110,9 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
 
   // الطاقم (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تصفّي القائمة، وجدول بالخطوة التالية لكل اختبار
   const ids = rows.map((e) => e.id);
-  const { data: res } = ids.length ? await supabase.from('exam_results').select('exam_id, passed').in('exam_id', ids).limit(20000) : { data: [] as { exam_id: string; passed: boolean }[] };
-  const { data: cand } = ids.length ? await supabase.from('exam_candidates').select('exam_id').in('exam_id', ids).limit(20000) : { data: [] as { exam_id: string }[] };
+  // بلا قائمة معرّفات في الرابط (قد تبلغ 200 اختبار)؛ RLS تحصر النطاق
+  const { data: res } = ids.length ? await supabase.from('exam_results').select('exam_id, passed').limit(20000) : { data: [] as { exam_id: string; passed: boolean }[] };
+  const { data: cand } = ids.length ? await supabase.from('exam_candidates').select('exam_id').limit(20000) : { data: [] as { exam_id: string }[] };
   const scoredOf = new Map<string, { n: number; p: number }>();
   for (const r of res ?? []) {
     const x = scoredOf.get(r.exam_id) ?? { n: 0, p: 0 };

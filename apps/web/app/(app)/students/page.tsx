@@ -47,8 +47,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
     const [{ data: prog }, { data: monthWork }] = ids.length
       ? await checkedAll([
-          supabase.from('student_progress').select('student_id, current_juz').in('student_id', ids),
-          supabase.from('student_work').select('student_id, quarters').in('student_id', ids).eq('kind', 'new_memorization').gte('work_date', monthStart).is('voided_at', null).limit(10000),
+          // بلا قائمة معرّفات في الرابط: مئات المعرّفات أطالت الطلب حتى أعادت البوابة 502 (2026-11-06)؛ RLS تحصر النطاق
+          supabase.from('student_progress').select('student_id, current_juz').limit(20000),
+          supabase.from('student_work').select('student_id, quarters').eq('kind', 'new_memorization').gte('work_date', monthStart).is('voided_at', null).limit(20000),
         ])
       : [{ data: [] as { student_id: string; current_juz: number }[] }, { data: [] as { student_id: string; quarters: number }[] }];
     const juzOf = new Map((prog ?? []).map((p) => [p.student_id as string, p.current_juz as number]));
