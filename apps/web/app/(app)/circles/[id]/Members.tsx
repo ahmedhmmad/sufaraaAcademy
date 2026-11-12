@@ -22,7 +22,7 @@ function SearchList({ items, selected, onToggle, single, empty }: { items: Optio
           return (
             <li key={o.id}>
               <label className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm transition ${on ? 'bg-gold-50' : 'hover:bg-navy-50/60'}`}>
-                <input type={single ? 'radio' : 'checkbox'} name={single ? 'pick' : undefined} checked={on} onChange={() => onToggle(o.id)} className="h-4 w-4 accent-[#c9972b]" />
+                <input type={single ? 'radio' : 'checkbox'} name={single ? 'pick' : undefined} checked={on} onChange={() => onToggle(o.id)} className="h-4 w-4 accent-gold" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold text-primary-container">{o.name}</span>
                   {o.hint ? <span className="block truncate text-xs text-ink-muted">{o.hint}</span> : null}

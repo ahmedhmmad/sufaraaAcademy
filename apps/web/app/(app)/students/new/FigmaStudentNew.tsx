@@ -17,7 +17,7 @@ const CURRICULUM: [string, string][] = [
   ['consolidation', 'تثبيت'],
 ];
 
-const field = 'w-full rounded-xl border border-[#d6dbe5] bg-white px-3 py-2.5 text-xs text-[#16203a] focus:border-[#c9972b] focus:outline-none';
+const field = 'w-full rounded-xl border border-[#d6dbe5] bg-white px-3 py-2.5 text-xs text-ink focus:border-gold focus:outline-none';
 
 function Section({ icon, tone, title, description, children }: { icon: 'identity' | 'book' | 'building' | 'plan'; tone: string; title: string; description: string; children: ReactNode }) {
   return (
@@ -28,7 +28,7 @@ function Section({ icon, tone, title, description, children }: { icon: 'identity
         </span>
         <div>
           <h2 className="text-base font-extrabold">{title}</h2>
-          <p className="mt-1 text-[10px] text-[#5b6478]">{description}</p>
+          <p className="mt-1 text-[10px] text-ink-muted">{description}</p>
         </div>
       </div>
       <div className="mt-5">{children}</div>
@@ -41,7 +41,7 @@ function L({ title, hint, children, wide = false }: { title: string; hint?: stri
     <label className={wide ? 'md:col-span-2' : ''}>
       <span className="mb-2 block text-[10px] font-bold">{title}</span>
       {children}
-      {hint ? <span className="mt-1 block text-[9px] text-[#5b6478]">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-[9px] text-ink-muted">{hint}</span> : null}
     </label>
   );
 }
@@ -128,7 +128,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
 
   return (
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
-      <Section icon="identity" tone="bg-[#eef2fb] text-[#0f2352]" title="البيانات الشخصية" description="هوية الطالب وبيانات التواصل">
+      <Section icon="identity" tone="bg-navy-50 text-navy" title="البيانات الشخصية" description="هوية الطالب وبيانات التواصل">
         <div className="grid gap-4 md:grid-cols-2">
           <L title="اسم الطالب رباعياً" wide>
             <input className={field} name="full_name" required minLength={2} maxLength={120} />
@@ -178,7 +178,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
         </div>
       </Section>
 
-      <Section icon="building" tone="bg-[#eef2fb] text-[#0f2352]" title="الارتباط والتسجيل" description="المركز والحلقة التي يُسجَّل فيها الطالب">
+      <Section icon="building" tone="bg-navy-50 text-navy" title="الارتباط والتسجيل" description="المركز والحلقة التي يُسجَّل فيها الطالب">
         <div className="grid gap-4 md:grid-cols-2">
           <L title="المركز">
             <select className={field} name="center_id" required value={center} onChange={(e) => setCenter(e.target.value)}>

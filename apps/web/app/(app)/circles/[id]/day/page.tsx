@@ -77,7 +77,6 @@ export default async function CircleDayPage({
 
   const open = day.scheduled && !day.cancelled;
   const count = (s: string) => day.students.filter((x) => x.attendance?.status === s).length;
-  const recorded = day.students.filter((x) => x.attendance).length;
   const quartersToday = day.students.reduce((sum, s) => sum + s.work.filter((w) => w.kind !== 'new_assignment').reduce((a, w) => a + w.quarters, 0), 0);
   const unrecorded = day.students.filter((s) => !s.attendance);
   const live = open && !day.closed;

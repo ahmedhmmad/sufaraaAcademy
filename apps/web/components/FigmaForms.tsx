@@ -7,15 +7,15 @@ import { adminApi, rpc, saveNationalIdChange } from '@/lib/client-api';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 
-const input = 'h-10 w-full rounded-xl border border-[#d6dbe5] bg-white px-3 text-xs text-[#16203a] focus:border-[#c9972b] focus:outline-none';
-const label = 'mb-1.5 block text-[11px] font-bold text-[#0f2352]';
+const input = 'h-10 w-full rounded-xl border border-[#d6dbe5] bg-white px-3 text-xs text-ink focus:border-gold focus:outline-none';
+const label = 'mb-1.5 block text-[11px] font-bold text-navy';
 
 function Field({ title, hint, children, wide = false }: { title: string; hint?: string; children: ReactNode; wide?: boolean }) {
   return (
     <label className={`block ${wide ? 'md:col-span-2' : ''}`}>
       <span className={label}>{title}</span>
       {children}
-      {hint ? <span className="mt-1 block text-[10px] text-[#5b6478]">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-[10px] text-ink-muted">{hint}</span> : null}
     </label>
   );
 }
@@ -69,7 +69,7 @@ export function FigmaStudentCreate({ centers, defaultCenterId }: { centers: { id
   return (
     <div className="card w-full">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <h2 className="m-0 text-base font-extrabold text-[#0f2352]">إضافة طالب جديد</h2>
+        <h2 className="m-0 text-base font-extrabold text-navy">إضافة طالب جديد</h2>
         <div className="grid gap-3 md:grid-cols-2">
           <Field title="الاسم رباعياً" wide>
             <input name="full_name" required minLength={2} maxLength={120} className={input} />
@@ -187,7 +187,7 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
   if (!editing)
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[#5b6478]">{done ?? 'الاسم والهوية والمنهج والخطة والدورات. التعديل من هذا النموذج فقط.'}</p>
+        <p className="text-xs text-ink-muted">{done ?? 'الاسم والهوية والمنهج والخطة والدورات. التعديل من هذا النموذج فقط.'}</p>
         {canManage ? (
           <button type="button" className="gold-button" onClick={() => setEditing(true)} disabled={!ready}>
             تعديل البيانات
@@ -314,7 +314,7 @@ export function FigmaStaffCreate({ centers, roles, defaultCenterId, initialOpen 
   return (
     <div className="card w-full">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <h2 className="m-0 text-base font-extrabold text-[#0f2352]">حساب طاقم جديد</h2>
+        <h2 className="m-0 text-base font-extrabold text-navy">حساب طاقم جديد</h2>
         <div className="grid gap-3 md:grid-cols-2">
           <Field title="الاسم الكامل" wide>
             <input name="full_name" required minLength={2} maxLength={120} className={input} />

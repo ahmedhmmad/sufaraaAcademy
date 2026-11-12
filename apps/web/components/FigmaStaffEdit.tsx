@@ -36,13 +36,13 @@ export interface StaffEditValues {
   monthly_reward: string | null;
 }
 
-const input = 'h-10 w-full rounded-xl border border-[#d6dbe5] bg-white px-3 text-xs text-[#16203a] focus:border-[#c9972b] focus:outline-none';
-const area = 'w-full rounded-xl border border-[#d6dbe5] bg-white p-3 text-xs text-[#16203a] focus:border-[#c9972b] focus:outline-none';
+const input = 'h-10 w-full rounded-xl border border-[#d6dbe5] bg-white px-3 text-xs text-ink focus:border-gold focus:outline-none';
+const area = 'w-full rounded-xl border border-[#d6dbe5] bg-white p-3 text-xs text-ink focus:border-gold focus:outline-none';
 
 function F({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
   return (
     <label className={wide ? 'md:col-span-2' : ''}>
-      <span className="mb-1.5 block text-[11px] font-bold text-[#0f2352]">{title}</span>
+      <span className="mb-1.5 block text-[11px] font-bold text-navy">{title}</span>
       {children}
     </label>
   );
@@ -55,7 +55,7 @@ export function FigmaStaffEdit({ userId, values, canManage }: { userId: string; 
   if (!editing)
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[#5b6478]">{done ?? 'الاسم والجوال والهوية والبيانات المهنية والقرآنية والإجازات.'}</p>
+        <p className="text-xs text-ink-muted">{done ?? 'الاسم والجوال والهوية والبيانات المهنية والقرآنية والإجازات.'}</p>
         <button type="button" className="gold-button" onClick={() => setEditing(true)} disabled={!ready}>
           تعديل البيانات
         </button>
@@ -207,7 +207,7 @@ export function FigmaStaffEdit({ userId, values, canManage }: { userId: string; 
           <input type="checkbox" name="is_muthbit" defaultChecked={values.is_muthbit === true} /> مُتقن (مُثبِّت)
         </label>
         <div className="md:col-span-2">
-          <span className="mb-2 block text-[11px] font-bold text-[#0f2352]">الأدوار الوظيفية (وصف للعمل، لا تمنح صلاحيات)</span>
+          <span className="mb-2 block text-[11px] font-bold text-navy">الأدوار الوظيفية (وصف للعمل، لا تمنح صلاحيات)</span>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {JOB_ROLES.map(([value, label]) => (
               <label className="flex min-h-10 items-center gap-2 rounded-xl border border-[#e6e9f0] bg-[#f9fafc] px-3 text-[11px]" key={value}>

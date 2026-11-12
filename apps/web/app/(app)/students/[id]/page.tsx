@@ -181,7 +181,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const centerName = (student.centers as unknown as { name: string } | null)?.name ?? '—';
   const teacherName = placements.find((x) => x.teacher)?.teacher ?? null;
   const thisMonth = new Date().toISOString().slice(0, 7);
-  const monthNew = monthly.find((m) => m.period.startsWith(thisMonth))?.newQ;
+  // حفظ الشهر الجاري من سجل الأعمال نفسه (التقرير الشهري قد لا يكون أُنشئ بعد فيظهر صفراً)
+  const { data: monthWork } = await supabase.from('student_work').select('quarters').eq('student_id', id).eq('kind', 'new_memorization').is('voided_at', null).gte('work_date', `${thisMonth}-01`).throwOnError();
+  const monthNew = (monthWork ?? []).reduce((n, r) => n + r.quarters, 0);
 
   return (
     <div className="space-y-6">
@@ -237,7 +239,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         <Kpi label="الأجزاء المؤكَّدة" value={done.size} unit="من 30" hint={p ? `إجمالي الحفظ ${formatQuarters(p.total_new_quarters)} · المراجعة ${formatQuarters(p.total_review_quarters)}` : undefined} icon="check" accent="navy" />
         <Kpi
           label="الحفظ هذا الشهر"
-          value={formatQuarters(monthNew ?? 0)}
+          value={formatQuarters(monthNew)}
           hint={progress ? `آخر 7 أيام: ${formatQuarters(progress.last_7_days.new_quarters)} · ${dailyPages.toFixed(1)} صفحة يومياً` : undefined}
           icon="chart"
           accent="green"

@@ -23,7 +23,9 @@ const KIND: Record<string, { label: string; tone: 'navy' | 'gold' | 'info' | 'gr
 /** spec/32 ب-1 (D98): كل ما ينتظر قرارك في مكان واحد. القرار نفسه في صفحة كل بند بفحوصها المعتادة. */
 export default async function PendingPage() {
   const { supabase } = await requireSession();
-  const { data } = await supabase.rpc('my_pending_actions');
+  const { data, error } = await supabase.rpc('my_pending_actions');
+  // لا يُعرض «لا شيء ينتظرك» عند فشل القراءة
+  if (error) throw new Error(error.message);
   const items = (data ?? []) as Item[];
   const groups = Object.keys(KIND)
     .map((k) => ({ k, list: items.filter((i) => i.kind === k) }))

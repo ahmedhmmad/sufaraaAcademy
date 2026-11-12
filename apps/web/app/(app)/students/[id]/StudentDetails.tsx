@@ -152,7 +152,7 @@ export function StudentDetailsCard({
             <div className="flex flex-wrap gap-2">
               {Object.entries(AHKAM).map(([k, v]) => (
                 <label key={k} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm has-[:checked]:border-gold has-[:checked]:bg-gold-50">
-                  <input type="checkbox" name="ahkam" value={k} defaultChecked={details.ahkam_courses.includes(k)} className="h-4 w-4 accent-[#c9972b]" />
+                  <input type="checkbox" name="ahkam" value={k} defaultChecked={details.ahkam_courses.includes(k)} className="h-4 w-4 accent-gold" />
                   {v}
                 </label>
               ))}
