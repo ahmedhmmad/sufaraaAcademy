@@ -79,3 +79,8 @@ export const CERT_STATUS: Record<string, { label: string; tone: 'gray' | 'gold' 
   rejected: { label: 'مرفوضة', tone: 'red' },
   revoked: { label: 'ملغاة', tone: 'red' },
 };
+
+/** بيانات الطالب التعليمية (نموذج «بيانات الطلاب») */
+export const CURRICULUM: Record<string, string> = { reading_arabic: 'قراءة عربية', tajweed_improvement: 'تحسين تلاوة', memorization: 'حفظ', consolidation: 'تثبيت' };
+export const DELIVERY: Record<string, string> = { in_person: 'وجاهي', online: 'إلكتروني' };
+export const AHKAM: Record<string, string> = { arabic_reading: 'قراءة عربية', qualifying: 'تأهيلية', advanced: 'عليا', sanad_qualification: 'تأهيل سند', sanad: 'سند', qiraat: 'قراءات' };

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EndEnrollment } from '@/app/(app)/circles/[id]/Ends';
 import { Badge, Card, Empty, Meter, Table, td } from '@/components/ui';
-import { GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
+import { AHKAM, CURRICULUM, DELIVERY, GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { formatRange } from '@/lib/quran';
@@ -178,6 +178,20 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const dailyPages = progress ? progress.last_7_days.new_quarters / 4 / 7 : 0;
 
   const figma = (await getTemplate()) === 'figma';
+  // بيانات الطالب للقراءة: تُرى دون فتح نموذج التعديل
+  const facts: [string, string | null][] = details
+    ? [
+        ['تاريخ الميلاد', details.birth_date],
+        ['الجنس', GENDER[details.gender] ?? null],
+        ['رقم الهوية', details.national_id],
+        ['واتساب', details.whatsapp ? details.whatsapp.replace(/^[+]/, '00') : null],
+        ['المنهج', details.curriculum ? (CURRICULUM[details.curriculum] ?? details.curriculum) : null],
+        ['طريقة التعلم', details.delivery_mode ? (DELIVERY[details.delivery_mode] ?? details.delivery_mode) : null],
+        ['المحفوظ عند الالتحاق', details.memorized_juz != null ? `${details.memorized_juz} جزءاً` : null],
+        ['الخطة الشهرية', details.plan_quarters != null ? `${formatQuarters(details.plan_quarters)}${details.plan_month ? ` · أُنجز منها ${formatQuarters(planDone)}` : ''}` : null],
+        ['دورات الأحكام', details.ahkam_courses.length ? details.ahkam_courses.map((k) => AHKAM[k] ?? k).join('، ') : null],
+      ]
+    : [];
   const centerName = (student.centers as unknown as { name: string } | null)?.name ?? '—';
   const teacherName = placements.find((x) => x.teacher)?.teacher ?? null;
   const thisMonth = new Date().toISOString().slice(0, 7);
@@ -400,6 +414,14 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
               figma ? (
                 <Section title="بيانات الطالب">
                   <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+                    <dl className="mb-5 grid gap-x-8 gap-y-3 border-b border-line pb-5 text-sm md:grid-cols-2">
+                      {facts.map(([k, v]) => (
+                        <div key={k} className="flex flex-wrap gap-x-2">
+                          <dt className="font-bold text-gold-700">{k} :</dt>
+                          <dd className="font-bold text-navy" dir={k === 'رقم الهوية' || k === 'واتساب' || k === 'تاريخ الميلاد' ? 'ltr' : undefined}>{v || <span className="font-normal text-ink-muted">—</span>}</dd>
+                        </div>
+                      ))}
+                    </dl>
                     <FigmaStudentEdit studentId={id} values={details} canManage={canManage} />
                   </div>
                 </Section>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { AHKAM, CURRICULUM, DELIVERY } from '@/lib/labels';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc, saveNationalIdChange } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
@@ -24,9 +25,8 @@ export interface StudentDetailsData {
   ahkam_courses: string[];
 }
 
-export const CURRICULUM: Record<string, string> = { reading_arabic: 'قراءة عربية', tajweed_improvement: 'تحسين تلاوة', memorization: 'حفظ', consolidation: 'تثبيت' };
-export const DELIVERY: Record<string, string> = { in_person: 'وجاهي', online: 'إلكتروني' };
-export const AHKAM: Record<string, string> = { arabic_reading: 'قراءة عربية', qualifying: 'تأهيلية', advanced: 'عليا', sanad_qualification: 'تأهيل سند', sanad: 'سند', qiraat: 'قراءات' };
+// التسميات في lib/labels لتُقرأ من مكوّنات الخادم أيضاً
+export { AHKAM, CURRICULUM, DELIVERY };
 
 const monthLabel = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : null);
 

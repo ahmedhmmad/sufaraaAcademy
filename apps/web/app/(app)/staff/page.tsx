@@ -68,7 +68,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           action={roles.length && creatable.length ? <Link href="/staff/new" className={primaryLink}>إضافة معلم أو موظف</Link> : null}
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} مركز`} icon="staff" accent="navy" />
+          <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} من المراكز`} icon="staff" accent="navy" />
           <Link href={`/staff?idle=1${sp.center ? `&center=${sp.center}` : ''}`} className="block h-full">
             <Kpi label="معلمون بلا حلقة" value={idle.length} hint={idle.length ? 'اضغط لعرضهم وإسنادهم' : 'كل المعلمين لهم حلقات'} icon="alert" accent="gold" />
           </Link>
