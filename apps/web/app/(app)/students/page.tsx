@@ -7,12 +7,12 @@ import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
 import { StudentCreateForm } from './StudentCreateForm';
 import { getTemplate } from '@/lib/server/template';
 import { Kpi } from '@/components/PageKit';
-import { cell, DataTable, field, FilterBar, ListHeader, primaryLink } from '@/components/ListKit';
+import { cell, DataTable, field, FilterBar, ListHeader, Pager, primaryLink } from '@/components/ListKit';
 import { formatQuarters } from '@/lib/quarters';
 
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string }> }) {
-  const { center, status, q: search, unassigned } = await searchParams;
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string }> }) {
+  const { center, status, q: search, unassigned, page: pageParam } = await searchParams;
   const unassignedOnly = unassigned === '1';
   const { supabase, me } = await requireSession();
 
@@ -64,6 +64,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const workedThisMonth = active.filter((s) => monthOf.get(s.id));
     const list = unassignedOnly ? unassigned : all;
     const keep = (extra: Record<string, string>) => `/students?${new URLSearchParams({ ...(center ? { center } : {}), ...extra }).toString()}`;
+    // صفحات من 100: جدول بألف صف يُتعب القراءة والمتصفح
+    const PAGE = 100;
+    const pages = Math.max(1, Math.ceil(list.length / PAGE));
+    const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1));
+    const offset = (page - 1) * PAGE;
+    const pageHref = (n: number) =>
+      `/students?${new URLSearchParams({ ...(search?.trim() ? { q: search.trim() } : {}), ...(center ? { center } : {}), ...(status ? { status } : {}), ...(unassignedOnly ? { unassigned: '1' } : {}), ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
 
     return (
       <div className="space-y-6">
@@ -98,13 +105,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         ) : null}
         {list.length ? (
           <DataTable head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
-            {list.map((s, i) => {
+            {list.slice(offset, offset + PAGE).map((s, i) => {
               const p = s.profiles as unknown as { full_name: string; username: string | null };
               const st = STATUS_AR[s.status]!;
               const cs = circlesOf.get(s.id) ?? [];
               return (
                 <tr key={s.id} className="hover:bg-paper">
-                  <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{i + 1}</td>
+                  <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{offset + i + 1}</td>
                   <td className={cell}>
                     <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
                     {p.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{p.username}</div> : null}
@@ -124,6 +131,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         ) : (
           <Empty>لا طلاب مطابقون.</Empty>
         )}
+        <Pager page={page} pages={pages} total={list.length} from={offset + 1} to={Math.min(list.length, offset + PAGE)} href={pageHref} />
       </div>
     );
   }

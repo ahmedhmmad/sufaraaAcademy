@@ -99,7 +99,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         {list.length ? (
           <DataTable head={['م', 'الاسم', 'الدور', 'المركز', 'الحلقات', 'الطلاب', 'الجوال', 'الإجراءات']} minWidth="56rem">
             {list.map((m, i) => {
-              const p = m.profiles as unknown as { full_name: string; username: string | null; email: string | null; phone: string | null; active: boolean };
+              const p = (m.profiles as unknown as { full_name: string; username: string | null; email: string | null; phone: string | null; active: boolean } | null) ?? { full_name: '—', username: null, email: null, phone: null, active: true };
               const c = m.centers as unknown as { id: string; name: string } | null;
               const mine = circlesOf.get(m.user_id) ?? [];
               const login = p.username ?? p.email ?? '';
@@ -141,6 +141,27 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         ) : (
           <Empty>لا أحد مطابق.</Empty>
         )}
+        {globals?.length ? (
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-navy">إدارة الأكاديمية</h2>
+              <p className="text-sm text-ink-muted">أصحاب الأدوار العامة على مستوى الأكاديمية كلها</p>
+            </div>
+            <DataTable head={['م', 'الاسم', 'الدور', 'اسم الدخول']} minWidth="32rem">
+              {globals.map((g, i) => {
+                const gp = g.profiles as unknown as { full_name: string; username: string | null; email: string | null } | null;
+                return (
+                  <tr key={`${g.role}-${i}`} className="hover:bg-paper">
+                    <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{i + 1}</td>
+                    <td className={`${cell} font-bold text-navy`}>{gp?.full_name ?? '—'}</td>
+                    <td className={cell}><Badge tone="navy">{ROLE_LABELS_AR[g.role] ?? g.role}</Badge></td>
+                    <td className={cell}><span dir="ltr" className="font-mono text-xs text-ink-muted">{gp?.username ?? gp?.email ?? '—'}</span></td>
+                  </tr>
+                );
+              })}
+            </DataTable>
+          </section>
+        ) : null}
       </div>
     );
   }

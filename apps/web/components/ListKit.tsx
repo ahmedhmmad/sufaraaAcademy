@@ -53,3 +53,21 @@ export function DataTable({ head, children, minWidth = '48rem' }: { head: ReactN
 }
 
 export const cell = 'px-4 py-3 text-start align-middle';
+
+/** ترقيم الصفحات: «السابق / التالي» مع موضع القارئ من المجموع. لا يظهر لصفحة واحدة. */
+export function Pager({ page, pages, total, from, to, href }: { page: number; pages: number; total: number; from: number; to: number; href: (n: number) => string }) {
+  if (pages <= 1) return null;
+  const link = 'inline-flex h-10 items-center rounded-xl border border-line bg-white px-4 text-sm font-bold text-navy hover:border-gold';
+  const off = 'inline-flex h-10 items-center rounded-xl border border-line bg-paper px-4 text-sm font-bold text-ink-muted opacity-60';
+  return (
+    <nav aria-label="صفحات القائمة" className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm tabular-nums text-ink-muted">
+        {from} إلى {to} من {total} · صفحة {page} من {pages}
+      </p>
+      <div className="flex gap-2">
+        {page > 1 ? <Link href={href(page - 1)} className={link}>السابق</Link> : <span className={off}>السابق</span>}
+        {page < pages ? <Link href={href(page + 1)} className={link}>التالي</Link> : <span className={off}>التالي</span>}
+      </div>
+    </nav>
+  );
+}

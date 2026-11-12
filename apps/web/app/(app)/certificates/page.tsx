@@ -19,7 +19,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const [{ data: list }, { data: tpls }, { data: studs }] = await Promise.all([
     supabase.rpc('list_certificates', { p_limit: 500 }),
     supabase.rpc('active_certificate_templates'),
-    supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').limit(1000),
+    supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').limit(5000),
   ]);
   const rows = (list ?? []) as Row[];
   const sort: Sort = sp.sort && sp.sort in SORTS ? (sp.sort as Sort) : 'date';

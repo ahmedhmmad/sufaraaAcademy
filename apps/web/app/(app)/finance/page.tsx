@@ -38,7 +38,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const { data: don } = await supabase.rpc('list_donations');
   const { data: raData } = await supabase.rpc('rewards_advances_data');
   const ra = raData as RA;
-  const { data: studs } = await supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').limit(1000);
+  const { data: studs } = await supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').limit(5000);
   const students = ((studs ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[]).map((s) => ({ id: s.id, name: s.profiles?.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const { data: payData } = await supabase.rpc('payroll_data');
   const { data: exp } = await supabase.rpc('expenses_data');

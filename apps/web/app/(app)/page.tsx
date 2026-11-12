@@ -104,7 +104,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     count(supabase, 'circle_schedule_slots', (q) => q.eq('weekday', dow).is('valid_to', null)),
     count(supabase, 'teacher_attendance', (q) => q.eq('work_date', dateIso).in('status', ['present', 'excused'])),
     count(supabase, 'student_work', (q) => q.eq('work_date', dateIso).is('voided_at', null)),
-    supabase.from('student_attendance').select('status').eq('work_date', dateIso).limit(2000),
+    supabase.from('student_attendance').select('status').eq('work_date', dateIso).limit(10000),
     count(supabase, 'student_progress', (q) => q.eq('juz_completion_pending', true)),
     count(supabase, 'exams', (q) => q.eq('status', 'scoring')),
     count(supabase, 'exams', (q) => q.eq('status', 'scored')),

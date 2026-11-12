@@ -63,7 +63,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
     const [{ data: t }, { data: s }, { data: st }] = await checkedAll([
       supabase.from('evaluation_templates').select('id, name, kind, version').eq('active', true).order('name'),
       supabase.from('center_memberships').select('user_id, center_id, profiles(full_name)').eq('active', true).limit(1000),
-      supabase.from('students').select('id, home_center_id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').order('created_at').limit(1000),
+      supabase.from('students').select('id, home_center_id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').order('created_at').limit(5000),
     ]);
     templates = (t ?? []) as typeof templates;
     staff = (s ?? []).map((m) => ({ user_id: m.user_id, center_id: m.center_id, name: (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));

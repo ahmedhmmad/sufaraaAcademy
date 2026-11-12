@@ -79,7 +79,7 @@ services:
       PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET}
       PGRST_APP_SETTINGS_JWT_EXP: 3600
-      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_MAX_ROWS: 20000 # كان 1000 فأخفى ما زاد من الطلاب والتسجيلات بصمت (مراجعة 2026-11-12)
 
   # 6-2 (D97): التحديث الحي. المستأجر الوحيد realtime-dev (SEED_SELF_HOST)، والبوابة تمرره بترويسة Host
   realtime:
