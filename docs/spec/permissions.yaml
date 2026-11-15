@@ -1,5 +1,6 @@
 # المصدر الآلي لمصفوفة الصلاحيات (v0.1، مسودة للمراجعة)
 # النطاقات: G = كل المراكز | C = مراكز العضوية | C* = C مع شرط allow_supervisor_manage
+#           (C* أُلغي بقرار D101: كل ما يملكه مشرف المركز بنطاق C)
 #           O = حلقاته | S = نفسه | K = أبناؤه | + = منحة فردية فقط
 # المؤهلات: h = حلقات التحفيظ فقط | c = حلقات الدورات فقط | R = قراءة
 # الأدوار: AD admin, GS general_supervisor, SE secretary, HS hifz_supervisor,
@@ -11,10 +12,10 @@ mfa_required_roles: []
 
 permissions:
   # --- الحسابات والإدارة ---
-  - {code: users.create_staff,        sensitive: true,  AD: G, GS: G, SE: G, CSup: "C*"}
-  - {code: users.create_student,      sensitive: false, AD: G, GS: G, SE: G, CSup: "C*"}
-  - {code: users.create_guardian,     sensitive: false, AD: G, GS: G, SE: G, CSup: "C*"}
-  - {code: users.disable,             sensitive: true,  AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: users.create_staff,        sensitive: true,  AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
+  - {code: users.create_student,      sensitive: false, AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
+  - {code: users.create_guardian,     sensitive: false, AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
+  - {code: users.disable,             sensitive: true,  AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
   - {code: staff.reset_password,      sensitive: true,  AD: G, GS: G, SE: G, grants_since: {SE: 87}}  # D33 (معتمد): المدير والمشرف العام
   - {code: students.reset_password,   sensitive: false, AD: G, GS: G, SE: G, CSup: C, T: O, Gu: K}
   - {code: guardians.reset_password,  sensitive: false, AD: G, GS: G, SE: G, CSup: C}
@@ -31,11 +32,11 @@ permissions:
   - {code: centers.manage,            sensitive: true,  AD: G, GS: G, SE: G}
   - {code: centers.read,              AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: C}
   - {code: staff.read,                AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C}  # مضافة في المرحلة 1: قراءة الطاقم دون إدارتهم
-  - {code: staff.manage,              AD: G, GS: G, SE: G, CSup: "C*"}
-  - {code: circles.manage,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: "C*"}
-  - {code: courses.manage,            AD: G, GS: G, SE: G, CS: G, CSup: "C*"}
+  - {code: staff.manage,              AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
+  - {code: circles.manage,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, grants_since: {CSup: 101}}
+  - {code: courses.manage,            AD: G, GS: G, SE: G, CS: G, CSup: C, grants_since: {CSup: 101}}
   - {code: circles.read,              AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
-  - {code: students.manage,           AD: G, GS: G, SE: G, CSup: "C*"}
+  - {code: students.manage,           AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
   - {code: students.read,             AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K}
   - {code: students.read_pii,         sensitive: true, AD: G, SE: G, CSup: C, St: S, Gu: K, GS: G, grants_since: {GS: 87}}
   - {code: pii.export,                sensitive: true, AD: G, SE: G, GS: G, grants_since: {GS: 87}}

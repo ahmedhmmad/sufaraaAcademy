@@ -73,10 +73,10 @@ insert into public.circle_schedule_slots (circle_id, weekday, valid_from) values
 update public.centers set settings = '{"juz_quarters": 8}' where id = 'c0000000-0000-0000-0000-00000000000a';
 
 -- ======================= الجدولة =======================
-select pg_temp.login('a0000000-0000-0000-0000-000000000002');
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
 select is(pg_temp.err($$select public.set_circle_schedule('c1000000-0000-0000-0000-00000000000a', array[1,2])$$), 'forbidden',
-  'مشرف المركز لا يعدّل الجدول (D4 مغلق)');
+  'المعلم لا يعدّل جدول الحلقة');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
 set local role authenticated;

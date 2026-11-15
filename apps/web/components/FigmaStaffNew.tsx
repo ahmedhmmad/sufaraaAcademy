@@ -21,7 +21,6 @@ export const JOB_ROLES: [string, string][] = [
 
 export const ACCESS_ROLES: [string, string][] = [
   ['teacher', 'معلم (حلقاته فقط)'],
-  ['center_supervisor', 'مشرف مركز'],
   ['staff', 'موظف إداري'],
 ];
 

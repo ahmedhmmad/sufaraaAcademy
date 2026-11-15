@@ -38,7 +38,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const creatable = (centers ?? []).filter((c) => staffScope === 'all' || staffScope.includes(c.id) || supScope === 'all' || supScope.includes(c.id));
   const roles: ('teacher' | 'center_supervisor' | 'staff')[] = [];
   if (can(me, 'users.create_staff')) roles.push('teacher', 'staff');
-  if (can(me, 'centers.assign_supervisor')) roles.push('center_supervisor');
+  // مشرف المركز يُعيَّن من بطاقته في صفحة المركز (D101: مشرف واحد يحلّ الجديد محل السابق)، لا من إنشاء الحساب
 
   // قائمة الطاقم (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تقود إلى إجراء، وتصفية، وجدول بحلقات كل عضو وطلابه وإجراءات مفيدة
   if ((await getTemplate()) === 'figma') {

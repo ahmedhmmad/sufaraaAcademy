@@ -104,7 +104,7 @@ describe('8) الحلقات والطلاب وأولياء الأمور (مدير
 });
 
 describe('9) عزل المراكز لكل دور', () => {
-  it('مشرف المركز أ: يرى طالب أ فقط، ولا يضيف حلقة (D4 مغلق)، ولا يسجّل عبر المراكز', async () => {
+  it('مشرف المركز أ: يرى طالب أ فقط، ولا يسجّل عبر المراكز', async () => {
     const s = await createUser({ kind: 'staff', full_name: 'مشرف أ', username: u('sup'), membership_role: 'center_supervisor', center_id: centerA });
     supervisor = await ready(emailFor(u('sup')), s.temporary_password);
 
@@ -112,8 +112,6 @@ describe('9) عزل المراكز لكل دور', () => {
     expect(students.data?.map((x) => x.id)).toEqual([ids.studentA]);
     expect((await supervisor.from('circles').select('id')).data?.map((x) => x.id)).toEqual([ids.circleA]);
 
-    const create = await supervisor.rpc('upsert_circle', { p_center: centerA, p_name: 'حلقة المشرف', p_type: 'hifz' });
-    expect(create.error).not.toBeNull();
     const cross = await supervisor.rpc('enroll_student', { p_student: ids.studentB, p_circle: ids.circleA });
     expect(cross.error).not.toBeNull();
   });

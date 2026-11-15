@@ -17,6 +17,7 @@
 | `register_device` | `p_platform, p_app_version, p_public_key, p_fcm_token` | مصادَق | ✓ | | `{device_id}` |
 | `heartbeat` | `p_device_id, p_pending_ops, p_app_version` | مالك الجهاز | | | `{min_app_version, revoked}` |
 | `upsert_center` **v1** | `p_id?, p_name, p_code, p_country, p_currency, p_timezone, p_address, p_phone, p_active, p_settings, p_expected_version, p_is_online?` (D100: معامل اختياري أخير، متوافق مع v1) | `centers.manage` | | ✓ (تعديل) | `conflict{field}` للاسم أو الرمز المكرر. البلد والعملة لا يتغيران بعد أول طالب |
+| `appoint_center_supervisor` **v1** (D101) | `p_center, p_user` | `centers.assign_supervisor` | | | `{center_id, supervisor_id, replaced[], changed}`. يحلّ محل المشرف الحالي. `not_found` (حساب غير طاقم)، `invalid_state{supervisor_must_be_active, center_is_not_active}`. و`set_center_membership` لمشرف ثانٍ: `conflict{center_already_has_supervisor}` |
 | `next_center_code` **v1** (D100) | `p_base` | `centers.manage` | | | أول رمز شاغر: الأساس (حروف لاتينية كبيرة وأرقام و`-` و`_`، يُقصّ إلى 13، وفارغه أو أقل من حرفين = `CENTER`)، وإن وُجد أُضيف رقم أكبر (2، 3، ...) |
 | `set_center_membership` **v1** | `p_user, p_center, p_role, p_active, p_valid_from, p_valid_to` | `staff.manage` أو `centers.assign_supervisor` (لـ center_supervisor) | | | `forbidden{reason}` |
 | `upsert_circle` **v1** | `p_id?, p_center, p_name, p_type, p_gender, p_level, p_schedule, p_capacity, p_active, p_expected_version` | `circles.manage` (حسب النوع) | | ✓ (تعديل) | المركز والنوع ثابتان بعد الإنشاء (N24). السعة لا تقل عن عدد المسجلين |

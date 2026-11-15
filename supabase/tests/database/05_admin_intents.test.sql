@@ -76,7 +76,7 @@ select is((public.authorize_admin_action('users.create', 'c0000000-0000-0000-000
   pg_temp.teacher_payload('t.sec1'), '10000000-0000-0000-0000-000000000005')) ->> 'status',
   'authorized', 'السكرتير ينشئ معلماً في أي مركز');
 
--- 4) مشرف مركز أ (D4 مفتوح في أ، ومغلق في ب)
+-- 4) مشرف مركز أ (D101: يدير مركزه بلا إعداد، ولا شيء في مركز ب)
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003', 'aal1');
 set local role authenticated;
@@ -116,14 +116,14 @@ select is((private.claim_admin_intent(
   'a0000000-0000-0000-0000-000000000004', pg_temp.teacher_payload('t.sec1'))) ->> 'reason',
   'mismatch', 'فاعل آخر لا يحجز رمز غيره');
 
--- 6) سحب الصلاحية بين التفويض والحجز (AC-1.6): إغلاق D4 في مركز أ
+-- 6) سحب الصلاحية بين التفويض والحجز (AC-1.6): إنهاء إشراف المشرف على مركز أ
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003', 'aal1');
 set local role authenticated;
 select public.authorize_admin_action('users.create', 'c0000000-0000-0000-0000-00000000000a',
   pg_temp.teacher_payload('t.sup3'), '10000000-0000-0000-0000-00000000000b');
 reset role;
-update public.centers set settings = '{}' where id = 'c0000000-0000-0000-0000-00000000000a';
+update public.center_memberships set active = false, valid_to = current_date where user_id = 'a0000000-0000-0000-0000-000000000003' and center_id = 'c0000000-0000-0000-0000-00000000000a' and role = 'center_supervisor';
 select is((private.claim_admin_intent(
   (select id from private.admin_intents where idempotency_key = '10000000-0000-0000-0000-00000000000b'),
   'a0000000-0000-0000-0000-000000000003', pg_temp.teacher_payload('t.sup3'))) ->> 'reason',
@@ -132,7 +132,7 @@ select is((select status from private.admin_intents where idempotency_key = '100
   'failed', 'والنية تُختم failed');
 
 -- 7) انتهاء الصلاحية الزمنية
-update public.centers set settings = '{"allow_supervisor_manage": true}' where id = 'c0000000-0000-0000-0000-00000000000a';
+update public.center_memberships set active = true, valid_to = null where user_id = 'a0000000-0000-0000-0000-000000000003' and center_id = 'c0000000-0000-0000-0000-00000000000a' and role = 'center_supervisor';
 select pg_temp.login('a0000000-0000-0000-0000-000000000003', 'aal1');
 set local role authenticated;
 select public.authorize_admin_action('users.create', 'c0000000-0000-0000-0000-00000000000a',

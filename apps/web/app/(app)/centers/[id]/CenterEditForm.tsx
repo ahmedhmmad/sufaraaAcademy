@@ -37,7 +37,6 @@ export function CenterEditForm({ center, canManage, canSettings }: { center: Cen
           p_phone: String(f.get('phone') ?? ''),
           p_active: f.get('active') === 'on',
           ...(canManage ? { p_is_online: f.get('is_online') === 'on' } : {}),
-          ...(canSettings ? { p_settings: { allow_supervisor_manage: f.get('allow_supervisor_manage') === 'on' } } : {}),
           p_expected_version: center.version,
         }),
       { success: 'حُفظت التعديلات', onOk: () => setEditing(false) },
@@ -53,7 +52,6 @@ export function CenterEditForm({ center, canManage, canSettings }: { center: Cen
       ...(center.is_online ? [] : ([['العنوان', center.address || '—']] as [string, string, boolean?][])),
       ['المنطقة الزمنية', center.timezone, true],
       ['الحالة', center.active ? 'نشط' : 'متوقف'],
-      ['إضافة مشرف المركز للمعلمين والطلاب', center.settings.allow_supervisor_manage === true ? 'مسموحة' : 'غير مسموحة'],
     ];
     return (
       <Card title="بيانات المركز" action={canEdit ? <button type="button" className={btnGhost} onClick={() => setEditing(true)}>تعديل البيانات</button> : undefined}>
@@ -96,15 +94,6 @@ export function CenterEditForm({ center, canManage, canSettings }: { center: Cen
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="active" defaultChecked={center.active} disabled={!canManage} /> المركز نشط
         </label>
-        {canSettings ? (
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" name="allow_supervisor_manage" defaultChecked={center.settings.allow_supervisor_manage === true} className="mt-1" />
-            <span>
-              السماح لمشرف المركز بإضافة المعلمين والطلاب والحلقات داخل مركزه
-              <span className="block text-xs text-slate-500">مغلق افتراضياً؛ القرار D4</span>
-            </span>
-          </label>
-        ) : null}
         {canManage || canSettings ? (
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <button type="submit" className={btnPrimary} disabled={busy || !ready}>

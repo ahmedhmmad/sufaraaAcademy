@@ -91,8 +91,9 @@ insert into public.profiles (id, full_name, username, account_kind) values
   ('ac000000-0000-0000-0000-000000000002', 'مشرف التزامن 1', 'conc.sup1', 'staff'),
   ('ac000000-0000-0000-0000-000000000004', 'مشرف التزامن 2', 'conc.sup2', 'staff');
 insert into public.center_memberships (user_id, center_id, role) values
-  ('ac000000-0000-0000-0000-000000000002', 'cc000000-0000-0000-0000-00000000000a', 'center_supervisor'),
-  ('ac000000-0000-0000-0000-000000000004', 'cc000000-0000-0000-0000-00000000000a', 'center_supervisor');
+  ('ac000000-0000-0000-0000-000000000002', 'cc000000-0000-0000-0000-00000000000a', 'center_supervisor');
+-- D101: لمركز مشرف واحد، فالمعتمِد الثاني المخوَّل للخطوة نفسها سكرتير (D87: الصلاحيات نفسها)
+insert into public.user_global_roles (user_id, role) values ('ac000000-0000-0000-0000-000000000004', 'secretary');
 insert into public.workflow_definitions (id, entity_type, name, priority) values ('cc800000-0000-0000-0000-000000000001', 'certificate', 'تزامن', 1000);
 insert into public.workflow_steps (definition_id, step_no, name, approver_permissions, scope) values
   ('cc800000-0000-0000-0000-000000000001', 1, 'المركز', '{requests.approve:center}', 'entity_center'),

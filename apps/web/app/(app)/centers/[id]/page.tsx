@@ -11,6 +11,7 @@ import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
+import { AppointSupervisor, type SupervisorOption } from './AppointSupervisor';
 import { CenterEditForm } from './CenterEditForm';
 import { MembershipEnd } from './MembershipEnd';
 
@@ -52,7 +53,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   if (!center) notFound();
 
   const [{ data: staff }, { data: circles }, { count: studentCount }, { data: teachers }] = await checkedAll([
-    supabase.from('center_memberships').select('id, user_id, role, profiles(full_name, username, email, active)').eq('center_id', id).eq('active', true).order('role'),
+    supabase.from('center_memberships').select('id, user_id, role, valid_from, profiles(full_name, username, email, active)').eq('center_id', id).eq('active', true).order('role'),
     supabase.from('circles').select('id, name, type, active').eq('center_id', id).order('name'),
     supabase.from('students').select('id', { count: 'exact', head: true }).eq('home_center_id', id).eq('status', 'active'),
     supabase.from('circle_teachers').select('circle_id, kind, profiles(full_name)').is('valid_to', null),
@@ -71,8 +72,20 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
 
   const staffRoles: ('teacher' | 'center_supervisor' | 'staff')[] = [];
   if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
-  if (can(me, 'centers.assign_supervisor', id)) staffRoles.push('center_supervisor');
-  const supervisors = (staff ?? []).filter((m) => m.role === 'center_supervisor').map((m) => (m.profiles as unknown as { full_name: string } | null)?.full_name).filter(Boolean);
+  // مشرف المركز يُعيَّن من بطاقته (D101): مشرف واحد يحلّ الجديد محل السابق، فلا يُعرض دوراً في نموذج الإضافة
+  const canAppoint = can(me, 'centers.assign_supervisor', id);
+  const supervisorRow = (staff ?? []).find((m) => m.role === 'center_supervisor') ?? null;
+  const supervisorName = (supervisorRow?.profiles as unknown as { full_name: string } | null)?.full_name ?? null;
+  const supervisors = supervisorName ? [supervisorName] : [];
+
+  // من يصلح للتعيين: حسابات الطاقم النشطة (أعضاء المركز أولاً)
+  let supervisorOptions: SupervisorOption[] = [];
+  if (canAppoint && tab === 'staff') {
+    const { data: cand, error: candErr } = await supabase.from('profiles').select('id, full_name, username').eq('account_kind', 'staff').eq('active', true).order('full_name').limit(500);
+    if (candErr) throw new Error(candErr.message);
+    const memberIds = new Set((staff ?? []).map((m) => m.user_id as string));
+    supervisorOptions = (cand ?? []).filter((c) => c.id !== supervisorRow?.user_id).map((c) => ({ id: c.id as string, name: c.full_name as string, username: (c.username as string | null) ?? null, inCenter: memberIds.has(c.id as string) }));
+  }
 
   const circleList = (list: typeof activeCircles) =>
     list.length ? (
@@ -172,6 +185,21 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
 
       {tab === 'staff' ? (
         <Section title="الطاقم" subtitle="المعلمون والمشرفون والموظفون في هذا المركز">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4 shadow-card">
+            <div>
+              <p className="text-xs font-bold text-gold-700">مشرف المركز</p>
+              {supervisorName ? (
+                <p className="text-lg font-extrabold text-navy">
+                  {supervisorName}
+                  <span className="ms-2 text-xs font-bold text-ink-muted">منذ {supervisorRow?.valid_from}</span>
+                </p>
+              ) : (
+                <p className="text-base font-extrabold text-gold-700">لم يُعيَّن مشرف لهذا المركز بعد</p>
+              )}
+              <p className="text-xs text-ink-muted">للمركز مشرف واحد، وله كل صلاحيات المركز (الطلاب والطاقم والحلقات والدورات).</p>
+            </div>
+            {canAppoint ? <AppointSupervisor centerId={id} centerName={center.name} currentName={supervisorName} options={supervisorOptions} /> : null}
+          </div>
           {staffRoles.length ? (
             <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
               <summary className="cursor-pointer text-sm font-bold text-navy">إضافة عضو للطاقم</summary>

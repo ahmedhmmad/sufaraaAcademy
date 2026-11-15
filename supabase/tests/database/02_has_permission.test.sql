@@ -48,17 +48,17 @@ select ok(not private.has_permission_for('a0000000-0000-0000-0000-000000000002',
 select ok(not private.has_permission_for('a0000000-0000-0000-0000-000000000002', 'centers.manage',
   'c0000000-0000-0000-0000-00000000000a', 'aal2'), 'المعلم لا يدير المراكز');
 
--- C* (D4): مشرف المركز يدير مركزه فقط إذا فُتح الإعداد
-select ok(not private.has_permission_for('a0000000-0000-0000-0000-000000000003', 'staff.manage',
-  'c0000000-0000-0000-0000-00000000000a', 'aal1'), 'D4 مغلق: مشرف المركز لا يدير الطاقم');
+-- D101: مشرف المركز يدير مركزه دون أي إعداد (أُلغي مفتاح D4)
+select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000003', 'staff.manage',
+  'c0000000-0000-0000-0000-00000000000a', 'aal1'), 'D101: مشرف المركز يدير الطاقم دون إعداد');
 select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000003', 'staff.read',
-  'c0000000-0000-0000-0000-00000000000a', 'aal1'), 'D4 مغلق: لكنه يقرأ طاقم مركزه');
-update public.centers set settings = '{"allow_supervisor_manage": true}'
+  'c0000000-0000-0000-0000-00000000000a', 'aal1'), 'ويقرأ طاقم مركزه');
+update public.centers set settings = '{"allow_supervisor_manage": false}'
   where id = 'c0000000-0000-0000-0000-00000000000a';
 select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000003', 'staff.manage',
-  'c0000000-0000-0000-0000-00000000000a', 'aal1'), 'D4 مفتوح: يدير طاقم مركزه');
+  'c0000000-0000-0000-0000-00000000000a', 'aal1'), 'والإعداد القديم (false) لا يؤثر: يدير طاقم مركزه');
 select ok(not private.has_permission_for('a0000000-0000-0000-0000-000000000003', 'staff.manage',
-  'c0000000-0000-0000-0000-00000000000b', 'aal1'), 'D4 مفتوح: ولا يدير مركزاً آخر');
+  'c0000000-0000-0000-0000-00000000000b', 'aal1'), 'ولا يدير مركزاً آخر');
 
 -- المؤهل: نوع الحلقة
 select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000004', 'circles.manage', null, 'aal1', 'hifz'),
