@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AccountActions } from '@/components/AccountActions';
+import { ChangeUsername } from '@/components/ChangeUsername';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
@@ -347,9 +348,14 @@ export default async function StaffMemberPage({ params, searchParams }: { params
             ) : null}
           </div>
           <aside className="space-y-6">
-            {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable')) ? (
+            {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable') || canEditDetails) ? (
               <Card title="الحساب">
                 <AccountActions userId={p.id} login={p.username ?? p.email ?? ''} active={p.active} canReset={can(me, 'staff.reset_password')} canToggle={can(me, 'users.disable')} />
+                {canEditDetails && p.username ? (
+                  <div className="mt-4 border-t border-line-soft pt-4">
+                    <ChangeUsername userId={p.id} username={p.username} />
+                  </div>
+                ) : null}
               </Card>
             ) : null}
           </aside>

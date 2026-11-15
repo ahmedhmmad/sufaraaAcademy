@@ -13,6 +13,7 @@ import { requireSession } from '@/lib/server/session';
 import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { AccountActions } from '@/components/AccountActions';
+import { ChangeUsername } from '@/components/ChangeUsername';
 import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { getTemplate } from '@/lib/server/template';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
@@ -494,6 +495,11 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                 {profile.username ? (
                   <div className={canManage ? 'mt-4 border-t border-line-soft pt-4' : ''}>
                     <AccountActions userId={profile.id} login={profile.username} active={profile.active} canReset canToggle={can(me, 'users.disable', centerId)} />
+                    {canManage ? (
+                      <div className="mt-4">
+                        <ChangeUsername userId={profile.id} username={profile.username} />
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </Card>

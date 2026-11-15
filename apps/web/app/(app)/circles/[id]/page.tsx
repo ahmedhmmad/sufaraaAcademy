@@ -8,6 +8,7 @@ import { formatQuarters } from '@/lib/quarters';
 import { DELIVERY_MODE, WEEKDAYS_ORDERED } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { RenameCircle } from './RenameCircle';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
@@ -124,6 +125,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                 أعمال اليوم
               </Link>
             ) : null}
+            {manage ? <RenameCircle circleId={id} name={row.name} version={circle.version} label={circle.type === 'course' ? 'تعديل اسم الدورة' : 'تعديل اسم الحلقة'} /> : null}
             {circle.type === 'course' && course ? (
               <Link href={`/circles/${id}/evaluation`} className="inline-flex h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 text-sm font-bold text-white">
                 التقييم والنتائج
