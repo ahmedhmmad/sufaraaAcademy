@@ -12,6 +12,7 @@ interface CenterRow {
   address: string | null;
   phone: string | null;
   timezone: string;
+  is_online: boolean;
   active: boolean;
   version: number;
   settings: Record<string, unknown>;
@@ -35,6 +36,7 @@ export function CenterEditForm({ center, canManage, canSettings }: { center: Cen
           p_address: String(f.get('address') ?? ''),
           p_phone: String(f.get('phone') ?? ''),
           p_active: f.get('active') === 'on',
+          ...(canManage ? { p_is_online: f.get('is_online') === 'on' } : {}),
           ...(canSettings ? { p_settings: { allow_supervisor_manage: f.get('allow_supervisor_manage') === 'on' } } : {}),
           p_expected_version: center.version,
         }),
@@ -45,9 +47,10 @@ export function CenterEditForm({ center, canManage, canSettings }: { center: Cen
   const canEdit = canManage || canSettings;
   if (!editing) {
     const rows: [string, string, boolean?][] = [
+      ['نوع المركز', center.is_online ? 'أونلاين (بلا مقر)' : 'حضوري'],
       ['الرمز', center.code, true],
       ['الهاتف', center.phone || '—', true],
-      ['العنوان', center.address || '—'],
+      ...(center.is_online ? [] : ([['العنوان', center.address || '—']] as [string, string, boolean?][])),
       ['المنطقة الزمنية', center.timezone, true],
       ['الحالة', center.active ? 'نشط' : 'متوقف'],
       ['إضافة مشرف المركز للمعلمين والطلاب', center.settings.allow_supervisor_manage === true ? 'مسموحة' : 'غير مسموحة'],
@@ -82,6 +85,9 @@ export function CenterEditForm({ center, canManage, canSettings }: { center: Cen
         <Field label="الهاتف" htmlFor="e-phone">
           <input id="e-phone" name="phone" defaultValue={center.phone ?? ''} disabled={!canManage} dir="ltr" className={`${inputCls} text-left`} />
         </Field>
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" name="is_online" defaultChecked={center.is_online} disabled={!canManage} /> مركز أونلاين (يُدار عن بُعد بلا مقر)
+        </label>
         <div className="sm:col-span-2">
           <Field label="العنوان" htmlFor="e-address">
             <input id="e-address" name="address" defaultValue={center.address ?? ''} disabled={!canManage} className={inputCls} />

@@ -21,7 +21,7 @@ export default async function CentersPage() {
   const { supabase, me } = await requireSession();
 
   const [{ data: centers }, { data: circles }, { data: students }, { data: members }] = await checkedAll([
-    supabase.from('centers').select('id, name, code, country_code, currency, active').order('name'),
+    supabase.from('centers').select('id, name, code, country_code, currency, active, is_online').order('name'),
     supabase.from('circles').select('id, type, center_id').eq('active', true),
     supabase.from('students').select('home_center_id').eq('status', 'active'),
     supabase.from('center_memberships').select('center_id, role, profiles(full_name)').eq('active', true),
@@ -84,7 +84,10 @@ export default async function CentersPage() {
                       <h2 className="truncate text-lg font-extrabold text-navy group-hover:underline">{c.name}</h2>
                       <p className="text-xs text-ink-muted">{countryName(c.country_code)} · {c.currency}</p>
                     </div>
-                    {c.active ? null : <Badge tone="red">موقوف</Badge>}
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {c.is_online ? <Badge tone="gold">أونلاين</Badge> : null}
+                      {c.active ? null : <Badge tone="red">موقوف</Badge>}
+                    </div>
                   </div>
                   <p className="mt-2 text-sm">
                     <span className="font-bold text-gold-700">المشرف : </span>

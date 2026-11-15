@@ -46,7 +46,7 @@ erDiagram
 
 | الجدول | الأعمدة | القيود |
 |---|---|---|
-| `centers` | `name` U، و `code` U، و `country_code char(2)`، و `currency char(3)`، و `timezone` NN (افتراضياً `Africa/Cairo`، **قيمة توضيحية تُضبط لكل مركز**)، و `address`، و `phone`، و `active`، و `settings jsonb` | المفاتيح المعروفة في `settings`: `allow_supervisor_manage` (D4)، و `recitation_edit_days` (7)، و `sync_backdate_days` (7)، و `quantity_mismatch_alert` (D5-b)، و `max_quarters` (80) |
+| `centers` | `name` U، و `code` U، و `country_code char(2)`، و `currency char(3)`، و `timezone` NN (افتراضياً `Africa/Cairo`، **قيمة توضيحية تُضبط لكل مركز**)، و `address`، و `phone`، و `active`، و `is_online boolean` (D100: مركز أونلاين بلا مقر، افتراضه false)، و `settings jsonb` | المفاتيح المعروفة في `settings`: `allow_supervisor_manage` (D4)، و `recitation_edit_days` (7)، و `sync_backdate_days` (7)، و `quantity_mismatch_alert` (D5-b)، و `max_quarters` (80) |
 | `circles` | `center_id` FK NN، و `name`، و `type` CK(hifz, course)، و `gender` CK(m, f, mixed)، و `level`، و `schedule jsonb`، و `capacity`، و `active`، و `archived_at` | U(center_id, name) |
 | `circle_teachers` | `circle_id`، و `user_id`، و `kind` CK(main, assistant)، و `valid_from`، و `valid_to` | حلقة نشطة لها معلم رئيسي نشط واحد بالضبط (trigger مؤجَّل). والمعلم يجب أن تكون له عضوية `teacher` نشطة في مركز الحلقة |
 | `courses` | `circle_id` U FK، و `title`، و `subject`، و `start_date`، و `end_date`، و `syllabus`، و `pass_mark numeric` | الحلقة يجب أن تكون من نوع course |

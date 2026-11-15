@@ -126,6 +126,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
         title={center.name}
         meta={
           <>
+            {center.is_online ? <span className="font-bold text-gold-300">مركز أونلاين</span> : null}
             <span>{countryName(center.country_code)}</span>
             <span>العملة: {center.currency}</span>
             <span>{hifz.length} حلقة تحفيظ · {courses.length} دورة · {(staff ?? []).length} من الطاقم</span>
