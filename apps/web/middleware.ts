@@ -16,16 +16,14 @@ function publicUrl(request: NextRequest, pathname: string): URL {
 // يجدد جلسة Supabase في الكوكيز، ويحوّل غير المسجلين إلى /login.
 // مسارات /api تفحص التوكن بنفسها، فلا يشملها الوسيط.
 export async function middleware(request: NextRequest) {
-  // صفحة الهبوط (D99): النطاق الرئيسي يعرض /landing على «/»، وكل مسار آخر فيه يُحوَّل إلى نطاق التطبيق.
+  // صفحة الهبوط (D99): النطاق الرئيسي يعرض صفحة الهبوط على «/»، وكل مسار آخر فيه يُحوَّل إلى نطاق التطبيق.
   const reqHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
   const appUrl = process.env.PUBLIC_APP_URL;
   if (appUrl && isLandingHost(reqHost, appUrl)) {
     const p = request.nextUrl.pathname;
-    if (p === '/' || p === '/landing') {
-      const url = request.nextUrl.clone();
-      url.pathname = '/landing';
-      return NextResponse.rewrite(url);
-    }
+    // إعادة الكتابة «/» ← /landing في next.config (beforeFiles): إعادة الكتابة من الوسيط خلف الوكيل
+    // تُعامَل وجهةً خارجية (https://localhost:3000) فتفشل.
+    if (p === '/' || p === '/landing') return NextResponse.next({ request });
     // الوجهة ثابتة (أصل التطبيق) والمسار يُسند حقلاً فلا إعادة توجيه مفتوحة
     const dest = new URL(appUrl);
     dest.pathname = p;

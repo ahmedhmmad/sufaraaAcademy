@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { landingHosts } from './lib/landing-host';
 
 const config: NextConfig = {
   // حاوية Docker بلا اعتماد على Vercel (الخطة 2.6): يضبط Dockerfile و CI المتغير NEXT_OUTPUT=standalone.
@@ -10,12 +11,22 @@ const config: NextConfig = {
   // على الـ VPS بلا نطاق إضافي: واجهات Supabase تُخدَم من أصل التطبيق نفسه (بلا CORS ولا شهادة ثانية). تُقرأ وقت البناء.
   async rewrites() {
     const target = process.env.SUPABASE_PROXY_TARGET;
-    return target
-      ? [
-          { source: '/auth/v1/:path*', destination: `${target}/auth/v1/:path*` },
-          { source: '/rest/v1/:path*', destination: `${target}/rest/v1/:path*` },
-        ]
-      : [];
+    // صفحة الهبوط (D99): «/» على النطاق الرئيسي تعرض /landing. النطاق يُشتق من PUBLIC_APP_URL وقت البناء.
+    const landing = landingHosts(process.env.PUBLIC_APP_URL).map((value) => ({
+      source: '/',
+      has: [{ type: 'host' as const, value }],
+      destination: '/landing',
+    }));
+    return {
+      beforeFiles: landing,
+      afterFiles: target
+        ? [
+            { source: '/auth/v1/:path*', destination: `${target}/auth/v1/:path*` },
+            { source: '/rest/v1/:path*', destination: `${target}/rest/v1/:path*` },
+          ]
+        : [],
+      fallback: [],
+    };
   },
   // D85: الطلبيات عنصر مستقل (كانت تبويب «الاحتياجات» في المراسلات)
   async redirects() {
