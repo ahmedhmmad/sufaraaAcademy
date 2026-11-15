@@ -26,6 +26,8 @@
 | `upsert_course` **v1** | `p_circle, p_title, p_subject, p_start_date, p_end_date, p_syllabus, p_pass_mark, p_expected_version` | `courses.manage` | | ✓ | `invalid_state` إن لم تكن الحلقة من نوع دورة |
 | `update_student` **v1** (بدل `upsert_student`: الطالب يُنشأ عبر Admin API `users.create`) | `p_student, p_home_center, p_joined_at, p_status, p_initial_level, p_expected_version` | `students.manage` | | ✓ | تغيير الحالة إلى left أو graduated أو suspended يُنهي تسجيلاته النشطة |
 | `enroll_student` **v1** | `p_student, p_circle, p_start_date, p_client_op_id` | `enrollments.manage` (+`enrollments.cross_center` لمركز آخر) | ✓ | | `conflict{already_enrolled}`، `invalid_state{circle_is_full, gender_mismatch, ...}`، `forbidden{cross_center_enrollment}` |
+| `transfer_student` **v1** (D103) | `p_student, p_from_enrollment, p_to_circle, p_to_center, p_expected_version` | `enrollments.manage` داخل المركز؛ لمركز آخر `enrollments.cross_center` + `students.manage` | ✓ | | `conflict{already_enrolled}`، `invalid_state{circle_not_in_center, student_is_not_active, center_is_not_active}`، `stale_version`، `forbidden` |
+| `transfer_staff` **v1** (D103) | `p_user, p_from_center, p_to_center` | `staff.transfer` على المركزين | ✓ | | `invalid_state{supervisor_must_be_replaced_first, center_is_not_active}`، `not_found`، `forbidden` |
 | `end_enrollment` **v1** | `p_enrollment, p_end_date, p_status (ended أو transferred), p_expected_version` | `enrollments.manage` | | ✓ (إلزامي) | `invalid_state{enrollment_already_ended}` |
 | `link_guardian` **v1** | `p_guardian, p_student, p_relation, p_is_primary` | `guardians.link` | | | ولي أمر أساسي واحد لكل طالب |
 | `unlink_guardian` **v1** | `p_guardian, p_student` | `guardians.link` | | | `not_found` إن لم يكن مربوطاً |

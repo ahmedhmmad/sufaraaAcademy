@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AccountActions } from '@/components/AccountActions';
 import { ChangeUsername } from '@/components/ChangeUsername';
+import { TransferStaff } from '@/components/TransferForms';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
 import { can } from '@/lib/me';
@@ -186,6 +187,9 @@ export default async function StaffMemberPage({ params, searchParams }: { params
     if (s) rosterBy.set(e.circle_id as string, [...(rosterBy.get(e.circle_id as string) ?? []), { id: s.id, name: s.profiles?.full_name ?? '—' }]);
   }
   const canEditDetails = can(me, 'staff.manage');
+  const canTransfer = can(me, 'staff.transfer');
+  const { data: activeCenters } = canTransfer ? await supabase.from('centers').select('id, name').eq('active', true).order('name') : { data: [] as { id: string; name: string }[] };
+  const transferFrom = [...new Map((memberships ?? []).filter((m) => m.active && (m.role === 'teacher' || m.role === 'staff')).map((m) => [m.center_id as string, { id: m.center_id as string, name: (m.centers as unknown as { name: string } | null)?.name ?? '—' }])).values()];
   const facts: [string, string | null][] = details
     ? [
         ['رقم الهوية', details.national_id],
@@ -348,6 +352,11 @@ export default async function StaffMemberPage({ params, searchParams }: { params
             ) : null}
           </div>
           <aside className="space-y-6">
+            {canTransfer && transferFrom.length ? (
+              <Card title="النقل بين المراكز">
+                <TransferStaff userId={p.id} fromCenters={transferFrom} toCenters={activeCenters ?? []} />
+              </Card>
+            ) : null}
             {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable') || canEditDetails) ? (
               <Card title="الحساب">
                 <AccountActions userId={p.id} login={p.username ?? p.email ?? ''} active={p.active} canReset={can(me, 'staff.reset_password')} canToggle={can(me, 'users.disable')} />

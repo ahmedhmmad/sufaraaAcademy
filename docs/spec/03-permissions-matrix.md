@@ -58,6 +58,7 @@
 | `pii.export` | G | — | G | — | — | — | — | — | — | — |
 | `enrollments.manage` | G | G | G | G h | G c | — | C | — | — | — |
 | `enrollments.cross_center` (D3) | G | G | G | — | — | — | — | — | — | — |
+| `staff.transfer` (D103) | G | G | G | — | — | — | — | — | — | — |
 | `guardians.link` | G | G | G | — | — | — | C | — | — | — |
 | `consents.record` | G | G | G | — | — | — | C | — | — | K (لأبنائه) |
 

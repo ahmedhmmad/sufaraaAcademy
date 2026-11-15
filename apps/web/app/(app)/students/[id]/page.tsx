@@ -14,6 +14,7 @@ import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { AccountActions } from '@/components/AccountActions';
 import { ChangeUsername } from '@/components/ChangeUsername';
+import { TransferStudentCenter, TransferStudentCircle } from '@/components/TransferForms';
 import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { getTemplate } from '@/lib/server/template';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
@@ -132,6 +133,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       teacher: ((c.circle_teachers as { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[] | null) ?? []).find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null,
       enrolled: ((c.enrollments as { status: string }[] | null) ?? []).filter((e) => e.status === 'active').length,
     }));
+  const canCross = can(me, 'enrollments.cross_center') && can(me, 'students.manage', centerId);
+  const { data: otherCenters } = canCross ? await supabase.from('centers').select('id, name').eq('active', true).neq('id', centerId).order('name') : { data: [] as { id: string; name: string }[] };
+  const activeEnrollOpts = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => ({ id: e.id as string, name: (e.circles as unknown as { name: string } | null)?.name ?? '—' }));
   const { data: progressRaw, error: progressError } = await supabase.rpc('get_student_progress', { p_student: id });
   if (progressError && progressError.message !== 'forbidden') throw new Error(progressError.message);
   const { data: attendanceRaw, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });
@@ -451,6 +455,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                 <Empty>غير مسجَّل في أي حلقة.</Empty>
               )}
               {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <EnrollInCircle studentId={id} circles={circleOptions} /> : null}
+              {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <TransferStudentCircle studentId={id} enrollments={activeEnrollOpts} circles={circleOptions.map((c) => ({ id: c.id, name: c.name }))} /> : null}
+              {canCross && student.status === 'active' ? <TransferStudentCenter studentId={id} version={student.version} centers={otherCenters ?? []} /> : null}
             </Section>
           </div>
 

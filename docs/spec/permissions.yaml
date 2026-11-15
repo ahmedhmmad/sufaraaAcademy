@@ -42,6 +42,7 @@ permissions:
   - {code: pii.export,                sensitive: true, AD: G, SE: G, GS: G, grants_since: {GS: 87}}
   - {code: enrollments.manage,        AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C}
   - {code: enrollments.cross_center,  AD: G, GS: G, SE: G}
+  - {code: staff.transfer,            since: 103, AD: G, GS: G, SE: G}
   - {code: guardians.link,            AD: G, GS: G, SE: G, CSup: C}
   - {code: consents.record,           AD: G, GS: G, SE: G, CSup: C, Gu: K}
 

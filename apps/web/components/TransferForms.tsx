@@ -1,0 +1,95 @@
+'use client';
+
+// النقل (D103): طالب بين حلقات مركزه، أو إلى مركز آخر (الإدارة)، وعضو طاقم من مركز إلى آخر (الإدارة).
+import { useState, type FormEvent } from 'react';
+import { ConfirmButton } from '@/components/ConfirmButton';
+import { btnPrimary, Field, inputCls, Notice } from '@/components/ui';
+import { rpc } from '@/lib/client-api';
+import { useAction } from '@/lib/use-action';
+
+type Opt = { id: string; name: string };
+
+export function TransferStudentCircle({ studentId, enrollments, circles }: { studentId: string; enrollments: Opt[]; circles: Opt[] }) {
+  const { busy, error, done, ready, run } = useAction();
+  if (!enrollments.length || !circles.length) return null;
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(() => rpc('transfer_student', { p_student: studentId, p_from_enrollment: String(f.get('from')), p_to_circle: String(f.get('to')) }), { success: 'نُقل الطالب' });
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="mt-4 flex flex-wrap items-end gap-2 border-t border-line-soft pt-4">
+      <Field label="نقل من" htmlFor="tc-from">
+        <select id="tc-from" name="from" required defaultValue={enrollments.length === 1 ? enrollments[0]!.id : ''} className={`${inputCls} min-w-52`}>
+          <option value="" disabled>اختر التسجيل الحالي</option>
+          {enrollments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </Field>
+      <Field label="إلى حلقة أو دورة" htmlFor="tc-to" hint="في المركز نفسه؛ ينتهي تسجيله القديم بحالة «منقول»">
+        <select id="tc-to" name="to" required defaultValue="" className={`${inputCls} min-w-52`}>
+          <option value="" disabled>اختر الوجهة</option>
+          {circles.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </Field>
+      <button type="submit" className={btnPrimary} disabled={busy || !ready}>{busy ? '…' : 'نقل'}</button>
+      {done ? <Notice kind="success">{done}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </form>
+  );
+}
+
+export function TransferStudentCenter({ studentId, version, centers }: { studentId: string; version: number; centers: Opt[] }) {
+  const [to, setTo] = useState('');
+  if (!centers.length) return null;
+  return (
+    <div className="mt-4 space-y-2 border-t border-line-soft pt-4">
+      <Field label="نقل إلى مركز آخر (للإدارة)" htmlFor="tcc-to" hint="ينتقل مركزه الأساسي وتُنهى كل تسجيلاته الحالية (منقول)، وتبقى أعماله السابقة محفوظة؛ ثم يُسجَّل في حلقة المركز الجديد">
+        <select id="tcc-to" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} min-w-52`}>
+          <option value="">اختر المركز</option>
+          {centers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </Field>
+      {to ? (
+        <ConfirmButton
+          label="نقل إلى هذا المركز"
+          confirmLabel="تأكيد النقل"
+          tone="ghost"
+          action={() => rpc('transfer_student', { p_student: studentId, p_to_center: to, p_expected_version: version })}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export function TransferStaff({ userId, fromCenters, toCenters }: { userId: string; fromCenters: Opt[]; toCenters: Opt[] }) {
+  const { busy, error, done, ready, run } = useAction();
+  if (!fromCenters.length || !toCenters.length) return null;
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    await run(() => rpc('transfer_staff', { p_user: userId, p_from_center: String(f.get('from')), p_to_center: String(f.get('to')) }), { success: 'نُقل العضو' });
+  }
+  return (
+    <form method="post" onSubmit={onSubmit} className="space-y-2">
+      <p className="text-sm font-bold text-navy">نقل إلى مركز آخر</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="من" htmlFor="ts-from">
+          <select id="ts-from" name="from" required defaultValue={fromCenters.length === 1 ? fromCenters[0]!.id : ''} className={`${inputCls} min-w-40`}>
+            <option value="" disabled>المركز الحالي</option>
+            {fromCenters.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </Field>
+        <Field label="إلى" htmlFor="ts-to">
+          <select id="ts-to" name="to" required defaultValue="" className={`${inputCls} min-w-40`}>
+            <option value="" disabled>المركز الجديد</option>
+            {toCenters.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </Field>
+        <button type="submit" className={btnPrimary} disabled={busy || !ready}>{busy ? '…' : 'نقل'}</button>
+      </div>
+      <p className="text-xs text-ink-muted">تنتهي عضويته وإسناده لحلقات المركز القديم بتاريخ اليوم، وتُنشأ له عضوية بالدور نفسه في المركز الجديد (ثم تُسنَد له حلقاته من صفحتها). لا يُنقل مشرف المركز قبل استبداله.</p>
+      {done ? <Notice kind="success">{done}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </form>
+  );
+}

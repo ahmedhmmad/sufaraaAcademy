@@ -24,6 +24,7 @@ export function describe(code: string, details: Record<string, unknown> | undefi
   if (code === 'conflict') {
     const field = details?.field;
     if (field === 'name' || field === 'name_or_code') return 'الاسم أو الرمز مستخدم بالفعل';
+    if (field === 'username') return 'اسم المستخدم محجوز لحساب آخر، اختر اسماً غيره';
     if (field === 'username_or_email') return 'اسم المستخدم أو البريد مستخدم بالفعل';
     if (field === 'phone') return 'رقم الجوال مستخدم بالفعل';
   }
