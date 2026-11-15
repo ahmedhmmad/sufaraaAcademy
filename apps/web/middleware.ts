@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME } from '@/lib/supabase/cookie';
+import { isLandingHost } from '@/lib/landing-host';
 
 /**
  * عنوان إعادة التوجيه من أصل الطلب الحقيقي (خلف وكيل nginx يرى Next المضيف الداخلي localhost:3000).
@@ -15,6 +16,23 @@ function publicUrl(request: NextRequest, pathname: string): URL {
 // يجدد جلسة Supabase في الكوكيز، ويحوّل غير المسجلين إلى /login.
 // مسارات /api تفحص التوكن بنفسها، فلا يشملها الوسيط.
 export async function middleware(request: NextRequest) {
+  // صفحة الهبوط (D99): النطاق الرئيسي يعرض /landing على «/»، وكل مسار آخر فيه يُحوَّل إلى نطاق التطبيق.
+  const reqHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
+  const appUrl = process.env.PUBLIC_APP_URL;
+  if (appUrl && isLandingHost(reqHost, appUrl)) {
+    const p = request.nextUrl.pathname;
+    if (p === '/' || p === '/landing') {
+      const url = request.nextUrl.clone();
+      url.pathname = '/landing';
+      return NextResponse.rewrite(url);
+    }
+    // الوجهة ثابتة (أصل التطبيق) والمسار يُسند حقلاً فلا إعادة توجيه مفتوحة
+    const dest = new URL(appUrl);
+    dest.pathname = p;
+    dest.search = request.nextUrl.search;
+    return NextResponse.redirect(dest);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
@@ -34,7 +52,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = path === '/login' || path.startsWith('/verify/');
+  const isPublic = path === '/login' || path === '/landing' || path.startsWith('/verify/');
 
   if (!user && !isPublic) {
     return NextResponse.redirect(publicUrl(request, '/login'));
