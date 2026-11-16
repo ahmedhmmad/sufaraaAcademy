@@ -157,7 +157,7 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
     const f = new FormData(e.currentTarget);
     const raw = String(f.get('plan_pages') ?? '').trim();
     const q = raw ? pagesToQuarters(raw) : null;
-    if (raw && q === null) return setLocalError('عدد صفحات الخطة بمضاعفات ربع الصفحة (مثل 10 أو 12.5)');
+    if (raw && q === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
     const month = String(f.get('plan_month') ?? '');
     const juz = String(f.get('memorized_juz') ?? '').trim();
     await run(
@@ -237,7 +237,7 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
         <Field title="الأجزاء المحفوظة" hint="من 0 إلى 30">
           <input name="memorized_juz" type="number" min={0} max={30} defaultValue={values.memorized_juz ?? ''} className={input} />
         </Field>
-        <Field title="خطة الشهر (صفحات)" hint="بمضاعفات الربع، مثل 10 أو 12.5">
+        <Field title="خطة الشهر (صفحات)" hint="كسور مقبولة، مثل 10 أو 12.5">
           <input name="plan_pages" defaultValue={planPages} dir="ltr" className={input} />
         </Field>
         <Field title="شهر الخطة">

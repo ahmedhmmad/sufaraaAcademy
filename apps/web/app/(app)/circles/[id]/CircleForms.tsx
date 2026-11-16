@@ -278,7 +278,7 @@ export function CircleDetailsForm({ circle }: { circle: CircleDetails }) {
       <Field label="رابط جروب الحلقة" htmlFor="cd-group">
         <input id="cd-group" name="group_link" defaultValue={circle.group_link ?? ''} dir="ltr" maxLength={500} className={inputCls} placeholder="https://chat.whatsapp.com/…" />
       </Field>
-      <Field label="خطة الحلقة: صفحات يومياً للطالب" htmlFor="cd-ppd" hint="بمضاعفات ربع الصفحة (مثل 0.5 أو 1)">
+      <Field label="خطة الحلقة: صفحات يومياً للطالب" htmlFor="cd-ppd" hint="رقم موجب، الكسور مقبولة (مثل 0.5 أو 1)">
         <input id="cd-ppd" name="plan_pages_per_day" type="number" step="0.25" min="0.25" max="100" defaultValue={circle.plan_pages_per_day ?? ''} className={inputCls} />
       </Field>
       <Field label="أو: أجزاء مستهدفة بنهاية الفترة" htmlFor="cd-juz" hint="يُستعمل إن لم تُحدَّد الصفحات اليومية">

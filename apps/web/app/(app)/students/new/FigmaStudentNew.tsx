@@ -61,7 +61,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
     const v = (k: string) => String(f.get(k) ?? '').trim();
     const pagesRaw = v('plan_pages');
     const quarters = pagesRaw ? pagesToQuarters(pagesRaw) : null;
-    if (pagesRaw && quarters === null) return setLocalError('عدد صفحات الخطة بمضاعفات ربع الصفحة (مثل 10 أو 12.5)');
+    if (pagesRaw && quarters === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
     const juz = v('memorized_juz');
     const month = v('plan_month');
     const login = v('username');
@@ -205,7 +205,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
 
       <Section icon="plan" tone="bg-[#fff6e6] text-[#b45309]" title="الخطة الفردية" description="مقدار الخطة الشهرية">
         <div className="grid gap-4 md:grid-cols-2">
-          <L title="خطة الشهر (صفحات)" hint="بمضاعفات الربع، مثل 10 أو 12.5">
+          <L title="خطة الشهر (صفحات)" hint="كسور مقبولة، مثل 10 أو 12.5">
             <input className={field} name="plan_pages" dir="ltr" />
           </L>
           <L title="شهر الخطة">

@@ -19,19 +19,19 @@ select is(public.quran_index(2, 1), 8, 'أول آية في البقرة فهرس
 select is(public.quran_index(2, 287), null::int, 'آية خارج السورة: null');
 
 select private.recompute_student_progress('51000000-0000-0000-0000-000000000001');
-select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 80, 'الجزء العادي: 20 صفحة (80 ربعاً)');
+select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 80::numeric, 'الجزء العادي: 20 صفحة (80 ربعاً)');
 
 update public.student_progress set start_juz = 30 where student_id = '51000000-0000-0000-0000-000000000001';
 select private.recompute_student_progress('51000000-0000-0000-0000-000000000001');
-select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 96, 'الجزء الأخير: 24 صفحة (96 ربعاً)');
+select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 96::numeric, 'الجزء الأخير: 24 صفحة (96 ربعاً)');
 
 update public.centers set settings = '{"juz_quarters": 8, "last_juz_quarters": 12}' where id = 'c0000000-0000-0000-0000-00000000000a';
 select private.recompute_student_progress('51000000-0000-0000-0000-000000000001');
-select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 12, 'وحدّ الجزء الأخير قابل للضبط لكل مركز');
+select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 12::numeric, 'وحدّ الجزء الأخير قابل للضبط لكل مركز');
 
 update public.student_progress set start_juz = 1 where student_id = '51000000-0000-0000-0000-000000000001';
 select private.recompute_student_progress('51000000-0000-0000-0000-000000000001');
-select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 8, 'وغير الأخير يتبع juz_quarters');
+select is((select juz_limit_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 8::numeric, 'وغير الأخير يتبع juz_quarters');
 
 select * from finish();
 rollback;

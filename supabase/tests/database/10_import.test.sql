@@ -98,7 +98,7 @@ select is((public.import_student_work('c0000000-0000-0000-0000-00000000000a', pg
 select is((public.import_student_work('c0000000-0000-0000-0000-00000000000a', pg_temp.sha('a'), pg_temp.rows_ok(), false) ->> 'applied')::boolean, true, 'التطبيق الناجح');
 reset role;
 select is((select count(*)::int from public.student_work where import_job_id is not null), 2, 'صفان بمعرّف الاستيراد');
-select is((select total_new_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 4, 'والتقدم يُعاد حسابه');
+select is((select total_new_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 4::numeric, 'والتقدم يُعاد حسابه');
 select is((select count(*)::int from public.import_jobs where status = 'applied'), 1, 'مهمة استيراد واحدة');
 select is((select entered_by from public.student_work limit 1), 'a0000000-0000-0000-0000-000000000001'::uuid, 'والمُدخِل هو المدير');
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
@@ -111,7 +111,7 @@ select is(pg_temp.err($$select public.void_import((select id from public.import_
 select is((public.void_import((select id from public.import_jobs limit 1), 'استيراد خاطئ') ->> 'affected_rows')::int, 2, 'إلغاء الاستيراد كله');
 reset role;
 select is((select count(*)::int from public.student_work where voided_at is null), 0, 'كل سجلاته ملغاة');
-select is((select total_new_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 0, 'والتقدم أُعيد حسابه');
+select is((select total_new_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 0::numeric, 'والتقدم أُعيد حسابه');
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
 set local role authenticated;
 select is(pg_temp.err($$select public.void_import((select id from public.import_jobs limit 1), 'مرة ثانية')$$), 'invalid_state|import_already_voided', 'لا إلغاء مرتين');

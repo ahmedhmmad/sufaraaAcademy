@@ -10,7 +10,7 @@ describe('convertWorkRows: أعمال الطلاب', () => {
 
   it('يجمع أخطاء الشكل لكل صف', () => {
     const { rows, issues } = convertWorkRows('student_work', [
-      { rowNumber: 2, cells: ['', 'ح', '20/10/2026', 'شيء', '0.3', ''] },
+      { rowNumber: 2, cells: ['', 'ح', '20/10/2026', 'شيء', '-1', ''] },
       { rowNumber: 3, cells: ['s.one', 'ح', '2026-10-20', 'مراجعة', '2', ''] },
     ]);
     expect(rows).toHaveLength(1);

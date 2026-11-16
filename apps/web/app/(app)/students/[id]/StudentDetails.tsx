@@ -53,7 +53,7 @@ export function StudentDetailsCard({
     const f = new FormData(e.currentTarget);
     const pagesRaw = String(f.get('plan_pages') ?? '').trim();
     const q = pagesRaw ? pagesToQuarters(pagesRaw) : null;
-    if (pagesRaw && q === null) return setLocalError('عدد صفحات الخطة بمضاعفات ربع الصفحة (مثل 10 أو 12.5)');
+    if (pagesRaw && q === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
     const month = String(f.get('plan_month') ?? '');
     const juz = String(f.get('memorized_juz') ?? '').trim();
     const wa = String(f.get('whatsapp') ?? '').trim();
@@ -139,7 +139,7 @@ export function StudentDetailsCard({
           <div className="rounded-xl border border-line bg-navy-50/50 p-3 sm:col-span-2">
             <div className="mb-2 text-sm font-bold text-primary-container">خطة الطالب الشهرية (الحالية)</div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="عدد الصفحات" htmlFor="sd-pages" hint="بمضاعفات ربع الصفحة">
+              <Field label="عدد الصفحات" htmlFor="sd-pages" hint="رقم موجب، الكسور مقبولة">
                 <input id="sd-pages" name="plan_pages" dir="ltr" inputMode="decimal" defaultValue={details.plan_quarters != null ? String(details.plan_quarters / 4) : ''} className={inputCls} />
               </Field>
               <Field label="الشهر" htmlFor="sd-month">

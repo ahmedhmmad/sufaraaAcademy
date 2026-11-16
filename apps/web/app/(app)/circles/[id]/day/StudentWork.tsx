@@ -245,7 +245,7 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
     const form = e.currentTarget;
     const f = new FormData(form);
     const q = pagesToQuarters(pages);
-    if (q === null) return setLocalError('المقدار بمضاعفات ربع الصفحة (مثل 0.25 أو 0.5 أو 1 أو 2.75)');
+    if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.25 أو 0.5 أو 1 أو 2.75)');
     setLocalError(null);
     const fulfills = String(f.get('fulfills') ?? '');
     const ok = await run(() =>
@@ -277,7 +277,7 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
             <option value="new_assignment">واجب جديد</option>
           </select>
         </Field>
-        <Field label="المقدار (صفحات، بمضاعفات ربع)" htmlFor={`p-${sid}`}>
+        <Field label="المقدار (صفحات، الكسور مقبولة)" htmlFor={`p-${sid}`}>
           <input id={`p-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={inputCls} dir="ltr" placeholder="0.5" />
         </Field>
       </div>

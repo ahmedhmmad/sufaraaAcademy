@@ -30,7 +30,7 @@ function Cells({ r }: { r: Omit<Row, 'circle_id' | 'circle' | 'type' | 'center_i
       <td className="px-3 py-2 tabular-nums">{r.active_students}</td>
       <td className="px-3 py-2 tabular-nums">{formatQuarters(r.new_quarters)}</td>
       <td className="px-3 py-2 tabular-nums">{formatQuarters(r.review_quarters)}</td>
-      <td className="px-3 py-2 tabular-nums">{r.students ? formatQuarters(Math.round(r.new_quarters / r.students)) : '—'}</td>
+      <td className="px-3 py-2 tabular-nums">{r.students ? formatQuarters(r.new_quarters / r.students) : '—'}</td>
       <td className="px-3 py-2 tabular-nums">{pct(r.att_present, r.att_base)}</td>
       <td className="px-3 py-2 tabular-nums">{r.juz_completed}</td>
       <td className="px-3 py-2 tabular-nums">{r.khatm_students}</td>

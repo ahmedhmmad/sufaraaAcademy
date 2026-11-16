@@ -301,7 +301,7 @@ function Drawer({
       const touched = raw.trim() !== '' || pos.to.trim() !== '';
       if (!touched) continue;
       const q = pagesToQuarters(raw);
-      if (q === null) return setLocalError(raw.trim() ? 'المقدار بمضاعفات ربع الصفحة (0.25 أو 0.5 أو 1 أو 2.75)' : 'أدخل عدد الصفحات');
+      if (q === null) return setLocalError(raw.trim() ? 'المقدار رقم موجب، الكسور مقبولة (0.25 أو 0.5 أو 1 أو 2.75)' : 'أدخل عدد الصفحات');
       let start: number | null = null;
       let end: number | null = null;
       if (kind === 'new_memorization' || !isEmptyPos(pos)) {
@@ -619,7 +619,7 @@ function EntryRow({ w, disabled }: { w: DayStudent['work'][number]; disabled: bo
   async function onEdit() {
     setLocalError(null);
     const q = pagesToQuarters(pages);
-    if (q === null) return setLocalError('المقدار بمضاعفات ربع الصفحة');
+    if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة');
     let start: number | null = null;
     let end: number | null = null;
     const clear = isEmptyPos(pos);

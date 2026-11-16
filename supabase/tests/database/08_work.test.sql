@@ -104,22 +104,22 @@ select is((public.list_teacher_day() ->> 'work_enabled')::boolean, true, 'بعد
 
 -- ======================= تسجيل الأعمال =======================
 select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 4,
-  p_client_op_id => '99000000-0000-0000-0000-000000000001') -> 'progress' ->> 'total_new_quarters')::int, 4, 'حفظ جديد ربع*4 = صفحة، ويدخل التقدم');
+  p_client_op_id => '99000000-0000-0000-0000-000000000001') -> 'progress' ->> 'total_new_quarters')::numeric, 4::numeric, 'حفظ جديد ربع*4 = صفحة، ويدخل التقدم');
 select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 4,
-  p_client_op_id => '99000000-0000-0000-0000-000000000001') -> 'progress' ->> 'total_new_quarters')::int, 4, 'إعادة الإرسال بنفس المعرّف لا تكرر السجل');
+  p_client_op_id => '99000000-0000-0000-0000-000000000001') -> 'progress' ->> 'total_new_quarters')::numeric, 4::numeric, 'إعادة الإرسال بنفس المعرّف لا تكرر السجل');
 reset role;
 select is((select count(*)::int from public.student_work where student_id = '51000000-0000-0000-0000-000000000001'), 1, 'سجل واحد فقط');
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
-select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 8) -> 'progress' ->> 'total_review_quarters')::int, 8, 'المراجعة تُحسب مستقلة');
-select is((select (public.get_student_progress('51000000-0000-0000-0000-000000000001') -> 'progress' ->> 'total_new_quarters')::int), 4, 'والمراجعة لا تزيد رصيد الحفظ');
+select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 8) -> 'progress' ->> 'total_review_quarters')::numeric, 8::numeric, 'المراجعة تُحسب مستقلة');
+select is((select (public.get_student_progress('51000000-0000-0000-0000-000000000001') -> 'progress' ->> 'total_new_quarters')::numeric), 4::numeric, 'والمراجعة لا تزيد رصيد الحفظ');
 -- الواجب وإنجازه لطالب آخر: سجل حفظ جديد واحد للطالب في اليوم (D69)
 select is((public.create_work('51000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-00000000000a', 'new_assignment', 2, p_note => 'واجب الغد') ->> 'kind'), 'new_assignment', 'واجب جديد');
-select is((public.get_student_progress('51000000-0000-0000-0000-000000000004') -> 'progress' ->> 'total_new_quarters')::int, 0, 'الواجب لا يزيد الرصيد');
+select is((public.get_student_progress('51000000-0000-0000-0000-000000000004') -> 'progress' ->> 'total_new_quarters')::numeric, 0::numeric, 'الواجب لا يزيد الرصيد');
 select is(jsonb_array_length(public.get_student_progress('51000000-0000-0000-0000-000000000004') -> 'open_assignments'), 1, 'ويظهر في الواجبات المفتوحة');
 select is((public.create_work('51000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 2,
-  p_fulfills => (select id from public.student_work where kind = 'new_assignment' and student_id = '51000000-0000-0000-0000-000000000004')) -> 'progress' ->> 'total_new_quarters')::int,
-  2, 'إنجاز الواجب سجل حفظ منفصل يزيد الرصيد');
+  p_fulfills => (select id from public.student_work where kind = 'new_assignment' and student_id = '51000000-0000-0000-0000-000000000004')) -> 'progress' ->> 'total_new_quarters')::numeric,
+  2::numeric, 'إنجاز الواجب سجل حفظ منفصل يزيد الرصيد');
 select is(jsonb_array_length(public.get_student_progress('51000000-0000-0000-0000-000000000004') -> 'open_assignments'), 0, 'والواجب لم يعد مفتوحاً');
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-00000000000a', 'review', 2,
   p_fulfills => (select id from public.student_work where kind = 'new_assignment' limit 1))$$), 'invalid_state|invalid_assignment_reference', 'الإنجاز يكون حفظاً جديداً فقط');
@@ -137,14 +137,14 @@ select is(pg_temp.err($$insert into public.student_work (student_id, circle_id, 
   'permission denied for table student_work', 'لا كتابة مباشرة على الجدول');
 
 -- ======================= تعديل وإلغاء مع التدقيق =======================
-select is((public.update_work((select id from public.student_work where kind = 'review' and quarters = 8), 1, p_quarters => 6) ->> 'quarters')::int, 6, 'المعلم يعدّل سجله');
+select is((public.update_work((select id from public.student_work where kind = 'review' and quarters = 8), 1, p_quarters => 6) ->> 'quarters')::numeric, 6::numeric, 'المعلم يعدّل سجله');
 reset role;
-select is((select (old_values ->> 'quarters') || '>' || (new_values ->> 'quarters') from public.student_work_revisions order by id desc limit 1), '8>6', 'التعديل مدقَّق بالقيمتين');
+select is((select (old_values ->> 'quarters') || '>' || (new_values ->> 'quarters') from public.student_work_revisions order by id desc limit 1), '8.000>6.000', 'التعديل مدقَّق بالقيمتين');
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
 select is(pg_temp.err($$select public.update_work((select id from public.student_work where kind = 'review' and quarters = 6), 1, p_quarters => 5)$$), 'stale_version', 'نسخة قديمة مرفوضة');
 select is(pg_temp.err($$select public.update_work((select id from public.student_work where kind = 'review' and quarters = 6), 2, p_quarters => 500)$$), 'validation_failed', 'تعديل بمقدار غير صالح');
-select is((public.void_work((select id from public.student_work where kind = 'review' and quarters = 6), 'خطأ إدخال', 2) -> 'progress' ->> 'total_review_quarters')::int, 0, 'الإلغاء يعيد حساب التقدم');
+select is((public.void_work((select id from public.student_work where kind = 'review' and quarters = 6), 'خطأ إدخال', 2) -> 'progress' ->> 'total_review_quarters')::numeric, 0::numeric, 'الإلغاء يعيد حساب التقدم');
 select is(pg_temp.err($$select public.void_work((select id from public.student_work where kind = 'review' and quarters = 6), 'مرة ثانية', 3)$$), 'invalid_state|work_is_voided', 'لا إلغاء مرتين');
 select is(pg_temp.err($$select public.update_work((select id from public.student_work where kind = 'review' and quarters = 6), 3, p_quarters => 3)$$), 'invalid_state|work_is_voided', 'ولا تعديل لسجل ملغى');
 reset role;
@@ -162,10 +162,10 @@ select is(pg_temp.err($$select public.update_work((select id from public.student
 -- ======================= إتمام الجزء (الحد 8 أرباع في هذا المركز) =======================
 select is((public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 10) -> 'progress' ->> 'juz_completion_pending')::boolean, false, 'بلوغ الحد يُنتقل به آلياً فلا ينتظر تأكيداً');
 select is((select current_juz::int from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), 2, 'ينتقل الطالب آلياً إلى الجزء التالي');
-select is((select quarters_in_current_juz from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), 2, 'ويُرحَّل الفائض كله إلى الجزء الجديد');
+select is((select quarters_in_current_juz from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), 2::numeric, 'ويُرحَّل الفائض كله إلى الجزء الجديد');
 select is(pg_temp.err($$select public.confirm_juz_completion('51000000-0000-0000-0000-000000000002', 0)$$), 'invalid_state|juz_not_complete', 'لا تأكيد دون بلوغ الحد');
 -- D69: لا سجل حفظ ثانٍ في اليوم، فيُعدَّل السجل نفسه (10 ← 13) ويتراكم الفائض في الجزء الجديد
-select is((public.update_work((select id from public.student_work where student_id = '51000000-0000-0000-0000-000000000002' and kind = 'new_memorization'), 1, p_quarters => 13) -> 'progress' ->> 'quarters_in_current_juz')::int, 5, 'التراكم في الجزء الجديد');
+select is((public.update_work((select id from public.student_work where student_id = '51000000-0000-0000-0000-000000000002' and kind = 'new_memorization'), 1, p_quarters => 13) -> 'progress' ->> 'quarters_in_current_juz')::numeric, 5::numeric, 'التراكم في الجزء الجديد');
 select is(pg_temp.err($$select public.confirm_juz_completion('51000000-0000-0000-0000-000000000001', 0)$$), 'invalid_state|juz_not_complete', 'طالب لم يبلغ الحد');
 select is(pg_temp.err($$select public.confirm_juz_completion('51000000-0000-0000-0000-000000000003', 0)$$), 'forbidden', 'ولا لطالب مركز آخر');
 -- إلغاء سجل سبق تأكيد الجزء عليه: تُوسم المطابقة للمراجعة ولا تُحذف
@@ -195,7 +195,7 @@ select is(pg_temp.err($$select public.update_work((select id from public.student
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
 set local role authenticated;
-select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1) ->> 'quarters')::int, 1, 'المدير يصحح في اليوم المغلق');
+select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1) ->> 'quarters')::numeric, 1::numeric, 'المدير يصحح في اليوم المغلق');
 select is((public.reopen_day((select id from public.day_closures limit 1), 'تمت المعالجة') ->> 'reopen_reason'), 'تمت المعالجة', 'فتح اليوم بسبب');
 select is((public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1, p_work_date => pg_temp.today() - 1) ->> 'work_date')::date,
   pg_temp.today() - 1, 'المدير يسجل يوماً سابقاً دون شرط حضور المعلم (الصلاحية المستقلة)');

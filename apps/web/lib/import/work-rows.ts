@@ -39,7 +39,7 @@ export function convertWorkRows(kind: WorkImportKind, raw: RawWorkRow[]): { rows
       const k = kindLabel ? KIND_CODE[kindLabel] : undefined;
       if (!k) msgs.push('النوع: حفظ جديد أو مراجعة أو واجب جديد');
       const q = pages ? pagesToQuarters(pages) : null;
-      if (q === null) msgs.push('المقدار بالصفحات بمضاعفات ربع الصفحة (0.25 أو 0.5 أو 1 ...)');
+      if (q === null) msgs.push('المقدار بالصفحات رقم موجب، الكسور مقبولة (0.25 أو 0.5 أو 1 ...)');
       if (!msgs.length) rows.push({ row: r.rowNumber, username: username!.toLowerCase(), circle, work_date: date, kind: k, quarters: q, note: note || null });
     } else {
       const [username, date, statusLabel] = c;
