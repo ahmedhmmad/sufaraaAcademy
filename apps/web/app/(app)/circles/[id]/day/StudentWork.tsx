@@ -8,7 +8,7 @@ import { useAction } from '@/lib/use-action';
 
 export interface WorkRecord {
   id: string;
-  kind: 'new_memorization' | 'review' | 'new_assignment';
+  kind: 'new_memorization' | 'review' | 'new_assignment' | 'reading' | 'tathbeet';
   quarters: number;
   note: string | null;
   version: number;
@@ -29,13 +29,15 @@ export interface DayStudent {
     juz_completion_pending: boolean;
     total_new_quarters: number;
   } | null;
+  program: 'hifz' | 'arabic_reading' | 'tathbeet' | null;
+  program_progress: { pages_done: number; total_pages: number; percent: number; last_page: number | null; sessions: number; completed_at: string | null } | null;
   attendance: { status: AttendanceStatus; note: string | null } | null;
   work: WorkRecord[];
   open_assignments: { id: string; work_date: string; quarters: number; note: string | null }[];
 }
 
-const KIND_AR: Record<WorkRecord['kind'], string> = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب جديد' };
-const KIND_TONE = { new_memorization: 'green', review: 'navy', new_assignment: 'gold' } as const;
+const KIND_AR: Record<WorkRecord['kind'], string> = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب جديد', reading: 'قراءة عربية', tathbeet: 'تثبيت' };
+const KIND_TONE = { new_memorization: 'green', review: 'navy', new_assignment: 'gold', reading: 'navy', tathbeet: 'gold' } as const;
 const QUICK = [1, 2, 3, 4, 8];
 
 export function StudentWork({
@@ -55,6 +57,7 @@ export function StudentWork({
   const limit = p?.juz_limit_quarters ?? 80;
   const inJuz = p?.quarters_in_current_juz ?? 0;
   const pct = Math.min(100, Math.round((inJuz / limit) * 100));
+  const isProg = student.program === 'arabic_reading' || student.program === 'tathbeet';
 
   return (
     <Card>
@@ -65,12 +68,13 @@ export function StudentWork({
           </span>
           <div className="min-w-0">
             <h2 className="truncate text-lg font-extrabold text-primary-container">{student.name}</h2>
-            <p className="text-xs text-ink-muted tabular-nums">الجزء {p?.current_juz ?? 1} · إجمالي الحفظ {formatQuarters(p?.total_new_quarters ?? 0)}</p>
+            <p className="text-xs text-ink-muted tabular-nums">{isProg ? PROGRAM_AR[student.program as 'arabic_reading' | 'tathbeet'] : `الجزء ${p?.current_juz ?? 1} · إجمالي الحفظ ${formatQuarters(p?.total_new_quarters ?? 0)}`}</p>
           </div>
         </div>
         <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
       </div>
-      <div className={`mb-4 rounded-xl border p-3 ${p?.juz_completion_pending ? 'border-gold/50 bg-gold-50' : 'border-line bg-navy-50/50'}`}>
+      {isProg ? <ProgramBar student={student} /> : null}
+      <div hidden={isProg} className={`mb-4 rounded-xl border p-3 ${p?.juz_completion_pending ? 'border-gold/50 bg-gold-50' : 'border-line bg-navy-50/50'}`}>
         <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
           <span className="text-primary-container">الجزء {p?.current_juz ?? 1}</span>
           <span className="tabular-nums text-ink-muted">
@@ -94,7 +98,7 @@ export function StudentWork({
         <p className="mb-3 text-sm text-slate-500">لا أعمال مسجَّلة لهذا الطالب في هذا اليوم.</p>
       )}
 
-      {!disabled ? <AddWork circleId={circleId} date={date} student={student} /> : null}
+      {!disabled ? (isProg ? <AddProgramWork circleId={circleId} date={date} student={student} /> : <AddWork circleId={circleId} date={date} student={student} />) : null}
     </Card>
   );
 }
@@ -181,7 +185,7 @@ function WorkRow({ w }: { w: WorkRecord }) {
     <li className="py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          <Badge tone={KIND_TONE[w.kind]}>{KIND_AR[w.kind]}</Badge> {formatQuarters(w.quarters)}
+          <Badge tone={KIND_TONE[w.kind]}>{KIND_AR[w.kind]}</Badge> {w.kind === 'reading' && w.start_idx ? `من صفحة ${w.start_idx} إلى ${w.end_idx}` : formatQuarters(w.quarters)}
           {w.fulfills_id ? <span className="text-xs text-slate-500"> (إنجاز واجب)</span> : null}
           {w.note ? <span className="text-slate-500">: {w.note}</span> : null}
         </span>
@@ -311,6 +315,96 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
         {localError ? <Notice kind="error">{localError}</Notice> : null}
         {error ? <Notice kind="error">{error}</Notice> : null}
       </div>
+    </form>
+  );
+}
+
+const PROGRAM_AR = { arabic_reading: 'قراءة عربية · كتاب من 42 صفحة', tathbeet: 'تثبيت القرآن الكريم' } as const;
+
+/** تقدم القراءة العربية (من 42 صفحة) أو التثبيت (نسبة من 604 صفحة) */
+function ProgramBar({ student }: { student: DayStudent }) {
+  const pp = student.program_progress;
+  const reading = student.program === 'arabic_reading';
+  const done = pp?.pages_done ?? 0;
+  const total = pp?.total_pages ?? (reading ? 42 : 604);
+  const pct = Math.min(100, Number(pp?.percent ?? 0));
+  return (
+    <div className={`mb-4 rounded-xl border p-3 ${pp?.completed_at ? 'border-gold/50 bg-gold-50' : 'border-line bg-navy-50/50'}`}>
+      <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
+        <span className="text-primary-container">{reading ? 'إنجاز الكتاب' : 'التثبيت من القرآن'}</span>
+        <span className="tabular-nums text-ink-muted">
+          {Math.round(done * 100) / 100} من {total} صفحة ({pct}%)
+          {reading && pp?.last_page ? ` · آخر صفحة ${pp.last_page}` : ''}
+          {pp?.completed_at ? ' · أتمّ' : ''}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-white" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="تقدم البرنامج">
+        <div className={`h-full rounded-full ${pp?.completed_at ? 'bg-gold-gradient' : 'bg-primary-container'}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** إدخال القراءة العربية (من صفحة إلى صفحة) أو التثبيت (صفحات بكسور حرة) */
+function AddProgramWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
+  const { busy, error, ready, run } = useAction();
+  const reading = student.program === 'arabic_reading';
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [pages, setPages] = useState('');
+  const [localError, setLocalError] = useState<string | null>(null);
+  const sid = student.student_id;
+  const last = student.program_progress?.last_page ?? 0;
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const note = String(new FormData(e.currentTarget).get('note') ?? '') || null;
+    setLocalError(null);
+    if (reading) {
+      const a = Number(from);
+      const b = Number(to || from);
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b > 42 || b < a) return setLocalError('الصفحات من 1 إلى 42، ونهاية الجلسة لا تسبق بدايتها');
+      const ok = await run(() =>
+        rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'reading', p_quarters: (b - a + 1) * 4, p_work_date: date, p_start_idx: a, p_end_idx: b, p_note: note, p_client_op_id: crypto.randomUUID() }),
+      );
+      if (ok !== null) { setFrom(''); setTo(''); }
+    } else {
+      const q = pagesToQuarters(pages);
+      if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.5 أو 1.3 أو 3)');
+      const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }));
+      if (ok !== null) setPages('');
+    }
+  }
+
+  return (
+    <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3" noValidate>
+      {reading ? (
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)]">
+          <Field label="من صفحة" htmlFor={`rf-${sid}`} hint={last ? `آخر صفحة سُجّلت: ${last}` : undefined}>
+            <input id={`rf-${sid}`} value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" placeholder={String(Math.min(42, last + 1))} />
+          </Field>
+          <Field label="إلى صفحة" htmlFor={`rt-${sid}`}>
+            <input id={`rt-${sid}`} value={to} onChange={(e) => setTo(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" />
+          </Field>
+        </div>
+      ) : (
+        <Field label="المقدار (صفحات، الكسور مقبولة)" htmlFor={`tp-${sid}`}>
+          <input id={`tp-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={`${inputCls} max-w-48`} dir="ltr" placeholder="0.5" />
+        </Field>
+      )}
+      {!reading ? (
+        <div className="flex flex-wrap gap-2">
+          {QUICK.map((q) => (
+            <button key={q} type="button" className={btnGhost} onClick={() => setPages(String(q / 4))}>{formatQuarters(q)}</button>
+          ))}
+        </div>
+      ) : null}
+      <Field label="ملاحظة (اختياري)" htmlFor={`pn-${sid}`}>
+        <input id={`pn-${sid}`} name="note" className={inputCls} maxLength={1000} />
+      </Field>
+      <button type="submit" className={btnPrimary} disabled={busy || !ready}>{busy ? '…' : 'تسجيل'}</button>
+      {localError ? <Notice kind="error">{localError}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : null}
     </form>
   );
 }
