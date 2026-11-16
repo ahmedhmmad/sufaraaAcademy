@@ -1,14 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { btnGhost, btnPrimary, Notice, Table, td } from '@/components/ui';
+import { btnGhost, btnPrimary, Field, inputCls, Notice, Table, td } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { formatQuarters } from '@/lib/quarters';
 import { rowIssues } from '@/lib/reports/circle-export';
 import { useAction } from '@/lib/use-action';
 
 export interface ReportData {
-  report: { id: string; period: string; status: string; version: number; memorization_time: string | null; approved_at: string | null };
+  report: { id: string; period: string; status: string; version: number; memorization_time: string | null; approved_at: string | null; lessons_done: string | null; meetings_count: number | null };
+  suggested_meetings: number;
   circle: { id: string; name: string; type: string };
   center: { id: string; name: string } | null;
   teacher: string | null;
@@ -51,6 +52,45 @@ function NoteCell({ reportId, row, editable, start }: { reportId: string; row: R
   );
 }
 
+/** ملخص الشهر على مستوى الحلقة (D108): الدروس المنجزة وعدد اللقاءات، والنظام يقترح العدد من أيام الحضور المسجَّلة */
+function SummaryCard({ report, editable }: { report: ReportData; editable: boolean }) {
+  const { busy, error, ready, run } = useAction();
+  const r = report.report;
+  const [lessons, setLessons] = useState(r.lessons_done ?? '');
+  const [meetings, setMeetings] = useState(r.meetings_count == null ? '' : String(r.meetings_count));
+  const suggested = report.suggested_meetings;
+  const save = () =>
+    run(() => rpc('set_monthly_report_summary', { p_report: r.id, p_lessons: lessons, p_meetings: meetings === '' ? null : Number(meetings), p_expected: r.version }), { success: 'حُفظ ملخص الشهر' });
+  if (!editable)
+    return (
+      <dl className="grid gap-3 rounded-xl bg-navy-50 p-4 text-sm sm:grid-cols-[1fr_auto]">
+        <div><dt className="text-xs font-bold text-gold-700">الدروس المنجزة خلال الشهر</dt><dd className="mt-0.5 whitespace-pre-line font-bold text-primary-container">{r.lessons_done ?? '—'}</dd></div>
+        <div><dt className="text-xs font-bold text-gold-700">عدد اللقاءات</dt><dd className="mt-0.5 font-bold tabular-nums text-primary-container">{r.meetings_count ?? '—'}</dd></div>
+      </dl>
+    );
+  return (
+    <div className="space-y-3 rounded-xl bg-navy-50 p-4">
+      <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+        <Field label="الدروس المنجزة خلال الشهر" htmlFor="ms-lessons">
+          <textarea id="ms-lessons" value={lessons} onChange={(e) => setLessons(e.target.value)} rows={2} maxLength={1000} className="w-full rounded-xl border-[1.5px] border-line bg-white p-2.5 text-sm" />
+        </Field>
+        <Field label="عدد اللقاءات" htmlFor="ms-meetings">
+          <input id="ms-meetings" type="number" min={0} max={31} value={meetings} onChange={(e) => setMeetings(e.target.value)} className={inputCls} />
+          {suggested > 0 && meetings !== String(suggested) ? (
+            <button type="button" className="mt-1 text-xs font-bold text-primary-container hover:underline" onClick={() => setMeetings(String(suggested))}>
+              اقبل الاقتراح ({suggested} لقاءً من أيام الحضور)
+            </button>
+          ) : null}
+        </Field>
+      </div>
+      <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={save}>
+        {busy ? '…' : 'حفظ ملخص الشهر'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
 export function ReportEditor({ report, starts = {} }: { report: ReportData; starts?: Record<string, string> }) {
   const { busy, error, ready, run } = useAction();
   const totals = report.rows.reduce(
@@ -61,6 +101,7 @@ export function ReportEditor({ report, starts = {} }: { report: ReportData; star
   const problems = report.rows.map((r) => ({ name: r.name, issues: rowIssues(r.teacher_notes) })).filter((p) => p.issues.length);
   return (
     <div className="space-y-4">
+      <SummaryCard report={report} editable={editable} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">الطلاب</div><b className="text-2xl tabular-nums">{report.rows.length}</b></div>
         <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">الحفظ الجديد</div><b className="text-2xl tabular-nums">{formatQuarters(totals.n)}</b></div>

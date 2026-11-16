@@ -27,3 +27,13 @@ describe('قوالب استيراد الأعمال والحضور', () => {
     expect(await parseWorkWorkbook(await fileFrom(await buildWorkTemplate('student_work')), 'student_work')).toEqual({ error: 'لا صفوف في الملف' });
   });
 });
+
+describe('قالب ملخص التقرير الشهري (D108)', () => {
+  it('يُقرأ صف الحلقة والشهر والدروس والعدد', async () => {
+    const wb = await buildWorkTemplate('monthly_summary');
+    wb.getWorksheet('البيانات')!.getRow(2).values = ['التأهيلية', '2026-04', 'الدروس 1 إلى 5', '6'];
+    const res = await parseWorkWorkbook(await fileFrom(wb), 'monthly_summary');
+    expect('rows' in res && res.rows).toEqual([{ rowNumber: 2, cells: ['التأهيلية', '2026-04', 'الدروس 1 إلى 5', '6'] }]);
+    expect(await parseWorkWorkbook(await fileFrom(wb), 'student_work')).toHaveProperty('error');
+  });
+});

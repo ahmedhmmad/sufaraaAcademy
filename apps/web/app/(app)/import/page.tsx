@@ -19,14 +19,15 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const staff = centersWith(me, 'users.create_staff');
   const work = centersWith(me, 'work.record_past_day');
   const attendance = centersWith(me, 'teacher_attendance.correct');
-  const any = [students, staff, work, attendance].some((s) => s === 'all' || s.length > 0);
+  const summary = centersWith(me, 'circles.manage');
+  const any = [students, staff, work, attendance, summary].some((s) => s === 'all' || s.length > 0);
   if (!any) notFound();
 
   const { data: centers, error } = await supabase.from('centers').select('id, name').order('name');
   if (error) throw new Error(error.message);
   const pick = (scope: 'all' | string[]) => (centers ?? []).filter((c) => scope === 'all' || scope.includes(c.id));
   const canAccounts = pick(students).length > 0 || pick(staff).length > 0;
-  const canWorkImport = [work, attendance].some((s) => s === 'all' || s.length > 0);
+  const canWorkImport = [work, attendance, summary].some((s) => s === 'all' || s.length > 0);
 
   let jobs: ImportJob[] = [];
   if (canWorkImport) {
@@ -90,7 +91,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
 
       {tab === 'records' ? (
         <Section title="السجلات السابقة" subtitle="أعمال الطلاب وحضور المعلمين لأيام مضت؛ ويمكن إلغاء أي استيراد كاملاً">
-          <WorkImportClient workCenters={pick(work)} attendanceCenters={pick(attendance)} jobs={jobs} />
+          <WorkImportClient workCenters={pick(work)} attendanceCenters={pick(attendance)} summaryCenters={pick(summary)} jobs={jobs} />
         </Section>
       ) : null}
     </div>

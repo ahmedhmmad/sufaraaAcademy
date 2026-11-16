@@ -121,6 +121,7 @@
     "duplicate_suspect": "سجل مطابق موجود مسبقاً",
     "bad_status_or_date": "الحالة أو التاريخ غير صالح",
     "bad_value": "قيمة غير صالحة (تاريخ أو رقم)",
+    "future_period": "الشهر لم يأتِ بعد",
     "template_items_invalid": "بنود القالب مطلوبة (من 1 إلى 20 بنداً)",
     "template_unknown_field": "القالب يحوي حقلاً غير معروف",
     "template_item_invalid": "بند غير صالح: مفتاح لاتيني صغير، واسم، ووزن ≥ 0، ودرجة قصوى > 0",

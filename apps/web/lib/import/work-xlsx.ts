@@ -8,6 +8,7 @@ const META = 'meta';
 const COLS: Record<WorkImportKind, string[]> = {
   student_work: ['اسم المستخدم للطالب', 'الحلقة', 'التاريخ', 'النوع', 'المقدار (صفحات)', 'ملاحظة'],
   teacher_attendance: ['اسم المستخدم للمعلم', 'التاريخ', 'الحالة'],
+  monthly_summary: ['الحلقة', 'الشهر (YYYY-MM)', 'الدروس المنجزة', 'عدد اللقاءات'],
 };
 
 async function excel() {
@@ -24,12 +25,22 @@ export async function buildWorkTemplate(kind: WorkImportKind) {
   const labels = kind === 'student_work' ? WORK_KIND_LABELS : ATTENDANCE_STATUS_LABELS;
   const dateCol = kind === 'student_work' ? 'C' : 'B';
   for (let r = 2; r <= MAX_ROWS + 1; r++) {
-    ws.getCell(`${listCol}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${labels.join(',')}"`] };
+    if (kind !== 'monthly_summary') ws.getCell(`${listCol}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${labels.join(',')}"`] };
     ws.getCell(`${dateCol}${r}`).numFmt = '@';
   }
   const help = wb.addWorksheet(HELP, { views: [{ rightToLeft: true }] });
   const lines =
-    kind === 'student_work'
+    kind === 'monthly_summary'
+      ? [
+          'استيراد ملخص التقرير الشهري (الدروس المنجزة وعدد اللقاءات) للأشهر السابقة',
+          `ابدأ من الصف 2 في ورقة «${DATA}»، بحد أقصى ${MAX_ROWS} صف. صف واحد لكل حلقة وشهر.`,
+          'الحلقة كما هي في النظام تماماً (للمركز المختار). الشهر بصيغة YYYY-MM مثل 2026-04.',
+          'الدروس المنجزة نص حتى 1000 حرف، وعدد اللقاءات رقم من 0 إلى 31؛ يكفي أحدهما.',
+          'إن لم يكن للحلقة تقرير في ذلك الشهر يُنشأ لها مسودة؛ وتقرير معتمد لا يُعدَّل فيُرفض صفّه.',
+          'إعادة رفع الملف نفسه آمنة: تُكتب القيم نفسها. يتطلب الاستيراد صلاحية إدارة الحلقات في المركز وجلسة موثَّقة بخطوتين.',
+          'يُرفض الملف كله إن وُجد فيه صف خاطئ: صحّح وأعد الرفع.',
+        ]
+      : kind === 'student_work'
       ? [
           'استيراد أعمال الطلاب (سجلات سابقة)',
           `ابدأ من الصف 2 في ورقة «${DATA}»، بحد أقصى ${MAX_ROWS} صف.`,

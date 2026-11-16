@@ -144,3 +144,20 @@ describe('تقسيم صفحات PDF', () => {
     for (const k of [0, 1, 12, 13, 14, 30, 31, 34, 60]) expect(paginate(n(k), opts).flat()).toEqual(n(k));
   });
 });
+
+describe('ملخص الشهر في الترويسة (D108)', () => {
+  it('يظهر عدد اللقاءات والدروس المنجزة في الترويسة إن أُدخلا، ويغيبان إن لم يُدخلا', async () => {
+    const withSummary = { ...sample('course'), report: { id: 'r', status: 'draft', approved_at: null, lessons_done: 'الدرس 1\nالدرس 2', meetings_count: 6 } };
+    const ws = await roundTrip(withSummary);
+    const textOf = (w: ExcelJS.Worksheet) => {
+      const out: string[] = [];
+      for (let r = 1; r <= 12; r++) w.getRow(r).eachCell((c) => out.push(c.text));
+      return out.join('|');
+    };
+    const text = textOf(ws);
+    expect(text).toContain('عدد اللقاءات');
+    expect(text).toContain('الدرس 1، الدرس 2');
+    const plain = textOf(await roundTrip(sample('course')));
+    expect(plain).not.toContain('الدروس المنجزة');
+  });
+});

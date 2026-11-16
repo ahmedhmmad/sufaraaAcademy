@@ -37,7 +37,8 @@ export interface CircleExport {
   };
   center: { id: string; name: string } | null;
   teacher: { id: string; name: string; whatsapp: string | null } | null;
-  report: { id: string; status: string; approved_at: string | null } | null;
+  report: { id: string; status: string; approved_at: string | null; lessons_done?: string | null; meetings_count?: number | null } | null;
+  suggested_meetings?: number;
   time: string | null;
   working_days: number;
   teacher_absent_days: number | null;
@@ -109,6 +110,17 @@ export interface HeaderField {
  * (ورقم الواتساب ينزل إلى أسفل الصفحة: footerFields).
  */
 export function headerFields(d: CircleExport): { right: HeaderField[]; left: HeaderField[] } {
+  const base = baseHeaderFields(d);
+  // ملخص الشهر (D108) يظهر حين يُدخل: عدد اللقاءات في العمود الأيسر، والدروس المنجزة في الأيمن
+  const meetings = d.report?.meetings_count;
+  const lessons = d.report?.lessons_done?.trim();
+  return {
+    right: lessons ? [...base.right, { label: 'الدروس المنجزة', value: lessons.replace(/\s*\n+\s*/g, '، ') }] : base.right,
+    left: meetings != null ? [...base.left, { label: 'عدد اللقاءات', value: String(meetings) }] : base.left,
+  };
+}
+
+function baseHeaderFields(d: CircleExport): { right: HeaderField[]; left: HeaderField[] } {
   const teacher = d.teacher?.name ?? DASH;
   const time = formatTime(d.time);
   const center = d.center?.name ?? DASH;

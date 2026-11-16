@@ -35,12 +35,12 @@ interface ImportResult {
 
 const rowMessage = (e: ServerError) => describe(e.code, e.reason ? { reason: e.reason } : undefined);
 
-const KIND_AR: Record<WorkImportKind, string> = { student_work: 'أعمال الطلاب', teacher_attendance: 'حضور المعلمين' };
+const KIND_AR: Record<WorkImportKind, string> = { student_work: 'أعمال الطلاب', teacher_attendance: 'حضور المعلمين', monthly_summary: 'ملخص التقرير الشهري' };
 
-export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { workCenters: Center[]; attendanceCenters: Center[]; jobs: ImportJob[] }) {
+export function WorkImportClient({ workCenters, attendanceCenters, summaryCenters, jobs }: { workCenters: Center[]; attendanceCenters: Center[]; summaryCenters: Center[]; jobs: ImportJob[] }) {
   const ready = useHydrated();
-  const [kind, setKind] = useState<WorkImportKind>(workCenters.length ? 'student_work' : 'teacher_attendance');
-  const centers = kind === 'student_work' ? workCenters : attendanceCenters;
+  const [kind, setKind] = useState<WorkImportKind>(workCenters.length ? 'student_work' : attendanceCenters.length ? 'teacher_attendance' : 'monthly_summary');
+  const centers = kind === 'student_work' ? workCenters : kind === 'teacher_attendance' ? attendanceCenters : summaryCenters;
   const [centerId, setCenterId] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<{ rows: Record<string, unknown>[]; sha: string } | null>(null);
@@ -57,7 +57,10 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
     setResult(null);
     if (fileRef.current) fileRef.current.value = '';
   }
-  const fn = kind === 'student_work' ? 'import_student_work' : 'import_teacher_attendance';
+  const fn = kind === 'student_work' ? 'import_student_work' : kind === 'teacher_attendance' ? 'import_teacher_attendance' : 'import_monthly_summary';
+  // ملخص التقرير الشهري آمن الإعادة فلا يحتاج بصمة الملف
+  const args = (rows: Record<string, unknown>[], sha: string, dry: boolean) =>
+    kind === 'monthly_summary' ? { p_center: centerId, p_rows: rows, p_dry_run: dry } : { p_center: centerId, p_file_sha256: sha, p_rows: rows, p_dry_run: dry };
 
   async function onFile(file: File | undefined) {
     reset();
@@ -68,7 +71,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
     setClientIssues(issues);
     setParsed({ rows, sha: p.sha256 });
     if (issues.length || !rows.length) return;
-    await check.run(() => rpc<ImportResult>(fn, { p_center: centerId, p_file_sha256: p.sha256, p_rows: rows, p_dry_run: true }), {
+    await check.run(() => rpc<ImportResult>(fn, args(rows, p.sha256, true)), {
       onOk: setResult,
       refresh: false,
     });
@@ -76,7 +79,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
 
   async function onApply() {
     if (!parsed) return;
-    await apply.run(() => rpc<ImportResult>(fn, { p_center: centerId, p_file_sha256: parsed.sha, p_rows: parsed.rows, p_dry_run: false }), {
+    await apply.run(() => rpc<ImportResult>(fn, args(parsed.rows, parsed.sha, false)), {
       onOk: (r) => {
         setResult(r);
         setParsed(null);
@@ -90,7 +93,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
     const url = URL.createObjectURL(new Blob([buf as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = kind === 'student_work' ? 'قالب-أعمال-الطلاب.xlsx' : 'قالب-حضور-المعلمين.xlsx';
+    a.download = kind === 'student_work' ? 'قالب-أعمال-الطلاب.xlsx' : kind === 'teacher_attendance' ? 'قالب-حضور-المعلمين.xlsx' : 'قالب-ملخص-التقرير-الشهري.xlsx';
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -117,6 +120,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
             >
               {workCenters.length ? <option value="student_work">أعمال الطلاب</option> : null}
               {attendanceCenters.length ? <option value="teacher_attendance">حضور المعلمين</option> : null}
+              {summaryCenters.length ? <option value="monthly_summary">ملخص التقرير الشهري (الدروس واللقاءات)</option> : null}
             </select>
           </Field>
           <Field label="المركز" htmlFor="wi-center">
@@ -190,7 +194,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
         </Card>
       ) : null}
 
-      {result?.applied ? <Notice kind="success">تم الاستيراد: {result.count} صف. يمكنك إلغاء هذا الاستيراد كاملاً من القائمة أدناه.</Notice> : null}
+      {result?.applied ? <Notice kind="success">تم الاستيراد: {result.count} صف. سجلات الأعمال والحضور تُلغى كاملةً من القائمة أدناه، وملخص الشهر يُعدَّل من صفحة التقرير.</Notice> : null}
 
       <Card title="عمليات الاستيراد السابقة">
         {jobs.length ? (

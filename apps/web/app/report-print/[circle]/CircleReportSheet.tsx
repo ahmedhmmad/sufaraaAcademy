@@ -117,7 +117,9 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
   const course = d.circle.type === 'course';
   const title = reportTitle(d.period);
   // الصفحة الأولى تحمل الترويسة فتتسع لصفوف أقل؛ والأخيرة تترك مكاناً للتوقيعات (والواتساب في الدورة)
-  const pages = paginate(d.rows, { first: course ? 17 : 16, rest: course ? 21 : 19, lastReserve: course ? 4 : 3 });
+  // سطر ترويسة إضافي (الدروس المنجزة أو عدد اللقاءات، D108) يأخذ مكان صف في الصفحة الأولى
+  const extraLines = Math.max(0, Math.max(right.length, left.length) - (course ? 4 : 3));
+  const pages = paginate(d.rows, { first: (course ? 17 : 16) - extraLines, rest: course ? 21 : 19, lastReserve: course ? 4 : 3 });
 
   return (
     <div className="report-print bg-navy-100 print:bg-white">

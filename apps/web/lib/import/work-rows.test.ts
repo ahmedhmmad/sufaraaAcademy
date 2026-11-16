@@ -30,3 +30,18 @@ describe('convertWorkRows: حضور المعلمين', () => {
     expect(issues[0]!.rowNumber).toBe(3);
   });
 });
+
+describe('ملخص التقرير الشهري (D108)', () => {
+  const raw = (cells: string[], rowNumber = 2) => ({ rowNumber, cells });
+  it('صف صالح: الشهر يصير أول الشهر، والعدد رقماً، والفارغ null', () => {
+    const { rows, issues } = convertWorkRows('monthly_summary', [raw(['التأهيلية', '2026-04', 'الدرس 1 إلى 5', '٦']), raw(['التأهيلية', '2026-05-01', '', '4'], 3)]);
+    expect(issues).toEqual([]);
+    expect(rows[0]).toEqual({ row: 2, circle: 'التأهيلية', period: '2026-04-01', lessons_done: 'الدرس 1 إلى 5', meetings_count: 6 });
+    expect(rows[1]).toMatchObject({ period: '2026-05-01', lessons_done: null, meetings_count: 4 });
+  });
+  it('أخطاء الشكل: شهر خاطئ، وعدد خارج 0..31، وصف بلا قيمة', () => {
+    const { rows, issues } = convertWorkRows('monthly_summary', [raw(['', '2026-13', 'x', '']), raw(['ح', '2026-04', '', '40'], 3), raw(['ح', '2026-04', '', ''], 4), raw(['ح', '2026-04', 'x', '2.5'], 5)]);
+    expect(rows).toEqual([]);
+    expect(issues.map((i) => i.rowNumber)).toEqual([2, 3, 4, 5]);
+  });
+});

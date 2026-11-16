@@ -254,3 +254,5 @@
 | `POST /api/v1/signatories/{id}/signature` | ملف PNG/WebP/JPEG ≤ 2 م.ب | `signatories.manage` | | يُحفظ في مجلد التوقيعات |
 | صفحة `/verify/{code}` | — | عامة | | الحالة والختم ومطابقة الملف في المتصفح |
 | `list_certificates` / `certificate_detail` / `active_certificate_templates` | … | `certificates.read` بنطاقه، والأسرة للصادرة | | |
+
+- 2026-11-16 (D108): `set_monthly_report_summary(p_report, p_lessons, p_meetings, p_expected)` (صلاحية `recitation.write` على الحلقة، المسودة فقط، `stale_version`، `validation_failed` لـ`meetings_count` خارج 0..31 أو نص فوق 1000)؛ و`import_monthly_summary(p_center, p_rows[{row, circle, period, lessons_done, meetings_count}], p_dry_run)` (صلاحية `circles.manage`، يرجع `{applied, errors[{row, code, reason}], count}`، أسباب: `circle_not_found` و`future_period` و`bad_value` و`duplicate_row_in_file` و`report_approved`)؛ و`get_monthly_report` يضيف `suggested_meetings` وحقلي `report.lessons_done`/`report.meetings_count`؛ و`get_circle_month_export` يضيف `report.lessons_done` و`report.meetings_count` و`suggested_meetings` (مفاتيح إضافية بلا كسر).
