@@ -3,6 +3,7 @@ import { Empty, PageHeader } from '@/components/ui';
 import { centersWith } from '@/lib/me';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
+import { ProgramsBrowser } from './ProgramsBrowser';
 import { ProgramCard, ProgramCreate, type Program, type ProgramCircle } from './ProgramForms';
 
 /** كتالوج البرامج: حلقات التحفيظ والدورات العامة على مستوى الأكاديمية، والإدارة تسمح لكل مركز ببرامج معينة. */
@@ -28,10 +29,6 @@ export default async function ProgramsPage() {
       .map((c) => ({ id: c.id, name: c.name, type: c.type, centerId: c.center_id, center: (c.centers as unknown as { name: string } | null)?.name ?? '', teacher: teacherOf.get(c.id) ?? null }));
   const list = (programs ?? []) as Program[];
   const allowedOf = (id: string) => (allowed ?? []).filter((a) => a.program_id === id).map((a) => a.center_id as string);
-  const groups: [string, Program[]][] = [
-    ['برامج حلقات التحفيظ', list.filter((p) => p.type === 'hifz')],
-    ['برامج الدورات', list.filter((p) => p.type === 'course')],
-  ];
 
   return (
     <>
@@ -54,20 +51,17 @@ export default async function ProgramsPage() {
       </div>
 
       {list.length ? (
-        <div className="space-y-8">
-          {groups.map(([title, items]) =>
-            items.length ? (
-              <section key={title}>
-                <h2 className="mb-3 text-lg font-extrabold text-primary-container">{title}</h2>
-                <div className="grid gap-4 xl:grid-cols-2">
-                  {items.map((p) => (
-                    <ProgramCard key={p.id} p={p} centers={centers ?? []} allowed={allowedOf(p.id)} circles={circlesOf(p.id)} teachersByCenter={teachersByCenter} />
-                  ))}
-                </div>
-              </section>
-            ) : null,
-          )}
-        </div>
+        <ProgramsBrowser
+          centers={centers ?? []}
+          entries={list.map((p) => ({
+            id: p.id,
+            type: p.type,
+            active: p.active,
+            text: `${p.name} ${p.curriculum ?? ''} ${p.description ?? ''} ${p.age_group ?? ''}`,
+            allowed: allowedOf(p.id),
+            node: <ProgramCard p={p} centers={centers ?? []} allowed={allowedOf(p.id)} circles={circlesOf(p.id)} teachersByCenter={teachersByCenter} />,
+          }))}
+        />
       ) : (
         <Empty>لا برامج بعد. أنشئ أول برنامج (حلقة تحفيظ أو دورة) ثم اسمح به للمراكز.</Empty>
       )}

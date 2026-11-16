@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canMetrics = can(me, 'stats.read') && isStaffUser;
 
   const structure: NavGroup['items'] = [];
-  if (canCenters || canCircles) structure.push({ href: canCenters ? '/centers' : '/circles', label: 'المراكز والحلقات', icon: 'structure', match: ['/centers', '/circles', '/sections', '/programs'] });
+  if (canCenters || canCircles) structure.push({ href: canCenters ? '/centers' : '/circles', label: 'المراكز', icon: 'structure', match: ['/centers', '/circles', '/sections', '/programs'] });
   if (canStudents || canStudentAttendance) structure.push({ href: canStudents ? '/students' : '/student-attendance', label: 'الطلاب', icon: 'students', match: ['/students', '/student-attendance'] });
   else if (isTeacher) structure.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
   if (canStaff || canAttendance) structure.push({ href: canStaff ? '/staff' : '/attendance', label: 'المعلمون والطاقم', icon: 'staff', match: ['/staff', '/attendance'] });
@@ -80,7 +80,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const groups: NavGroup[] = [
     { items: top },
-    ...(structure.length ? [{ title: 'المراكز والحلقات', items: structure }] : []),
+    ...(structure.length ? [{ title: 'المراكز', items: structure }] : []),
     ...(evaluation.length ? [{ title: 'التقييم والإنجاز', items: evaluation }] : []),
     { title: 'الإدارة والتواصل', items: admin },
     ...(tools.length ? [{ title: 'الأدوات', items: tools }] : []),

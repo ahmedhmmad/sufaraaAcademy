@@ -3,6 +3,7 @@
 import { KindTag, kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
+import { CollapsibleList } from '@/components/CollapsibleList';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { DELIVERY_MODE } from '@/lib/labels';
@@ -134,6 +135,7 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
   const toggle = useAction();
   const act = useAction();
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
   const allowedSet = new Set(allowed);
   return (
     <article className={`rounded-2xl border border-line bg-white p-5 shadow-card ui-card ${kindStripe(p.type)}`}>
@@ -148,6 +150,17 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
           {p.active ? null : <Badge>موقوف</Badge>}
         </div>
       </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+        <span>
+          {p.curriculum ? `${p.curriculum} · ` : ''}
+          {allowed.length} مراكز مسموحة · {circles.length} منفَّذة
+        </span>
+        <button type="button" className="font-bold text-primary-container hover:underline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? 'إخفاء التفاصيل' : 'التفاصيل والإدارة'}
+        </button>
+      </div>
+      {open ? (
+      <>
       <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div className="flex justify-between gap-3"><dt className="text-ink-muted">المنهج</dt><dd className="font-bold">{p.curriculum ?? '—'}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-ink-muted">الفئة العمرية</dt><dd className="font-bold">{p.age_group ?? '—'}</dd></div>
@@ -182,9 +195,15 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
       {circles.length ? (
         <div className="mt-4 border-t border-line-soft pt-3">
           <div className="mb-2 text-xs font-bold text-ink-muted">الحلقات المنفَّذة من هذا البرنامج ({circles.length})</div>
-          <ul className="space-y-2">
-            {circles.map((c) => (
-              <li key={c.id} className="rounded-xl border border-line bg-navy-50/40 p-3">
+          <CollapsibleList
+            limit={4}
+            noun="حلقة"
+            listClass="space-y-2"
+            items={circles.map((c) => ({
+              key: c.id,
+              text: `${c.name} ${c.center} ${c.teacher ?? ''}`,
+              node: (
+              <li className="rounded-xl border border-line bg-navy-50/40 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <Link href={`/circles/${c.id}`} className="block truncate text-sm font-extrabold text-primary-container hover:underline">
@@ -198,8 +217,9 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
                   <QuickAssign circleId={c.id} currentName={c.teacher} teachers={teachersByCenter[c.centerId] ?? []} />
                 </div>
               </li>
-            ))}
-          </ul>
+              ),
+            }))}
+          />
         </div>
       ) : null}
 
@@ -234,6 +254,8 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
             {edit.error ? <Notice kind="error">{edit.error}</Notice> : null}
           </div>
         </form>
+      ) : null}
+      </>
       ) : null}
     </article>
   );

@@ -1,6 +1,7 @@
 // قسما التحفيظ والدورات بأسلوب قالب Figma (D60): نفس البيانات، والاختلاف في الشكل فقط.
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
+import { CollapsibleList } from '@/components/CollapsibleList';
 import { Badge, Empty, Meter } from '@/components/ui';
 
 export interface FigmaSectionProps {
@@ -95,29 +96,36 @@ export function FigmaSection({ isHifz, stats, centers, emptyText }: FigmaSection
                     <h3 className="text-xs font-bold">{isHifz ? 'حلقات المركز' : 'دورات المركز'}</h3>
                     <span className="grid h-[22px] min-w-6 place-items-center rounded-lg bg-navy-50 text-[10px] font-extrabold text-primary-container">{c.circles.length}</span>
                   </div>
-                  <ul className="divide-y divide-line">
-                    {c.circles.map((x) => (
-                      <li key={x.id} className="grid min-h-[3.5rem] grid-cols-[2.2rem_1fr_auto] items-center gap-2.5">
-                        <span className="flex h-[34px] w-[34px] items-center justify-center rounded-[9px] bg-gold-100 text-gold-700">{Icon.book('h-4 w-4')}</span>
-                        <div className="min-w-0">
-                          <Link href={`/circles/${x.id}`} className="block truncate text-xs font-bold hover:underline">
-                            {x.name}
-                          </Link>
-                          <small className="text-[10px] text-ink-muted">
-                            {isHifz ? 'المعلم' : 'المدرب'}: {x.teacher ?? 'لم يُعيَّن'}
-                          </small>
-                        </div>
-                        <span className="flex items-center gap-2 text-[11px] text-ink-muted">
-                          {x.active ? null : <Badge>موقوفة</Badge>}
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            {Icon.students('h-3.5 w-3.5')}
-                            {x.enrolled}
-                            {x.capacity ? ` / ${x.capacity}` : ''}
+                  <CollapsibleList
+                    limit={5}
+                    noun={isHifz ? 'حلقة' : 'دورة'}
+                    listClass="divide-y divide-line"
+                    items={c.circles.map((x) => ({
+                      key: x.id,
+                      text: `${x.name} ${x.teacher ?? ''}`,
+                      node: (
+                        <li className="grid min-h-[3.5rem] grid-cols-[2.2rem_1fr_auto] items-center gap-2.5">
+                          <span className="flex h-[34px] w-[34px] items-center justify-center rounded-[9px] bg-gold-100 text-gold-700">{Icon.book('h-4 w-4')}</span>
+                          <div className="min-w-0">
+                            <Link href={`/circles/${x.id}`} className="block truncate text-xs font-bold hover:underline">
+                              {x.name}
+                            </Link>
+                            <small className="text-[10px] text-ink-muted">
+                              {isHifz ? 'المعلم' : 'المدرب'}: {x.teacher ?? 'لم يُعيَّن'}
+                            </small>
+                          </div>
+                          <span className="flex items-center gap-2 text-[11px] text-ink-muted">
+                            {x.active ? null : <Badge>موقوفة</Badge>}
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              {Icon.students('h-3.5 w-3.5')}
+                              {x.enrolled}
+                              {x.capacity ? ` / ${x.capacity}` : ''}
+                            </span>
                           </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                        </li>
+                      ),
+                    }))}
+                  />
                 </div>
                 <div className="flex justify-end px-4 pb-4 pt-3">
                   <Link href={`/centers/${c.id}`} className="ui-btn-ghost inline-flex h-10 items-center gap-2 rounded-[11px] border border-[#cbd2e1] bg-white px-3.5 text-xs font-bold text-primary-container">
