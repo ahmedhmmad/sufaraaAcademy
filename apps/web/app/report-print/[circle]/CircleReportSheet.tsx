@@ -16,59 +16,56 @@ import { PrintToolbar } from './PrintToolbar';
 // كل صفحة A4 مستقلة: الورقة الرسمية خلفيةً، والمحتوى في المنطقة الآمنة بين ترويستها وتذييلها.
 // التقسيم إلى صفحات صريح (صفوف بارتفاع ثابت وعدد محدد لكل صفحة) فلا يتداخل الجدول مع الترويسة في الصفحات التالية.
 
-const th = 'border border-navy bg-gold text-navy px-1 py-0.5 text-center text-[10px] font-extrabold leading-tight';
+const th = 'border border-navy bg-gold text-navy px-0.5 py-1 text-center text-[9px] font-extrabold leading-snug';
 const tdc = 'border border-navy px-1 text-center';
 
-function HifzTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }) {
+function HifzTable({ rows, offset, workingDays }: { rows: CircleExportRow[]; offset: number; workingDays: number }) {
   return (
     <table className="data w-full table-fixed border-collapse">
       <colgroup>
         <col style={{ width: '6mm' }} />
-        <col style={{ width: '38mm' }} />
-        <col style={{ width: '21mm' }} />
-        <col style={{ width: '21mm' }} />
-        <col style={{ width: '11mm' }} />
-        <col style={{ width: '12mm' }} />
+        <col style={{ width: '34mm' }} />
         <col style={{ width: '15mm' }} />
+        <col style={{ width: '20mm' }} />
+        <col style={{ width: '20mm' }} />
+        <col style={{ width: '11mm' }} />
+        <col style={{ width: '13mm' }} />
+        <col style={{ width: '14mm' }} />
         <col style={{ width: '11mm' }} />
         <col />
-        <col style={{ width: '16mm' }} />
-        <col style={{ width: '10mm' }} />
       </colgroup>
       <thead>
         <tr>
           <th rowSpan={2} className={th}>م</th>
           <th rowSpan={2} className={th}>اسم الطالب/ـة رباعي</th>
-          <th colSpan={3} className={th}>الحفظ الجديد</th>
-          <th rowSpan={2} className={th}>عدد صفحات المراجعة</th>
-          <th rowSpan={2} className={th}>الحفظ بالكامل</th>
-          <th rowSpan={2} className={th}>عدد أيام الحضور</th>
-          <th rowSpan={2} className={th}>ملاحظات</th>
           <th rowSpan={2} className={th}>برنامج الطالب</th>
-          <th rowSpan={2} className={th}>أيام الغياب</th>
+          <th colSpan={3} className={th}>الحفظ الجديد</th>
+          <th rowSpan={2} className={th}>صفحات المراجعة</th>
+          <th rowSpan={2} className={th}>الحفظ بالكامل</th>
+          <th rowSpan={2} className={th}>أيام الحضور</th>
+          <th rowSpan={2} className={th}>ملاحظات</th>
         </tr>
         <tr>
-          <th className={th}>من السورة آية رقم</th>
-          <th className={th}>إلى السورة آية رقم</th>
-          <th className={th}>عدد الصفحات</th>
+          <th className={th}>من سورة/آية</th>
+          <th className={th}>إلى سورة/آية</th>
+          <th className={th}>الصفحات</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((r, i) => {
-          const c = hifzCells(r);
+          const c = hifzCells(r, workingDays);
           return (
             <tr key={r.student_id} className={(offset + i) % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
               <td className={tdc}>{offset + i + 1}</td>
               <td className={`${tdc} text-right font-bold`}><span className="clamp">{c.name}</span></td>
-              <td className={tdc}>{c.from}</td>
-              <td className={tdc}>{c.to}</td>
+              <td className={`${tdc} text-[9px]`}>{c.program}</td>
+              <td className={`${tdc} text-[10px]`}>{c.from}</td>
+              <td className={`${tdc} text-[10px]`}>{c.to}</td>
               <td className={`${tdc} tabular-nums`}>{c.pages}</td>
               <td className={`${tdc} tabular-nums`}>{c.review}</td>
-              <td className={tdc}>{c.memorized}</td>
+              <td className={`${tdc} text-[10px]`}>{c.memorized}</td>
               <td className={`${tdc} tabular-nums`}>{c.attendance}</td>
               <td className={`${tdc} text-right text-[9px]`}><span className="clamp">{c.notes}</span></td>
-              <td className={`${tdc} text-[9px]`}>{c.program}</td>
-              <td className={`${tdc} tabular-nums`}>{c.absence}</td>
             </tr>
           );
         })}
@@ -121,7 +118,6 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
   const title = reportTitle(d.period);
   // الصفحة الأولى تحمل الترويسة فتتسع لصفوف أقل؛ والأخيرة تترك مكاناً للتوقيعات (والواتساب في الدورة)
   const pages = paginate(d.rows, { first: course ? 17 : 16, rest: course ? 21 : 19, lastReserve: course ? 4 : 3 });
-  const Table = course ? CourseTable : HifzTable;
 
   return (
     <div className="report-print bg-slate-200 print:bg-white">
@@ -174,7 +170,7 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
                   تابع {title} — {d.circle.name}
                 </p>
               )}
-              {rows.length ? <Table rows={rows} offset={offset} /> : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
+              {rows.length ? (course ? <CourseTable rows={rows} offset={offset} /> : <HifzTable rows={rows} offset={offset} workingDays={d.working_days} />) : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
               {last ? (
                 <div className="mt-auto pt-3 font-bold">
                   {foot.map((f) => (

@@ -52,7 +52,9 @@ function field(label: string, value: string): ExcelJS.CellRichTextValue {
 
 function header(ws: ExcelJS.Worksheet, d: CircleExport) {
   ws.getRow(1).height = 14.5;
-  put(ws, 'A2:L2', reportTitle(d.period), { font: { bold: true, size: 16 }, alignment: CENTER });
+  const lastCol = d.circle.type === 'course' ? 'L' : 'M';
+  const leftFrom = d.circle.type === 'course' ? 'H' : 'I';
+  put(ws, `A2:${lastCol}2`, reportTitle(d.period), { font: { bold: true, size: 16 }, alignment: CENTER });
   ws.getRow(2).height = 22;
   const { right, left } = headerFields(d);
   const rows = Math.max(right.length, left.length);
@@ -62,45 +64,44 @@ function header(ws: ExcelJS.Worksheet, d: CircleExport) {
     const R = right[i];
     const L = left[i];
     if (R) put(ws, `B${r}:E${r}`, field(R.label, R.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
-    if (L) put(ws, `H${r}:L${r}`, field(L.label, L.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
+    if (L) put(ws, `${leftFrom}${r}:${lastCol}${r}`, field(L.label, L.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
   }
   return 3 + rows + 1; // صف فاصل ثم الجدول
 }
 
 function hifzTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
-  const h = { font: { bold: true, size: 13 }, fill: GOLD, alignment: CENTER, border: THIN };
+  const h = { font: { bold: true, size: 12 }, fill: GOLD, alignment: { ...CENTER, wrapText: true }, border: THIN };
+  const small = { ...h, font: { bold: true, size: 10 } };
   const a = top;
   const b = top + 1;
   put(ws, `A${a}:A${b}`, 'م', h);
   put(ws, `B${a}:B${b}`, 'اسم الطالب/ـة رباعي', h);
-  put(ws, `C${a}:G${a}`, 'الحفظ الجديد', h);
-  put(ws, `C${b}:D${b}`, 'من السورة آية رقم', { ...h, font: { bold: true, size: 12 } });
-  put(ws, `E${b}:F${b}`, 'إلى السورة آية رقم', { ...h, font: { bold: true, size: 12 } });
-  put(ws, `G${b}`, 'عدد الصفحات', { ...h, font: { bold: true, size: 11 } });
-  put(ws, `H${a}:H${b}`, 'عدد صفحات المراجعة', { ...h, font: { bold: true, size: 11 } });
-  put(ws, `I${a}:J${b}`, 'الحفظ بالكامل', h);
-  put(ws, `K${a}:K${b}`, 'عدد أيام الحضور', { ...h, font: { bold: true, size: 11 } });
-  put(ws, `L${a}:L${b}`, 'ملاحظات', h);
-  put(ws, `M${a}:M${b}`, 'برنامج الطالب', h);
-  put(ws, `N${a}:N${b}`, 'أيام الغياب', { ...h, font: { bold: true, size: 11 } });
-  ws.getRow(a).height = 24;
-  ws.getRow(b).height = 36;
+  put(ws, `C${a}:C${b}`, 'برنامج الطالب', small);
+  put(ws, `D${a}:H${a}`, 'الحفظ الجديد', h);
+  put(ws, `D${b}:E${b}`, 'من السورة آية رقم', small);
+  put(ws, `F${b}:G${b}`, 'إلى السورة آية رقم', small);
+  put(ws, `H${b}`, 'عدد الصفحات', small);
+  put(ws, `I${a}:I${b}`, 'عدد صفحات المراجعة', small);
+  put(ws, `J${a}:K${b}`, 'الحفظ بالكامل', h);
+  put(ws, `L${a}:L${b}`, 'عدد أيام الحضور', small);
+  put(ws, `M${a}:M${b}`, 'ملاحظات', h);
+  ws.getRow(a).height = 26;
+  ws.getRow(b).height = 44;
 
   d.rows.forEach((row, i) => {
     const r = b + 1 + i;
-    const c = hifzCells(row);
-    const s = { font: { bold: true, size: 12 }, alignment: CENTER, border: THIN, ...(i % 2 === 1 ? { fill: ZEBRA } : {}) };
-    put(ws, `A${r}`, i + 1, s);
-    put(ws, `B${r}`, c.name, { ...s, alignment: { ...CENTER, horizontal: 'right' } });
-    put(ws, `C${r}:D${r}`, c.from, s);
-    put(ws, `E${r}:F${r}`, c.to, s);
-    put(ws, `G${r}`, c.pages, s);
-    put(ws, `H${r}`, c.review, s);
-    put(ws, `I${r}:J${r}`, c.memorized, s);
-    put(ws, `K${r}`, c.attendance, s);
-    put(ws, `L${r}`, c.notes, { ...s, font: { size: 11 }, alignment: { ...CENTER, horizontal: 'right' } });
-    put(ws, `M${r}`, c.program, { ...s, font: { size: 11, bold: true } });
-    put(ws, `N${r}`, c.absence, s);
+    const c = hifzCells(row, d.working_days);
+    const s2 = { font: { bold: true, size: 12 }, alignment: CENTER, border: THIN, ...(i % 2 === 1 ? { fill: ZEBRA } : {}) };
+    put(ws, `A${r}`, i + 1, s2);
+    put(ws, `B${r}`, c.name, { ...s2, alignment: { ...CENTER, horizontal: 'right' } });
+    put(ws, `C${r}`, c.program, { ...s2, font: { size: 10, bold: true } });
+    put(ws, `D${r}:E${r}`, c.from, s2);
+    put(ws, `F${r}:G${r}`, c.to, s2);
+    put(ws, `H${r}`, c.pages, s2);
+    put(ws, `I${r}`, c.review, s2);
+    put(ws, `J${r}:K${r}`, c.memorized, s2);
+    put(ws, `L${r}`, c.attendance, s2);
+    put(ws, `M${r}`, c.notes, { ...s2, font: { size: 11 }, alignment: { ...CENTER, horizontal: 'right', wrapText: true } });
     ws.getRow(r).height = 24;
   });
   return b + 1 + d.rows.length;
@@ -138,27 +139,15 @@ export function buildCircleWorkbook(d: CircleExport): ExcelJS.Workbook {
   });
   // عروض أعمدة النموذج، مع توسيع الاسم والملاحظات لأسماء رباعية حقيقية
   ws.columns = [
-    { width: 4 },
-    { width: 30 },
-    { width: 9 },
-    { width: 4 },
-    { width: 9 },
-    { width: 4 },
-    { width: 8 },
-    { width: 9 },
-    { width: 8 },
-    { width: 9 },
-    { width: 8 },
-    { width: 24 },
-    { width: 16 },
-    { width: 9 },
+    { width: 4 }, { width: 30 }, { width: 11 }, { width: 9 }, { width: 5 }, { width: 9 }, { width: 5 },
+    { width: 9 }, { width: 10 }, { width: 8 }, { width: 10 }, { width: 9 }, { width: 24 },
   ];
   const top = header(ws, d);
   const end = d.circle.type === 'course' ? courseTable(ws, d, top) : hifzTable(ws, d, top);
   const foot = footerFields(d);
   foot.forEach((f, i) => {
     const r = end + 1 + i;
-    put(ws, `B${r}:L${r}`, field(f.label, f.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
+    put(ws, `B${r}:${d.circle.type === 'course' ? 'L' : 'M'}${r}`, field(f.label, f.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
     ws.getRow(r).height = 22;
   });
   return wb;

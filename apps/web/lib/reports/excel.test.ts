@@ -59,28 +59,29 @@ describe('Excel التحفيظ (نموذج الأكاديمية)', () => {
     const ws = await roundTrip(sample('hifz'));
     expect(ws.views[0]?.rightToLeft).toBe(true);
     expect(ws.getCell('A2').value).toBe('تقرير شهر(10) 2026');
-    expect(ws.getCell('L2').isMerged).toBe(true);
+    expect(ws.getCell('M2').isMerged).toBe(true);
   });
   it('الترويسة: المحفظ والواتساب والوقت | الغياب والدوام والمركز', async () => {
     const ws = await roundTrip(sample('hifz'));
     expect(ws.getCell('B3').text).toBe('اسم المحفظ/ـة : أحمد محمود');
     expect(ws.getCell('B4').text).toBe('رقم الواتساب : 00201000000003');
     expect(ws.getCell('B5').text).toBe('وقت التحفيظ : من 16:00 إلى 18:00');
-    expect(ws.getCell('H3').text).toBe('أيام الغياب : 2');
-    expect(ws.getCell('H4').text).toBe('عدد أيام الدوام : 22');
-    expect(ws.getCell('H5').text).toBe('اسم المركز : مركز أ');
+    expect(ws.getCell('I3').text).toBe('أيام الغياب : 2');
+    expect(ws.getCell('I4').text).toBe('عدد أيام الدوام : 22');
+    expect(ws.getCell('I5').text).toBe('اسم المركز : مركز أ');
   });
   it('رؤوس الجدول في الصفين 7 و8 بالتعبئة الصفراء', async () => {
     const ws = await roundTrip(sample('hifz'));
     expect(ws.getCell('A7').value).toBe('م');
-    expect(ws.getCell('C7').value).toBe('الحفظ الجديد');
-    expect(ws.getCell('C8').value).toBe('من السورة آية رقم');
-    expect(ws.getCell('E8').value).toBe('إلى السورة آية رقم');
-    expect(ws.getCell('G8').value).toBe('عدد الصفحات');
-    expect(ws.getCell('H7').text).toBe('عدد صفحات المراجعة');
-    expect(ws.getCell('I7').value).toBe('الحفظ بالكامل');
-    expect(ws.getCell('K7').value).toBe('عدد أيام الحضور');
-    expect(ws.getCell('L7').value).toBe('ملاحظات');
+    expect(ws.getCell('C7').value).toBe('برنامج الطالب');
+    expect(ws.getCell('D7').value).toBe('الحفظ الجديد');
+    expect(ws.getCell('D8').value).toBe('من السورة آية رقم');
+    expect(ws.getCell('F8').value).toBe('إلى السورة آية رقم');
+    expect(ws.getCell('H8').value).toBe('عدد الصفحات');
+    expect(ws.getCell('I7').text).toBe('عدد صفحات المراجعة');
+    expect(ws.getCell('J7').value).toBe('الحفظ بالكامل');
+    expect(ws.getCell('L7').value).toBe('عدد أيام الحضور');
+    expect(ws.getCell('M7').value).toBe('ملاحظات');
     expect((ws.getCell('A7').fill as ExcelJS.FillPattern).fgColor?.argb).toBe('FFC9972B'); // الذهبي (الهوية) بدل الأصفر
     expect((ws.getCell('A10').fill as ExcelJS.FillPattern).fgColor?.argb).toBe('FFEEF2FB'); // التظليل الكحلي الفاتح
     expect(ws.getCell('B9').font.color?.argb).toBe('FF0F2352'); // النص كحلي
@@ -89,14 +90,15 @@ describe('Excel التحفيظ (نموذج الأكاديمية)', () => {
     const ws = await roundTrip(sample('hifz'));
     expect(ws.getCell('A9').value).toBe(1);
     expect(ws.getCell('B9').value).toBe('طالب أول');
-    expect(ws.getCell('C9').value).toBe('الفاتحة 1');
-    expect(ws.getCell('E9').value).toBe('البقرة 13');
-    expect(ws.getCell('G9').value).toBe(2.5);
-    expect(ws.getCell('H9').value).toBe(2);
-    expect(ws.getCell('I9').value).toBe('7 أجزاء');
-    expect(ws.getCell('K9').value).toBe(18);
-    expect(ws.getCell('L9').value).toBe('ممتاز');
-    expect(ws.getCell('C10').value).toBe('—');
+    expect(ws.getCell('C9').value).toBe('تحفيظ');
+    expect(ws.getCell('D9').value).toBe('الفاتحة 1');
+    expect(ws.getCell('F9').value).toBe('البقرة 13');
+    expect(ws.getCell('H9').value).toBe(2.5);
+    expect(ws.getCell('I9').value).toBe(2);
+    expect(ws.getCell('J9').value).toBe('7 أجزاء');
+    expect(ws.getCell('L9').value).toBe(19); // أيام الدوام (22) − أيام غياب الطالب (3)
+    expect(ws.getCell('M9').value).toBe('ممتاز');
+    expect(ws.getCell('D10').value).toBe('—');
   });
 });
 

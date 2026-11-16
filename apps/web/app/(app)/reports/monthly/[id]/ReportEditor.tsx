@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { btnGhost, btnPrimary, Notice, Table, td } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { formatQuarters } from '@/lib/quarters';
+import { rowIssues } from '@/lib/reports/circle-export';
 import { useAction } from '@/lib/use-action';
 
 export interface ReportData {
@@ -55,6 +56,7 @@ export function ReportEditor({ report }: { report: ReportData }) {
     { n: 0, v: 0, c: 0 },
   );
   const editable = report.can_edit && report.report.status === 'draft';
+  const problems = report.rows.map((r) => ({ name: r.name, issues: rowIssues(r.teacher_notes) })).filter((p) => p.issues.length);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -63,6 +65,15 @@ export function ReportEditor({ report }: { report: ReportData }) {
         <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">المراجعة</div><b className="text-2xl tabular-nums">{formatQuarters(totals.v)}</b></div>
         <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">أتم القرآن</div><b className="text-2xl tabular-nums">{totals.c}</b></div>
       </div>
+      {problems.length ? (
+        <Notice kind="error">
+          <b>أخطاء في نطاق الحفظ المكتوب بالملاحظات، صحّحها ليظهر في خانتَي «من» و«إلى» في التقرير:</b>
+          <ul className="mt-1 list-disc ps-5">
+            {problems.map((p) => <li key={p.name}>{p.name}: {p.issues.join('، ')}</li>)}
+          </ul>
+          <p className="mt-1 text-xs">الصيغة الصحيحة: «من الفتح 24 إلى الأحقاف 5» (اسم السورة ثم رقم الآية)</p>
+        </Notice>
+      ) : null}
       {report.rows.length ? (
         <Table head={['الطالب', 'الحفظ الجديد', 'المراجعة', 'أيام الحضور', 'أتم القرآن', 'ملاحظات المعلم']}>
           {report.rows.map((r) => (

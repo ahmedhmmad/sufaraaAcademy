@@ -1,6 +1,7 @@
 // تقرير الحلقة/الدورة الشهري (D80): البيانات من get_circle_month_export، وتحويلها إلى قيم العرض الموحدة
 // التي يستعملها ملف Excel ونسخة PDF معاً (فلا يختلف المخرجان).
 import { positionOf } from '@/lib/quran';
+import { formatEnd, parseNotesRange } from './notes-range';
 
 export interface CircleExportRow {
   student_id: string;
@@ -148,50 +149,39 @@ export function footerFields(d: CircleExport): HeaderField[] {
 
 const PROGRAM_NAME: Record<string, string> = { hifz: 'تحفيظ', arabic_reading: 'قراءة عربية', tathbeet: 'تثبيت القرآن الكريم' };
 
-/** صف التحفيظ بقيم العرض. القراءة العربية بصفحات الكتاب (42)، والتثبيت بصفحات حرة ونسبة من القرآن (D104). */
-export function hifzCells(r: CircleExportRow) {
+/**
+ * صف التحفيظ بقيم العرض (D104). القراءة العربية بصفحات الكتاب (42)، والتثبيت بصفحات حرة ونسبة من القرآن.
+ * الحضور = أيام الدوام − أيام الغياب (لا عدّ الأيام المسجَّل حضورها). ونطاق الحفظ المكتوب في الملاحظات
+ * يُنقل إلى عمودَي «من» و«إلى» إن لم يُسجَّل موضع الآيات، وتبقى بقية الملاحظة.
+ */
+export function hifzCells(r: CircleExportRow, workingDays: number | null = null) {
   const program = PROGRAM_NAME[r.program ?? 'hifz'] ?? 'تحفيظ';
   const pct = r.program_percent == null ? null : Math.round(r.program_percent * 10) / 10;
+  const attendance = workingDays == null ? r.attendance_days : Math.max(0, workingDays - r.absence_days);
+  const base = { name: r.name, program, attendance, notes: r.notes ?? '' };
   if (r.program === 'arabic_reading') {
-    return {
-      name: r.name,
-      program,
-      from: r.reading_from ? `صفحة ${r.reading_from}` : DASH,
-      to: r.reading_to ? `صفحة ${r.reading_to}` : DASH,
-      pages: r.program_pages ?? 0,
-      review: 0,
-      memorized: pct == null ? DASH : `${pct}% من الكتاب`,
-      attendance: r.attendance_days,
-      absence: r.absence_days,
-      notes: r.notes ?? '',
-    };
+    return { ...base, from: r.reading_from ? `صفحة ${r.reading_from}` : DASH, to: r.reading_to ? `صفحة ${r.reading_to}` : DASH, pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من الكتاب` };
   }
   if (r.program === 'tathbeet') {
-    return {
-      name: r.name,
-      program,
-      from: DASH,
-      to: DASH,
-      pages: r.program_pages ?? 0,
-      review: 0,
-      memorized: pct == null ? DASH : `${pct}% من القرآن`,
-      attendance: r.attendance_days,
-      absence: r.absence_days,
-      notes: r.notes ?? '',
-    };
+    return { ...base, from: DASH, to: DASH, pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من القرآن` };
   }
-  return {
-    name: r.name,
-    program,
-    from: formatAyah(r.from_idx),
-    to: formatAyah(r.to_idx),
-    pages: quartersToPages(r.new_quarters),
-    review: quartersToPages(r.review_quarters),
-    memorized: formatMemorized(r),
-    attendance: r.attendance_days,
-    absence: r.absence_days,
-    notes: r.notes ?? '',
-  };
+  let from = formatAyah(r.from_idx);
+  let to = formatAyah(r.to_idx);
+  let notes = r.notes ?? '';
+  if (r.from_idx == null && r.to_idx == null) {
+    const nr = parseNotesRange(r.notes);
+    if (nr) {
+      from = formatEnd(nr.from);
+      to = formatEnd(nr.to);
+      notes = nr.rest;
+    }
+  }
+  return { ...base, notes, from, to, pages: quartersToPages(r.new_quarters), review: quartersToPages(r.review_quarters), memorized: formatMemorized(r) };
+}
+
+/** أخطاء نطاق الحفظ المكتوب في ملاحظات الصف، ليشير إليها الموقع فيصححها المعلم */
+export function rowIssues(notes: string | null | undefined): string[] {
+  return parseNotesRange(notes)?.issues ?? [];
 }
 
 /** صف الدورة بقيم العرض */
