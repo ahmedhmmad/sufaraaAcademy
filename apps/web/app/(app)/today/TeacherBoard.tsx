@@ -8,6 +8,7 @@ import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
 import { EMPTY_POS, formatRange, isEmptyPos, nextPosition, parsePos, positionOf, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
+import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { ATTENDANCE_AR, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 
 export interface HistoryItem {
@@ -29,7 +30,7 @@ interface Draft {
   autoRev: string;
 }
 const EMPTY: Draft = { newPages: '', newPos: EMPTY_POS, reviewPages: '', revPos: EMPTY_POS, note: '', autoNew: '', autoRev: '' };
-const QUICK = [0.25, 0.5, 1, 2];
+const QUICK = [0.25, 0.5, 1, 1.5, 2, 3];
 type Tab = 'all' | 'done' | 'pending' | 'follow';
 
 const ATT_ON: Record<AttendanceStatus, string> = {
@@ -146,6 +147,15 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
         </div>
       </section>
 
+      {!disabled && students.some((s) => !s.attendance) ? (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-gold-soft p-3">
+          <p className="text-sm font-bold text-navy">أسرع طريقة: سجّل الجميع حاضرين بضغطة واحدة، ثم غيّر حالة الغائب أو المتأخر فقط.</p>
+          <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance).map((s) => s.student_id)} dark />
+        </section>
+      ) : null}
+
+      <HowTo isCourse={isCourse} />
+
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_24rem]">
         <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
           {visible.length ? (
@@ -224,6 +234,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
               draft={draftOf(current.student_id)}
               history={history[current.student_id] ?? []}
               onDraft={(p) => setDraft(current.student_id, p)}
+              onFlash={flash}
               onSaved={(go, juz) => {
                 setDrafts((d) => {
                   const rest = { ...d };
@@ -249,6 +260,49 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
   );
 }
 
+/** شرح قصير لطريقة التسجيل، يُخفى بضغطة ويُتذكَّر إخفاؤه على هذا الجهاز */
+function HowTo({ isCourse }: { isCourse: boolean }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    try {
+      setShow(localStorage.getItem('howto-today') !== 'off');
+    } catch {
+      setShow(true);
+    }
+  }, []);
+  if (!show) return null;
+  const steps = isCourse
+    ? ['اضغط على اسم الطالب', 'اختر حالته: حاضر أو متأخر أو غائب أو معذور']
+    : ['اضغط على اسم الطالب', 'اختر حضوره', 'اختر السورة والآيات التي حفظها، ثم اضغط «حفظ والانتقال للطالب التالي»'];
+  return (
+    <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-sm font-extrabold text-navy">طريقة التسجيل</h2>
+        <button
+          type="button"
+          className="text-xs font-bold text-ink-muted hover:underline"
+          onClick={() => {
+            setShow(false);
+            try {
+              localStorage.setItem('howto-today', 'off');
+            } catch {}
+          }}
+        >
+          فهمت، أخفِ الشرح
+        </button>
+      </div>
+      <ol className="mt-2 flex flex-col gap-2 text-sm text-ink sm:flex-row sm:flex-wrap sm:gap-x-6">
+        {steps.map((t, i) => (
+          <li key={t} className="flex items-center gap-2">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gold-gradient text-xs font-extrabold text-navy-900">{i + 1}</span>
+            {t}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function Drawer({
   circleId,
   date,
@@ -258,6 +312,7 @@ function Drawer({
   history,
   onDraft,
   onSaved,
+  onFlash,
 }: {
   circleId: string;
   date: string;
@@ -267,6 +322,7 @@ function Drawer({
   history: HistoryItem[];
   onDraft: (p: Partial<Draft>) => void;
   onSaved: (goNext: boolean, juz: number | null) => void;
+  onFlash: (m: string) => void;
 }) {
   const [view, setView] = useState<'form' | 'log'>('form');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -344,7 +400,7 @@ function Drawer({
   const chips = (field: 'newPages' | 'reviewPages') => (
     <div className="mt-1.5 flex flex-wrap gap-1.5">
       {QUICK.map((q) => (
-        <button key={q} type="button" onClick={() => onDraft({ [field]: String(q) })} className={`h-8 rounded-lg border px-2.5 text-xs font-bold tabular-nums transition ${draft[field] === String(q) ? 'border-gold bg-gold-50 text-primary-container' : 'border-line text-ink-muted hover:bg-navy-50'}`}>
+        <button key={q} type="button" onClick={() => onDraft({ [field]: String(q) })} className={`h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-bold tabular-nums transition ${draft[field] === String(q) ? 'border-gold bg-gold-50 text-primary-container' : 'border-line text-ink-muted hover:bg-navy-50'}`}>
           {formatQuarters(q * 4)}
         </button>
       ))}
@@ -385,7 +441,7 @@ function Drawer({
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            save(false);
+            save(true);
           }}
           noValidate
         >
@@ -400,8 +456,8 @@ function Drawer({
                     type="button"
                     aria-pressed={on}
                     disabled={attend.busy || !attend.ready}
-                    onClick={() => attend.run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: student.student_id, status: s }] }))}
-                    className={`flex items-center justify-center gap-1 rounded-xl border py-2 text-xs font-bold transition ${on ? ATT_ON[s] : 'border-line text-ink-muted hover:bg-navy-50'}`}
+                    onClick={() => attend.run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: student.student_id, status: s }] }), { onOk: () => onFlash(`سُجّل حضور ${student.name}: ${ATTENDANCE_AR[s]}`) })}
+                    className={`flex h-11 items-center justify-center gap-1 rounded-xl border-[1.5px] text-sm font-bold transition ${on ? ATT_ON[s] : 'border-line text-ink-muted hover:bg-navy-50'}`}
                   >
                     <span className={`h-2 w-2 rounded-full ${ATT_DOT[s]}`} />
                     {ATTENDANCE_AR[s]}
@@ -460,10 +516,10 @@ function Drawer({
 
           <div className={`flex gap-2 ${hasNew && hasRev ? 'hidden' : ''}`}>
             <button type="submit" disabled={busy || !ready || disabled} className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold-gradient text-sm font-bold text-navy-900 shadow-card disabled:opacity-60">
-              {Icon.check('h-5 w-5')} {busy ? 'جارٍ الحفظ…' : 'حفظ التسجيل'}
+              {Icon.check('h-5 w-5')} {busy ? 'جارٍ الحفظ…' : 'حفظ والانتقال للطالب التالي'}
             </button>
-            <button type="button" disabled={busy || !ready || disabled} onClick={() => save(true)} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-hover disabled:opacity-60">
-              حفظ والتالي {Icon.arrow('h-4 w-4')}
+            <button type="button" disabled={busy || !ready || disabled} onClick={() => save(false)} className="inline-flex h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50 disabled:opacity-60">
+              حفظ فقط
             </button>
           </div>
           </>

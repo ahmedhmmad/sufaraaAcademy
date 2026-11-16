@@ -38,7 +38,10 @@ export interface DayStudent {
 
 const KIND_AR: Record<WorkRecord['kind'], string> = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب جديد', reading: 'قراءة عربية', tathbeet: 'تثبيت' };
 const KIND_TONE = { new_memorization: 'green', review: 'navy', new_assignment: 'gold', reading: 'navy', tathbeet: 'gold' } as const;
-const QUICK = [1, 2, 3, 4, 8];
+const QUICK = [1, 2, 4, 6, 8, 12];
+const chipCls = 'h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-bold tabular-nums transition';
+const chipOn = 'border-gold bg-gold-soft text-navy';
+const chipOff = 'border-line bg-white text-ink-muted hover:bg-navy-50';
 
 export function StudentWork({
   circleId,
@@ -111,7 +114,7 @@ const ATT_STYLE: Record<AttendanceStatus, string> = {
   excused: 'bg-info-fg text-white border-info-fg',
 };
 function AttendanceButtons({ circleId, date, studentId, current, disabled }: { circleId: string; date: string; studentId: string; current: AttendanceStatus | null; disabled: boolean }) {
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, done, ready, run } = useAction();
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="inline-flex overflow-hidden rounded-xl border-[1.5px] border-line bg-white" role="group" aria-label="حضور الطالب">
@@ -121,57 +124,57 @@ function AttendanceButtons({ circleId, date, studentId, current, disabled }: { c
             type="button"
             aria-pressed={current === s}
             disabled={busy || !ready || disabled}
-            onClick={() => run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: studentId, status: s }] }))}
-            className={`h-9 border-s border-line px-3.5 text-sm font-bold transition first:border-s-0 disabled:opacity-60 ${current === s ? ATT_STYLE[s] : 'text-ink-muted hover:bg-navy-50'}`}
+            onClick={() => run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: studentId, status: s }] }), { success: 'تم تسجيل الحضور ✓' })}
+            className={`h-11 border-s border-line px-3.5 text-sm font-bold transition first:border-s-0 disabled:opacity-60 ${current === s ? ATT_STYLE[s] : 'text-ink-muted hover:bg-navy-50'}`}
           >
             {ATTENDANCE_AR[s]}
           </button>
         ))}
       </div>
-      {error ? <span role="alert" className="text-xs text-bad-fg">{error}</span> : null}
+      {error ? <span role="alert" className="text-xs text-bad-fg">{error}</span> : done ? <span role="status" className="text-xs font-bold text-ok-fg">{done}</span> : null}
     </div>
   );
 }
 
 function JuzConfirm({ studentId, excess }: { studentId: string; excess: number }) {
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, done, ready, run } = useAction();
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const raw = String(new FormData(e.currentTarget).get('carry') ?? '0');
     const q = raw.trim() === '' || Number(raw) === 0 ? 0 : pagesToQuarters(raw);
     if (q === null) return;
-    await run(() => rpc('confirm_juz_completion', { p_student: studentId, p_carry_quarters: q }));
+    await run(() => rpc('confirm_juz_completion', { p_student: studentId, p_carry_quarters: q }), { success: 'تم تأكيد إتمام الجزء ✓' });
   }
   return (
     <form method="post" onSubmit={onSubmit} className="mb-3 space-y-2 rounded-lg border border-gold/40 bg-gold-soft p-3 text-sm">
       <p className="font-medium text-amber-900">
         {excess > 0
-          ? `بلغ الطالب حد الجزء بفائض ${formatQuarters(excess)}. أكّد إتمام الجزء، وحدّد ما يُضاف من الفائض إلى الجزء التالي.`
-          : 'بلغ الطالب حد الجزء تماماً. أكّد إتمام الجزء للانتقال إلى الجزء التالي.'}
+          ? `أتمّ الطالب الجزء وزاد عليه ${formatQuarters(excess)}. أكّد إتمام الجزء، واكتب كم من هذه الزيادة يُحسب للجزء التالي.`
+          : 'أتمّ الطالب الجزء. أكّد إتمامه لينتقل إلى الجزء التالي.'}
       </p>
       <div className="flex flex-wrap items-end gap-2">
-        <Field label="يُرحَّل إلى الجزء التالي (صفحات)" htmlFor={`carry-${studentId}`} hint="اتركه 0 إن لم يُرحَّل شيء. لا يتجاوز الفائض.">
+        <Field label="كم صفحة من الزيادة تُحسب للجزء التالي؟" htmlFor={`carry-${studentId}`} hint="اتركه 0 إن لم تُرِد احتساب شيء. لا يزيد على الزيادة.">
           <input id={`carry-${studentId}`} name="carry" defaultValue="0" inputMode="decimal" className={`${inputCls} w-32`} dir="ltr" />
         </Field>
         <button type="submit" className={btnPrimary} disabled={busy || !ready}>
           {busy ? '…' : 'تأكيد إتمام الجزء'}
         </button>
       </div>
-      {error ? <Notice kind="error">{error}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </form>
   );
 }
 
 function WorkRow({ w }: { w: WorkRecord }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'void'>('view');
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, done, ready, run } = useAction();
 
   async function onEdit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const q = pagesToQuarters(String(f.get('pages')));
     if (q === null) return;
-    const ok = await run(() => rpc('update_work', { p_work: w.id, p_expected_version: w.version, p_quarters: q, p_note: String(f.get('note') ?? '') }));
+    const ok = await run(() => rpc('update_work', { p_work: w.id, p_expected_version: w.version, p_quarters: q, p_note: String(f.get('note') ?? '') }), { success: 'تم حفظ التعديل ✓' });
     if (ok !== null) setMode('view');
   }
   async function onVoid(e: FormEvent<HTMLFormElement>) {
@@ -233,13 +236,15 @@ function WorkRow({ w }: { w: WorkRecord }) {
         <div className="mt-2">
           <Notice kind="error">{error}</Notice>
         </div>
+      ) : done ? (
+        <p role="status" className="mt-1 text-xs font-bold text-ok-fg">{done}</p>
       ) : null}
     </li>
   );
 }
 
 function AddWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, done, ready, run } = useAction();
   const [kind, setKind] = useState<WorkRecord['kind']>('new_memorization');
   const [pages, setPages] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -263,6 +268,7 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
         p_fulfills: kind === 'new_memorization' && fulfills ? fulfills : null,
         p_client_op_id: crypto.randomUUID(),
       }),
+      { success: `تم تسجيل ${KIND_AR[kind]} ✓` },
     );
     if (ok !== null) {
       setPages('');
@@ -273,24 +279,29 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
   const sid = student.student_id;
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3" noValidate>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,12rem)]">
-        <Field label="النوع" htmlFor={`k-${sid}`}>
-          <select id={`k-${sid}`} value={kind} onChange={(e) => setKind(e.target.value as WorkRecord['kind'])} className={inputCls}>
-            <option value="new_memorization">حفظ جديد</option>
-            <option value="review">مراجعة</option>
-            <option value="new_assignment">واجب جديد</option>
-          </select>
-        </Field>
-        <Field label="المقدار (صفحات، الكسور مقبولة)" htmlFor={`p-${sid}`}>
-          <input id={`p-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={inputCls} dir="ltr" placeholder="0.5" />
-        </Field>
+      <div>
+        <div className="mb-1.5 text-sm font-bold text-ink-muted">ماذا تسجّل؟</div>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="نوع العمل">
+          {(['new_memorization', 'review', 'new_assignment'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`${chipCls} !h-11 !px-2 ${kind === k ? chipOn : chipOff}`}>
+              {KIND_AR[k]}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {QUICK.map((q) => (
-          <button key={q} type="button" className={btnGhost} onClick={() => setPages(String(q / 4))}>
-            {formatQuarters(q)}
-          </button>
-        ))}
+      <div>
+        <div className="mb-1.5 text-sm font-bold text-ink-muted">كم صفحة؟ اختر، أو اكتب رقماً آخر</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {QUICK.map((q) => (
+            <button key={q} type="button" aria-pressed={pages === String(q / 4)} className={`${chipCls} ${pages === String(q / 4) ? chipOn : chipOff}`} onClick={() => setPages(String(q / 4))}>
+              {formatQuarters(q)}
+            </button>
+          ))}
+          <label className="sr-only" htmlFor={`p-${sid}`}>
+            عدد الصفحات
+          </label>
+          <input id={`p-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={`${inputCls} !h-10 !w-28`} dir="ltr" placeholder="رقم آخر" />
+        </div>
       </div>
       {kind === 'new_memorization' && student.open_assignments.length ? (
         <Field label="هذا إنجاز لواجب (اختياري)" htmlFor={`f-${sid}`}>
@@ -314,6 +325,7 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
         </button>
         {localError ? <Notice kind="error">{localError}</Notice> : null}
         {error ? <Notice kind="error">{error}</Notice> : null}
+        {!localError && !error && done ? <Notice kind="success">{done}</Notice> : null}
       </div>
     </form>
   );
@@ -347,7 +359,7 @@ function ProgramBar({ student }: { student: DayStudent }) {
 
 /** إدخال القراءة العربية (من صفحة إلى صفحة) أو التثبيت (صفحات بكسور حرة) */
 function AddProgramWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, done, ready, run } = useAction();
   const reading = student.program === 'arabic_reading';
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -366,12 +378,13 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
       if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b > 42 || b < a) return setLocalError('الصفحات من 1 إلى 42، ونهاية الجلسة لا تسبق بدايتها');
       const ok = await run(() =>
         rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'reading', p_quarters: (b - a + 1) * 4, p_work_date: date, p_start_idx: a, p_end_idx: b, p_note: note, p_client_op_id: crypto.randomUUID() }),
+        { success: 'تم تسجيل القراءة ✓' },
       );
       if (ok !== null) { setFrom(''); setTo(''); }
     } else {
       const q = pagesToQuarters(pages);
       if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.5 أو 1.3 أو 3)');
-      const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }));
+      const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }), { success: 'تم تسجيل التثبيت ✓' });
       if (ok !== null) setPages('');
     }
   }
@@ -395,7 +408,7 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
       {!reading ? (
         <div className="flex flex-wrap gap-2">
           {QUICK.map((q) => (
-            <button key={q} type="button" className={btnGhost} onClick={() => setPages(String(q / 4))}>{formatQuarters(q)}</button>
+            <button key={q} type="button" aria-pressed={pages === String(q / 4)} className={`${chipCls} ${pages === String(q / 4) ? chipOn : chipOff}`} onClick={() => setPages(String(q / 4))}>{formatQuarters(q)}</button>
           ))}
         </div>
       ) : null}
@@ -405,6 +418,7 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
       <button type="submit" className={btnPrimary} disabled={busy || !ready}>{busy ? '…' : 'تسجيل'}</button>
       {localError ? <Notice kind="error">{localError}</Notice> : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
+      {!localError && !error && done ? <Notice kind="success">{done}</Notice> : null}
     </form>
   );
 }
