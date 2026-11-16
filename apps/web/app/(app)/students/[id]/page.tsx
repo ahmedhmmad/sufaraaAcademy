@@ -19,7 +19,7 @@ import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { getTemplate } from '@/lib/server/template';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { FigmaStudentEdit } from '@/components/FigmaForms';
-import { EnrollInCircle, GuardianCreate, MemorizationPlanForm, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
+import { EnrollInCircle, EnrollmentProgram, GuardianCreate, MemorizationPlanForm, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
   new_memorization: { label: 'حفظ جديد', tone: 'gold' },
@@ -105,13 +105,13 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
-      .select('id, status, version, start_date, end_date, circles(id, name, type)')
+      .select('id, status, version, start_date, end_date, program, circles(id, name, type, programs)')
       .eq('student_id', id)
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
     can(me, 'enrollments.manage', centerId)
-      ? supabase.from('circles').select('id, name, type, capacity, circle_teachers(kind, valid_to, profiles(full_name)), enrollments(status)').eq('center_id', centerId).eq('active', true).order('name')
-      : Promise.resolve({ data: [] as { id: string; name: string; type: string; capacity: number | null; circle_teachers: unknown; enrollments: unknown }[] }),
+      ? supabase.from('circles').select('id, name, type, capacity, programs, circle_teachers(kind, valid_to, profiles(full_name)), enrollments(status)').eq('center_id', centerId).eq('active', true).order('name')
+      : Promise.resolve({ data: [] as { id: string; name: string; type: string; capacity: number | null; programs: string[]; circle_teachers: unknown; enrollments: unknown }[] }),
     supabase
       .from('student_work')
       .select('id, work_date, kind, quarters, note, start_idx, end_idx, circles(name)')
@@ -130,6 +130,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       name: c.name,
       type: c.type,
       capacity: c.capacity,
+      programs: (c.programs as string[] | null) ?? [],
       teacher: ((c.circle_teachers as { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[] | null) ?? []).find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null,
       enrolled: ((c.enrollments as { status: string }[] | null) ?? []).filter((e) => e.status === 'active').length,
     }));
@@ -437,12 +438,13 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
 
             <Section title="التسجيل في الحلقات">
               {enrollments?.length ? (
-                <Table head={['الحلقة', 'من', 'إلى', 'الحالة', '']}>
+                <Table head={['الحلقة', 'البرنامج', 'من', 'إلى', 'الحالة', '']}>
                   {enrollments.map((e) => {
                     const c = e.circles as unknown as { id: string; name: string; type: string } | null;
                     return (
                       <tr key={e.id}>
                         <td className={td}>{c ? <Link href={`/circles/${c.id}`} className="font-bold text-navy hover:underline">{c.name}</Link> : '—'}</td>
+                        <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} /></td>
                         <td className={`${td} tabular-nums`}>{e.start_date}</td>
                         <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>
                         <td className={td}><Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge></td>

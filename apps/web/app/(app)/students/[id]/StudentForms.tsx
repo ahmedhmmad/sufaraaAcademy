@@ -5,7 +5,7 @@ import { ConfirmButton } from '@/components/ConfirmButton';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { adminApi, rpc } from '@/lib/client-api';
-import { STUDENT_STATUS } from '@/lib/labels';
+import { STUDENT_PROGRAM, STUDENT_STATUS } from '@/lib/labels';
 import { useAction } from '@/lib/use-action';
 
 export function StatusForm({ studentId, status, version }: { studentId: string; status: string; version: number }) {
@@ -138,20 +138,25 @@ export interface EnrollOption {
   teacher: string | null;
   enrolled: number;
   capacity: number | null;
+  programs: string[];
 }
 
 export function EnrollInCircle({ studentId, circles }: { studentId: string; circles: EnrollOption[] }) {
   const { busy, error, ready, run } = useAction();
+  const [circleId, setCircleId] = useState('');
+  const chosen = circles.find((c) => c.id === circleId);
+  const progs = chosen && chosen.type === 'hifz' ? chosen.programs : [];
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    await run(() => rpc('enroll_student', { p_student: studentId, p_circle: String(f.get('circle')), p_client_op_id: crypto.randomUUID() }));
+    const program = progs.length ? String(f.get('program') || progs[0]) : null;
+    await run(() => rpc('enroll_student', { p_student: studentId, p_circle: String(f.get('circle')), p_client_op_id: crypto.randomUUID(), ...(program ? { p_program: program } : {}) }));
   }
   if (!circles.length) return <p className="text-sm text-slate-500">لا حلقات متاحة للتسجيل في مركزه.</p>;
   return (
     <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
       <Field label="تسجيل في حلقة أو دورة" htmlFor="ec-circle" hint="المعلم والمسجَّلون/السعة بجانب كل اسم؛ الممتلئة لا تُختار">
-        <select id="ec-circle" name="circle" required defaultValue="" className={`${inputCls} min-w-72`}>
+        <select id="ec-circle" name="circle" required value={circleId} onChange={(e) => setCircleId(e.target.value)} className={`${inputCls} min-w-72`}>
           <option value="" disabled>
             اختر حلقة أو دورة
           </option>
@@ -178,6 +183,13 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
           )}
         </select>
       </Field>
+      {progs.length ? (
+        <Field label="برنامج الطالب" htmlFor="ec-program" hint="يمكن تغييره بعد التسجيل">
+          <select id="ec-program" name="program" defaultValue={progs.includes('hifz') ? 'hifz' : progs[0]} className={`${inputCls} min-w-44`}>
+            {progs.map((p) => <option key={p} value={p}>{STUDENT_PROGRAM[p] ?? p}</option>)}
+          </select>
+        </Field>
+      ) : null}
       <button type="submit" className={btnPrimary} disabled={busy || !ready}>
         {busy ? '…' : 'تسجيل'}
       </button>
@@ -226,5 +238,26 @@ export function MemorizationPlanForm({ studentId, startJuz, direction }: { stude
       {error ? <Notice kind="error">{error}</Notice> : null}
       {done ? <Notice kind="success">{done}</Notice> : null}
     </form>
+  );
+}
+
+/** تعديل برنامج الطالب في تسجيل قائم (D104) */
+export function EnrollmentProgram({ enrollmentId, version, program, options, editable }: { enrollmentId: string; version: number; program: string | null; options: string[]; editable: boolean }) {
+  const { busy, error, ready, run } = useAction();
+  if (!program) return <span className="text-ink-muted">—</span>;
+  if (!editable || options.length < 2) return <span>{STUDENT_PROGRAM[program] ?? program}</span>;
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <select
+        aria-label="برنامج الطالب"
+        defaultValue={program}
+        disabled={busy || !ready}
+        onChange={(e) => run(() => rpc('set_enrollment_program', { p_enrollment: enrollmentId, p_program: e.target.value, p_expected_version: version }))}
+        className={`${inputCls} h-9 min-w-40 py-0`}
+      >
+        {options.map((p) => <option key={p} value={p}>{STUDENT_PROGRAM[p] ?? p}</option>)}
+      </select>
+      {error ? <Notice kind="error">{error}</Notice> : null}
+    </span>
   );
 }

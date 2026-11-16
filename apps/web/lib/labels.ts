@@ -84,3 +84,8 @@ export const CERT_STATUS: Record<string, { label: string; tone: 'gray' | 'gold' 
 export const CURRICULUM: Record<string, string> = { reading_arabic: 'قراءة عربية', tajweed_improvement: 'تحسين تلاوة', memorization: 'حفظ', consolidation: 'تثبيت' };
 export const DELIVERY: Record<string, string> = { in_person: 'وجاهي', online: 'إلكتروني' };
 export const AHKAM: Record<string, string> = { arabic_reading: 'قراءة عربية', qualifying: 'تأهيلية', advanced: 'عليا', sanad_qualification: 'تأهيل سند', sanad: 'سند', qiraat: 'قراءات' };
+
+/** برنامج الطالب داخل الحلقة (D104) */
+export const STUDENT_PROGRAM: Record<string, string> = { hifz: 'تحفيظ (يشمل المراجعة)', arabic_reading: 'قراءة عربية', tathbeet: 'تثبيت القرآن الكريم' };
+export const STUDENT_PROGRAM_SHORT: Record<string, string> = { hifz: 'تحفيظ', arabic_reading: 'قراءة عربية', tathbeet: 'تثبيت' };
+export const STUDENT_PROGRAM_KEYS = ['hifz', 'arabic_reading', 'tathbeet'] as const;

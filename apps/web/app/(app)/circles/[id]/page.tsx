@@ -9,6 +9,7 @@ import { DELIVERY_MODE, WEEKDAYS_ORDERED } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { RenameCircle } from './RenameCircle';
+import { CirclePrograms } from './CirclePrograms';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
@@ -288,6 +289,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
             <details className="rounded-2xl border border-line bg-white p-5 shadow-card">
               <summary className="cursor-pointer text-sm font-bold text-navy">تعديل بيانات الحلقة وتفاصيل انعقادها</summary>
               <div className="mt-4 space-y-6">
+                {circle.type === 'hifz' ? <CirclePrograms circleId={id} programs={(circle.programs as string[] | null) ?? ['hifz']} /> : null}
                 <CircleEditForm circle={row} />
                 <CircleDetailsForm circle={circle as never} />
               </div>
