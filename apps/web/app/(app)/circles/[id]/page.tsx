@@ -1,3 +1,4 @@
+import { KindTag } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
@@ -112,7 +113,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         title={row.name}
         meta={
           <>
-            <span>{row.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</span>
+            <KindTag type={row.type} />
             <span>المحفّظ: {mainTeacherName ?? <span className="text-gold-300">لم يُعيَّن</span>}</span>
             {days.length ? <span>{days.map(([, l]) => l).join('، ')}</span> : <span className="text-gold-300">لم يُحدَّد جدول</span>}
             {circle.location ? <span>{circle.location}</span> : null}

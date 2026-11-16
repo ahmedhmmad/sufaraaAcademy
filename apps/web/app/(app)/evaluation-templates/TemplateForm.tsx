@@ -104,8 +104,8 @@ export function TemplateForm({ initial }: { initial?: TemplateDraft }) {
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-medium text-slate-700">
-          بنود التقييم <span className={sum === 100 ? 'text-emerald-700' : 'text-red-700'}>(مجموع الأوزان: {sum} من 100)</span>
+        <legend className="mb-1 text-sm font-medium text-ink">
+          بنود التقييم <span className={sum === 100 ? 'text-ok-fg' : 'text-bad-fg'}>(مجموع الأوزان: {sum} من 100)</span>
         </legend>
         {d.items.map((it, i) => (
           <div key={i} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_9rem_6rem_6rem_auto]">
@@ -136,7 +136,7 @@ export function TemplateForm({ initial }: { initial?: TemplateDraft }) {
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-medium text-slate-700">التقديرات (الحد الأدنى للدرجة؛ يجب أن يوجد تقدير يبدأ من 0)</legend>
+        <legend className="mb-1 text-sm font-medium text-ink">التقديرات (الحد الأدنى للدرجة؛ يجب أن يوجد تقدير يبدأ من 0)</legend>
         {d.bands.map((b, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
             <input aria-label="الحد الأدنى" inputMode="decimal" dir="ltr" value={b.min} onChange={(e) => setBand(i, { min: e.target.value as unknown as number })} className={`${inputCls} w-24 text-left`} />

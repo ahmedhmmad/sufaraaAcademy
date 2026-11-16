@@ -1,3 +1,4 @@
+import { KindTag, kindStripe } from '@/components/CircleKind';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { Badge, Card, Empty, inputCls, btnGhost, Meter, PageHeader } from '@/components/ui';
@@ -103,7 +104,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">المركز</span>
+            <span className="mb-1 block text-ink-muted">المركز</span>
             <select name="center" defaultValue={center ?? ''} className={`${inputCls} min-w-40`}>
               <option value="">كل المراكز</option>
               {centers?.map((c) => (
@@ -114,7 +115,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">النوع</span>
+            <span className="mb-1 block text-ink-muted">النوع</span>
             <select name="type" defaultValue={type ?? ''} className={`${inputCls} min-w-32`}>
               <option value="">الكل</option>
               <option value="hifz">تحفيظ</option>
@@ -130,7 +131,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
             {circles.map((c) => {
               const n = enrolledCount.get(c.id) ?? 0;
               return (
-                <article key={c.id} className="flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover">
+                <article key={c.id} className={`flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link href={`/circles/${c.id}`} className="block truncate text-lg font-extrabold text-primary-container hover:underline">
@@ -139,7 +140,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                       <div className="mt-0.5 text-sm text-ink-muted">{(c.centers as unknown as { name: string } | null)?.name}</div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Badge tone={c.type === 'hifz' ? 'gold' : 'navy'}>{c.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge>
+                      <KindTag type={c.type} />
                       {c.delivery_mode !== 'in_person' ? <Badge tone={DELIVERY_MODE[c.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[c.delivery_mode]?.label}</Badge> : null}
                       {c.active ? null : <Badge>موقوفة</Badge>}
                     </div>

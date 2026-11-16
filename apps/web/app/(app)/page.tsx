@@ -1,3 +1,4 @@
+import { KindTag, kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { Badge, btnGold, Card, Empty, Meter } from '@/components/ui';
@@ -29,7 +30,7 @@ const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
 function Kpi({ label, value, unit, hint, icon, tone = 'navy', pct, href }: { label: string; value: number | string; unit?: string; hint?: string; icon: keyof typeof Icon; tone?: 'navy' | 'gold' | 'green'; pct?: number; href: string }) {
-  const bar = { navy: 'bg-primary-container', gold: 'bg-gold-gradient', green: 'bg-emerald-600' }[tone];
+  const bar = { navy: 'bg-primary-container', gold: 'bg-gold-gradient', green: 'bg-navy-400' }[tone];
   return (
     <Link href={href} className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
       <div className="flex items-start justify-between gap-3">
@@ -165,7 +166,7 @@ async function StaffDashboard({ session }: { session: Session }) {
           {week.map((w) => {
             const st = WEEK_STATUS[w.status] ?? { label: w.status, tone: 'gray' as const };
             const weekday = new Date(`${w.date}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'short', timeZone: 'UTC' });
-            const color = { green: 'bg-ok-bg text-ok-fg', gold: 'bg-warn-bg text-warn-fg', red: 'bg-bad-bg text-bad-fg', info: 'bg-info-bg text-info-fg', gray: 'bg-slate-100 text-slate-500' }[st.tone];
+            const color = { green: 'bg-ok-bg text-ok-fg', gold: 'bg-warn-bg text-warn-fg', red: 'bg-bad-bg text-bad-fg', info: 'bg-info-bg text-info-fg', gray: 'bg-navy-50 text-ink-muted' }[st.tone];
             return (
               <div key={w.date} className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center ${color}`}>
                 <span className="text-[11px] font-bold">{weekday}</span>
@@ -285,12 +286,11 @@ async function StaffDashboard({ session }: { session: Session }) {
                 const n = enrolled.get(c.id) ?? 0;
                 const done = worked.get(c.id)?.size ?? 0;
                 return (
-                  <li key={c.id} className="relative overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
-                    <span className="absolute inset-y-0 start-0 w-1.5 bg-gold-gradient" aria-hidden="true" />
+                  <li key={c.id} className={`relative overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="min-w-0">
                         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                          <Badge tone={c.type === 'hifz' ? 'navy' : 'info'}>{c.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</Badge>
+                          <KindTag type={c.type} />
                           {c.centers?.name ? (
                             <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
                               {Icon.pin('h-3.5 w-3.5')} {c.centers.name}
@@ -364,7 +364,7 @@ async function StaffDashboard({ session }: { session: Session }) {
                 {week.map((w) => {
                   const st = WEEK_STATUS[w.status] ?? { label: w.status, tone: 'gray' as const };
                   const weekday = new Date(`${w.date}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'short', timeZone: 'UTC' });
-                  const color = { green: 'bg-ok-bg text-ok-fg', gold: 'bg-warn-bg text-warn-fg', red: 'bg-bad-bg text-bad-fg', info: 'bg-info-bg text-info-fg', gray: 'bg-slate-100 text-slate-500' }[st.tone];
+                  const color = { green: 'bg-ok-bg text-ok-fg', gold: 'bg-warn-bg text-warn-fg', red: 'bg-bad-bg text-bad-fg', info: 'bg-info-bg text-info-fg', gray: 'bg-navy-50 text-ink-muted' }[st.tone];
                   return (
                     <div key={w.date} className={`flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center ${color}`}>
                       <span className="text-[11px] font-bold">{weekday}</span>

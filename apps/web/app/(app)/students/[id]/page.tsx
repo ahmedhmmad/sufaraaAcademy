@@ -1,3 +1,4 @@
+import { KindTag } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
@@ -443,7 +444,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                     const c = e.circles as unknown as { id: string; name: string; type: string } | null;
                     return (
                       <tr key={e.id}>
-                        <td className={td}>{c ? <Link href={`/circles/${c.id}`} className="font-bold text-navy hover:underline">{c.name}</Link> : '—'}</td>
+                        <td className={td}>{c ? <span className="flex flex-wrap items-center gap-2"><Link href={`/circles/${c.id}`} className="font-bold text-navy hover:underline">{c.name}</Link><KindTag type={c.type} short /></span> : '—'}</td>
                         <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} /></td>
                         <td className={`${td} tabular-nums`}>{e.start_date}</td>
                         <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>

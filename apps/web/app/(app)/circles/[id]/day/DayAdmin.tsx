@@ -36,12 +36,12 @@ export function DayAdmin({ centerId, circleId, date, closures }: { centerId: str
     <Card title="إدارة اليوم (للإدارة)">
       <div className="space-y-5 text-sm">
         <div>
-          <h3 className="mb-2 font-medium text-slate-800">إغلاق سجلات اليوم</h3>
+          <h3 className="mb-2 font-medium text-ink">إغلاق سجلات اليوم</h3>
           {closures.length ? (
             <div className="space-y-2">
               {closures.map((c) => (
                 <form key={c.id} method="post" onSubmit={(e) => onReopen(e, c.id)} className="flex flex-wrap items-end gap-2">
-                  <span className="text-slate-700">
+                  <span className="text-ink">
                     مغلق ({c.circle_id ? 'هذه الحلقة' : 'كل حلقات المركز'}): {c.reason}
                   </span>
                   <Field label="سبب الفتح" htmlFor={`ro-${c.id}`}>
@@ -71,10 +71,10 @@ export function DayAdmin({ centerId, circleId, date, closures }: { centerId: str
               {close.error ? <Notice kind="error">{close.error}</Notice> : null}
             </form>
           )}
-          <p className="mt-1 text-xs text-slate-500">لا إغلاق يومي إلزامي. بعد الإغلاق لا يعدّل اليوم إلا من يملك صلاحية تصحيح الأيام المغلقة.</p>
+          <p className="mt-1 text-xs text-ink-muted">لا إغلاق يومي إلزامي. بعد الإغلاق لا يعدّل اليوم إلا من يملك صلاحية تصحيح الأيام المغلقة.</p>
         </div>
         <div>
-          <h3 className="mb-2 font-medium text-slate-800">حلقة لم تنعقد في هذا اليوم</h3>
+          <h3 className="mb-2 font-medium text-ink">حلقة لم تنعقد في هذا اليوم</h3>
           <form method="post" onSubmit={onCancel} className="flex flex-wrap items-end gap-2">
             <Field label="السبب" htmlFor="cc-reason">
               <input id="cc-reason" name="reason" required minLength={3} maxLength={300} className={`${inputCls} w-64`} />
@@ -84,7 +84,7 @@ export function DayAdmin({ centerId, circleId, date, closures }: { centerId: str
             </button>
             {cancel.error ? <Notice kind="error">{cancel.error}</Notice> : null}
           </form>
-          <p className="mt-1 text-xs text-slate-500">عدم انعقاد الحلقة لا يُحتسب غياباً للمعلم.</p>
+          <p className="mt-1 text-xs text-ink-muted">عدم انعقاد الحلقة لا يُحتسب غياباً للمعلم.</p>
         </div>
       </div>
     </Card>

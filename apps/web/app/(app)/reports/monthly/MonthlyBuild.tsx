@@ -16,7 +16,7 @@ export function MonthlyBuild({ month, circles }: { month: string; circles: { id:
     <Card title="إعداد تقرير حلقة">
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
-          <span className="mb-1 block text-slate-600">الحلقة أو الدورة</span>
+          <span className="mb-1 block text-ink-muted">الحلقة أو الدورة</span>
           <select value={circle} onChange={(e) => setCircle(e.target.value)} className={`${inputCls} min-w-72`}>
             <option value="">اختر</option>
             {circles.map((c) => (

@@ -83,7 +83,7 @@ export function AssignTeacherForm({ circleId, teachers }: { circleId: string; te
     const f = new FormData(e.currentTarget);
     await run(() => rpc('assign_circle_teacher', { p_circle: circleId, p_user: String(f.get('user')), p_kind: String(f.get('kind')) }));
   }
-  if (!teachers.length) return <p className="text-sm text-slate-500">لا معلمين متاحين في هذا المركز. أضف معلماً من صفحة المركز أولاً.</p>;
+  if (!teachers.length) return <p className="text-sm text-ink-muted">لا معلمين متاحين في هذا المركز. أضف معلماً من صفحة المركز أولاً.</p>;
   return (
     <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
       <Field label="المعلم" htmlFor="at-user">
@@ -181,7 +181,7 @@ export function EnrollForm({ circleId, students }: { circleId: string; students:
     const f = new FormData(e.currentTarget);
     await run(() => rpc('enroll_student', { p_student: String(f.get('student')), p_circle: circleId, p_client_op_id: crypto.randomUUID() }));
   }
-  if (!students.length) return <p className="text-sm text-slate-500">لا طلاب متاحون للتسجيل (كل طلاب المركز مسجَّلون هنا، أو لا يوجد طلاب بعد).</p>;
+  if (!students.length) return <p className="text-sm text-ink-muted">لا طلاب متاحون للتسجيل (كل طلاب المركز مسجَّلون هنا، أو لا يوجد طلاب بعد).</p>;
   return (
     <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
       <Field label="تسجيل طالب" htmlFor="en-student">

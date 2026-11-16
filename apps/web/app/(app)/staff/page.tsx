@@ -207,11 +207,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         <Card title="طاقم المراكز">
           <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
             <label className="text-sm">
-              <span className="mb-1 block text-slate-600">بحث بالاسم</span>
+              <span className="mb-1 block text-ink-muted">بحث بالاسم</span>
               <input name="q" defaultValue={q} placeholder="اسم أو اسم دخول" className={`${inputCls} min-w-44`} />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-slate-600">المركز</span>
+              <span className="mb-1 block text-ink-muted">المركز</span>
               <select name="center" defaultValue={sp.center ?? ''} className={`${inputCls} min-w-40`}>
                 <option value="">كل المراكز</option>
                 {(centers ?? []).map((c) => (
@@ -222,7 +222,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               </select>
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-slate-600">الدور</span>
+              <span className="mb-1 block text-ink-muted">الدور</span>
               <select name="role" defaultValue={sp.role ?? ''} className={`${inputCls} min-w-36`}>
                 <option value="">كل الأدوار</option>
                 {['teacher', 'center_supervisor', 'staff'].map((r) => (

@@ -87,7 +87,7 @@ export function CenterCreateForm() {
     <Card title="مركز جديد" className="w-full">
       <form method="post" onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" noValidate>
         <div className="sm:col-span-2">
-          <span className="mb-1 block text-sm font-medium text-slate-700">نوع المركز</span>
+          <span className="mb-1 block text-sm font-medium text-ink">نوع المركز</span>
           <div role="radiogroup" aria-label="نوع المركز" className="flex flex-wrap gap-2">
             {([[false, 'حضوري', 'له مقر ومكان انعقاد'], [true, 'أونلاين', 'يُدار عن بُعد بلا مقر']] as const).map(([v, label, hint]) => (
               <button

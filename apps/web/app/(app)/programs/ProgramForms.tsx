@@ -1,5 +1,6 @@
 'use client';
 
+import { KindTag, kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
@@ -135,14 +136,14 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
   const [editing, setEditing] = useState(false);
   const allowedSet = new Set(allowed);
   return (
-    <article className="rounded-2xl border border-line bg-white p-5 shadow-card ui-card">
+    <article className={`rounded-2xl border border-line bg-white p-5 shadow-card ui-card ${kindStripe(p.type)}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-lg font-extrabold text-primary-container">{p.name}</h3>
           {p.description ? <p className="mt-0.5 text-sm text-ink-muted">{p.description}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge tone={p.type === 'hifz' ? 'gold' : 'navy'}>{p.type === 'hifz' ? 'تحفيظ' : 'دورة'}</Badge>
+          <KindTag type={p.type} />
           <Badge tone={DELIVERY_MODE[p.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[p.delivery_mode]?.label}</Badge>
           {p.active ? null : <Badge>موقوف</Badge>}
         </div>

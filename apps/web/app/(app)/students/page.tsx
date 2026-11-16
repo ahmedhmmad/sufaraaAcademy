@@ -146,11 +146,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">بحث بالاسم</span>
+            <span className="mb-1 block text-ink-muted">بحث بالاسم</span>
             <input name="q" defaultValue={search ?? ''} className={`${inputCls} min-w-44`} placeholder="جزء من الاسم" />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">المركز</span>
+            <span className="mb-1 block text-ink-muted">المركز</span>
             <select name="center" defaultValue={center ?? ''} className={`${inputCls} min-w-40`}>
               <option value="">كل المراكز</option>
               {centers?.map((c) => (
@@ -161,7 +161,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">الحالة</span>
+            <span className="mb-1 block text-ink-muted">الحالة</span>
             <select name="status" defaultValue={status ?? ''} className={`${inputCls} min-w-32`}>
               <option value="">الكل</option>
               {Object.entries(STATUS_AR).map(([k, v]) => (
@@ -195,7 +195,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                       <Badge key={n} tone="gray">
                         {n}
                       </Badge>
-                    )) ?? <span className="text-slate-400">غير مسجَّل</span>}
+                    )) ?? <span className="text-ink-muted">غير مسجَّل</span>}
                   </td>
                   <td className={td}><Badge tone={st.tone}>{st.label}</Badge></td>
                 </tr>

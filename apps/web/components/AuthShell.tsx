@@ -22,6 +22,6 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
 }
 
 export const inputClass =
-  'w-full rounded-xl border border-navy-100 bg-white px-3.5 py-3 text-base text-slate-900 shadow-sm placeholder:text-slate-400 transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
+  'w-full rounded-xl border border-navy-100 bg-white px-3.5 py-3 text-base text-ink shadow-sm placeholder:text-ink-muted transition focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/30';
 export const buttonClass =
   'w-full rounded-xl bg-navy px-4 py-3 text-base font-bold text-white shadow-md transition hover:bg-navy-700 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60';

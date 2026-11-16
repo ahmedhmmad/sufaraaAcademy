@@ -124,7 +124,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
         </div>
 
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium text-slate-700">المختبَرون</legend>
+          <legend className="text-sm font-medium text-ink">المختبَرون</legend>
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="inline-flex items-center gap-1.5">
               <input type="radio" checked={scopeType === 'circle'} onChange={() => setScopeType('circle')} /> حلقة (المسجَّلون فيها الآن)
@@ -170,7 +170,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
                 </select>
               </Field>
               {effectiveCenter ? (
-                <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 p-2 text-sm">
+                <div className="max-h-48 overflow-y-auto rounded-lg border border-line p-2 text-sm">
                   {centerStudents.length ? (
                     centerStudents.map((s) => (
                       <label key={s.id} className="flex items-center gap-2 py-0.5">
@@ -183,7 +183,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
                       </label>
                     ))
                   ) : (
-                    <span className="text-slate-500">لا طلاب نشطون في هذا المركز.</span>
+                    <span className="text-ink-muted">لا طلاب نشطون في هذا المركز.</span>
                   )}
                 </div>
               ) : null}

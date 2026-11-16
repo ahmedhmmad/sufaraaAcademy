@@ -1,3 +1,4 @@
+import { KindTag } from '@/components/CircleKind';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
@@ -101,6 +102,7 @@ export default async function CircleDayPage({
         title={day.circle.name}
         meta={
           <>
+            <KindTag type={day.circle.type} />
             <span>{mainName ? `المعلم: ${mainName}` : 'لم يُعيَّن معلم رئيسي'}</span>
             {center?.name ? <span>{center.name}</span> : null}
             <span className="tabular-nums">{new Date(`${day.date}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>

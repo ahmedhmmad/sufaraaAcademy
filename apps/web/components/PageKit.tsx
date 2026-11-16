@@ -9,9 +9,9 @@ export type Accent = 'navy' | 'gold' | 'green' | 'info';
 /** مؤشر رئيسي: الرقم أكبر عنصر، وشريط جانبي ولون يميزان معناه، وجملة تشرحه */
 export function Kpi({ label, value, unit, hint, icon, accent, selected = false, children }: { label: string; value: string | number; unit?: string; hint?: string; icon: keyof typeof Icon; accent: Accent; selected?: boolean; children?: ReactNode }) {
   // شريط علوي ملوّن وأيقونة ملوّنة ورقم بلون المعنى: تمييز واضح بين المؤشرات من النظرة الأولى (ملاحظة المالك)
-  const bar = { navy: 'bg-navy', gold: 'bg-gold-gradient', green: 'bg-emerald-600', info: 'bg-sky-600' }[accent];
-  const chip = { navy: 'bg-navy text-gold-300', gold: 'bg-gold-gradient text-navy-900', green: 'bg-emerald-600 text-white', info: 'bg-sky-600 text-white' }[accent];
-  const num = { navy: 'text-navy', gold: 'text-gold-700', green: 'text-emerald-700', info: 'text-sky-700' }[accent];
+  const bar = { navy: 'bg-navy', gold: 'bg-gold-gradient', green: 'bg-navy-400', info: 'bg-gold-300' }[accent];
+  const chip = { navy: 'bg-navy text-gold-300', gold: 'bg-gold-gradient text-navy-900', green: 'bg-navy-100 text-navy-700', info: 'bg-gold-100 text-gold-700' }[accent];
+  const num = { navy: 'text-navy', gold: 'text-gold-700', green: 'text-navy-600', info: 'text-gold-700' }[accent];
   return (
     <div className={`relative h-full overflow-hidden rounded-2xl border border-line bg-white p-5 pt-6 shadow-card ${selected ? 'ring-2 ring-gold ring-offset-2 ring-offset-paper' : ''}`}>
       <span className={`absolute inset-x-0 top-0 h-1.5 ${bar}`} aria-hidden="true" />

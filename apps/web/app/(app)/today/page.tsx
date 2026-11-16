@@ -1,3 +1,4 @@
+import { KindTag } from '@/components/CircleKind';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EntityHero, TabBar } from '@/components/PageKit';
@@ -90,6 +91,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         title={isCourse ? 'حضور الدورة اليومي' : 'الحفظ والمراجعة اليومية'}
         meta={
           <>
+            {active ? <KindTag type={active.type} /> : null}
             <span>المعلم: {me.profile.full_name}</span>
             <span>{dateLabel}</span>
             {!isToday ? <span className="font-bold text-gold-300">تسجيل ليوم سابق</span> : null}

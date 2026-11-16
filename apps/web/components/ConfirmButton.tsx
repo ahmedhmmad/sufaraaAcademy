@@ -44,7 +44,7 @@ export function ConfirmButton({
       <button type="button" className={btnGhost} disabled={busy} onClick={() => setArmed(false)}>
         تراجع
       </button>
-      {error ? <span role="alert" className="text-xs text-red-700">{error}</span> : null}
+      {error ? <span role="alert" className="text-xs text-bad-fg">{error}</span> : null}
     </span>
   );
 }

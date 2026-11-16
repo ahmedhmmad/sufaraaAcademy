@@ -1,4 +1,5 @@
-import { Badge, Card, Empty, PageHeader, Table, td } from '@/components/ui';
+import { KindTag } from '@/components/CircleKind';
+import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 
 interface ExportCircle {
@@ -32,11 +33,11 @@ export default async function ReportExportPage({ searchParams }: { searchParams:
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">الشهر</span>
+            <span className="mb-1 block text-ink-muted">الشهر</span>
             <input name="m" type="month" defaultValue={m} className="h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm" />
           </label>
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">النوع</span>
+            <span className="mb-1 block text-ink-muted">النوع</span>
             <select name="t" defaultValue={type} className="h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm">
               <option value="">الكل</option>
               <option value="hifz">حلقات التحفيظ</option>
@@ -54,7 +55,7 @@ export default async function ReportExportPage({ searchParams }: { searchParams:
                 <td className={td}>
                   <b className="text-primary-container">{c.name}</b>
                   <div className="mt-1">
-                    <Badge tone={c.type === 'hifz' ? 'navy' : 'gold'}>{c.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</Badge>
+                    <KindTag type={c.type} />
                   </div>
                 </td>
                 <td className={td}>{c.center}</td>

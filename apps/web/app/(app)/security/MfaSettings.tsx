@@ -155,7 +155,7 @@ export function MfaSettings() {
           <img src={enrollment.qr} alt="رمز QR لتسجيل التحقق بخطوتين" width={192} height={192} className="h-48 w-48" />
           <p className="text-xs text-ink-muted">
             أو أدخل المفتاح يدوياً:{' '}
-            <code dir="ltr" className="select-all rounded bg-slate-100 px-1.5 py-0.5">
+            <code dir="ltr" className="select-all rounded bg-navy-50 px-1.5 py-0.5">
               {enrollment.secret}
             </code>
           </p>

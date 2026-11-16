@@ -52,13 +52,13 @@ export function MfaForm() {
     router.refresh();
   }
 
-  if (loading) return <p className="text-center text-slate-600">جارٍ التحميل…</p>;
+  if (loading) return <p className="text-center text-ink-muted">جارٍ التحميل…</p>;
 
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
-      <p className="text-sm text-slate-700">أدخل الرمز الظاهر في تطبيق المصادقة.</p>
+      <p className="text-sm text-ink">أدخل الرمز الظاهر في تطبيق المصادقة.</p>
       <div>
-        <label htmlFor="code" className="mb-1 block text-sm font-medium text-slate-700">
+        <label htmlFor="code" className="mb-1 block text-sm font-medium text-ink">
           رمز التحقق
         </label>
         <input
@@ -73,14 +73,14 @@ export function MfaForm() {
         />
       </div>
       {error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad-fg">
           {error}
         </p>
       ) : null}
       <button type="submit" className={buttonClass} disabled={busy || !factorId || !hydrated}>
         {busy ? 'جارٍ التحقق…' : 'تحقق'}
       </button>
-      <p className="text-center text-xs text-slate-500">فقدت جهاز المصادقة؟ تواصل مع مدير النظام لإعادة تعيين التحقق بخطوتين.</p>
+      <p className="text-center text-xs text-ink-muted">فقدت جهاز المصادقة؟ تواصل مع مدير النظام لإعادة تعيين التحقق بخطوتين.</p>
     </form>
   );
 }

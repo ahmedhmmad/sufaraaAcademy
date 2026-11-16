@@ -119,13 +119,13 @@ export function StudentWork({
       {p?.juz_completion_pending && canConfirmJuz ? <JuzConfirm studentId={student.student_id} excess={inJuz - limit} /> : null}
 
       {student.work.length ? (
-        <ul className="mb-3 divide-y divide-slate-100 text-sm">
+        <ul className="mb-3 divide-y divide-line-soft text-sm">
           {student.work.map((w) => (
             <WorkRow key={w.id} w={w} />
           ))}
         </ul>
       ) : (
-        <p className="mb-3 text-sm text-slate-500">لا أعمال مسجَّلة لهذا الطالب في هذا اليوم.</p>
+        <p className="mb-3 text-sm text-ink-muted">لا أعمال مسجَّلة لهذا الطالب في هذا اليوم.</p>
       )}
 
       {!disabled ? (isProg ? <AddProgramWork circleId={circleId} date={date} student={student} /> : <AddWork circleId={circleId} date={date} student={student} />) : null}
@@ -174,7 +174,7 @@ function JuzConfirm({ studentId, excess }: { studentId: string; excess: number }
   }
   return (
     <form method="post" onSubmit={onSubmit} className="mb-3 space-y-2 rounded-lg border border-gold/40 bg-gold-soft p-3 text-sm">
-      <p className="font-medium text-amber-900">
+      <p className="font-medium text-gold-700">
         {excess > 0
           ? `أتمّ الطالب الجزء وزاد عليه ${formatQuarters(excess)}. أكّد إتمام الجزء، واكتب كم من هذه الزيادة يُحسب للجزء التالي.`
           : 'أتمّ الطالب الجزء. أكّد إتمامه لينتقل إلى الجزء التالي.'}
@@ -216,8 +216,8 @@ function WorkRow({ w }: { w: WorkRecord }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           <Badge tone={KIND_TONE[w.kind]}>{KIND_AR[w.kind]}</Badge> {w.kind === 'reading' && w.start_idx ? `من صفحة ${w.start_idx} إلى ${w.end_idx}` : formatQuarters(w.quarters)}
-          {w.fulfills_id ? <span className="text-xs text-slate-500"> (إنجاز واجب)</span> : null}
-          {w.note ? <span className="text-slate-500">: {w.note}</span> : null}
+          {w.fulfills_id ? <span className="text-xs text-ink-muted"> (إنجاز واجب)</span> : null}
+          {w.note ? <span className="text-ink-muted">: {w.note}</span> : null}
         </span>
         {mode === 'view' ? (
           <span className="flex gap-1.5">
@@ -251,7 +251,7 @@ function WorkRow({ w }: { w: WorkRecord }) {
           <Field label="سبب الإلغاء" htmlFor={`v-${w.id}`}>
             <input id={`v-${w.id}`} name="reason" required minLength={3} maxLength={500} className={`${inputCls} w-64`} />
           </Field>
-          <button type="submit" className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-50" disabled={busy || !ready}>
+          <button type="submit" className="rounded-lg border border-bad-bd bg-white px-3 py-1.5 text-sm text-bad-fg hover:bg-bad-bg" disabled={busy || !ready}>
             تأكيد الإلغاء
           </button>
           <button type="button" className={btnGhost} onClick={() => setMode('view')}>
@@ -305,7 +305,7 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
 
   const sid = student.student_id;
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-line bg-navy-50/60 p-3" noValidate>
       <div>
         <div className="mb-1.5 text-sm font-bold text-ink-muted">ماذا تسجّل؟</div>
         <div className="grid grid-cols-3 gap-2" role="group" aria-label="نوع العمل">
@@ -419,7 +419,7 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
   }
 
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-line bg-navy-50/60 p-3" noValidate>
       {reading ? (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)]">
           <Field label="من صفحة" htmlFor={`rf-${sid}`} hint={last ? `آخر صفحة سُجّلت: ${last}، والبداية مقترحة بعدها وتُغيَّر` : undefined}>

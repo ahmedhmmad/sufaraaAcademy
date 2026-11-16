@@ -138,7 +138,7 @@ export function ImportClient({ studentCenters, teacherCenters }: { studentCenter
           onChange={(e) => onFile(e.target.files?.[0])}
           className="block text-sm file:me-3 file:rounded-lg file:border-0 file:bg-navy file:px-3 file:py-2 file:text-white disabled:opacity-50"
         />
-        {!centerId ? <p className="mt-2 text-sm text-slate-500">اختر المركز لتفعيل الرفع.</p> : null}
+        {!centerId ? <p className="mt-2 text-sm text-ink-muted">اختر المركز لتفعيل الرفع.</p> : null}
         {fileError ? (
           <div className="mt-3">
             <Notice kind="error">{fileError}</Notice>
@@ -161,7 +161,7 @@ export function ImportClient({ studentCenters, teacherCenters }: { studentCenter
                   </tr>
                 ))}
               </Table>
-              <p className="mt-3 text-sm text-slate-600">الصفوف ذات الأخطاء لن تُستورد. صحّحها في الملف وأعد رفعه، أو استورد الصالحة الآن.</p>
+              <p className="mt-3 text-sm text-ink-muted">الصفوف ذات الأخطاء لن تُستورد. صحّحها في الملف وأعد رفعه، أو استورد الصالحة الآن.</p>
             </>
           ) : null}
           {!outcomes ? (
@@ -169,7 +169,7 @@ export function ImportClient({ studentCenters, teacherCenters }: { studentCenter
               <button type="button" className={btnPrimary} disabled={running || !valid.length} onClick={execute}>
                 {running ? `جارٍ الإنشاء… ${progress} / ${valid.length}` : `استيراد ${valid.length} صف`}
               </button>
-              {running ? <span className="text-sm text-slate-500">لا تغلق الصفحة حتى ينتهي.</span> : null}
+              {running ? <span className="text-sm text-ink-muted">لا تغلق الصفحة حتى ينتهي.</span> : null}
             </div>
           ) : null}
         </Card>
@@ -202,7 +202,7 @@ export function ImportClient({ studentCenters, teacherCenters }: { studentCenter
               استيراد ملف آخر
             </button>
           </div>
-          <p className="mt-3 text-sm text-slate-600">كلمات المرور لا تُعرض مرة أخرى بعد مغادرة هذه الصفحة. احفظ الملف في مكان آمن وسلّمها لأصحابها ثم احذفه.</p>
+          <p className="mt-3 text-sm text-ink-muted">كلمات المرور لا تُعرض مرة أخرى بعد مغادرة هذه الصفحة. احفظ الملف في مكان آمن وسلّمها لأصحابها ثم احذفه.</p>
         </Card>
       ) : null}
     </div>

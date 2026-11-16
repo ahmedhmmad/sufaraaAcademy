@@ -44,7 +44,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
 
         <Card title="القوالب">
           {rows.length ? (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line-soft">
               {rows.map((t) => (
                 <li key={t.id} className="space-y-2 py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -54,11 +54,11 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                     </span>
                     {manage ? <TemplateActions id={t.id} active={t.active} /> : null}
                   </div>
-                  <p className="text-slate-600">
+                  <p className="text-ink-muted">
                     {t.criteria.items.map((i) => `${i.label} (${i.weight} من ${i.max})`).join('، ')} · النجاح من {t.criteria.pass_mark}
                     {t.criteria.penalties ? ` · خصم الخطأ ${t.criteria.penalties.mistake ?? 0} والتنبيه ${t.criteria.penalties.hesitation ?? 0}` : ''}
                   </p>
-                  <p className="text-xs text-slate-500">{[...t.grade_bands].sort((a, b) => b.min - a.min).map((b) => `${b.label} ≥ ${b.min}`).join(' · ')}</p>
+                  <p className="text-xs text-ink-muted">{[...t.grade_bands].sort((a, b) => b.min - a.min).map((b) => `${b.label} ≥ ${b.min}`).join(' · ')}</p>
                 </li>
               ))}
             </ul>

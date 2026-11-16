@@ -25,7 +25,7 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
   for (let i = FIRST; i < d.students.length; i += REST) pages.push(d.students.slice(i, i + REST));
 
   return (
-    <div className="report-print bg-slate-200 print:bg-white">
+    <div className="report-print bg-navy-100 print:bg-white">
       <style>{`
         @page { size: A4; margin: 0; }
         @media print { html, body { background: #fff !important; margin: 0; } }

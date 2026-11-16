@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 // مكونات واجهة مشتركة وفق نظام التصميم (stitch_/…/DESIGN.md): كحلي وذهبي وورق دافئ، وخط Tajawal. بلا حالة: صالحة للخادم والعميل.
 
 export const inputCls =
-  'h-11 w-full rounded-xl border-[1.5px] border-line bg-white px-3.5 text-sm text-ink shadow-sm placeholder:text-ink-muted transition focus:border-gold focus:outline-none focus:ring-[3px] focus:ring-gold/20 disabled:bg-slate-100 disabled:text-slate-500';
+  'h-11 w-full rounded-xl border-[1.5px] border-line bg-white px-3.5 text-sm text-ink shadow-sm placeholder:text-ink-muted transition focus:border-gold focus:outline-none focus:ring-[3px] focus:ring-gold/20 disabled:bg-navy-50 disabled:text-ink-muted';
 export const btnPrimary =
   'ui-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover hover:shadow-md focus-visible:ring-2 focus-visible:ring-gold disabled:cursor-not-allowed disabled:opacity-60';
 export const btnGold =
@@ -44,7 +44,7 @@ export function Card({ title, children, className = '', accent = false, action }
 }
 
 const TONES = {
-  gray: 'bg-slate-100 text-slate-700 border-slate-200',
+  gray: 'bg-navy-50 text-ink border-line',
   green: 'bg-ok-bg text-ok-fg border-ok-bd',
   gold: 'bg-warn-bg text-warn-fg border-warn-bd',
   red: 'bg-bad-bg text-bad-fg border-bad-bd',
@@ -90,7 +90,7 @@ export function Empty({ children }: { children: ReactNode }) {
 /** مؤشر تقدم: مسار #EEF2FB وتعبئة ذهبية متدرجة تسير من اليمين إلى اليسار */
 export function Meter({ value, max = 100, tone = 'gold', label }: { value: number; max?: number; tone?: 'gold' | 'green' | 'navy'; label?: string }) {
   const pct = Math.max(0, Math.min(100, Math.round((value / (max || 1)) * 100)));
-  const fill = { gold: 'bg-gold-gradient', green: 'bg-emerald-600', navy: 'bg-primary-container' }[tone];
+  const fill = { gold: 'bg-gold-gradient', green: 'bg-ok-fg', navy: 'bg-primary-container' }[tone];
   return (
     <div className="h-2 overflow-hidden rounded-full bg-navy-50" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
       <div className={`h-full rounded-full ${fill}`} style={{ width: `${pct}%` }} />

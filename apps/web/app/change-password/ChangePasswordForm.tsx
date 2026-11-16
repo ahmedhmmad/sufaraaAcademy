@@ -71,7 +71,7 @@ export function ChangePasswordForm() {
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
       <div>
-        <label htmlFor="current-password" className="mb-1 block text-sm font-medium text-slate-700">
+        <label htmlFor="current-password" className="mb-1 block text-sm font-medium text-ink">
           كلمة المرور الحالية (أو المؤقتة)
         </label>
         <input
@@ -85,7 +85,7 @@ export function ChangePasswordForm() {
         />
       </div>
       <div>
-        <label htmlFor="new-password" className="mb-1 block text-sm font-medium text-slate-700">
+        <label htmlFor="new-password" className="mb-1 block text-sm font-medium text-ink">
           كلمة المرور الجديدة
         </label>
         <input
@@ -99,7 +99,7 @@ export function ChangePasswordForm() {
         />
       </div>
       <div>
-        <label htmlFor="confirm-password" className="mb-1 block text-sm font-medium text-slate-700">
+        <label htmlFor="confirm-password" className="mb-1 block text-sm font-medium text-ink">
           تأكيد كلمة المرور
         </label>
         <input
@@ -113,7 +113,7 @@ export function ChangePasswordForm() {
         />
       </div>
       {error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad-fg">
           {error}
         </p>
       ) : null}

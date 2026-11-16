@@ -120,7 +120,7 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
   const pages = paginate(d.rows, { first: course ? 17 : 16, rest: course ? 21 : 19, lastReserve: course ? 4 : 3 });
 
   return (
-    <div className="report-print bg-slate-200 print:bg-white">
+    <div className="report-print bg-navy-100 print:bg-white">
       <style>{`
         @page { size: A4; margin: 0; }
         @media print { html, body { background: #fff !important; margin: 0; } }
@@ -188,7 +188,7 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
                   </div>
                 </div>
               ) : null}
-              <p className="mt-1 text-center text-[9px] text-slate-500">
+              <p className="mt-1 text-center text-[9px] text-ink-muted">
                 صفحة {p + 1} من {pages.length}
               </p>
             </div>

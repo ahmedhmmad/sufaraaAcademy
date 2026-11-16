@@ -1,3 +1,4 @@
+import { kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AccountActions } from '@/components/AccountActions';
@@ -257,7 +258,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
               {circles.map(({ kind, c }) => {
                 const list = rosterBy.get(c!.id) ?? [];
                 return (
-                  <li key={c!.id} className="rounded-2xl border border-line bg-white p-4 shadow-card">
+                  <li key={c!.id} className={`rounded-2xl border border-line bg-white p-4 shadow-card ${kindStripe(c!.type)}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <Link href={`/circles/${c!.id}`} className="block truncate text-base font-extrabold text-navy hover:underline">{c!.name}</Link>

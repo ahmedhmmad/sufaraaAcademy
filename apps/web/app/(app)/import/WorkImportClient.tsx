@@ -100,7 +100,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
   return (
     <div className="space-y-5">
       <Card title="استيراد سجلات سابقة (أعمال الطلاب وحضور المعلمين)">
-        <p className="mb-3 text-sm text-slate-600">
+        <p className="mb-3 text-sm text-ink-muted">
           يُرفض الملف كله إن وُجد فيه صف خاطئ، ويمرّ كل صف بقواعد الإدخال اليدوي نفسها. الملف نفسه لا يُطبَّق مرتين، ويمكن إلغاء استيراد كامل لاحقاً.
         </p>
         <div className="flex flex-wrap items-end gap-3">
@@ -152,7 +152,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
             onChange={(e) => onFile(e.target.files?.[0])}
             className="block text-sm file:me-3 file:rounded-lg file:border-0 file:bg-navy file:px-3 file:py-2 file:text-white disabled:opacity-50"
           />
-          {!centerId ? <p className="mt-2 text-sm text-slate-500">اختر المركز لتفعيل الرفع.</p> : null}
+          {!centerId ? <p className="mt-2 text-sm text-ink-muted">اختر المركز لتفعيل الرفع.</p> : null}
         </div>
         {fileError ? <div className="mt-3"><Notice kind="error">{fileError}</Notice></div> : null}
         {check.error ? <div className="mt-3"><Notice kind="error">{check.error}</Notice></div> : null}
@@ -174,7 +174,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
               </tr>
             ))}
           </Table>
-          <p className="mt-3 text-sm text-slate-600">لم يُطبَّق شيء. صحّح الملف وأعد رفعه.</p>
+          <p className="mt-3 text-sm text-ink-muted">لم يُطبَّق شيء. صحّح الملف وأعد رفعه.</p>
         </Card>
       ) : null}
 
@@ -209,7 +209,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, jobs }: { wor
             ))}
           </Table>
         ) : (
-          <p className="text-sm text-slate-500">لا عمليات استيراد بعد.</p>
+          <p className="text-sm text-ink-muted">لا عمليات استيراد بعد.</p>
         )}
       </Card>
     </div>
@@ -238,13 +238,13 @@ function VoidImport({ jobId }: { jobId: string }) {
       }}
     >
       <input name="reason" required minLength={3} maxLength={500} placeholder="سبب الإلغاء" className={`${inputCls} w-48`} aria-label="سبب الإلغاء" />
-      <button type="submit" className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-50" disabled={busy}>
+      <button type="submit" className="rounded-lg border border-bad-bd bg-white px-3 py-1.5 text-sm text-bad-fg hover:bg-bad-bg" disabled={busy}>
         تأكيد
       </button>
       <button type="button" className={btnGhost} onClick={() => setOpen(false)}>
         تراجع
       </button>
-      {error ? <span className="text-xs text-red-700">{error}</span> : null}
+      {error ? <span className="text-xs text-bad-fg">{error}</span> : null}
     </form>
   );
 }

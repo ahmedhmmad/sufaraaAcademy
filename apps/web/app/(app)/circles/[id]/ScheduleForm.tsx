@@ -26,9 +26,9 @@ export function ScheduleForm({ circleId, weekdays, times }: { circleId: string; 
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-3">
       <fieldset className="flex flex-wrap gap-2">
-        <legend className="mb-2 text-sm text-slate-600">أيام انعقاد الحلقة ({days.length} {days.length === 1 ? 'يوم' : 'أيام'} في الأسبوع)</legend>
+        <legend className="mb-2 text-sm text-ink-muted">أيام انعقاد الحلقة ({days.length} {days.length === 1 ? 'يوم' : 'أيام'} في الأسبوع)</legend>
         {WEEKDAYS_ORDERED.map(([iso, label]) => (
-          <label key={iso} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm has-[:checked]:border-navy has-[:checked]:bg-navy has-[:checked]:text-white">
+          <label key={iso} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm has-[:checked]:border-navy has-[:checked]:bg-navy has-[:checked]:text-white">
             <input type="checkbox" checked={days.includes(iso)} onChange={() => toggle(iso)} className="sr-only" />
             {label}
           </label>
@@ -36,7 +36,7 @@ export function ScheduleForm({ circleId, weekdays, times }: { circleId: string; 
       </fieldset>
       {days.length ? (
         <div className="space-y-2">
-          <div className="text-sm text-slate-600">توقيت كل يوم (من – إلى)</div>
+          <div className="text-sm text-ink-muted">توقيت كل يوم (من – إلى)</div>
           {WEEKDAYS_ORDERED.filter(([iso]) => days.includes(iso)).map(([iso, label]) => (
             <div key={iso} className="grid grid-cols-[5rem_1fr_1fr] items-center gap-2">
               <span className="text-sm font-bold text-primary-container">{label}</span>

@@ -62,7 +62,7 @@ export default async function TeacherAttendancePage({ searchParams }: { searchPa
           <form method="get" className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="m" value={month.key} />
             <label className="text-sm">
-              <span className="mb-1 block text-slate-600">المركز</span>
+              <span className="mb-1 block text-ink-muted">المركز</span>
               <select name="center" defaultValue={centerId ?? ''} className={`${inputCls} min-w-44`}>
                 <option value="">كل المراكز</option>
                 {centers.map((c) => (
@@ -76,7 +76,7 @@ export default async function TeacherAttendancePage({ searchParams }: { searchPa
               <span className="pb-2 text-sm font-bold text-primary-container">{locked === 'hifz' ? 'حلقات التحفيظ' : 'حلقات الدورات'}</span>
             ) : (
               <label className="text-sm">
-                <span className="mb-1 block text-slate-600">القسم</span>
+                <span className="mb-1 block text-ink-muted">القسم</span>
                 <select name="type" defaultValue={type ?? ''} className={`${inputCls} min-w-36`}>
                   <option value="">الكل</option>
                   <option value="hifz">التحفيظ</option>

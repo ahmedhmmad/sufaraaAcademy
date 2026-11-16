@@ -1,3 +1,4 @@
+import { kindStripe } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
@@ -95,7 +96,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
           const att = m ? pct(m.att_present, m.att_base) : null;
           return (
             <li key={c.id}>
-              <Link href={`/circles/${c.id}`} className="group block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:border-gold hover:shadow-hover">
+              <Link href={`/circles/${c.id}`} className={`group block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}</h3>

@@ -77,7 +77,7 @@ export default async function RequestPrint({ params, searchParams }: { params: P
   ];
 
   return (
-    <div className="report-print bg-slate-200 print:bg-white">
+    <div className="report-print bg-navy-100 print:bg-white">
       <style>{`
         @page { size: A4; margin: 0; }
         @media print { html, body { background: #fff !important; margin: 0; } }

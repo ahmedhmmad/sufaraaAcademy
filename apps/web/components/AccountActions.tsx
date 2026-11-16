@@ -50,7 +50,7 @@ export function AccountActions({ userId, login, active, canReset, canToggle }: {
       {askReason ? (
         <form onSubmit={onToggle} className="flex flex-wrap items-end gap-2">
           <label className="text-sm">
-            <span className="mb-1 block text-slate-600">{active ? 'سبب التعطيل' : 'سبب التفعيل'} (3 أحرف فأكثر، يُسجَّل في التدقيق)</span>
+            <span className="mb-1 block text-ink-muted">{active ? 'سبب التعطيل' : 'سبب التفعيل'} (3 أحرف فأكثر، يُسجَّل في التدقيق)</span>
             <input name="reason" required minLength={3} maxLength={500} className={`${inputCls} min-w-64`} />
           </label>
           <button type="submit" className={active ? btnDanger : btnPrimary} disabled={toggle.busy || !toggle.ready}>

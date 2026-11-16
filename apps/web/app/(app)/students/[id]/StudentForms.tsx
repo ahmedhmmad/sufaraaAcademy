@@ -93,7 +93,7 @@ export function GuardianCreate({ studentId, centerId }: { studentId: string; cen
     );
   }
   return (
-    <form method="post" onSubmit={onSubmit} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-2" noValidate>
+    <form method="post" onSubmit={onSubmit} className="grid gap-3 rounded-lg border border-line p-3 sm:grid-cols-2" noValidate>
       <Field label="اسم ولي الأمر" htmlFor="g-name">
         <input id="g-name" name="full_name" required minLength={2} className={inputCls} />
       </Field>
@@ -152,7 +152,7 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
     const program = progs.length ? String(f.get('program') || progs[0]) : null;
     await run(() => rpc('enroll_student', { p_student: studentId, p_circle: String(f.get('circle')), p_client_op_id: crypto.randomUUID(), ...(program ? { p_program: program } : {}) }));
   }
-  if (!circles.length) return <p className="text-sm text-slate-500">لا حلقات متاحة للتسجيل في مركزه.</p>;
+  if (!circles.length) return <p className="text-sm text-ink-muted">لا حلقات متاحة للتسجيل في مركزه.</p>;
   return (
     <form method="post" onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
       <Field label="تسجيل في حلقة أو دورة" htmlFor="ec-circle" hint="المعلم والمسجَّلون/السعة بجانب كل اسم؛ الممتلئة لا تُختار">
@@ -231,7 +231,7 @@ export function MemorizationPlanForm({ studentId, startJuz, direction }: { stude
           </select>
         </Field>
       </div>
-      <p className="text-xs text-slate-500">الختم بعد إتمام الأجزاء الثلاثين كلها، والتسلسل يدور من نقطة البداية. لا يتغير بعد أول إتمام.</p>
+      <p className="text-xs text-ink-muted">الختم بعد إتمام الأجزاء الثلاثين كلها، والتسلسل يدور من نقطة البداية. لا يتغير بعد أول إتمام.</p>
       <button type="submit" className={btnPrimary} disabled={busy || !ready}>
         {busy ? 'جارٍ الحفظ…' : 'حفظ خطة الحفظ'}
       </button>

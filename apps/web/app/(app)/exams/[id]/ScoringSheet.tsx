@@ -90,14 +90,14 @@ export function ScoringSheet({ examId, status, snapshot, rows }: { examId: strin
   return (
     <form method="post" onSubmit={onSave} className="space-y-3">
       {!editable ? <Notice>{status === 'draft' || status === 'scheduled' ? 'يبدأ الرصد بعد الانتقال إلى «قيد الرصد».' : 'الرصد مغلق في هذه الحالة.'}</Notice> : null}
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
+      <div className="overflow-x-auto rounded-lg border border-line">
         <table className="w-full min-w-[40rem] border-collapse text-sm">
-          <thead className="bg-slate-50 text-slate-600">
+          <thead className="bg-navy-50 text-ink-muted">
             <tr>
               <th className="px-3 py-2 text-right font-medium">المختبَر</th>
               {items.map((it) => (
                 <th key={it.key} className="px-2 py-2 text-right font-medium">
-                  {it.label} <span className="text-xs text-slate-400">/ {it.max}</span>
+                  {it.label} <span className="text-xs text-ink-muted">/ {it.max}</span>
                 </th>
               ))}
               <th className="px-2 py-2 text-right font-medium">أخطاء</th>
@@ -105,7 +105,7 @@ export function ScoringSheet({ examId, status, snapshot, rows }: { examId: strin
               <th className="px-3 py-2 text-right font-medium">النتيجة (من الخادم)</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line-soft">
             {rows.map((r) => {
               const d = drafts[r.student_id]!;
               return (
@@ -135,10 +135,10 @@ export function ScoringSheet({ examId, status, snapshot, rows }: { examId: strin
                       <span className="whitespace-nowrap">
                         <span className="tabular-nums font-medium">{r.result.total}</span> {r.result.grade}{' '}
                         <Badge tone={r.result.passed ? 'green' : 'red'}>{r.result.passed ? 'ناجح' : 'راسب'}</Badge>
-                        {d.dirty ? <span className="ms-1 text-xs text-slate-500">(تعديل غير محفوظ)</span> : null}
+                        {d.dirty ? <span className="ms-1 text-xs text-ink-muted">(تعديل غير محفوظ)</span> : null}
                       </span>
                     ) : (
-                      <span className="text-slate-400">لم يُرصد</span>
+                      <span className="text-ink-muted">لم يُرصد</span>
                     )}
                   </td>
                 </tr>
@@ -148,7 +148,7 @@ export function ScoringSheet({ examId, status, snapshot, rows }: { examId: strin
         </table>
       </div>
       {snapshot.criteria.penalties ? (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-ink-muted">
           يُخصم {snapshot.criteria.penalties.mistake ?? 0} عن كل خطأ و{snapshot.criteria.penalties.hesitation ?? 0} عن كل تنبيه. المجموع والتقدير والنجاح يحسبها الخادم عند الحفظ.
         </p>
       ) : null}
