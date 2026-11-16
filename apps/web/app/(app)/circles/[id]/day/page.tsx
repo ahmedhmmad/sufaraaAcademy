@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Icon } from '@/components/icons';
 import { Badge, Card, Empty, Notice } from '@/components/ui';
-import { EntityHero, Kpi, TabBar } from '@/components/PageKit';
+import { EntityHero, TabBar } from '@/components/PageKit';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
@@ -130,12 +130,13 @@ export default async function CircleDayPage({
       />
 
       {/* نبض الحلقة: أعلى الصفحة ليظهر على الجوال أيضاً */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Kpi label="الحضور" value={count('present') + count('late')} unit={`من ${day.students.length}`} hint={`متأخر ${count('late')} · معذور ${count('excused')}`} icon="students" accent="navy" />
-        <Kpi label="الغائبون" value={count('absent')} hint={unrecorded.length ? `${unrecorded.length} لم يُرصد حضورهم` : 'رُصد حضور الجميع'} icon="alert" accent="info" />
-        {isCourse ? null : <Kpi label="سُجّلت أعمالهم" value={worked} unit={`من ${day.students.length}`} icon="check" accent="green" />}
-        {isCourse ? null : <Kpi label="ما سُجّل اليوم" value={formatQuarters(quartersToday)} hint="حفظ ومراجعة" icon="book" accent="gold" />}
-      </div>
+      <p className="flex flex-wrap gap-x-5 gap-y-1 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink shadow-card">
+        <span>الحاضرون: <b className="tabular-nums text-ok-fg">{count('present') + count('late')}</b> من {day.students.length}</span>
+        <span>الغائبون: <b className="tabular-nums text-bad-fg">{count('absent')}</b></span>
+        {unrecorded.length ? <span>لم يُسجَّل حضورهم: <b className="tabular-nums text-warn-fg">{unrecorded.length}</b></span> : null}
+        {isCourse ? null : <span>سُجّل حفظهم: <b className="tabular-nums text-navy">{worked}</b> من {day.students.length}</span>}
+        {isCourse || !quartersToday ? null : <span>مجموع اليوم: <b className="text-navy">{formatQuarters(quartersToday)}</b></span>}
+      </p>
 
       {!open ? <Notice>{isCourse ? 'لا يُسجَّل حضور' : 'لا تُسجَّل أعمال'}: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
       {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
@@ -155,7 +156,7 @@ export default async function CircleDayPage({
                     <CourseAttendance circleId={id} date={day.date} student={s} disabled={!open} />
                   </Card>
                 ) : (
-                  <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz disabled={!open} />
+                  <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz disabled={!open} collapsible />
                 ),
               )
             ) : (

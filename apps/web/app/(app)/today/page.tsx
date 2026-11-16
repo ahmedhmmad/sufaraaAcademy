@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { EntityHero, Kpi, TabBar } from '@/components/PageKit';
-import { formatQuarters } from '@/lib/quarters';
+import { EntityHero, TabBar } from '@/components/PageKit';
 import { Badge, Card, Notice } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
@@ -71,12 +70,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   // أرقام اليوم للحلقة المختارة
   const students = board?.students ?? [];
-  const present = students.filter((s) => s.attendance && (s.attendance.status === 'present' || s.attendance.status === 'late')).length;
   const attended = students.filter((s) => s.attendance).length;
   const worked = students.filter((s) => s.work.length).length;
-  const newToday = students.reduce((n, s) => n + s.work.filter((w) => w.kind === 'new_memorization').reduce((a, w) => a + w.quarters, 0), 0);
-  const follow = students.filter((s) => s.progress?.juz_completion_pending || s.open_assignments.length).length;
-
   // خطوات اليوم: إقرار الحضور ثم حضور الطلاب ثم الأعمال
   const steps: [string, boolean][] = [
     ['إقرار حضورك', day.work_enabled],
@@ -139,12 +134,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </section>
       ) : board ? (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <Kpi label="الحاضرون" value={present} unit={`من ${students.length}`} hint={attended < students.length ? `${students.length - attended} لم يُرصد حضورهم` : 'رُصد حضور الجميع'} icon="students" accent="navy" />
-            {isCourse ? null : <Kpi label="سُجّلت أعمالهم" value={worked} unit={`من ${students.length}`} hint={worked < students.length ? `${students.length - worked} بلا عمل بعد` : 'اكتمل التسجيل'} icon="check" accent="green" />}
-            {isCourse ? null : <Kpi label="حفظ اليوم" value={formatQuarters(newToday)} hint="مجموع الحفظ الجديد في الحلقة" icon="book" accent="gold" />}
-            <Kpi label="يحتاجون متابعة" value={follow} hint="بلغوا حد الجزء أو لهم واجب مفتوح" icon="alert" accent="info" />
-          </div>
           {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
           {!board.scheduled || board.cancelled ? <Notice>لا تُسجَّل أعمال: الحلقة {board.cancelled ? 'لم تنعقد' : 'غير مجدولة'} في هذا اليوم.</Notice> : null}
           <TeacherBoard key={active!.id} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} />

@@ -49,18 +49,40 @@ export function StudentWork({
   student,
   canConfirmJuz,
   disabled,
+  collapsible = false,
 }: {
   circleId: string;
   date: string;
   student: DayStudent;
   canConfirmJuz: boolean;
   disabled: boolean;
+  /** في القوائم الطويلة: صف مختصر (الاسم والحضور) ويُفتح التسجيل بضغطة */
+  collapsible?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const p = student.progress;
   const limit = p?.juz_limit_quarters ?? 80;
   const inJuz = p?.quarters_in_current_juz ?? 0;
   const pct = Math.min(100, Math.round((inJuz / limit) * 100));
   const isProg = student.program === 'arabic_reading' || student.program === 'tathbeet';
+
+  if (collapsible && !open) {
+    const todayText = student.work.length ? student.work.map((w) => `${KIND_AR[w.kind]} ${formatQuarters(w.quarters)}`).join(' · ') : null;
+    return (
+      <section className="rounded-2xl border border-line bg-white p-3 shadow-card sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-extrabold text-primary-container">{student.name}</h2>
+            <p className={`text-xs ${todayText ? 'font-bold text-ok-fg' : 'text-ink-muted'}`}>{todayText ? `سُجّل اليوم: ${todayText}` : 'لم يُسجَّل له شيء اليوم'}</p>
+          </div>
+          <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
+        </div>
+        <button type="button" onClick={() => setOpen(true)} className={`mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl border-[1.5px] text-sm font-bold transition ${p?.juz_completion_pending && canConfirmJuz ? 'border-gold bg-gold-soft text-navy' : 'border-line text-primary-container hover:bg-navy-50'}`}>
+          {p?.juz_completion_pending && canConfirmJuz ? 'أتمّ الجزء: اضغط للتأكيد' : disabled ? 'عرض التفاصيل' : student.work.length ? 'تعديل ما سُجّل أو إضافة' : 'تسجيل الحفظ والمراجعة'}
+        </button>
+      </section>
+    );
+  }
 
   return (
     <Card>
@@ -76,6 +98,11 @@ export function StudentWork({
         </div>
         <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
       </div>
+      {collapsible ? (
+        <button type="button" onClick={() => setOpen(false)} className="mb-3 text-sm font-bold text-ink-muted hover:underline">
+          إغلاق ▲
+        </button>
+      ) : null}
       {isProg ? <ProgramBar student={student} /> : null}
       <div hidden={isProg} className={`mb-4 rounded-xl border p-3 ${p?.juz_completion_pending ? 'border-gold/50 bg-gold-50' : 'border-line bg-navy-50/50'}`}>
         <div className="mb-1.5 flex items-center justify-between text-xs font-bold">

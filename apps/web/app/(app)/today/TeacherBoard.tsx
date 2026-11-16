@@ -115,23 +115,6 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
 
   return (
     <div className="space-y-5">
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ['طلاب الحلقة', counts.all, 'text-primary-container', 'students'],
-          [isCourse ? 'سُجّل حضورهم' : 'تم تسجيل أدائهم', counts.done, 'text-ok-fg', 'check'],
-          ['لم يُسجَّل بعد', counts.pending, 'text-warn-fg', 'clock'],
-          ['يحتاج متابعة', counts.follow, 'text-bad-fg', 'alert'],
-        ].map(([label, n, cls, icon]) => (
-          <div key={label as string} className="flex items-center justify-between rounded-2xl border border-line bg-white p-4 shadow-card">
-            <div>
-              <div className="text-xs font-bold text-ink-muted">{label}</div>
-              <div className={`mt-0.5 text-3xl font-extrabold tabular-nums ${cls}`}>{n}</div>
-            </div>
-            <span className={`flex h-11 w-11 items-center justify-center rounded-xl bg-navy-50 ${cls}`}>{Icon[icon as 'students']('h-5 w-5')}</span>
-          </div>
-        ))}
-      </section>
-
       <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3 shadow-card lg:flex-row lg:items-center lg:justify-between">
         <label className="relative block w-full lg:w-80">
           <span className="sr-only">بحث عن طالب</span>
@@ -153,8 +136,6 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
           <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance).map((s) => s.student_id)} dark />
         </section>
       ) : null}
-
-      <HowTo isCourse={isCourse} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_24rem]">
         <section className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
@@ -257,49 +238,6 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
         {toast}
       </div>
     </div>
-  );
-}
-
-/** شرح قصير لطريقة التسجيل، يُخفى بضغطة ويُتذكَّر إخفاؤه على هذا الجهاز */
-function HowTo({ isCourse }: { isCourse: boolean }) {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    try {
-      setShow(localStorage.getItem('howto-today') !== 'off');
-    } catch {
-      setShow(true);
-    }
-  }, []);
-  if (!show) return null;
-  const steps = isCourse
-    ? ['اضغط على اسم الطالب', 'اختر حالته: حاضر أو متأخر أو غائب أو معذور']
-    : ['اضغط على اسم الطالب', 'اختر حضوره', 'اختر السورة والآيات التي حفظها، ثم اضغط «حفظ والانتقال للطالب التالي»'];
-  return (
-    <section className="rounded-2xl border border-line bg-white p-4 shadow-card">
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-extrabold text-navy">طريقة التسجيل</h2>
-        <button
-          type="button"
-          className="text-xs font-bold text-ink-muted hover:underline"
-          onClick={() => {
-            setShow(false);
-            try {
-              localStorage.setItem('howto-today', 'off');
-            } catch {}
-          }}
-        >
-          فهمت، أخفِ الشرح
-        </button>
-      </div>
-      <ol className="mt-2 flex flex-col gap-2 text-sm text-ink sm:flex-row sm:flex-wrap sm:gap-x-6">
-        {steps.map((t, i) => (
-          <li key={t} className="flex items-center gap-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gold-gradient text-xs font-extrabold text-navy-900">{i + 1}</span>
-            {t}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }
 
