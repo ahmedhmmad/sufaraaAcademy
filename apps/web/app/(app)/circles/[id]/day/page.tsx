@@ -1,3 +1,5 @@
+import { enforceCircleRoute } from '@/lib/server/circle-route';
+import { circleHref } from '@/lib/circle-href';
 import { KindTag } from '@/components/CircleKind';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -76,6 +78,7 @@ export default async function CircleDayPage({
   const main = (teachers ?? []).find((t) => t.kind === 'main');
   const mainName = (main?.profiles as unknown as { full_name: string } | null)?.full_name;
 
+  await enforceCircleRoute(day.circle.type);
   const open = day.scheduled && !day.cancelled;
   const count = (s: string) => day.students.filter((x) => x.attendance?.status === s).length;
   const quartersToday = day.students.reduce((sum, s) => sum + s.work.filter((w) => w.kind !== 'new_assignment').reduce((a, w) => a + w.quarters, 0), 0);
@@ -98,7 +101,7 @@ export default async function CircleDayPage({
   return (
     <div className="space-y-5">
       <EntityHero
-        back={{ href: `/circles/${id}`, label: 'صفحة الحلقة' }}
+        back={{ href: circleHref(day.circle), label: 'صفحة الحلقة' }}
         title={day.circle.name}
         meta={
           <>
@@ -145,7 +148,7 @@ export default async function CircleDayPage({
 
       {day.students.length ? (
         <>
-          <TabBar base={`/circles/${id}/day`} tabs={FILTERS.map(([k, l]) => [`${k}&date=${day.date}`, l] as const)} current={`${filter}&date=${day.date}`} label="تصفية الطلاب" param="show" />
+          <TabBar base={circleHref(day.circle, '/day')} tabs={FILTERS.map(([k, l]) => [`${k}&date=${day.date}`, l] as const)} current={`${filter}&date=${day.date}`} label="تصفية الطلاب" param="show" />
           <div className="space-y-4">
             {shown.length ? (
               shown.map((s) =>

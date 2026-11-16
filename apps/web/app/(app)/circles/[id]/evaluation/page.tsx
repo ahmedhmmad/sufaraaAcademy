@@ -1,3 +1,4 @@
+import { enforceCircleRoute } from '@/lib/server/circle-route';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ResultsImport, type ResultsImportJob } from '@/components/ResultsImport';
@@ -22,6 +23,7 @@ export default async function CourseEvaluationPage({ params }: { params: Promise
   const { supabase } = await requireSession();
   const { data: course } = await supabase.from('courses').select('id').eq('circle_id', id).maybeSingle();
   if (!course) notFound();
+  await enforceCircleRoute('course');
   const { data, error } = await supabase.rpc('get_course_evaluation', { p_course: course.id });
   if (error) {
     return (
@@ -52,13 +54,13 @@ export default async function CourseEvaluationPage({ params }: { params: Promise
         actions={
           <span className="flex items-center gap-4">
             <Badge tone={st.tone}>{st.label}</Badge>
-            <a href={`/circles/${id}/evaluation/excel`} className="text-sm font-bold text-gold-700 hover:underline">
+            <a href={`/courses/${id}/evaluation/excel`} className="text-sm font-bold text-gold-700 hover:underline">
               Excel
             </a>
             <Link href={`/course-results-print/${id}?auto=1`} target="_blank" className="text-sm font-bold text-gold-700 hover:underline">
               PDF
             </Link>
-            <Link href={`/circles/${id}`} className="text-sm font-bold text-primary-container hover:underline">
+            <Link href={`/courses/${id}`} className="text-sm font-bold text-primary-container hover:underline">
               رجوع إلى الدورة
             </Link>
           </span>

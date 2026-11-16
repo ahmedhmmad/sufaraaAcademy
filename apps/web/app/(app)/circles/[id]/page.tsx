@@ -1,3 +1,5 @@
+import { enforceCircleRoute } from '@/lib/server/circle-route';
+import { circleHref } from '@/lib/circle-href';
 import { KindTag } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
@@ -38,6 +40,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
 
   const { data: circle } = await supabase.from('circles').select('*, centers(name)').eq('id', id).maybeSingle().throwOnError();
   if (!circle) notFound();
+  await enforceCircleRoute(circle.type);
 
   const centerId = circle.center_id as string;
   const [{ data: teachers }, { data: course }, { data: enrollments }] = await checkedAll([
@@ -123,13 +126,13 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         actions={
           <div className="flex flex-wrap gap-2">
             {canWork ? (
-              <Link href={`/circles/${id}/day`} className="inline-flex h-11 items-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900">
+              <Link href={circleHref(circle, '/day')} className="inline-flex h-11 items-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900">
                 أعمال اليوم
               </Link>
             ) : null}
             {manage ? <RenameCircle circleId={id} name={row.name} version={circle.version} label={circle.type === 'course' ? 'تعديل اسم الدورة' : 'تعديل اسم الحلقة'} /> : null}
             {circle.type === 'course' && course ? (
-              <Link href={`/circles/${id}/evaluation`} className="inline-flex h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 text-sm font-bold text-white">
+              <Link href={circleHref(circle, '/evaluation')} className="inline-flex h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 text-sm font-bold text-white">
                 التقييم والنتائج
               </Link>
             ) : null}
@@ -154,7 +157,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         </Kpi>
       </div>
 
-      <TabBar base={`/circles/${id}`} tabs={TABS} current={tab} label="أقسام الحلقة" />
+      <TabBar base={circleHref(circle)} tabs={TABS} current={tab} label="أقسام الحلقة" />
 
       {tab === 'students' ? (
         <Section title="طلاب الحلقة" subtitle={`تقدّم كل طالب في ${month}، وجزؤه الحالي`}>

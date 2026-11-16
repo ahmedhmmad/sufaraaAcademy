@@ -31,6 +31,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(dest);
   }
 
+  // العنوان الأصلي لصفحات الحلقة والدورة (D109): next.config يعيد كتابة /courses إلى /circles فلا تعرف الصفحة الأصل
+  request.headers.set('x-req-path', request.nextUrl.pathname);
+  request.headers.set('x-req-search', request.nextUrl.search);
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(process.env.SUPABASE_INTERNAL_URL || process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {

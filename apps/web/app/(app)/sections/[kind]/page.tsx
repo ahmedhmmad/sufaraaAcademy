@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { circleHref } from '@/lib/circle-href';
 import { notFound } from 'next/navigation';
 import { CollapsibleList } from '@/components/CollapsibleList';
 import { Badge, Card, Empty, PageHeader } from '@/components/ui';
@@ -100,7 +101,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
                     node: (
                       <li className="flex flex-wrap items-center justify-between gap-3 py-3">
                         <div className="min-w-0">
-                          <Link href={`/circles/${x.id}`} className="font-bold text-primary-container hover:underline">
+                          <Link href={circleHref({ id: x.id, type: k.type })} className="font-bold text-primary-container hover:underline">
                             {x.name}
                           </Link>
                           <div className="text-xs text-ink-muted">{teacherOf.get(x.id) ?? 'لم يُعيَّن معلم'}</div>
@@ -111,7 +112,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
                             {x.capacity ? ` / ${x.capacity}` : ''} طالباً
                           </Badge>
                           {x.active ? null : <Badge>موقوفة</Badge>}
-                          <Link href={`/circles/${x.id}/day`} className="inline-flex h-9 items-center rounded-xl bg-gold-gradient px-3 text-xs font-bold text-navy-900">
+                          <Link href={circleHref({ id: x.id, type: k.type }, '/day')} className="inline-flex h-9 items-center rounded-xl bg-gold-gradient px-3 text-xs font-bold text-navy-900">
                             شاشة الحلقة
                           </Link>
                         </div>

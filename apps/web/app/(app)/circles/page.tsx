@@ -1,4 +1,5 @@
 import { KindTag, kindStripe } from '@/components/CircleKind';
+import { circleHref } from '@/lib/circle-href';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { Badge, Card, Empty, inputCls, btnGhost, Meter, PageHeader } from '@/components/ui';
@@ -134,7 +135,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                 <article key={c.id} className={`flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <Link href={`/circles/${c.id}`} className="block truncate text-lg font-extrabold text-primary-container hover:underline">
+                      <Link href={circleHref(c)} className="block truncate text-lg font-extrabold text-primary-container hover:underline">
                         {c.name}
                       </Link>
                       <div className="mt-0.5 text-sm text-ink-muted">{(c.centers as unknown as { name: string } | null)?.name}</div>
@@ -171,10 +172,10 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                     </div>
                   ) : null}
                   <div className="mt-4 flex gap-2 pt-1">
-                    <Link href={`/circles/${c.id}/day`} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gold-gradient text-sm font-bold text-navy-900">
+                    <Link href={circleHref(c, '/day')} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gold-gradient text-sm font-bold text-navy-900">
                       شاشة الحلقة
                     </Link>
-                    <Link href={`/circles/${c.id}`} className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
+                    <Link href={circleHref(c)} className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-primary-container px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
                       التفاصيل
                     </Link>
                   </div>

@@ -18,7 +18,8 @@ const config: NextConfig = {
       destination: '/landing',
     }));
     return {
-      beforeFiles: landing,
+      // الدورة تُخدَم من صفحات الحلقة نفسها (D109)
+      beforeFiles: [...landing, { source: '/courses/:path*', destination: '/circles/:path*' }],
       afterFiles: target
         ? [
             { source: '/auth/v1/:path*', destination: `${target}/auth/v1/:path*` },

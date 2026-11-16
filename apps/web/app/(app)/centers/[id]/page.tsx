@@ -1,4 +1,5 @@
 import { CollapsibleList } from '@/components/CollapsibleList';
+import { circleHref } from '@/lib/circle-href';
 import { kindStripe } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
@@ -105,7 +106,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
             text: `${c.name} ${teacherOf.get(c.id) ?? ''}`,
             node: (
             <li>
-              <Link href={`/circles/${c.id}`} className={`group block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
+              <Link href={circleHref(c)} className={`group block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}</h3>
