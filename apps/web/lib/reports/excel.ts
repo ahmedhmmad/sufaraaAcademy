@@ -81,6 +81,8 @@ function hifzTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
   put(ws, `I${a}:J${b}`, 'الحفظ بالكامل', h);
   put(ws, `K${a}:K${b}`, 'عدد أيام الحضور', { ...h, font: { bold: true, size: 11 } });
   put(ws, `L${a}:L${b}`, 'ملاحظات', h);
+  put(ws, `M${a}:M${b}`, 'برنامج الطالب', h);
+  put(ws, `N${a}:N${b}`, 'أيام الغياب', { ...h, font: { bold: true, size: 11 } });
   ws.getRow(a).height = 24;
   ws.getRow(b).height = 36;
 
@@ -97,6 +99,8 @@ function hifzTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
     put(ws, `I${r}:J${r}`, c.memorized, s);
     put(ws, `K${r}`, c.attendance, s);
     put(ws, `L${r}`, c.notes, { ...s, font: { size: 11 }, alignment: { ...CENTER, horizontal: 'right' } });
+    put(ws, `M${r}`, c.program, { ...s, font: { size: 11, bold: true } });
+    put(ws, `N${r}`, c.absence, s);
     ws.getRow(r).height = 24;
   });
   return b + 1 + d.rows.length;
@@ -146,6 +150,8 @@ export function buildCircleWorkbook(d: CircleExport): ExcelJS.Workbook {
     { width: 9 },
     { width: 8 },
     { width: 24 },
+    { width: 16 },
+    { width: 9 },
   ];
   const top = header(ws, d);
   const end = d.circle.type === 'course' ? courseTable(ws, d, top) : hifzTable(ws, d, top);

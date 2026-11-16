@@ -15,6 +15,11 @@ export interface CircleExportRow {
   attendance_days: number;
   absence_days: number;
   notes: string | null;
+  program?: 'hifz' | 'arabic_reading' | 'tathbeet' | null;
+  reading_from?: number | null;
+  reading_to?: number | null;
+  program_pages?: number;
+  program_percent?: number | null;
 }
 
 export interface CircleExport {
@@ -141,16 +146,50 @@ export function footerFields(d: CircleExport): HeaderField[] {
   return d.circle.type === 'course' ? [{ label: 'رقم الواتساب', value: formatPhone(d.teacher?.whatsapp) }] : [];
 }
 
-/** صف التحفيظ بقيم العرض */
+const PROGRAM_NAME: Record<string, string> = { hifz: 'تحفيظ', arabic_reading: 'قراءة عربية', tathbeet: 'تثبيت القرآن الكريم' };
+
+/** صف التحفيظ بقيم العرض. القراءة العربية بصفحات الكتاب (42)، والتثبيت بصفحات حرة ونسبة من القرآن (D104). */
 export function hifzCells(r: CircleExportRow) {
+  const program = PROGRAM_NAME[r.program ?? 'hifz'] ?? 'تحفيظ';
+  const pct = r.program_percent == null ? null : Math.round(r.program_percent * 10) / 10;
+  if (r.program === 'arabic_reading') {
+    return {
+      name: r.name,
+      program,
+      from: r.reading_from ? `صفحة ${r.reading_from}` : DASH,
+      to: r.reading_to ? `صفحة ${r.reading_to}` : DASH,
+      pages: r.program_pages ?? 0,
+      review: 0,
+      memorized: pct == null ? DASH : `${pct}% من الكتاب`,
+      attendance: r.attendance_days,
+      absence: r.absence_days,
+      notes: r.notes ?? '',
+    };
+  }
+  if (r.program === 'tathbeet') {
+    return {
+      name: r.name,
+      program,
+      from: DASH,
+      to: DASH,
+      pages: r.program_pages ?? 0,
+      review: 0,
+      memorized: pct == null ? DASH : `${pct}% من القرآن`,
+      attendance: r.attendance_days,
+      absence: r.absence_days,
+      notes: r.notes ?? '',
+    };
+  }
   return {
     name: r.name,
+    program,
     from: formatAyah(r.from_idx),
     to: formatAyah(r.to_idx),
     pages: quartersToPages(r.new_quarters),
     review: quartersToPages(r.review_quarters),
     memorized: formatMemorized(r),
     attendance: r.attendance_days,
+    absence: r.absence_days,
     notes: r.notes ?? '',
   };
 }

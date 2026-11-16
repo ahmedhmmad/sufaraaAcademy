@@ -85,7 +85,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             <Kpi label="غير مسجَّلين في حلقة" value={unassigned.length} hint={unassigned.length ? 'اضغط لعرضهم وتسجيلهم' : 'كل الطلاب النشطين في حلقات'} icon="alert" accent="gold" />
           </Link>
           <Kpi label="حفظوا هذا الشهر" value={workedThisMonth.length} unit={`من ${active.length}`} hint="طلاب سُجّل لهم حفظ جديد هذا الشهر" icon="book" accent="green" />
-          <Kpi label="موقوفون أو غادروا" value={all.filter((s) => s.status === 'suspended' || s.status === 'left').length} hint="قابلون لإعادة التفعيل من صفحاتهم" icon="clock" accent="info" />
+          <Kpi label="موقوفون أو غادروا" value={all.filter((s) => s.status === 'suspended' || s.status === 'left' || s.status === 'expelled').length} hint="قابلون لإعادة التفعيل من صفحاتهم" icon="clock" accent="info" />
         </div>
         <FilterBar action="/students" clearHref="/students">
           <input name="q" defaultValue={search ?? ''} placeholder="بحث بالاسم" className={`${field} min-w-52`} />

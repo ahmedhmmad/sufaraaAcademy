@@ -4,6 +4,7 @@ export const STUDENT_STATUS: Record<string, { label: string; tone: 'green' | 'go
   suspended: { label: 'موقوف', tone: 'gold' },
   left: { label: 'غادر', tone: 'gray' },
   graduated: { label: 'متخرج', tone: 'navy' },
+  expelled: { label: 'مفصول', tone: 'gray' },
 };
 
 export const GUARDIAN_RELATION: Record<string, string> = { father: 'الأب', mother: 'الأم', other: 'ولي أمر' };

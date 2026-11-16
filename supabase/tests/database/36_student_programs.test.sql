@@ -1,6 +1,6 @@
 -- D104: برنامج الطالب لكل تسجيل، وبرامج الحلقة المسموحة، والمقدار الحر
 begin;
-select plan(9);
+select plan(11);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -40,6 +40,9 @@ select is((public.set_enrollment_program((select id from public.enrollments wher
 select is(pg_temp.err($$select public.set_circle_programs('c1000000-0000-0000-0000-00000000000a', array['hifz'])$$), 'invalid_state|program_in_use', 'لا يُسحب برنامج عليه تسجيل قائم');
 select is(pg_temp.err($$select public.set_circle_programs('c1000000-0000-0000-0000-00000000000a', array['arabic_reading', 'x'])$$), 'validation_failed', 'ولا برنامج غير معروف');
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1.2)$$), 'invalid_state|work_kind_not_in_student_program', 'طالب القراءة لا يُرصد له حفظ ولا مراجعة');
+
+select is((public.update_student('51000000-0000-0000-0000-000000000001', p_status => 'expelled', p_expected_version => (select version from public.students where id = '51000000-0000-0000-0000-000000000001')) ->> 'status'), 'expelled', 'فصل طالب');
+select is((select count(*)::int from public.enrollments where student_id = '51000000-0000-0000-0000-000000000001' and status = 'active'), 0, 'وتنتهي تسجيلاته القائمة');
 
 select * from finish();
 rollback;

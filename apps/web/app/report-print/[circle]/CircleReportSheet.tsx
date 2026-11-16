@@ -32,6 +32,8 @@ function HifzTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }
         <col style={{ width: '15mm' }} />
         <col style={{ width: '11mm' }} />
         <col />
+        <col style={{ width: '16mm' }} />
+        <col style={{ width: '10mm' }} />
       </colgroup>
       <thead>
         <tr>
@@ -42,6 +44,8 @@ function HifzTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }
           <th rowSpan={2} className={th}>الحفظ بالكامل</th>
           <th rowSpan={2} className={th}>عدد أيام الحضور</th>
           <th rowSpan={2} className={th}>ملاحظات</th>
+          <th rowSpan={2} className={th}>برنامج الطالب</th>
+          <th rowSpan={2} className={th}>أيام الغياب</th>
         </tr>
         <tr>
           <th className={th}>من السورة آية رقم</th>
@@ -63,6 +67,8 @@ function HifzTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }
               <td className={tdc}>{c.memorized}</td>
               <td className={`${tdc} tabular-nums`}>{c.attendance}</td>
               <td className={`${tdc} text-right text-[9px]`}><span className="clamp">{c.notes}</span></td>
+              <td className={`${tdc} text-[9px]`}>{c.program}</td>
+              <td className={`${tdc} tabular-nums`}>{c.absence}</td>
             </tr>
           );
         })}
