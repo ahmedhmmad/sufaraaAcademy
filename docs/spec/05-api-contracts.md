@@ -28,6 +28,12 @@
 | `enroll_student` **v1** | `p_student, p_circle, p_start_date, p_client_op_id` | `enrollments.manage` (+`enrollments.cross_center` لمركز آخر) | ✓ | | `conflict{already_enrolled}`، `invalid_state{circle_is_full, gender_mismatch, ...}`، `forbidden{cross_center_enrollment}` |
 | `transfer_student` **v1** (D103) | `p_student, p_from_enrollment, p_to_circle, p_to_center, p_expected_version` | `enrollments.manage` داخل المركز؛ لمركز آخر `enrollments.cross_center` + `students.manage` | ✓ | | `conflict{already_enrolled}`، `invalid_state{circle_not_in_center, student_is_not_active, center_is_not_active}`، `stale_version`، `forbidden` |
 | `transfer_staff` **v1** (D103) | `p_user, p_from_center, p_to_center` | `staff.transfer` على المركزين | ✓ | | `invalid_state{supervisor_must_be_replaced_first, center_is_not_active}`، `not_found`، `forbidden` |
+| `set_enrollment_program` **v1** (D104) | `p_enrollment, p_program, p_expected_version` | `enrollments.manage` | ✓ | | `invalid_state{program_not_offered_by_circle, enrollment_already_ended}`، `stale_version` |
+| `set_circle_programs` **v1** (D104) | `p_circle, p_programs[]` | `circles.manage` | ✓ | | `invalid_state{program_in_use}`، `validation_failed` |
+| `enroll_student` (تعديل D104) | + `p_program` اختياري | كما سبق | ✓ | | + `invalid_state{program_not_offered_by_circle}` |
+| `create_work` (تعديل D104) | `p_quarters` numeric حر؛ `p_kind` يقبل `reading` (صفحات 1..42 في `p_start_idx/p_end_idx`) و`tathbeet` | كما سبق | ✓ | | + `invalid_state{work_kind_not_in_student_program}` |
+| `get_leaderboard` **v1** (D104) | `p_from, p_to, p_center, p_program, p_limit` | `stats.read` لمركز الطالب | | | `validation_failed{period, program}` |
+| `set_ranking_weights` **v1** (D104) | `p_weights` jsonb | `settings.manage` | ✓ | | `validation_failed{weights}` |
 | `end_enrollment` **v1** | `p_enrollment, p_end_date, p_status (ended أو transferred), p_expected_version` | `enrollments.manage` | | ✓ (إلزامي) | `invalid_state{enrollment_already_ended}` |
 | `link_guardian` **v1** | `p_guardian, p_student, p_relation, p_is_primary` | `guardians.link` | | | ولي أمر أساسي واحد لكل طالب |
 | `unlink_guardian` **v1** | `p_guardian, p_student` | `guardians.link` | | | `not_found` إن لم يكن مربوطاً |

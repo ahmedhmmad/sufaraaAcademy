@@ -23,7 +23,7 @@ interface ReportRow {
  * التقارير الشهرية (إعادة هيكلة بطلب المالك، spec/32): مؤشرات الشهر (المعتمد، والمسودات، والحلقات بلا تقرير)،
  * وجدول بحفظ ومراجعة كل حلقة مجمَّعاً بالمركز، وإعداد التقارير الناقصة.
  */
-export default async function MonthlyReportsPage({ searchParams }: { searchParams: Promise<{ m?: string; status?: string }> }) {
+export default async function MonthlyReportsPage({ searchParams }: { searchParams: Promise<{ m?: string; status?: string; c?: string; t?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await requireSession();
   const month = sp.m && /^\d{4}-\d{2}$/.test(sp.m) ? `${sp.m}-01` : `${new Date().toISOString().slice(0, 7)}-01`;
@@ -42,10 +42,14 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
     sums.set(x.report_id, s);
   }
   const haveIds = new Set(all.map((r) => r.circle_id));
-  const missing = (circles ?? []).filter((c) => !haveIds.has(c.id));
+  const missing = (circles ?? []).filter((c) => !haveIds.has(c.id) && keep((c.centers as unknown as { name: string } | null)?.name ?? '', c.type));
   const drafts = all.filter((r) => r.status !== 'approved');
   const approved = all.filter((r) => r.status === 'approved');
-  const list = sp.status === 'draft' ? drafts : sp.status === 'approved' ? approved : all;
+  const centerNames = [...new Set([...all.map((r) => r.center), ...(circles ?? []).map((c) => (c.centers as unknown as { name: string } | null)?.name ?? '')].filter(Boolean))].sort();
+  const fType = sp.t === 'hifz' || sp.t === 'course' ? sp.t : null;
+  const keep = (center: string, type: string) => (!sp.c || center === sp.c) && (!fType || type === fType);
+  const base = sp.status === 'draft' ? drafts : sp.status === 'approved' ? approved : all;
+  const list = base.filter((r) => keep(r.center, r.circle_type));
   const label = new Date(`${month}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const m = month.slice(0, 7);
   const byCenter = new Map<string, ReportRow[]>();
@@ -61,11 +65,27 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
     <div className="space-y-6">
       <ListHeader title={`التقارير الشهرية · ${label}`} subtitle="تُبنى من أعمال الطلاب وحضورهم، ثم يضيف المعلم ملاحظاته وتعتمدها الإدارة" />
 
-      <FilterBar action="/reports/monthly">
+      <FilterBar action="/reports/monthly" clearHref="/reports/monthly">
         <label className="text-sm font-bold text-gold-700">
           الشهر :
           <input name="m" type="month" defaultValue={m} className={`${field} ms-2`} />
         </label>
+        <label className="text-sm font-bold text-gold-700">
+          المركز :
+          <select name="c" defaultValue={sp.c ?? ''} className={`${field} ms-2`}>
+            <option value="">كل المراكز</option>
+            {centerNames.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-bold text-gold-700">
+          النوع :
+          <select name="t" defaultValue={fType ?? ''} className={`${field} ms-2`}>
+            <option value="">حلقات ودورات</option>
+            <option value="hifz">حلقات تحفيظ</option>
+            <option value="course">دورات</option>
+          </select>
+        </label>
+        {sp.status ? <input type="hidden" name="status" value={sp.status} /> : null}
       </FilterBar>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

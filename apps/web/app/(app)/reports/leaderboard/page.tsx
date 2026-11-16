@@ -1,0 +1,141 @@
+import { Card, Empty, PageHeader } from '@/components/ui';
+import { can } from '@/lib/me';
+import { STUDENT_PROGRAM_SHORT } from '@/lib/labels';
+import { requireSession } from '@/lib/server/session';
+import { WeightsForm } from './WeightsForm';
+
+interface Row {
+  student_id: string;
+  name: string;
+  center: string;
+  program: string | null;
+  new_pages: number;
+  review_pages: number;
+  reading_pages: number;
+  tathbeet_pages: number;
+  work_days: number;
+  sessions: number;
+  attendance_days: number;
+  score: number;
+}
+
+const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const num = (n: number) => String(Math.round(Number(n) * 100) / 100);
+
+function Top({ title, rows, value, unit }: { title: string; rows: Row[]; value: (r: Row) => number; unit: string }) {
+  const top = [...rows].sort((a, b) => value(b) - value(a)).filter((r) => value(r) > 0).slice(0, 5);
+  return (
+    <Card title={title}>
+      {top.length ? (
+        <ol className="space-y-2 text-sm">
+          {top.map((r, i) => (
+            <li key={r.student_id} className="flex items-center justify-between gap-2">
+              <span className="font-bold text-navy">{i + 1}. {r.name} <span className="text-xs font-normal text-ink-muted">{r.center}</span></span>
+              <span className="tabular-nums text-gold-700">{num(value(r))} {unit}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <Empty>لا بيانات في هذه الفترة.</Empty>
+      )}
+    </Card>
+  );
+}
+
+/** لوحة الأوائل (D104): الأكثر اجتهاداً (بأوزان تضعها الإدارة)، وتسميعاً، وحفظاً... مع فلاتر الفترة والمركز والبرنامج. */
+export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; center?: string; program?: string }> }) {
+  const sp = await searchParams;
+  const { supabase, me } = await requireSession();
+  const program = sp.program && ['hifz', 'arabic_reading', 'tathbeet'].includes(sp.program) ? sp.program : null;
+  const center = sp.center && /^[0-9a-f-]{36}$/i.test(sp.center) ? sp.center : null;
+  const [{ data, error }, { data: centers }] = await Promise.all([
+    supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program }),
+    supabase.from('centers').select('id, name').eq('active', true).order('name'),
+  ]);
+  const res = (data ?? null) as { from: string; to: string; weights: Record<string, number>; rows: Row[] } | null;
+  const rows = res?.rows ?? [];
+  const sel = 'h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm';
+  return (
+    <>
+      <PageHeader title="لوحة الأوائل" subtitle="الأكثر اجتهاداً وتسميعاً وحفظاً في الفترة، ويمكن تصفيتها بالمركز والبرنامج" />
+      <Card>
+        <form method="get" className="flex flex-wrap items-end gap-2">
+          <label className="text-sm"><span className="mb-1 block font-bold text-gold-700">من :</span><input name="from" type="date" defaultValue={res?.from} className={sel} /></label>
+          <label className="text-sm"><span className="mb-1 block font-bold text-gold-700">إلى :</span><input name="to" type="date" defaultValue={res?.to} className={sel} /></label>
+          <label className="text-sm">
+            <span className="mb-1 block font-bold text-gold-700">المركز :</span>
+            <select name="center" defaultValue={center ?? ''} className={sel}>
+              <option value="">كل المراكز</option>
+              {(centers ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-bold text-gold-700">البرنامج :</span>
+            <select name="program" defaultValue={program ?? ''} className={sel}>
+              <option value="">كل البرامج</option>
+              {Object.entries(STUDENT_PROGRAM_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">عرض</button>
+        </form>
+      </Card>
+      {error ? (
+        <Empty>تعذّر حساب اللوحة: الفترة لا تتجاوز سنة.</Empty>
+      ) : (
+        <>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <Top title="الأكثر اجتهاداً" rows={rows} value={(r) => r.score} unit="نقطة" />
+            <Top title="الأكثر تسميعاً" rows={rows} value={(r) => r.sessions} unit="تسميعة" />
+            <Top title="الأكثر حفظاً" rows={rows} value={(r) => r.new_pages} unit="صفحة" />
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <Top title="الأكثر مراجعة" rows={rows} value={(r) => r.review_pages} unit="صفحة" />
+            <Top title="الأكثر قراءة عربية" rows={rows} value={(r) => r.reading_pages} unit="صفحة" />
+            <Top title="الأكثر تثبيتاً" rows={rows} value={(r) => r.tathbeet_pages} unit="صفحة" />
+          </div>
+          <div className="mt-4">
+            <Card title="الترتيب الكامل">
+              {rows.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[44rem] border border-navy text-sm">
+                    <thead>
+                      <tr className="bg-gold text-navy">
+                        {['#', 'الطالب', 'المركز', 'البرنامج', 'حفظ', 'مراجعة', 'قراءة', 'تثبيت', 'الحضور', 'النقاط'].map((h) => <th key={h} className="px-3 py-2 text-start font-bold">{h}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.student_id} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
+                          <td className="px-3 py-2 tabular-nums">{i + 1}</td>
+                          <td className="px-3 py-2 font-bold text-navy">{r.name}</td>
+                          <td className="px-3 py-2">{r.center}</td>
+                          <td className="px-3 py-2">{r.program ? STUDENT_PROGRAM_SHORT[r.program] ?? r.program : '—'}</td>
+                          <td className="px-3 py-2 tabular-nums">{num(r.new_pages)}</td>
+                          <td className="px-3 py-2 tabular-nums">{num(r.review_pages)}</td>
+                          <td className="px-3 py-2 tabular-nums">{num(r.reading_pages)}</td>
+                          <td className="px-3 py-2 tabular-nums">{num(r.tathbeet_pages)}</td>
+                          <td className="px-3 py-2 tabular-nums">{r.attendance_days}</td>
+                          <td className="px-3 py-2 font-bold tabular-nums text-gold-700">{num(r.score)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <Empty>لا بيانات في هذه الفترة.</Empty>
+              )}
+            </Card>
+          </div>
+          {can(me, 'settings.manage') && res ? (
+            <div className="mt-4">
+              <Card title="معيار الاجتهاد: القيمة والوزن لكل بند">
+                <p className="mb-3 text-sm text-ink-muted">نقاط الطالب = مجموع (ما أنجزه × وزن البند). الصفحات بكسورها، ويتغير الترتيب فور الحفظ. الأبواب الأخرى (الحفظ، التسميع...) ترتَّب بقيمها الخام.</p>
+                <WeightsForm weights={res.weights} />
+              </Card>
+            </div>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
