@@ -41,13 +41,13 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
     s.r += x.review_quarters;
     sums.set(x.report_id, s);
   }
+  const centerNames = [...new Set([...all.map((r) => r.center), ...(circles ?? []).map((c) => (c.centers as unknown as { name: string } | null)?.name ?? '')].filter(Boolean))].sort();
+  const fType = sp.t === 'hifz' || sp.t === 'course' ? sp.t : null;
+  const keep = (center: string, type: string) => (!sp.c || center === sp.c) && (!fType || type === fType);
   const haveIds = new Set(all.map((r) => r.circle_id));
   const missing = (circles ?? []).filter((c) => !haveIds.has(c.id) && keep((c.centers as unknown as { name: string } | null)?.name ?? '', c.type));
   const drafts = all.filter((r) => r.status !== 'approved');
   const approved = all.filter((r) => r.status === 'approved');
-  const centerNames = [...new Set([...all.map((r) => r.center), ...(circles ?? []).map((c) => (c.centers as unknown as { name: string } | null)?.name ?? '')].filter(Boolean))].sort();
-  const fType = sp.t === 'hifz' || sp.t === 'course' ? sp.t : null;
-  const keep = (center: string, type: string) => (!sp.c || center === sp.c) && (!fType || type === fType);
   const base = sp.status === 'draft' ? drafts : sp.status === 'approved' ? approved : all;
   const list = base.filter((r) => keep(r.center, r.circle_type));
   const label = new Date(`${month}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' });
