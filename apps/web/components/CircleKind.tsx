@@ -10,14 +10,14 @@ const KIND = {
     short: 'تحفيظ',
     icon: 'book',
     tag: 'border-gold-200 bg-gold-50 text-gold-700',
-    stripe: 'border-s-[6px] border-s-gold-400',
+    stripe: '!border-s-[6px] !border-s-gold-400',
   },
   course: {
     label: 'دورة',
     short: 'دورة',
     icon: 'clipboard',
     tag: 'border-navy-200 bg-navy-50 text-navy-700',
-    stripe: 'border-s-[6px] border-s-navy-400',
+    stripe: '!border-s-[6px] !border-s-navy-400',
   },
 } as const;
 

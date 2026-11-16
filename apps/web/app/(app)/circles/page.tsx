@@ -131,7 +131,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
             {circles.map((c) => {
               const n = enrolledCount.get(c.id) ?? 0;
               return (
-                <article key={c.id} className={`flex flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
+                <article key={c.id} className={`flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link href={`/circles/${c.id}`} className="block truncate text-lg font-extrabold text-primary-container hover:underline">
