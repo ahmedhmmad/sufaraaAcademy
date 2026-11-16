@@ -39,7 +39,7 @@ select lives_ok($$select public.set_circle_programs('c1000000-0000-0000-0000-000
 select is((public.set_enrollment_program((select id from public.enrollments where circle_id = 'c1000000-0000-0000-0000-00000000000a'), 'arabic_reading', 1) ->> 'program'), 'arabic_reading', 'ويعدَّل برنامج الطالب بعد التسجيل');
 select is(pg_temp.err($$select public.set_circle_programs('c1000000-0000-0000-0000-00000000000a', array['hifz'])$$), 'invalid_state|program_in_use', 'لا يُسحب برنامج عليه تسجيل قائم');
 select is(pg_temp.err($$select public.set_circle_programs('c1000000-0000-0000-0000-00000000000a', array['arabic_reading', 'x'])$$), 'validation_failed', 'ولا برنامج غير معروف');
-select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1.2)$$), 'no_error', 'المقدار كسر حر (0.3 صفحة) مقبول');
+select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 1.2)$$), 'invalid_state|work_kind_not_in_student_program', 'طالب القراءة لا يُرصد له حفظ ولا مراجعة');
 
 select * from finish();
 rollback;
