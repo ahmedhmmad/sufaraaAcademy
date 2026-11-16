@@ -1,3 +1,4 @@
+import { CollapsibleList } from '@/components/CollapsibleList';
 import { kindStripe } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
@@ -30,7 +31,8 @@ interface CircleMetric {
 }
 
 const TABS = [
-  ['circles', 'الحلقات والدورات'],
+  ['hifz', 'حلقات التحفيظ'],
+  ['courses', 'الدورات'],
   ['staff', 'الطاقم'],
   ['info', 'بيانات المركز'],
 ] as const;
@@ -46,7 +48,8 @@ const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null)
 export default async function CenterPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params;
   const { tab: tabParam } = await searchParams;
-  const tab: Tab = TABS.some(([k]) => k === tabParam) ? (tabParam as Tab) : 'circles';
+  // الرابط القديم tab=circles يفتح حلقات التحفيظ (فُصلت الدورات في تبويب مستقل)
+  const tab: Tab = TABS.some(([k]) => k === tabParam) ? (tabParam as Tab) : 'hifz';
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
@@ -88,14 +91,20 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
     supervisorOptions = (cand ?? []).filter((c) => c.id !== supervisorRow?.user_id).map((c) => ({ id: c.id as string, name: c.full_name as string, username: (c.username as string | null) ?? null, inCenter: memberIds.has(c.id as string) }));
   }
 
-  const circleList = (list: typeof activeCircles) =>
+  const circleList = (list: typeof activeCircles, noun: string) =>
     list.length ? (
-      <ul className="grid gap-3 md:grid-cols-2">
-        {list.map((c) => {
+      <CollapsibleList
+        limit={6}
+        noun={noun}
+        listClass="grid gap-3 md:grid-cols-2"
+        items={list.map((c) => {
           const m = metrics.get(c.id);
           const att = m ? pct(m.att_present, m.att_base) : null;
-          return (
-            <li key={c.id}>
+          return {
+            key: c.id,
+            text: `${c.name} ${teacherOf.get(c.id) ?? ''}`,
+            node: (
+            <li>
               <Link href={`/circles/${c.id}`} className={`group block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -128,9 +137,10 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                 ) : null}
               </Link>
             </li>
-          );
+            ),
+          };
         })}
-      </ul>
+      />
     ) : null;
 
   return (
@@ -159,9 +169,9 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
       </div>
 
       {/* تبويبات المركز */}
-      <TabBar base={`/centers/${id}`} tabs={TABS} current={tab} label="أقسام المركز" />
+      <TabBar base={`/centers/${id}`} tabs={TABS.map(([k, l]) => [k, k === 'hifz' ? `${l} (${hifz.length})` : k === 'courses' ? `${l} (${courses.length})` : l] as [string, string])} current={tab} label="أقسام المركز" />
 
-      {tab === 'circles' ? (
+      {tab === 'hifz' ? (
         <div className="space-y-6">
           <Section
             title="حلقات التحفيظ"
@@ -174,14 +184,25 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
               ) : undefined
             }
           >
-            {circleList(hifz) ?? <Empty>لا حلقات تحفيظ في هذا المركز.</Empty>}
+            {circleList(hifz, "حلقة") ?? <Empty>لا حلقات تحفيظ في هذا المركز.</Empty>}
           </Section>
-          {courses.length ? (
-            <Section title="الدورات" subtitle="دورات التجويد والتلاوة والعلوم الشرعية في المركز">
-              {circleList(courses)}
-            </Section>
-          ) : null}
         </div>
+      ) : null}
+
+      {tab === 'courses' ? (
+        <Section
+          title="الدورات"
+          subtitle={`دورات التجويد والتلاوة والعلوم الشرعية في المركز، وتقدّم كل دورة في ${month}`}
+          action={
+            can(me, 'circles.manage', id) ? (
+              <Link href={`/circles?center=${id}`} className="text-sm font-bold text-gold-700 hover:underline">
+                إدارة دورات المركز
+              </Link>
+            ) : undefined
+          }
+        >
+          {circleList(courses, "دورة") ?? <Empty>لا دورات في هذا المركز.</Empty>}
+        </Section>
       ) : null}
 
       {tab === 'staff' ? (
