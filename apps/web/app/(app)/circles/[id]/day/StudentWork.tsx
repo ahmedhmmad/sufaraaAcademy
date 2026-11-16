@@ -388,12 +388,14 @@ function ProgramBar({ student }: { student: DayStudent }) {
 function AddProgramWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
   const { busy, error, done, ready, run } = useAction();
   const reading = student.program === 'arabic_reading';
-  const [from, setFrom] = useState('');
+  const last = student.program_progress?.last_page ?? 0;
+  // الصفحة التالية لآخر ما قرأه تُملأ تلقائياً (D106)، وللمعلم تغييرها
+  const suggested = last >= 1 && last < 42 ? String(last + 1) : '';
+  const [from, setFrom] = useState(suggested);
   const [to, setTo] = useState('');
   const [pages, setPages] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const sid = student.student_id;
-  const last = student.program_progress?.last_page ?? 0;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -407,7 +409,7 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
         rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'reading', p_quarters: (b - a + 1) * 4, p_work_date: date, p_start_idx: a, p_end_idx: b, p_note: note, p_client_op_id: crypto.randomUUID() }),
         { success: 'تم تسجيل القراءة ✓' },
       );
-      if (ok !== null) { setFrom(''); setTo(''); }
+      if (ok !== null) { setFrom(b < 42 ? String(b + 1) : ''); setTo(''); }
     } else {
       const q = pagesToQuarters(pages);
       if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.5 أو 1.3 أو 3)');
@@ -420,7 +422,7 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
     <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/60 p-3" noValidate>
       {reading ? (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)]">
-          <Field label="من صفحة" htmlFor={`rf-${sid}`} hint={last ? `آخر صفحة سُجّلت: ${last}` : undefined}>
+          <Field label="من صفحة" htmlFor={`rf-${sid}`} hint={last ? `آخر صفحة سُجّلت: ${last}، والبداية مقترحة بعدها وتُغيَّر` : undefined}>
             <input id={`rf-${sid}`} value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" placeholder={String(Math.min(42, last + 1))} />
           </Field>
           <Field label="إلى صفحة" htmlFor={`rt-${sid}`}>

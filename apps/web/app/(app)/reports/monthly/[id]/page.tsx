@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Badge } from '@/components/ui';
 import { EntityHero, Kpi, Section } from '@/components/PageKit';
 import { formatQuarters } from '@/lib/quarters';
+import { reportStarts } from '@/lib/server/report-starts';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { ReportEditor, type ReportData } from './ReportEditor';
@@ -23,6 +24,11 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
   // التصدير بنموذج الأكاديمية (D80) لمن يملك reports.export على هذه الحلقة فقط
   const { data: exportable } = await supabase.rpc('list_exportable_circles');
   const canExport = ((exportable ?? []) as { id: string }[]).some((c) => c.id === report.circle.id);
+  // بداية الحفظ المقترحة من آخر تقرير سابق، للمسودة الحفظية فقط (D106)
+  const starts: Record<string, string> = {};
+  if (r.status === 'draft' && report.circle.type !== 'course') {
+    for (const [sid, s] of Object.entries(await reportStarts(supabase, report.circle.id, r.period))) starts[sid] = s.label;
+  }
   const m = r.period.slice(0, 7);
   const rows = report.rows;
   const sum = (k: 'new_quarters' | 'review_quarters') => rows.reduce((s, x) => s + x[k], 0);
@@ -65,7 +71,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
 
       <Section title="تفاصيل الطلاب" subtitle={r.status === 'approved' ? 'التقرير معتمد ولا يُعدَّل' : 'راجع الأرقام وأضف ملاحظاتك، ثم اعتمد التقرير'}>
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-          <ReportEditor report={report} />
+          <ReportEditor report={report} starts={starts} />
         </div>
       </Section>
     </div>

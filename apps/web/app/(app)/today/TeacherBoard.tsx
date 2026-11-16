@@ -48,7 +48,7 @@ const doneRange = (s: DayStudent, kind: string) => {
 };
 const sum = (s: DayStudent, kind: string) => s.work.filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
 
-export function TeacherBoard({ circleId, circleType, date, disabled, students, history }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]> }) {
+export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {} }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }> }) {
   const isCourse = circleType === 'course';
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -90,7 +90,14 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
     if (today.length) return Math.max(...today);
     return (history[id] ?? []).find((h) => h.kind === 'new_memorization' && h.end != null)?.end ?? null;
   };
-  const defaultDraft = (id: string): Draft => ({ ...EMPTY, newPos: posAfter(lastEnd(id)) });
+  // وإن لم يكن له حفظ مسجَّل بالآيات (أغلب الطلاب: سجلهم في ملاحظات التقارير الشهرية) فمن نهاية نطاقه في آخر تقرير سابق (D106)
+  const startFor = (id: string): PosInput => {
+    const e = lastEnd(id);
+    if (e != null) return posAfter(e);
+    const s = starts[id];
+    return s ? { surah: String(s.surah), from: String(s.ayah), to: '', endSurah: '' } : EMPTY_POS;
+  };
+  const defaultDraft = (id: string): Draft => ({ ...EMPTY, newPos: startFor(id) });
   const draftOf = (id: string) => drafts[id] ?? defaultDraft(id);
   const setDraft = (id: string, patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? defaultDraft(id)), ...patch } }));
   const flash = (m: string) => {
@@ -214,6 +221,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
               student={current}
               draft={draftOf(current.student_id)}
               history={history[current.student_id] ?? []}
+              startHint={lastEnd(current.student_id) == null ? starts[current.student_id] : undefined}
               onDraft={(p) => setDraft(current.student_id, p)}
               onFlash={flash}
               onSaved={(go, juz) => {
@@ -248,6 +256,7 @@ function Drawer({
   student,
   draft,
   history,
+  startHint,
   onDraft,
   onSaved,
   onFlash,
@@ -258,6 +267,8 @@ function Drawer({
   student: DayStudent;
   draft: Draft;
   history: HistoryItem[];
+  /** اقتراح البداية من آخر تقرير سابق (حين لا حفظ مسجَّل بالآيات) */
+  startHint?: { after: string; label: string };
   onDraft: (p: Partial<Draft>) => void;
   onSaved: (goNext: boolean, juz: number | null) => void;
   onFlash: (m: string) => void;
@@ -418,6 +429,7 @@ function Drawer({
           {hasNew ? null : (
           <div className="rounded-xl bg-navy-50/70 p-3">
             <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">{Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد</div>
+            {startHint ? <p className="mt-1 text-xs text-ink-muted">البداية مقترحة من سجله السابق ({startHint.after}): <b className="text-navy">{startHint.label}</b>. غيّرها إن شئت.</p> : null}
             <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onPos('new', v)} />
             <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 0.5 أو 1)</span></label>
             <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value, autoNew: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />

@@ -17,19 +17,21 @@ export interface ReportData {
   can_edit: boolean;
 }
 
-function NoteCell({ reportId, row, editable }: { reportId: string; row: ReportData['rows'][number]; editable: boolean }) {
+function NoteCell({ reportId, row, editable, start }: { reportId: string; row: ReportData['rows'][number]; editable: boolean; start?: string }) {
   const { busy, error, ready, run } = useAction();
-  const [value, setValue] = useState(row.teacher_notes ?? '');
+  // ملاحظة فارغة وله سجل سابق: يبدأ النطاق من الآية التالية لنهاية تقريره السابق، وللمعلم تغييره (D106)
+  const [value, setValue] = useState(row.teacher_notes || (start ? `من ${start} إلى ` : ''));
   const [open, setOpen] = useState(false);
   if (!editable) return <span className="text-sm">{row.teacher_notes ?? '—'}</span>;
   if (!open)
     return (
       <button type="button" className={btnGhost} onClick={() => setOpen(true)}>
-        {row.teacher_notes ? row.teacher_notes : 'إضافة ملاحظة'}
+        {row.teacher_notes ? row.teacher_notes : start ? `إضافة ملاحظة (البداية المقترحة: ${start})` : 'إضافة ملاحظة'}
       </button>
     );
   return (
     <div className="flex flex-col gap-2">
+      {start && !row.teacher_notes ? <p className="text-xs text-ink-muted">البداية مقترحة من تقريره السابق: {start}. اكتب نهاية النطاق بعد «إلى»، أو غيّر البداية.</p> : null}
       <textarea value={value} onChange={(e) => setValue(e.target.value)} rows={2} maxLength={1000} className="w-full rounded-xl border-[1.5px] border-line p-2 text-sm" />
       <div className="flex gap-2">
         <button
@@ -49,7 +51,7 @@ function NoteCell({ reportId, row, editable }: { reportId: string; row: ReportDa
   );
 }
 
-export function ReportEditor({ report }: { report: ReportData }) {
+export function ReportEditor({ report, starts = {} }: { report: ReportData; starts?: Record<string, string> }) {
   const { busy, error, ready, run } = useAction();
   const totals = report.rows.reduce(
     (t, r) => ({ n: t.n + r.new_quarters, v: t.v + r.review_quarters, c: t.c + (r.completed_quran ? 1 : 0) }),
@@ -84,7 +86,7 @@ export function ReportEditor({ report }: { report: ReportData }) {
               <td className={`${td} tabular-nums`}>{r.attendance_days}</td>
               <td className={td}>{r.completed_quran ? 'نعم' : 'لا'}</td>
               <td className={td}>
-                <NoteCell reportId={report.report.id} row={r} editable={editable} />
+                <NoteCell reportId={report.report.id} row={r} editable={editable} start={starts[r.student_id]} />
               </td>
             </tr>
           ))}

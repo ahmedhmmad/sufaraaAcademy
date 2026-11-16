@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EntityHero, TabBar } from '@/components/PageKit';
 import { Badge, Card, Notice } from '@/components/ui';
+import { reportStarts } from '@/lib/server/report-starts';
 import { requireSession } from '@/lib/server/session';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { AttendanceButton } from './AttendanceButton';
@@ -41,7 +42,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   let board: CircleDay | null = null;
   const history: Record<string, HistoryItem[]> = {};
+  let starts: Record<string, { surah: number; ayah: number; after: string; label: string }> = {};
   if (active && day.work_enabled) {
+    if (active.type !== 'course') starts = await reportStarts(supabase, active.id);
     const res = await supabase.rpc('list_circle_day', { p_circle: active.id, p_work_date: day.date });
     if (res.error) throw new Error(res.error.message);
     board = res.data as CircleDay;
@@ -136,7 +139,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <>
           {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
           {!board.scheduled || board.cancelled ? <Notice>لا تُسجَّل أعمال: الحلقة {board.cancelled ? 'لم تنعقد' : 'غير مجدولة'} في هذا اليوم.</Notice> : null}
-          <TeacherBoard key={active!.id} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} />
+          <TeacherBoard key={active!.id} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} starts={starts} />
           {isCourse ? null : (
             <p className="text-center text-xs text-ink-muted">
               لتعديل عمل مسجَّل أو إلغائه، أو تأكيد إتمام جزء:{' '}
