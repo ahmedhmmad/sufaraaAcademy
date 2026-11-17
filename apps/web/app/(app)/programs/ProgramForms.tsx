@@ -26,6 +26,15 @@ export interface Program {
   version: number;
   /** كود الدورة في الكتالوج (D114) */
   code?: string | null;
+  /** شروط الدورة (D117): المدة والساعات والمكافأة */
+  duration_months?: number | null;
+  weekly_hours?: number | null;
+  total_hours?: number | null;
+  reward_amount?: number | null;
+  reward_currency?: string | null;
+  reward_every_months?: number | null;
+  reward_max_months?: number | null;
+  terms_note?: string | null;
 }
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
@@ -171,6 +180,7 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
         <div className="flex justify-between gap-3"><dt className="text-ink-muted">السعة الافتراضية</dt><dd className="font-bold tabular-nums">{p.capacity ?? 'مفتوحة'}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-ink-muted">حلقات منفَّذة منه</dt><dd className="font-bold tabular-nums">{circles.length}</dd></div>
       </dl>
+      {p.type === 'course' ? <ProgramTerms p={p} /> : null}
 
       <div className="mt-4 border-t border-line-soft pt-3">
         <div className="mb-2 text-xs font-bold text-ink-muted">المراكز المسموح لها بتنفيذ هذا البرنامج</div>
@@ -261,5 +271,73 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
       </>
       ) : null}
     </article>
+  );
+}
+
+/** شروط الدورة في الكتالوج (D117): المدة (تُحسب منها النهاية المتوقعة)، والساعات، ومكافأة المعلم لحساب الرواتب */
+function ProgramTerms({ p }: { p: Program }) {
+  const { busy, error, ready, run } = useAction();
+  const [editing, setEditing] = useState(false);
+  const money = p.reward_amount != null ? `${Number(p.reward_amount)} ${p.reward_currency ?? 'USD'}` : '—';
+  const schedule = p.reward_every_months ? `على دفعات كل ${p.reward_every_months} أشهر${p.reward_max_months ? `، بحد أقصى ${p.reward_max_months} أشهر` : ''}` : 'عند انتهاء الدورة';
+  const num = (f: FormData, k: string) => {
+    const v = String(f.get(k) ?? '').trim();
+    return v === '' ? null : Number(v);
+  };
+  return (
+    <div className="mt-4 rounded-xl border border-gold/30 bg-gold-soft/40 p-3 text-sm">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-xs font-bold text-gold-700">المدة والمكافأة</span>
+        <button type="button" className="text-xs font-bold text-primary-container hover:underline" onClick={() => setEditing((v) => !v)}>
+          {editing ? 'إغلاق' : 'تعديل'}
+        </button>
+      </div>
+      {!editing ? (
+        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          <div className="flex justify-between gap-3"><dt className="text-ink-muted">المدة</dt><dd className="font-bold">{p.duration_months ? `${p.duration_months} أشهر` : 'مفتوحة'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-ink-muted">الساعات</dt><dd className="font-bold tabular-nums">{p.total_hours ? `${Number(p.total_hours)} ساعة${p.weekly_hours ? ` (${Number(p.weekly_hours)} أسبوعياً)` : ''}` : '—'}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-ink-muted">مكافأة المعلم</dt><dd className="font-bold tabular-nums">{money}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-ink-muted">الصرف</dt><dd className="font-bold">{p.reward_amount != null ? schedule : '—'}</dd></div>
+          {p.terms_note ? <p className="text-xs text-ink-muted sm:col-span-2">{p.terms_note}</p> : null}
+        </dl>
+      ) : (
+        <form
+          className="grid gap-3 sm:grid-cols-2"
+          onSubmit={async (e: FormEvent<HTMLFormElement>) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            await run(
+              () =>
+                rpc('set_program_terms', {
+                  p_id: p.id,
+                  p_duration_months: num(f, 'months'),
+                  p_weekly_hours: num(f, 'weekly'),
+                  p_total_hours: num(f, 'total'),
+                  p_reward_amount: num(f, 'reward'),
+                  p_reward_currency: String(f.get('currency') ?? 'USD'),
+                  p_reward_every_months: num(f, 'every'),
+                  p_reward_max_months: num(f, 'max'),
+                  p_terms_note: String(f.get('note') ?? ''),
+                }),
+              { success: 'حُفظت المدة والمكافأة', onOk: () => setEditing(false) },
+            );
+          }}
+        >
+          <Field label="المدة بالأشهر (فارغ = مفتوحة)" htmlFor={`t-m-${p.id}`}><input id={`t-m-${p.id}`} name="months" type="number" min={1} max={60} defaultValue={p.duration_months ?? ''} className={inputCls} /></Field>
+          <Field label="الساعات أسبوعياً" htmlFor={`t-w-${p.id}`}><input id={`t-w-${p.id}`} name="weekly" type="number" step="0.5" min={0.5} max={60} defaultValue={p.weekly_hours ?? ''} className={inputCls} /></Field>
+          <Field label="مجموع الساعات" htmlFor={`t-t-${p.id}`}><input id={`t-t-${p.id}`} name="total" type="number" step="0.5" min={0.5} max={2000} defaultValue={p.total_hours ?? ''} className={inputCls} /></Field>
+          <Field label="مكافأة المعلم (المبلغ الإجمالي)" htmlFor={`t-r-${p.id}`}><input id={`t-r-${p.id}`} name="reward" type="number" step="0.01" min={0} defaultValue={p.reward_amount ?? ''} className={inputCls} /></Field>
+          <Field label="العملة" htmlFor={`t-c-${p.id}`}><input id={`t-c-${p.id}`} name="currency" maxLength={3} defaultValue={p.reward_currency ?? 'USD'} className={inputCls} /></Field>
+          <Field label="تُصرف كل (أشهر) — فارغ = عند الانتهاء" htmlFor={`t-e-${p.id}`}><input id={`t-e-${p.id}`} name="every" type="number" min={1} max={24} defaultValue={p.reward_every_months ?? ''} className={inputCls} /></Field>
+          <Field label="بحد أقصى (أشهر)" htmlFor={`t-x-${p.id}`}><input id={`t-x-${p.id}`} name="max" type="number" min={1} max={60} defaultValue={p.reward_max_months ?? ''} className={inputCls} /></Field>
+          <Field label="ملاحظات" htmlFor={`t-n-${p.id}`}><input id={`t-n-${p.id}`} name="note" maxLength={500} defaultValue={p.terms_note ?? ''} className={inputCls} /></Field>
+          <div className="flex items-center gap-2 sm:col-span-2">
+            <button type="submit" className={btnPrimary} disabled={busy || !ready}>{busy ? '…' : 'حفظ'}</button>
+            <span className="text-xs text-ink-muted">تغيير المدة لا يمسّ تواريخ انتهاء محددة سابقاً.</span>
+          </div>
+          {error ? <div className="sm:col-span-2"><Notice kind="error">{error}</Notice></div> : null}
+        </form>
+      )}
+    </div>
   );
 }
