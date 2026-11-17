@@ -21,13 +21,13 @@ export interface CourseListRow {
 export const LIST_TEXT: Record<ListKind, { title: string; headers: string[]; unit: string; file: string }> = {
   course: {
     title: 'كشف الدورات القائمة',
-    headers: ['م', 'المركز', 'الدورة', 'المعلم/ـة', 'تاريخ بداية الدورة', 'تاريخ متوقع لنهاية الدورة', 'عدد الطلبة', 'نظام الدورة'],
+    headers: ['م', 'المعلم/ـة', 'المركز', 'الدورة', 'تاريخ بداية الدورة', 'تاريخ متوقع لنهاية الدورة', 'عدد الطلبة', 'نظام الدورة'],
     unit: 'دورة',
     file: 'كشف-الدورات-القائمة',
   },
   hifz: {
     title: 'كشف حلقات التحفيظ القائمة',
-    headers: ['م', 'المركز', 'الحلقة', 'المحفظ/ـة', 'تاريخ بداية الحلقة', 'تاريخ متوقع لنهاية الحلقة', 'عدد الطلبة', 'نظام الحلقة'],
+    headers: ['م', 'المحفظ/ـة', 'المركز', 'الحلقة', 'تاريخ بداية الحلقة', 'تاريخ متوقع لنهاية الحلقة', 'عدد الطلبة', 'نظام الحلقة'],
     unit: 'حلقة',
     file: 'كشف-حلقات-التحفيظ-القائمة',
   },
@@ -48,7 +48,7 @@ export function deliveryLabel(mode: string | null): string {
 export function courseListCells(rows: CourseListRow[]): (string | number)[][] {
   return [...rows]
     .sort((a, b) => a.center.localeCompare(b.center, 'ar') || a.course.localeCompare(b.course, 'ar'))
-    .map((r, i) => [i + 1, r.center, r.course, r.teacher ?? DASH, listDate(r.start_date), listDate(r.end_date), r.students, deliveryLabel(r.delivery_mode)]);
+    .map((r, i) => [i + 1, r.teacher ?? DASH, r.center, r.course, listDate(r.start_date), listDate(r.end_date), r.students, deliveryLabel(r.delivery_mode)]);
 }
 
 export function buildCoursesListWorkbook(rows: CourseListRow[], asOf: string, kind: ListKind = 'course'): ExcelJS.Workbook {
@@ -60,7 +60,7 @@ export function buildCoursesListWorkbook(rows: CourseListRow[], asOf: string, ki
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(t.title.replace('كشف ', ''), { views: [{ rightToLeft: true }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-  ws.columns = [6, 22, 34, 24, 16, 18, 11, 16].map((width) => ({ width }));
+  ws.columns = [6, 24, 22, 34, 16, 18, 11, 16].map((width) => ({ width }));
 
   ws.mergeCells('A1:H1');
   const title = ws.getCell('A1');
@@ -89,7 +89,7 @@ export function buildCoursesListWorkbook(rows: CourseListRow[], asOf: string, ki
     row.height = 22;
     row.eachCell({ includeEmpty: true }, (c, col) => {
       if (col > t.headers.length) return;
-      c.font = { bold: col === 3, color: navy };
+      c.font = { bold: col === 4, color: navy };
       c.alignment = col === 2 || col === 3 || col === 4 ? { ...center, horizontal: 'right' } : center;
       c.border = border;
       if (i % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.navyLight) } };
