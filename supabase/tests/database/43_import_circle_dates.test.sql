@@ -1,6 +1,6 @@
 -- D112: استيراد تاريخي البداية والنهاية المتوقعة للحلقات والدورات: الصلاحية، والتحقق، والكتابة في الحلقة والدورة.
 begin;
-select plan(12);
+select plan(14);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -58,6 +58,16 @@ select is((public.import_circle_dates('c0000000-0000-0000-0000-00000000000a',
   '[{"row":2,"circle":"قراءة عربية","teacher":"معلم","start_date":"2026-09-01","end_date":null}]'::jsonb, false) ->> 'applied')::boolean, true, 'اسم دورة مختلف ومعلم صحيح: تُطابَق دورته');
 reset role;
 select is((select start_date::text from public.courses where circle_id = 'c1000000-0000-0000-0000-00000000000b'), '2026-09-01', 'وكُتب تاريخها');
+
+-- الحفظ الجزئي: الصحيح يُحفظ والخاطئ يُعاد في الأخطاء
+select pg_temp.login('a0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+create temp table d3 as select public.import_circle_dates('c0000000-0000-0000-0000-00000000000a',
+  '[{"row":2,"circle":"حلقة الفجر","start_date":"2026-02-02","end_date":null},
+    {"row":3,"circle":"غير موجودة","start_date":"2026-02-02","end_date":null}]'::jsonb, false) as j;
+reset role;
+select is((select (j ->> 'count')::int || '|' || jsonb_array_length(j -> 'errors') from d3), '1|1', 'حُفظ الصحيح وأُعيد الخاطئ');
+select is((select start_date::text from public.circles where id = 'c1000000-0000-0000-0000-00000000000a'), '2026-02-02', 'والصحيح مكتوب');
 
 -- تطبيع الاسم: الأول والأخير يكفيان، والهمزة والتاء المربوطة لا تمنعان المطابقة
 select ok(private.name_matches('سارة أحمد الحلو', 'ساره منذر خميس الحلو'), 'الاسم الأول والأخير يكفيان مع ة/ه');

@@ -101,7 +101,11 @@ export function WorkImportClient({ workCenters, attendanceCenters, summaryCenter
     URL.revokeObjectURL(url);
   }
 
-  const canApply = parsed && result && !result.applied && result.errors.length === 0 && clientIssues.length === 0;
+  // تواريخ الحلقات (D112): يُحفظ الصحيح ويُعرض الخاطئ، والإعادة بعد التصحيح آمنة
+  const partial = kind === 'circle_dates';
+  const validCount = result ? result.count - (partial ? result.errors.length : 0) : 0;
+  const canApply =
+    parsed && result && !result.applied && clientIssues.length === 0 && (result.errors.length === 0 || (partial && validCount > 0));
 
   return (
     <div className="space-y-5">
@@ -182,7 +186,7 @@ export function WorkImportClient({ workCenters, attendanceCenters, summaryCenter
               </tr>
             ))}
           </Table>
-          <p className="mt-3 text-sm text-ink-muted">لم يُطبَّق شيء. صحّح الملف وأعد رفعه.</p>
+          <p className="mt-3 text-sm text-ink-muted">{result?.applied ? 'هذه الصفوف لم تُحفظ: صحّحها وأعد رفع الملف.' : partial ? 'يمكنك حفظ الصحيح الآن (أسفل)، وتصحيح هذه ثم إعادة الرفع.' : 'لم يُطبَّق شيء. صحّح الملف وأعد رفعه.'}</p>
         </Card>
       ) : null}
 
@@ -203,10 +207,13 @@ export function WorkImportClient({ workCenters, attendanceCenters, summaryCenter
       {canApply ? (
         <Card title="جاهز للتطبيق">
           <p className="mb-3 text-sm">
-            <Badge tone="green">{result!.count} صف صالح</Badge> اجتاز التحقق الكامل. التطبيق ذرّي: إما كلها أو لا شيء.
+            <Badge tone="green">{validCount} صف صالح</Badge>{' '}
+            {partial && result!.errors.length
+              ? `يُحفظ الصحيح الآن، والصفوف الخاطئة (${result!.errors.length}) تبقى في القائمة أعلاه: صحّحها وأعد رفع الملف، فيُحفظ ما تغيّر.`
+              : 'اجتاز التحقق الكامل. التطبيق ذرّي: إما كلها أو لا شيء.'}
           </p>
           <button type="button" className={btnPrimary} disabled={apply.busy} onClick={onApply}>
-            {apply.busy ? 'جارٍ التطبيق…' : `تطبيق ${result!.count} صف`}
+            {apply.busy ? 'جارٍ التطبيق…' : `تطبيق ${validCount} صف`}
           </button>
           {apply.error ? <div className="mt-3"><Notice kind="error">{apply.error}</Notice></div> : null}
         </Card>
