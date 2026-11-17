@@ -13,6 +13,8 @@ export interface PayRow {
   frequency: Frequency;
   every_months: number | null;
   frequencyText: string;
+  /** القيمة بالدولار (عمود ثامن اختياري) */
+  usd_amount: number | null;
 }
 
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -73,7 +75,7 @@ export async function parsePayFile(file: File): Promise<{ rows: PayRow[]; errors
   const rows: PayRow[] = [];
   const errors: string[] = [];
   ws.eachRow({ includeEmpty: false }, (r, n) => {
-    const v = [1, 2, 3, 4, 5, 6, 7].map((i) => cell(r.getCell(i).value).replace(/\s+/g, ' ').trim());
+    const v = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => cell(r.getCell(i).value).replace(/\s+/g, ' ').trim());
     const amount = Number(toLatin(v[4] ?? '').replace(/[,،\s]/g, ''));
     if (!v[2] || !Number.isFinite(amount) || v[4] === '') return; // صف عناوين أو فارغ
     const section = /دور/.test(v[1] ?? '') ? 'course' : 'hifz';
@@ -82,7 +84,7 @@ export async function parsePayFile(file: File): Promise<{ rows: PayRow[]; errors
     if (!v[0]) errors.push(`الصف ${n}: المركز فارغ`);
     else if (!currency) errors.push(`الصف ${n}: عملة غير مفهومة «${v[5]}»`);
     else if (!freq) errors.push(`الصف ${n}: طريقة صرف غير مفهومة «${v[6]}»`);
-    else rows.push({ row: n, centerText: v[0]!, section, name: v[2]!, job: v[3] ?? '', amount, currency, frequency: freq.frequency, every_months: freq.every_months, frequencyText: v[6] ?? '' });
+    else rows.push({ row: n, centerText: v[0]!, section, name: v[2]!, job: v[3] ?? '', amount, currency, frequency: freq.frequency, every_months: freq.every_months, frequencyText: v[6] ?? '', usd_amount: v[7] && Number.isFinite(Number(toLatin(v[7]).replace(/[$,،\s]/g, ''))) ? Number(toLatin(v[7]).replace(/[$,،\s]/g, '')) : null });
   });
   return { rows, errors };
 }

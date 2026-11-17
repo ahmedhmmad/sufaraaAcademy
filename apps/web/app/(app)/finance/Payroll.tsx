@@ -15,9 +15,10 @@ interface Run { id: string; year: number; month: number; currency: string; statu
 export interface PayLine {
   id: string; center_id: string; center: string; user_id: string | null; name: string; section: 'hifz' | 'course'; job: string | null; amount: number; currency: string;
   frequency: Frequency; every_months: number | null; start_month: string; active: boolean; note: string | null;
+  usd_amount: number | null; local_amount: number | null; local_currency: string | null;
 }
 interface CenterOpt { id: string; name: string; currency: string; country: string }
-interface Rate { country_code: string; pay_currency: string; usd_rate: number }
+interface Rate { country_code: string; pay_currency: string; paying_usd: boolean }
 export interface PayrollData {
   runs: Run[]; lines: PayLine[]; centers: CenterOpt[]; rates: Rate[];
   staff: { id: string; name: string; centers: string[] }[];
@@ -47,30 +48,40 @@ function PayRates({ rates }: { rates: Rate[] }) {
   const { busy, error, done, ready, run } = useAction();
   return (
     <div className="space-y-2">
-      {rates.map((r) => (
-        <div key={r.country_code} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-navy-50 px-3 py-2 text-sm">
-          <b className="text-navy">{COUNTRY[r.country_code] ?? r.country_code}</b>
-          <span>الصرف بـ <b dir="ltr">{r.pay_currency}</b>، والدولار الواحد = <b dir="ltr">{fmt(r.usd_rate)} {r.pay_currency}</b> (100 $ = {fmt(r.usd_rate * 100)} {r.pay_currency})</span>
-          <button type="button" className={btnGhost} disabled={busy || !ready}
-            onClick={() => window.confirm(`تحويل كل بنود ${COUNTRY[r.country_code] ?? r.country_code} إلى الدولار بسعر ${r.usd_rate}؟`) && run(() => rpc('set_pay_currency', { p_country: r.country_code, p_currency: 'USD', p_usd_rate: null }), { success: 'حُوِّلت البنود إلى الدولار' })}>
-            الصرف بالدولار
-          </button>
-          <button type="button" className={btnGhost} disabled={busy || !ready}
-            onClick={() => window.confirm(`إعادة بنود ${COUNTRY[r.country_code] ?? r.country_code} إلى ${r.pay_currency}؟`) && run(() => rpc('set_pay_currency', { p_country: r.country_code, p_currency: r.pay_currency, p_usd_rate: null }), { success: `أُعيدت البنود إلى ${r.pay_currency}` })}>
-            الصرف بـ {r.pay_currency}
-          </button>
-        </div>
-      ))}
+      {rates.map((r) => {
+        const country = COUNTRY[r.country_code] ?? r.country_code;
+        return (
+          <div key={r.country_code} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-navy-50 px-3 py-2 text-sm">
+            <b className="text-navy">{country}</b>
+            {r.paying_usd ? (
+              <span>الصرف الآن <b>بالدولار</b> (قيمة كل بند بالدولار كما هي)</span>
+            ) : (
+              <span>الصرف بـ <b dir="ltr">{r.pay_currency}</b>: لكل بند مبلغ مقطوع ثابت، وقيمته بالدولار محفوظة بجانبه</span>
+            )}
+            {r.paying_usd ? (
+              <button type="button" className={btnGhost} disabled={busy || !ready}
+                onClick={() => window.confirm(`العودة إلى الصرف بـ ${r.pay_currency} في ${country}؟ تُستعاد المبالغ المقطوعة كما كانت.`) && run(() => rpc('set_pay_currency', { p_country: r.country_code, p_currency: r.pay_currency }), { success: `عاد الصرف إلى ${r.pay_currency}` })}>
+                العودة إلى {r.pay_currency}
+              </button>
+            ) : (
+              <button type="button" className={btnGhost} disabled={busy || !ready}
+                onClick={() => window.confirm(`الصرف بالدولار في ${country}؟ يُصرف كل بند بقيمته بالدولار، وتُحفظ مبالغه المقطوعة للعودة إليها. البنود بلا قيمة دولار تبقى كما هي.`) && run(() => rpc<{ converted: number; without_usd: number }>('set_pay_currency', { p_country: r.country_code, p_currency: 'USD' }), { success: 'صار الصرف بالدولار' })}>
+                الصرف بالدولار
+              </button>
+            )}
+          </div>
+        );
+      })}
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- نموذج بند
-const EMPTY = { id: '', center: '', user: '', name: '', section: 'hifz', job: '', amount: '', currency: '', frequency: 'monthly', every: '3', start: new Date().toISOString().slice(0, 7), active: true };
+const EMPTY = { id: '', center: '', user: '', name: '', section: 'hifz', job: '', amount: '', usd: '', currency: '', frequency: 'monthly', every: '3', start: new Date().toISOString().slice(0, 7), active: true };
 type Form = typeof EMPTY;
 const fromLine = (l: PayLine): Form => ({
-  id: l.id, center: l.center_id, user: l.user_id ?? '', name: l.name, section: l.section, job: l.job ?? '', amount: String(l.amount), currency: l.currency,
+  id: l.id, center: l.center_id, user: l.user_id ?? '', name: l.name, section: l.section, job: l.job ?? '', amount: String(l.amount), usd: l.usd_amount == null ? '' : String(l.usd_amount), currency: l.currency,
   frequency: l.frequency, every: String(l.every_months ?? 3), start: l.start_month.slice(0, 7), active: l.active,
 });
 
@@ -103,6 +114,9 @@ function LineForm({ data, initial, onDone }: { data: PayrollData; initial: Form;
         </Field>
         <Field label="العمل" htmlFor="pl-j"><input id="pl-j" value={f.job} placeholder="محفظ، مشرف ومحفظ، مراسلة…" onChange={(e) => set({ job: e.target.value })} className={inputCls} /></Field>
         <Field label="المبلغ" htmlFor="pl-a"><input id="pl-a" dir="ltr" inputMode="decimal" value={f.amount} onChange={(e) => set({ amount: e.target.value })} className={inputCls} /></Field>
+        <Field label="القيمة بالدولار" htmlFor="pl-usd" hint="اختيارية: يُصرف بها إن عاد الصرف للدولار">
+          <input id="pl-usd" dir="ltr" inputMode="decimal" value={(f.currency || center?.currency) === 'USD' ? f.amount : f.usd} disabled={(f.currency || center?.currency) === 'USD'} onChange={(e) => set({ usd: e.target.value })} className={inputCls} />
+        </Field>
         <Field label="العملة" htmlFor="pl-cu"><input id="pl-cu" dir="ltr" value={f.currency || center?.currency || ''} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} className={inputCls} /></Field>
         <Field label="طريقة الصرف" htmlFor="pl-f">
           <select id="pl-f" value={f.frequency} className={inputCls} onChange={(e) => set({ frequency: e.target.value })}>
@@ -124,7 +138,7 @@ function LineForm({ data, initial, onDone }: { data: PayrollData; initial: Form;
           onClick={() => run(() => rpc('save_pay_line', {
             p_id: f.id || null, p_center: f.center, p_user: f.user || null, p_payee_name: f.name, p_section: f.section, p_job: f.job,
             p_amount: Number(f.amount), p_currency: f.currency || center?.currency || null, p_frequency: f.frequency,
-            p_every: f.frequency === 'every_n' ? Number(f.every) : null, p_start: `${f.start}-01`, p_active: f.active, p_note: null,
+            p_every: f.frequency === 'every_n' ? Number(f.every) : null, p_start: `${f.start}-01`, p_active: f.active, p_note: null, p_usd_amount: f.usd === '' ? null : Number(f.usd),
           }), { success: 'حُفظ البند', onOk: onDone })}>
           حفظ البند
         </button>
@@ -170,7 +184,11 @@ function PayLines({ data }: { data: PayrollData }) {
                   <td className="px-2 py-1.5">{SECTION[l.section]}</td>
                   <td className="px-2 py-1.5 font-bold text-navy">{l.name} {l.user_id ? null : <Badge tone="amber">بلا حساب</Badge>} {l.active ? null : <Badge tone="gray">موقوف</Badge>}</td>
                   <td className="px-2 py-1.5">{l.job ?? '—'}</td>
-                  <td className="px-2 py-1.5 tabular-nums" dir="ltr">{fmt(l.amount)} {l.currency}</td>
+                  <td className="px-2 py-1.5 tabular-nums" dir="ltr">
+                    {fmt(l.amount)} {l.currency}
+                    {l.currency !== 'USD' && l.usd_amount != null ? <span className="block text-xs text-ink-muted">≙ {fmt(l.usd_amount)} USD</span> : null}
+                    {l.currency === 'USD' && l.local_amount != null ? <span className="block text-xs text-ink-muted">≙ {fmt(l.local_amount)} {l.local_currency}</span> : null}
+                  </td>
                   <td className="px-2 py-1.5">{frequencyLabel(l.frequency, l.every_months)}</td>
                   <td className="px-2 py-1.5 tabular-nums" dir="ltr">{l.start_month.slice(0, 7)}</td>
                   <td className="px-2 py-1.5">{data.can_prepare ? <button type="button" className={btnGhost} onClick={() => setEditing(fromLine(l))}>تعديل</button> : null}</td>
@@ -199,7 +217,7 @@ function ImportPayLines({ data }: { data: PayrollData }) {
   const [map, setMap] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<Preview | null>(null);
   const fileCenters = useMemo(() => [...new Set(rows.map((r) => r.centerText))], [rows]);
-  const payload = () => rows.map((r) => ({ row: r.row, center_id: map[r.centerText], section: r.section, name: r.name, job: r.job, amount: r.amount, currency: r.currency, frequency: r.frequency, every_months: r.every_months }));
+  const payload = () => rows.map((r) => ({ row: r.row, center_id: map[r.centerText], section: r.section, name: r.name, job: r.job, amount: r.amount, currency: r.currency, frequency: r.frequency, every_months: r.every_months, usd_amount: r.usd_amount }));
   const mapped = fileCenters.length > 0 && fileCenters.every((c) => map[c]);
 
   async function onFile(file: File | undefined) {
@@ -218,7 +236,7 @@ function ImportPayLines({ data }: { data: PayrollData }) {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-muted">ملف Excel بالأعمدة بالترتيب: المركز، القسم (تحفيظ/دورات)، الاسم، العمل، المبلغ، العملة، طريقة الصرف (شهرياً / كل 3 شهور / عند تخريج طالبة). تُعرض المقارنة بأسماء الموقع قبل الحفظ.</p>
+      <p className="text-sm text-ink-muted">ملف Excel بالأعمدة بالترتيب: المركز، القسم (تحفيظ/دورات)، الاسم، العمل، المبلغ، العملة، طريقة الصرف (شهرياً / كل 3 شهور / عند تخريج طالبة)، وعمود ثامن اختياري: القيمة بالدولار. تُعرض المقارنة بأسماء الموقع قبل الحفظ.</p>
       <input type="file" accept=".xlsx" aria-label="ملف الرواتب" onChange={(e) => void onFile(e.target.files?.[0])} className="text-sm" />
       {errors.length ? <Notice kind="error">{errors.join(' · ')}</Notice> : null}
       {fileCenters.length ? (
@@ -262,7 +280,7 @@ function ImportPayLines({ data }: { data: PayrollData }) {
                     <td className="px-2 py-1">{data.centers.find((c) => c.id === map[r.centerText])?.name}</td>
                     <td className="px-2 py-1 font-bold text-navy">{r.name}</td>
                     <td className="px-2 py-1">{r.job}</td>
-                    <td className="px-2 py-1 tabular-nums" dir="ltr">{fmt(r.amount)} {r.currency}</td>
+                    <td className="px-2 py-1 tabular-nums" dir="ltr">{fmt(r.amount)} {r.currency}{r.usd_amount != null ? <span className="block text-xs text-ink-muted">≙ {fmt(r.usd_amount)} USD</span> : null}</td>
                     <td className="px-2 py-1">{frequencyLabel(r.frequency, r.every_months)}</td>
                     <td className="px-2 py-1">
                       {st ? <Badge tone={st.tone}>{st.label}</Badge> : null} {p?.other_centers ? <span className="text-xs text-ink-muted">({p.other_centers})</span> : null}
@@ -324,7 +342,7 @@ function ItemRow({ item, editable, odd }: { item: Item; editable: boolean; odd: 
 }
 
 // ---------------------------------------------------------------- الراتب المتوقع
-interface FLine { id: string; center: string; name: string; section: string; job: string | null; amount: number; currency: string; frequency: string; every_months: number | null; status: 'due' | 'not_due' | 'no_course' | 'course_ended' }
+interface FLine { id: string; center: string; name: string; section: string; job: string | null; amount: number; currency: string; usd_amount: number | null; frequency: string; every_months: number | null; status: 'due' | 'not_due' | 'no_course' | 'course_ended' }
 const FSTATUS: Record<string, string> = { not_due: 'ليس شهر استحقاقه', no_course: 'لا دورة قائمة له في المركز', course_ended: 'انتهت دورته' };
 const nextMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 7); };
 
@@ -359,7 +377,7 @@ function Forecast() {
               <div key={c} className="rounded-lg border border-line bg-white px-4 py-2">
                 <div className="text-xs text-gold-700">المجموع المتوقع</div>
                 <div className="text-lg font-extrabold text-navy" dir="ltr">{fmt(xs.reduce((s, r) => s + Number(r.amount), 0))} {c}</div>
-                <div className="text-xs text-ink-muted">{xs.length} بنداً</div>
+                <div className="text-xs text-ink-muted">{xs.length} بنداً{c !== 'USD' && xs.some((r) => r.usd_amount != null) ? ` · ≙ ${fmt(xs.reduce((s, r) => s + Number(r.usd_amount ?? 0), 0))} USD` : ''}</div>
               </div>
             ))}
             {perGrad.length ? (

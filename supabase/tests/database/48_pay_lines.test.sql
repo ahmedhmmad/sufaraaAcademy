@@ -1,6 +1,6 @@
 -- D119: بنود الرواتب حسب المراكز، والاستيراد بالمطابقة، والدورية في الكشف، والتحويل للدولار
 begin;
-select plan(17);
+select plan(20);
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
 $$;
@@ -61,9 +61,14 @@ select is((select count(*)::int from public.payroll_items i join dec on i.run_id
 -- لكل تخريج: صفر ثم العدد × السعر
 select lives_ok($$ select public.set_payroll_item_qty((select i.id from public.payroll_items i join dec on i.run_id = (dec.j ->> 'id')::uuid where i.frequency = 'per_graduate'), 2) $$, 'عدد التخريجات');
 select is((select i.net from public.payroll_items i join dec on i.run_id = (dec.j ->> 'id')::uuid where i.frequency = 'per_graduate'), 700.000, 'طالبتان × 350');
--- العودة للدولار: 350 ₪ ← 100 $
-select public.set_pay_currency('PS', 'USD', null);
-select is((select amount from public.pay_lines where frequency = 'per_graduate'), 100.000, 'التحويل للدولار بالسعر المسجَّل');
+-- المبلغ بالشيكل مقطوع، وقيمته بالدولار محفوظة: الصرف بالدولار يصرف القيمة نفسها، والعودة تعيد المقطوع (لا سعر صرف)
+update public.pay_lines set usd_amount = 100 where frequency = 'per_graduate';
+update public.pay_lines set usd_amount = 170 where job = 'إمام ومحفظ';
+select is((public.set_pay_currency('PS', 'USD') ->> 'without_usd')::int, 2, 'البنود بلا قيمة دولار تبقى بعملتها');
+select is((select amount from public.pay_lines where job = 'إمام ومحفظ'), 170.000, 'يُصرف بقيمة الدولار المكتوبة لا بقسمة 650 على سعر');
+select is((select currency from public.pay_lines where frequency = 'per_graduate'), 'USD', 'وصار بالدولار');
+select public.set_pay_currency('PS', 'ILS');
+select is((select amount from public.pay_lines where job = 'إمام ومحفظ'), 650.000, 'والعودة تعيد المبلغ المقطوع بالشيكل');
 
 -- انتهت الدورة: لا يُتوقع صرف بندها في مارس، ولا يدخل كشفه
 select is((select x ->> 'status' from jsonb_array_elements(public.payroll_forecast(2027, 3)) x where x ->> 'frequency' = 'every_n'), 'course_ended', 'الدورة المنتهية لا يُصرف بندها');
