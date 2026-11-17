@@ -32,6 +32,7 @@ export interface Program {
   total_hours?: number | null;
   reward_amount?: number | null;
   reward_currency?: string | null;
+  reward_installment?: number | null;
   reward_every_months?: number | null;
   reward_max_months?: number | null;
   terms_note?: string | null;
@@ -279,7 +280,11 @@ function ProgramTerms({ p }: { p: Program }) {
   const { busy, error, ready, run } = useAction();
   const [editing, setEditing] = useState(false);
   const money = p.reward_amount != null ? `${Number(p.reward_amount)} ${p.reward_currency ?? 'USD'}` : '—';
-  const schedule = p.reward_every_months ? `على دفعات كل ${p.reward_every_months} أشهر${p.reward_max_months ? `، بحد أقصى ${p.reward_max_months} أشهر` : ''}` : 'عند انتهاء الدورة';
+  const cur = p.reward_currency ?? 'USD';
+  // «دفعات» = مبلغ كل دفعة (بطلب المالك): 100 USD كل 3 أشهر بحد أقصى 6 أشهر
+  const schedule = p.reward_every_months
+    ? `${p.reward_installment != null ? `${Number(p.reward_installment)} ${cur}` : 'دفعة'} كل ${p.reward_every_months} أشهر${p.reward_max_months ? `، بحد أقصى ${p.reward_max_months} أشهر` : ''}`
+    : 'مرة واحدة عند انتهاء الدورة';
   const num = (f: FormData, k: string) => {
     const v = String(f.get(k) ?? '').trim();
     return v === '' ? null : Number(v);
@@ -296,7 +301,7 @@ function ProgramTerms({ p }: { p: Program }) {
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
           <div className="flex justify-between gap-3"><dt className="text-ink-muted">المدة</dt><dd className="font-bold">{p.duration_months ? `${p.duration_months} أشهر` : 'مفتوحة'}</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-ink-muted">الساعات</dt><dd className="font-bold tabular-nums">{p.total_hours ? `${Number(p.total_hours)} ساعة${p.weekly_hours ? ` (${Number(p.weekly_hours)} أسبوعياً)` : ''}` : '—'}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-ink-muted">مكافأة المعلم</dt><dd className="font-bold tabular-nums">{money}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-ink-muted">مكافأة المعلم (الإجمالي)</dt><dd className="font-bold tabular-nums">{money}</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-ink-muted">الصرف</dt><dd className="font-bold">{p.reward_amount != null ? schedule : '—'}</dd></div>
           {p.terms_note ? <p className="text-xs text-ink-muted sm:col-span-2">{p.terms_note}</p> : null}
         </dl>
@@ -315,6 +320,7 @@ function ProgramTerms({ p }: { p: Program }) {
                   p_total_hours: num(f, 'total'),
                   p_reward_amount: num(f, 'reward'),
                   p_reward_currency: String(f.get('currency') ?? 'USD'),
+                  p_reward_installment: num(f, 'installment'),
                   p_reward_every_months: num(f, 'every'),
                   p_reward_max_months: num(f, 'max'),
                   p_terms_note: String(f.get('note') ?? ''),
@@ -328,7 +334,8 @@ function ProgramTerms({ p }: { p: Program }) {
           <Field label="مجموع الساعات" htmlFor={`t-t-${p.id}`}><input id={`t-t-${p.id}`} name="total" type="number" step="0.5" min={0.5} max={2000} defaultValue={p.total_hours ?? ''} className={inputCls} /></Field>
           <Field label="مكافأة المعلم (المبلغ الإجمالي)" htmlFor={`t-r-${p.id}`}><input id={`t-r-${p.id}`} name="reward" type="number" step="0.01" min={0} defaultValue={p.reward_amount ?? ''} className={inputCls} /></Field>
           <Field label="العملة" htmlFor={`t-c-${p.id}`}><input id={`t-c-${p.id}`} name="currency" maxLength={3} defaultValue={p.reward_currency ?? 'USD'} className={inputCls} /></Field>
-          <Field label="تُصرف كل (أشهر) — فارغ = عند الانتهاء" htmlFor={`t-e-${p.id}`}><input id={`t-e-${p.id}`} name="every" type="number" min={1} max={24} defaultValue={p.reward_every_months ?? ''} className={inputCls} /></Field>
+          <Field label="مبلغ الدفعة (للصرف على دفعات)" htmlFor={`t-i-${p.id}`}><input id={`t-i-${p.id}`} name="installment" type="number" step="0.01" min={0} defaultValue={p.reward_installment ?? ''} className={inputCls} /></Field>
+          <Field label="تُصرف كل (أشهر) — فارغ = مرة واحدة عند الانتهاء" htmlFor={`t-e-${p.id}`}><input id={`t-e-${p.id}`} name="every" type="number" min={1} max={24} defaultValue={p.reward_every_months ?? ''} className={inputCls} /></Field>
           <Field label="بحد أقصى (أشهر)" htmlFor={`t-x-${p.id}`}><input id={`t-x-${p.id}`} name="max" type="number" min={1} max={60} defaultValue={p.reward_max_months ?? ''} className={inputCls} /></Field>
           <Field label="ملاحظات" htmlFor={`t-n-${p.id}`}><input id={`t-n-${p.id}`} name="note" maxLength={500} defaultValue={p.terms_note ?? ''} className={inputCls} /></Field>
           <div className="flex items-center gap-2 sm:col-span-2">

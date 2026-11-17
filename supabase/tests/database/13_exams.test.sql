@@ -222,10 +222,10 @@ reset role;
 -- D93: المعلم ينشئ فيبقى بانتظار المشرف، والمشرف يعتمد
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
-insert into ctx select 'e9', (public.create_exam('معلم', 'juz_test', 'e1000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000003',
+insert into ctx select 'e9', (public.create_exam('معلم', 'juz_test', (select id from public.evaluation_templates where kind = 'juz_test' and active), 'a0000000-0000-0000-0000-000000000003',
   p_circle => (select circle_id from public.circle_teachers where user_id = 'a0000000-0000-0000-0000-000000000003' limit 1)) ->> 'id');
 select is((select status from public.exams where id = pg_temp.v('e9')::uuid), 'pending_approval', 'D93: اختبار المعلم بانتظار المشرف');
-select is(pg_temp.err(format($select public.review_exam(%L, true, 1)$, pg_temp.v('e9'))), 'forbidden', 'D93: المعلم لا يعتمد اختباره');
+select is(pg_temp.err(format($$select public.review_exam(%L, true, 1)$$, pg_temp.v('e9'))), 'forbidden', 'D93: المعلم لا يعتمد اختباره');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000005');
 set local role authenticated;

@@ -7,6 +7,7 @@ alter table public.programs
   add column total_hours numeric(6, 1) check (total_hours > 0 and total_hours <= 2000),
   add column reward_amount numeric(10, 2) check (reward_amount >= 0),
   add column reward_currency text not null default 'USD' check (reward_currency ~ '^[A-Z]{3}$'),
+  add column reward_installment numeric(10, 2) check (reward_installment >= 0),
   add column reward_every_months int check (reward_every_months between 1 and 24),
   add column reward_max_months int check (reward_max_months between 1 and 60),
   add column terms_note text check (char_length(terms_note) <= 500);
@@ -17,11 +18,11 @@ update public.programs set duration_months = 1, weekly_hours = 3, total_hours = 
 update public.programs set duration_months = 3, weekly_hours = 3, total_hours = 36, reward_amount = 100,
   terms_note = 'المواعيد الأسبوعية متاحة طوال الأسبوع بما فيها الجمعة والسبت، مع مراعاة فارق التوقيت في الدورات الإلكترونية. المكافأة عند انتهاء الدورة.' where code = 'C02';
 update public.programs set duration_months = 3, weekly_hours = 3, total_hours = 36, reward_amount = 100, terms_note = 'المكافأة عند انتهاء الدورة.' where code = 'C03';
-update public.programs set duration_months = 4, weekly_hours = 3, total_hours = 48, reward_amount = 200, reward_every_months = 3, reward_max_months = 6,
+update public.programs set duration_months = 4, weekly_hours = 3, total_hours = 48, reward_amount = 200, reward_installment = 100, reward_every_months = 3, reward_max_months = 6,
   terms_note = '100$ كل 3 أشهر بحد أقصى 6 أشهر مدة الدورة.' where code = 'C04';
-update public.programs set duration_months = 6, weekly_hours = 3, total_hours = 60, reward_amount = 300, reward_every_months = 3, reward_max_months = 9,
+update public.programs set duration_months = 6, weekly_hours = 3, total_hours = 60, reward_amount = 300, reward_installment = 100, reward_every_months = 3, reward_max_months = 9,
   terms_note = '100$ كل 3 أشهر بحد أقصى 9 أشهر مدة الدورة.' where code = 'C05';
-update public.programs set duration_months = 6, weekly_hours = 3, total_hours = 60, reward_amount = 300, reward_every_months = 3, reward_max_months = 9,
+update public.programs set duration_months = 6, weekly_hours = 3, total_hours = 60, reward_amount = 300, reward_installment = 100, reward_every_months = 3, reward_max_months = 9,
   terms_note = '100$ كل 3 أشهر بحد أقصى 9 أشهر.' where code = 'C06';
 update public.programs set duration_months = null, reward_amount = 100, terms_note = 'المدة مفتوحة غالباً. يحصل الطالب على 100$ عند الانتهاء.' where code = 'C07';
 
@@ -80,7 +81,7 @@ update public.courses k set end_date = private.course_expected_end(c.program_id,
 -- ---------------------------------------------------------------- تعديل شروط الدورة من الكتالوج
 create function private.set_program_terms(
   p_id uuid, p_duration_months int, p_weekly_hours numeric, p_total_hours numeric, p_reward_amount numeric,
-  p_reward_currency text, p_reward_every_months int, p_reward_max_months int, p_terms_note text
+  p_reward_currency text, p_reward_installment numeric, p_reward_every_months int, p_reward_max_months int, p_terms_note text
 ) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -93,7 +94,7 @@ begin
   end if;
   begin
     update public.programs set duration_months = p_duration_months, weekly_hours = p_weekly_hours, total_hours = p_total_hours,
-      reward_amount = p_reward_amount, reward_currency = coalesce(nullif(upper(btrim(p_reward_currency)), ''), 'USD'),
+      reward_amount = p_reward_amount, reward_currency = coalesce(nullif(upper(btrim(p_reward_currency)), ''), 'USD'), reward_installment = p_reward_installment,
       reward_every_months = p_reward_every_months, reward_max_months = p_reward_max_months, terms_note = nullif(btrim(p_terms_note), '')
      where id = p_id returning * into g;
   exception when check_violation then
@@ -104,11 +105,11 @@ end
 $$;
 create function public.set_program_terms(
   p_id uuid, p_duration_months int, p_weekly_hours numeric, p_total_hours numeric, p_reward_amount numeric,
-  p_reward_currency text, p_reward_every_months int, p_reward_max_months int, p_terms_note text
+  p_reward_currency text, p_reward_installment numeric, p_reward_every_months int, p_reward_max_months int, p_terms_note text
 ) returns jsonb
 language sql volatile security invoker set search_path = ''
-as $$ select private.set_program_terms(p_id, p_duration_months, p_weekly_hours, p_total_hours, p_reward_amount, p_reward_currency, p_reward_every_months, p_reward_max_months, p_terms_note) $$;
-revoke all on function private.set_program_terms(uuid, int, numeric, numeric, numeric, text, int, int, text),
-  public.set_program_terms(uuid, int, numeric, numeric, numeric, text, int, int, text) from public, anon;
-grant execute on function private.set_program_terms(uuid, int, numeric, numeric, numeric, text, int, int, text),
-  public.set_program_terms(uuid, int, numeric, numeric, numeric, text, int, int, text) to authenticated;
+as $$ select private.set_program_terms(p_id, p_duration_months, p_weekly_hours, p_total_hours, p_reward_amount, p_reward_currency, p_reward_installment, p_reward_every_months, p_reward_max_months, p_terms_note) $$;
+revoke all on function private.set_program_terms(uuid, int, numeric, numeric, numeric, text, numeric, int, int, text),
+  public.set_program_terms(uuid, int, numeric, numeric, numeric, text, numeric, int, int, text) from public, anon;
+grant execute on function private.set_program_terms(uuid, int, numeric, numeric, numeric, text, numeric, int, int, text),
+  public.set_program_terms(uuid, int, numeric, numeric, numeric, text, numeric, int, int, text) to authenticated;

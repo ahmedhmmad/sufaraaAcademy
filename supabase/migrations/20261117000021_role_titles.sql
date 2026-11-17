@@ -15,9 +15,9 @@ grant select on public.role_titles to authenticated;
 create trigger trg_audit after insert or update or delete on public.role_titles for each row execute function private.audit_row();
 
 insert into public.role_titles (role, title) values
-  ('admin', 'مدير الأكاديمية'), ('general_supervisor', 'المشرف العام'), ('secretary', 'السكرتير العام'),
+  ('admin', 'مدير النظام'), ('general_supervisor', 'المشرف العام'), ('secretary', 'السكرتير العام'),
   ('hifz_supervisor', 'مشرف التحفيظ'), ('courses_supervisor', 'مشرف الدورات'), ('accountant', 'المحاسب'),
-  ('center_supervisor', 'مشرف المركز'), ('teacher', 'معلم'), ('staff', 'موظف');
+  ('center_supervisor', 'مشرف مركز'), ('teacher', 'معلم'), ('staff', 'موظف');
 
 create function private.role_title(p_role text) returns text
 language sql stable security definer set search_path = ''
@@ -46,6 +46,16 @@ as $$ select private.set_role_title(p_role, p_title) $$;
 revoke all on function private.set_role_title(text, text), public.set_role_title(text, text) from public, anon;
 grant execute on function private.set_role_title(text, text), public.set_role_title(text, text) to authenticated;
 
+-- «مشرف مركز» وظيفةً، و«مشرف المركز» للشخص (بطلب المالك): تُعرَّف الكلمة الأخيرة إن لم تكن معرَّفة
+create function private.title_definite(p text) returns text
+language sql immutable set search_path = ''
+as $$
+  select case when btrim(p) ~ ' ' and regexp_replace(btrim(p), '^.* ', '') !~ '^ال'
+              then regexp_replace(btrim(p), ' ([^ ]+)$', ' ال\1') else p end
+$$;
+revoke all on function private.title_definite(text) from public, anon;
+grant execute on function private.title_definite(text) to authenticated;
+
 -- صفة المعتمِد في الطلبيات وغيرها (D88) من المسمّيات المعدّلة
 create or replace function private.actor_title(p_user uuid) returns text
 language sql stable security definer set search_path = ''
@@ -53,7 +63,7 @@ as $$
   select coalesce(
     (select private.role_title(r.role) from public.user_global_roles r where r.user_id = p_user
       order by case r.role when 'admin' then 1 when 'general_supervisor' then 2 when 'secretary' then 3 else 4 end limit 1),
-    (select private.role_title('center_supervisor') from public.center_memberships m where m.user_id = p_user and m.active and m.role = 'center_supervisor' limit 1),
+    (select private.title_definite(private.role_title('center_supervisor')) from public.center_memberships m where m.user_id = p_user and m.active and m.role = 'center_supervisor' limit 1),
     'المعتمِد')
 $$;
 

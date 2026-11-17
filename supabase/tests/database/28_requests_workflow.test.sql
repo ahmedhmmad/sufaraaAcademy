@@ -83,7 +83,7 @@ select is((select array_agg(action order by action) from public.request_events w
   array['approved', 'created', 'edited', 'edited', 'edited', 'step_approved', 'submitted'], 'سجل الأحداث كامل');
 select is((select a ->> 'actor_name' from jsonb_array_elements(public.get_workflow('request', (select id from t)) -> 'actions') a where a ->> 'step_no' = '2'), 'مدير', 'المسار يعرض من اعتمد');
 select is((select a ->> 'actor_title' from jsonb_array_elements(public.get_workflow('request', (select id from t)) -> 'actions') a where a ->> 'step_no' = '2'),
-  'مدير الأكاديمية', 'D88: كل إجراء يحمل صفة صاحبه للطباعة');
+  'مدير النظام', 'D88: كل إجراء يحمل صفة صاحبه للطباعة');
 reset role;
 
 -- ======================= التنفيذ =======================
