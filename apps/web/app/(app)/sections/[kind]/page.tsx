@@ -34,6 +34,12 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
   const count = new Map<string, number>();
   for (const e of enrolled ?? []) count.set(e.circle_id, (count.get(e.circle_id) ?? 0) + 1);
 
+  // كشف الدورات القائمة (D112): في قسم الدورات فقط
+  const exportBtn = kind === 'courses' ? (
+    <a href="/reports/courses-list/excel" className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
+      تصدير كشف الدورات (Excel)
+    </a>
+  ) : undefined;
   const byCenter = (centers ?? []).map((c) => ({ ...c, circles: (circles ?? []).filter((x) => x.center_id === c.id) })).filter((c) => c.circles.length);
   const students = (circles ?? []).reduce((n, c) => n + (count.get(c.id) ?? 0), 0);
 
@@ -47,7 +53,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
     const isHifz = kind === 'hifz';
     return (
       <>
-        <PageHeader title={k.title} subtitle={k.sub} />
+        <PageHeader title={k.title} subtitle={k.sub} actions={exportBtn} />
         <FigmaSection
           isHifz={isHifz}
           stats={[
@@ -72,7 +78,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
 
   return (
     <>
-      <PageHeader title={k.title} subtitle={k.sub} />
+      <PageHeader title={k.title} subtitle={k.sub} actions={exportBtn} />
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           ['المراكز', byCenter.length],
