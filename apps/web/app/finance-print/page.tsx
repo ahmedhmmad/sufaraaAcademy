@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAcademyContacts, LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import { notFound } from 'next/navigation';
 import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
 import { can } from '@/lib/me';
@@ -14,6 +15,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** التقرير المالي لفترة على ورق الأكاديمية: الإيرادات والمصروفات وميزان المراجعة، لكل عملة */
 export default async function FinancePrint({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  const contacts = await getAcademyContacts();
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   if (!can(me, 'finance.read')) notFound();
@@ -45,7 +47,8 @@ export default async function FinancePrint({ searchParams }: { searchParams: Pro
         return (
           <section key={c} className="page">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/letterhead-a4.webp" alt="" className="lh" />
+            <img src={LETTERHEAD_SRC} alt="" className="lh" />
+            <LetterheadFooter contacts={contacts} />
             <div className="safe text-[11px] text-ink">
               <h1 className="mb-2 text-center text-[16px] font-extrabold text-navy">التقرير المالي {c ? `(${c})` : ''}</h1>
               <div className="mb-3 grid grid-cols-2 gap-x-6 font-bold leading-6">

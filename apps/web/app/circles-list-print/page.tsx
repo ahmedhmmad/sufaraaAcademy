@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAcademyContacts, LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
 import { paginate } from '@/lib/reports/circle-export';
 import { courseListCells, LIST_TEXT, listDate, type ListKind } from '@/lib/reports/courses-list-xlsx';
@@ -10,6 +11,7 @@ export const metadata: Metadata = { title: 'كشف PDF' };
 // نسخة PDF لكشف الحلقات أو الدورات القائمة (D112) على ورق الأكاديمية الرسمي (A4)، والمحتوى في المنطقة الآمنة
 // بين الترويسة والتذييل. تُحفظ PDF من نافذة الطباعة في المتصفح.   /circles-list-print?type=course|hifz&auto=1
 export default async function CirclesListPrint({ searchParams }: { searchParams: Promise<{ type?: string; auto?: string }> }) {
+  const contacts = await getAcademyContacts();
   const sp = await searchParams;
   const kind: ListKind = sp.type === 'hifz' ? 'hifz' : 'course';
   const t = LIST_TEXT[kind];
@@ -42,7 +44,8 @@ export default async function CirclesListPrint({ searchParams }: { searchParams:
         return (
           <section key={p} className="page" dir="rtl">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/letterhead-a4.webp" alt="" className="lh lh-bg" />
+            <img src={LETTERHEAD_SRC} alt="" className="lh lh-bg" />
+            <LetterheadFooter contacts={contacts} />
             <div className="safe flex flex-col text-ink">
               {p === 0 ? (
                 <>

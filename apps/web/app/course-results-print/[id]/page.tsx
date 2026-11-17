@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAcademyContacts, LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import { notFound } from 'next/navigation';
 import { loadCourseResults } from '@/app/(app)/circles/[id]/evaluation/load';
 import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
@@ -15,6 +16,7 @@ const STATUS: Record<string, string> = { open: 'الرصد مفتوح', in_revie
 
 // نتائج الدورة على ورق الأكاديمية (4C): الطلاب × المكوّنات والمجموع والتقدير، و«معتمد من» (D88)
 export default async function CourseResultsPrint({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ auto?: string }> }) {
+  const contacts = await getAcademyContacts();
   const { id } = await params;
   const sp = await searchParams;
   if (!UUID_RE.test(id)) notFound();
@@ -42,7 +44,8 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
         return (
           <section key={p} className="page">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/letterhead-a4.webp" alt="" className="lh lh-bg" />
+            <img src={LETTERHEAD_SRC} alt="" className="lh lh-bg" />
+            <LetterheadFooter contacts={contacts} />
             <div className="safe flex flex-col text-[11px] text-ink">
               {p === 0 ? (
                 <>

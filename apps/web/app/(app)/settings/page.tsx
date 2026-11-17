@@ -7,6 +7,8 @@ import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { TemplateForm } from './TemplateForm';
+import { ContactsForm } from './ContactsForm';
+import type { AcademyContacts } from '@/lib/contacts';
 
 interface Policy {
   mfa_enforced: boolean;
@@ -31,6 +33,7 @@ export default async function SettingsPage() {
   if (error) throw new Error(error.message);
   const policy = data as Policy;
   const template = await getTemplate();
+  const { data: contacts } = await supabase.rpc('get_academy_contacts');
 
   const tiles: { href: string; title: string; text: string; icon: keyof typeof Icon; show: boolean }[] = [
     { href: '/centers', title: 'المراكز', text: 'إضافة مركز، وبلده وعملته، ومشرفه، وسماح المشرف بإضافة المعلمين والطلاب', icon: 'structure', show: can(me, 'centers.manage') },
@@ -61,6 +64,12 @@ export default async function SettingsPage() {
               </li>
             ))}
         </ul>
+      </Section>
+
+      <Section title="وسائل اتصال الأكاديمية" subtitle="تظهر المعلَّمة منها أسفل الورق الرسمي في كل المطبوعات">
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+          <ContactsForm initial={(contacts as AcademyContacts | null) ?? { fields: {}, show: [] }} />
+        </div>
       </Section>
 
       <div className="grid gap-6 lg:grid-cols-2">

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAcademyContacts } from '@/components/LetterheadFooter';
 import { notFound } from 'next/navigation';
 import { monthParam, type CircleExport } from '@/lib/reports/circle-export';
 import { requireSession } from '@/lib/server/session';
@@ -24,5 +25,5 @@ export default async function CircleReportPrint({
   const { supabase } = await requireSession();
   const { data, error } = await supabase.rpc('get_circle_month_export', { p_circle: circle, p_period: period });
   if (error || !data) notFound();
-  return <CircleReportSheet d={data as CircleExport} auto={sp.auto === '1'} />;
+  return <CircleReportSheet d={data as CircleExport} auto={sp.auto === '1'} contacts={await getAcademyContacts()} />;
 }

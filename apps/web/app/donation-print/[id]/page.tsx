@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getAcademyContacts, LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import { notFound } from 'next/navigation';
 import type { Donation } from '@/app/(app)/finance/Donations';
 import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: 'إيصال تبرع' };
 
 // إيصال التبرع على ورق الأكاديمية الرسمي (9-4)
 export default async function DonationPrint({ params }: { params: Promise<{ id: string }> }) {
+  const contacts = await getAcademyContacts();
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const { supabase } = await requireSession();
@@ -38,7 +40,8 @@ export default async function DonationPrint({ params }: { params: Promise<{ id: 
       <PrintToolbar auto={false} fileName={`إيصال ${d.receipt_no}`} />
       <section className="page">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/letterhead-a4.webp" alt="" className="lh" />
+        <img src={LETTERHEAD_SRC} alt="" className="lh" />
+            <LetterheadFooter contacts={contacts} />
         <div className="safe text-ink">
           <h1 className="mb-6 text-center text-xl font-extrabold text-navy">إيصال تبرع</h1>
           <div className="space-y-2 text-sm font-bold">

@@ -1,3 +1,5 @@
+import { LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
+import type { AcademyContacts } from '@/lib/contacts';
 import {
   courseCells,
   exportFileBase,
@@ -111,7 +113,7 @@ function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number
   );
 }
 
-export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean }) {
+export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto: boolean; contacts: AcademyContacts | null }) {
   const { right, left } = headerFields(d);
   const foot = footerFields(d);
   const course = d.circle.type === 'course';
@@ -143,7 +145,8 @@ export function CircleReportSheet({ d, auto }: { d: CircleExport; auto: boolean 
         return (
           <section key={p} className="page">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/letterhead-a4.webp" alt="" className="lh" />
+            <img src={LETTERHEAD_SRC} alt="" className="lh" />
+            <LetterheadFooter contacts={contacts} />
             <div className="safe flex flex-col text-[11px] text-ink">
               {p === 0 ? (
                 <>
