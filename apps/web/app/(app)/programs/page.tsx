@@ -57,7 +57,7 @@ export default async function ProgramsPage() {
             id: p.id,
             type: p.type,
             active: p.active,
-            text: `${p.name} ${p.curriculum ?? ''} ${p.description ?? ''} ${p.age_group ?? ''}`,
+            text: `${p.code ?? ''} ${p.name} ${p.curriculum ?? ''} ${p.description ?? ''} ${p.age_group ?? ''}`,
             allowed: allowedOf(p.id),
             node: <ProgramCard p={p} centers={centers ?? []} allowed={allowedOf(p.id)} circles={circlesOf(p.id)} teachersByCenter={teachersByCenter} />,
           }))}

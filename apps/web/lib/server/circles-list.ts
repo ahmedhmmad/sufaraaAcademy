@@ -5,7 +5,7 @@ import type { CourseListRow, ListKind } from '@/lib/reports/courses-list-xlsx';
 
 export async function loadCirclesList(supabase: SupabaseClient, kind: ListKind): Promise<CourseListRow[]> {
   const [circles, teachers, enrolled] = await Promise.all([
-    supabase.from('circles').select('id, name, start_date, plan_end_date, delivery_mode, centers(name), courses(start_date, end_date)').eq('type', kind).eq('active', true),
+    supabase.from('circles').select('id, name, start_date, plan_end_date, delivery_mode, centers(name), courses(start_date, end_date), programs(code)').eq('type', kind).eq('active', true),
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('enrollments').select('circle_id').eq('status', 'active'),
   ]);
@@ -24,6 +24,7 @@ export async function loadCirclesList(supabase: SupabaseClient, kind: ListKind):
     const k = Array.isArray(raw) ? raw[0] : raw;
     return {
       center: (c.centers as unknown as { name: string } | null)?.name ?? '',
+      code: (c.programs as unknown as { code: string | null } | null)?.code ?? null,
       course: c.name,
       teacher: teacherOf.get(c.id) || null,
       start_date: k?.start_date ?? c.start_date ?? null,

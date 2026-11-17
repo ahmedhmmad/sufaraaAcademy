@@ -24,6 +24,8 @@ export interface Program {
   capacity: number | null;
   active: boolean;
   version: number;
+  /** كود الدورة في الكتالوج (D114) */
+  code?: string | null;
 }
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
@@ -142,7 +144,7 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
     <article className={`rounded-2xl border border-line bg-white p-5 shadow-card ui-card ${kindStripe(p.type)}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-lg font-extrabold text-primary-container">{p.name}</h3>
+          <h3 className="text-lg font-extrabold text-primary-container">{p.code ? <span className="me-2 rounded-lg bg-gold-soft px-2 py-0.5 text-sm text-gold-700">{p.code}</span> : null}{p.name}</h3>
           {p.description ? <p className="mt-0.5 text-sm text-ink-muted">{p.description}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

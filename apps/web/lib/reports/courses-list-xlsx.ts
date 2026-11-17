@@ -8,6 +8,8 @@ export type ListKind = 'course' | 'hifz';
 
 export interface CourseListRow {
   center: string;
+  /** كود الدورة في الكتالوج (D114) */
+  code?: string | null;
   course: string;
   teacher: string | null;
   start_date: string | null;
@@ -19,13 +21,13 @@ export interface CourseListRow {
 export const LIST_TEXT: Record<ListKind, { title: string; headers: string[]; unit: string; file: string }> = {
   course: {
     title: 'كشف الدورات القائمة',
-    headers: ['م', 'المركز', 'الدورة', 'المعلم/ـة', 'تاريخ بداية الدورة', 'تاريخ متوقع لنهاية الدورة', 'عدد الطلبة', 'نظام الدورة'],
+    headers: ['م', 'الكود', 'المركز', 'الدورة', 'المعلم/ـة', 'تاريخ بداية الدورة', 'تاريخ متوقع لنهاية الدورة', 'عدد الطلبة', 'نظام الدورة'],
     unit: 'دورة',
     file: 'كشف-الدورات-القائمة',
   },
   hifz: {
     title: 'كشف حلقات التحفيظ القائمة',
-    headers: ['م', 'المركز', 'الحلقة', 'المحفظ/ـة', 'تاريخ بداية الحلقة', 'تاريخ متوقع لنهاية الحلقة', 'عدد الطلبة', 'نظام الحلقة'],
+    headers: ['م', 'الكود', 'المركز', 'الحلقة', 'المحفظ/ـة', 'تاريخ بداية الحلقة', 'تاريخ متوقع لنهاية الحلقة', 'عدد الطلبة', 'نظام الحلقة'],
     unit: 'حلقة',
     file: 'كشف-حلقات-التحفيظ-القائمة',
   },
@@ -46,7 +48,7 @@ export function deliveryLabel(mode: string | null): string {
 export function courseListCells(rows: CourseListRow[]): (string | number)[][] {
   return [...rows]
     .sort((a, b) => a.center.localeCompare(b.center, 'ar') || a.course.localeCompare(b.course, 'ar'))
-    .map((r, i) => [i + 1, r.center, r.course, r.teacher ?? DASH, listDate(r.start_date), listDate(r.end_date), r.students, deliveryLabel(r.delivery_mode)]);
+    .map((r, i) => [i + 1, r.code ?? DASH, r.center, r.course, r.teacher ?? DASH, listDate(r.start_date), listDate(r.end_date), r.students, deliveryLabel(r.delivery_mode)]);
 }
 
 export function buildCoursesListWorkbook(rows: CourseListRow[], asOf: string, kind: ListKind = 'course'): ExcelJS.Workbook {
@@ -58,15 +60,15 @@ export function buildCoursesListWorkbook(rows: CourseListRow[], asOf: string, ki
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(t.title.replace('كشف ', ''), { views: [{ rightToLeft: true }], pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-  ws.columns = [6, 22, 30, 24, 16, 18, 11, 16].map((width) => ({ width }));
+  ws.columns = [6, 8, 22, 34, 24, 16, 18, 11, 16].map((width) => ({ width }));
 
-  ws.mergeCells('A1:H1');
+  ws.mergeCells('A1:I1');
   const title = ws.getCell('A1');
   title.value = t.title;
   title.font = { bold: true, size: 16, color: navy };
   title.alignment = center;
   ws.getRow(1).height = 26;
-  ws.mergeCells('A2:H2');
+  ws.mergeCells('A2:I2');
   const sub = ws.getCell('A2');
   sub.value = { richText: [{ text: 'بتاريخ : ', font: { bold: true, color: { argb: argb(BRAND.goldText) } } }, { text: listDate(asOf), font: { bold: true, color: navy } }] };
   sub.alignment = center;
@@ -87,18 +89,18 @@ export function buildCoursesListWorkbook(rows: CourseListRow[], asOf: string, ki
     row.height = 22;
     row.eachCell({ includeEmpty: true }, (c, col) => {
       if (col > t.headers.length) return;
-      c.font = { bold: col === 3, color: navy };
-      c.alignment = col === 2 || col === 3 || col === 4 ? { ...center, horizontal: 'right' } : center;
+      c.font = { bold: col === 4, color: navy };
+      c.alignment = col === 3 || col === 4 || col === 5 ? { ...center, horizontal: 'right' } : center;
       c.border = border;
       if (i % 2 === 1) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.navyLight) } };
     });
   });
 
   const totalRow = ws.getRow(5 + rows.length);
-  ws.mergeCells(`A${totalRow.number}:F${totalRow.number}`);
+  ws.mergeCells(`A${totalRow.number}:G${totalRow.number}`);
   totalRow.getCell(1).value = `المجموع: ${rows.length} ${t.unit}`;
-  totalRow.getCell(7).value = rows.reduce((n, r) => n + r.students, 0);
-  for (const col of [1, 7]) {
+  totalRow.getCell(8).value = rows.reduce((n, r) => n + r.students, 0);
+  for (const col of [1, 8]) {
     const c = totalRow.getCell(col);
     c.font = { bold: true, color: navy };
     c.alignment = center;

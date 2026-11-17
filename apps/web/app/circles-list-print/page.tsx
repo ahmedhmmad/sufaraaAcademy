@@ -65,13 +65,13 @@ export default async function CirclesListPrint({ searchParams }: { searchParams:
                   {part.map((r, i) => (
                     <tr key={offset + i} className={`row ${(offset + i) % 2 === 1 ? 'bg-navy-50' : ''}`}>
                       {r.map((v, k) => (
-                        <td key={k} className={`${td} ${k === 2 ? 'font-bold' : ''} ${k >= 1 && k <= 3 ? 'text-right' : ''}`}>{v}</td>
+                        <td key={k} className={`${td} ${k === 3 ? 'font-bold' : ''} ${k >= 2 && k <= 4 ? 'text-right' : ''}`}>{v}</td>
                       ))}
                     </tr>
                   ))}
                   {last ? (
                     <tr className="row bg-gold-soft font-extrabold">
-                      <td className={`${td} font-extrabold`} colSpan={6}>المجموع: {rows.length} {t.unit}</td>
+                      <td className={`${td} font-extrabold`} colSpan={7}>المجموع: {rows.length} {t.unit}</td>
                       <td className={`${td} font-extrabold`}>{total}</td>
                       <td className={td} />
                     </tr>
