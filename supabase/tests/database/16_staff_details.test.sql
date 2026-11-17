@@ -1,6 +1,6 @@
 -- مراجعة 2026-10-31: بيانات الطاقم. رقم الهوية المقنَّع لا يمحو الحقيقي، وقيد الرتبة، والعضوية النشطة، وتعارض الجوال
 begin;
-select plan(20);
+select plan(21);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -100,6 +100,11 @@ set local role authenticated;
 select is(pg_temp.err($$select public.get_staff_details('a0000000-0000-0000-0000-000000000003')$$), 'forbidden', 'مشرف مركز آخر لا يقرأ');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+set local role authenticated;
+-- D110: رئيس القسم لا يقرأ موظفاً خارج حلقات قسمه (كان يقرأ الجميع)
+select is(pg_temp.err($$select public.get_staff_details('a0000000-0000-0000-0000-000000000009')$$), 'forbidden', 'D110: مشرف التحفيظ لا يقرأ من ليس معلماً في قسمه');
+reset role;
+select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;
 select is(public.get_staff_details('a0000000-0000-0000-0000-000000000009') ->> 'national_id', '******0009', 'صلاحية القراءة العامة تقرأ من لا عضوية له (مقنَّعاً)');
 reset role;

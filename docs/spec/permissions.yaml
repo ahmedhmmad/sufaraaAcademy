@@ -12,9 +12,9 @@ mfa_required_roles: []
 
 permissions:
   # --- الحسابات والإدارة ---
-  - {code: users.create_staff,        sensitive: true,  AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
-  - {code: users.create_student,      sensitive: false, AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
-  - {code: users.create_guardian,     sensitive: false, AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
+  - {code: users.create_staff,        sensitive: true,  AD: G, GS: G, SE: G, CSup: C, HS: "G", CS: "G", grants_since: {CSup: 101, HS: 110, CS: 110}}
+  - {code: users.create_student,      sensitive: false, AD: G, GS: G, SE: G, CSup: C, HS: "G", CS: "G", grants_since: {CSup: 101, HS: 110, CS: 110}}
+  - {code: users.create_guardian,     sensitive: false, AD: G, GS: G, SE: G, CSup: C, HS: "G", CS: "G", grants_since: {CSup: 101, HS: 110, CS: 110}}
   - {code: users.disable,             sensitive: true,  AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
   - {code: staff.reset_password,      sensitive: true,  AD: G, GS: G, SE: G, grants_since: {SE: 87}}  # D33 (معتمد): المدير والمشرف العام
   - {code: students.reset_password,   sensitive: false, AD: G, GS: G, SE: G, CSup: C, T: O, Gu: K}
@@ -31,30 +31,30 @@ permissions:
   # --- الهيكل الإداري ---
   - {code: centers.manage,            sensitive: true,  AD: G, GS: G, SE: G}
   - {code: centers.read,              AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: C}
-  - {code: staff.read,                AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C}  # مضافة في المرحلة 1: قراءة الطاقم دون إدارتهم
-  - {code: staff.manage,              AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
+  - {code: staff.read,                AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, grants_since: {HS: 110, CS: 110}}  # مضافة في المرحلة 1: قراءة الطاقم دون إدارتهم
+  - {code: staff.manage,              AD: G, GS: G, SE: G, CSup: C, HS: "G h", CS: "G c", grants_since: {CSup: 101, HS: 110, CS: 110}}
   - {code: circles.manage,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, grants_since: {CSup: 101}}
   - {code: courses.manage,            AD: G, GS: G, SE: G, CS: G, CSup: C, grants_since: {CSup: 101}}
-  - {code: circles.read,              AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
-  - {code: students.manage,           AD: G, GS: G, SE: G, CSup: C, grants_since: {CSup: 101}}
-  - {code: students.read,             AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: circles.read,              AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
+  - {code: students.manage,           AD: G, GS: G, SE: G, CSup: C, HS: "G h", CS: "G c", grants_since: {CSup: 101, HS: 110, CS: 110}}
+  - {code: students.read,             AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
   - {code: students.read_pii,         sensitive: true, AD: G, SE: G, CSup: C, St: S, Gu: K, GS: G, grants_since: {GS: 87}}
   - {code: pii.export,                sensitive: true, AD: G, SE: G, GS: G, grants_since: {GS: 87}}
   - {code: enrollments.manage,        AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C}
   - {code: enrollments.cross_center,  AD: G, GS: G, SE: G}
   - {code: staff.transfer,            since: 103, AD: G, GS: G, SE: G}
-  - {code: guardians.link,            AD: G, GS: G, SE: G, CSup: C}
+  - {code: guardians.link,            AD: G, GS: G, SE: G, CSup: C, HS: "G", CS: "G", grants_since: {HS: 110, CS: 110}}
   - {code: consents.record,           AD: G, GS: G, SE: G, CSup: C, Gu: K}
 
   # --- الحضور والتسميع ---
   - {code: attendance.write,          AD: G, HS: "G h", CS: "G c", CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
-  - {code: attendance.read,           AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: attendance.read,           AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
   - {code: recitation.write,          AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: recitation.edit_own,       T: O}
   - {code: recitation.edit_any,       AD: G, HS: G, CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: recitation.void,           AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: recitation.backdate,       AD: G, HS: G, CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
-  - {code: recitation.read,           AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: recitation.read,           AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
   # --- المرحلة 3 (خطة v2): حضور المعلم، جداول الحلقات، تسجيل الأعمال، الإغلاق الإداري ---
   - {code: teacher_attendance.record,   since: 3, T: S}
   - {code: teacher_attendance.read,     since: 3, AD: G, GS: G, SE: G, HS: G, CS: G, CSup: C, T: S}
@@ -64,7 +64,7 @@ permissions:
   - {code: work.correct_closed_day,     since: 3, sensitive: true, AD: G, GS: G, SE: G, grants_since: {SE: 87}}
   - {code: juz.confirm_completion,      since: 3, AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: plans.manage,             AD: G, HS: G, CSup: C, T: O, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
-  - {code: plans.read,                AD: G, GS: G, SE: G, HS: G, CSup: C, T: O, St: S, Gu: K}
+  - {code: plans.read,                AD: G, GS: G, SE: G, HS: "G h", CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110}}
   - {code: sync.review,               AD: G, HS: G, CS: G, CSup: C, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
 
   # --- الاختبارات والتقييم ---
