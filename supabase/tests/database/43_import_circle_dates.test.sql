@@ -1,6 +1,6 @@
 -- D112: استيراد تاريخي البداية والنهاية المتوقعة للحلقات والدورات: الصلاحية، والتحقق، والكتابة في الحلقة والدورة.
 begin;
-select plan(9);
+select plan(12);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -58,6 +58,11 @@ select is((public.import_circle_dates('c0000000-0000-0000-0000-00000000000a',
   '[{"row":2,"circle":"قراءة عربية","teacher":"معلم","start_date":"2026-09-01","end_date":null}]'::jsonb, false) ->> 'applied')::boolean, true, 'اسم دورة مختلف ومعلم صحيح: تُطابَق دورته');
 reset role;
 select is((select start_date::text from public.courses where circle_id = 'c1000000-0000-0000-0000-00000000000b'), '2026-09-01', 'وكُتب تاريخها');
+
+-- تطبيع الاسم: الأول والأخير يكفيان، والهمزة والتاء المربوطة لا تمنعان المطابقة
+select ok(private.name_matches('سارة أحمد الحلو', 'ساره منذر خميس الحلو'), 'الاسم الأول والأخير يكفيان مع ة/ه');
+select ok(private.name_matches('إسراء علي الأشقر', 'اسراء علي أحمد الاشقر'), 'والهمزات لا تمنع');
+select ok(not private.name_matches('سارة أحمد الحلو', 'سارة أحمد النجار'), 'واسم أخير مختلف لا يطابق');
 
 select * from finish();
 rollback;
