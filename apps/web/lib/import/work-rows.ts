@@ -44,13 +44,13 @@ export function convertWorkRows(kind: WorkImportKind, raw: RawWorkRow[]): { rows
       if (!msgs.length) rows.push({ row: r.rowNumber, username: username!.toLowerCase(), circle, work_date: date, kind: k, quarters: q, note: note || null });
     } else if (kind === 'circle_dates') {
       // تاريخا البداية والنهاية المتوقعة للحلقة أو الدورة (D112)؛ يكفي أحدهما
-      const [circle, start, end] = c;
+      const [circle, start, end, teacher] = c;
       if (!circle) msgs.push('اسم الحلقة أو الدورة مطلوب');
       if (!start && !end) msgs.push('اكتب تاريخ البداية أو النهاية');
       if (start && !validDate(start)) msgs.push('تاريخ البداية بصيغة YYYY-MM-DD');
       if (end && !validDate(end)) msgs.push('تاريخ النهاية بصيغة YYYY-MM-DD');
       if (start && end && validDate(start) && validDate(end) && end < start) msgs.push('النهاية قبل البداية');
-      if (!msgs.length) rows.push({ row: r.rowNumber, circle, start_date: start || null, end_date: end || null });
+      if (!msgs.length) rows.push({ row: r.rowNumber, circle, start_date: start || null, end_date: end || null, teacher: teacher || null });
     } else if (kind === 'monthly_summary') {
       // ملخص التقرير الشهري (D108): الحلقة، والشهر YYYY-MM، والدروس المنجزة، وعدد اللقاءات (أحدهما على الأقل)
       const [circle, rawMonth, lessons, meetings] = c;

@@ -1,6 +1,6 @@
 -- D112: استيراد تاريخي البداية والنهاية المتوقعة للحلقات والدورات: الصلاحية، والتحقق، والكتابة في الحلقة والدورة.
 begin;
-select plan(7);
+select plan(9);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -48,6 +48,16 @@ select is((select start_date::text || '|' || end_date::text from public.courses 
 select is((select plan_end_date::text from public.circles where id = 'c1000000-0000-0000-0000-00000000000b'), '2026-12-31', 'وفي ملف الحلقة كذلك');
 select is((select start_date::text from public.circles where id = 'c1000000-0000-0000-0000-00000000000a'), '2026-01-10', 'بداية حلقة التحفيظ');
 select is((select plan_end_date from public.circles where id = 'c1000000-0000-0000-0000-00000000000a'), null, 'والخانة الفارغة لا تكتب شيئاً');
+
+-- مطابقة باسم المعلم حين يختلف اسم الدورة في الملف (D112)
+insert into public.circle_teachers (circle_id, user_id, kind, valid_from) values
+  ('c1000000-0000-0000-0000-00000000000b', 'a0000000-0000-0000-0000-000000000003', 'main', current_date - 30);
+select pg_temp.login('a0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is((public.import_circle_dates('c0000000-0000-0000-0000-00000000000a',
+  '[{"row":2,"circle":"قراءة عربية","teacher":"معلم","start_date":"2026-09-01","end_date":null}]'::jsonb, false) ->> 'applied')::boolean, true, 'اسم دورة مختلف ومعلم صحيح: تُطابَق دورته');
+reset role;
+select is((select start_date::text from public.courses where circle_id = 'c1000000-0000-0000-0000-00000000000b'), '2026-09-01', 'وكُتب تاريخها');
 
 select * from finish();
 rollback;
