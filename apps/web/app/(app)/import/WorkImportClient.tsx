@@ -31,6 +31,8 @@ interface ImportResult {
   job_id?: string;
   errors: ServerError[];
   count: number;
+  /** تواريخ الحلقات: بماذا طوبق كل صف (للمراجعة قبل التطبيق) */
+  matches?: { row: number; circle: string; type: string; teacher: string | null }[];
 }
 
 const rowMessage = (e: ServerError) => describe(e.code, e.reason ? { reason: e.reason } : undefined);
@@ -181,6 +183,20 @@ export function WorkImportClient({ workCenters, attendanceCenters, summaryCenter
             ))}
           </Table>
           <p className="mt-3 text-sm text-ink-muted">لم يُطبَّق شيء. صحّح الملف وأعد رفعه.</p>
+        </Card>
+      ) : null}
+
+      {result?.matches?.length ? (
+        <Card title="بماذا طوبقت الصفوف (راجعها قبل التطبيق)">
+          <Table head={['الصف', 'الحلقة أو الدورة في النظام', 'معلمها']}>
+            {result.matches.map((m) => (
+              <tr key={m.row}>
+                <td className={`${td} tabular-nums`}>{m.row}</td>
+                <td className={`${td} font-bold`}>{m.circle}</td>
+                <td className={td}>{m.teacher ?? '—'}</td>
+              </tr>
+            ))}
+          </Table>
         </Card>
       ) : null}
 

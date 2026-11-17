@@ -18,7 +18,8 @@ export async function loadCirclesList(supabase: SupabaseClient, kind: ListKind):
   for (const e of enrolled.data ?? []) count.set(e.circle_id, (count.get(e.circle_id) ?? 0) + 1);
 
   type Dates = { start_date: string | null; end_date: string | null };
-  return (circles.data ?? []).map((c) => {
+  // «القائمة» = نشطة وفيها طلاب مسجَّلون الآن؛ النشطة الفارغة لا تظهر (بطلب المالك، فلا حاجة لتعطيلها)
+  return (circles.data ?? []).filter((c) => (count.get(c.id) ?? 0) > 0).map((c) => {
     const raw = c.courses as unknown as Dates[] | Dates | null;
     const k = Array.isArray(raw) ? raw[0] : raw;
     return {
