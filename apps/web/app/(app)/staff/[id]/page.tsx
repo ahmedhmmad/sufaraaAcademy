@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AccountActions } from '@/components/AccountActions';
 import { ChangeUsername } from '@/components/ChangeUsername';
+import { GlobalRoles } from '@/components/GlobalRoles';
 import { TransferStaff } from '@/components/TransferForms';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { ROLE_LABELS_AR } from '@/lib/gate';
@@ -353,6 +354,11 @@ export default async function StaffMemberPage({ params, searchParams }: { params
             ) : null}
           </div>
           <aside className="space-y-6">
+            {p.id !== me.profile.id && can(me, 'roles.assign_global') ? (
+              <Card title="الدور العام (رئاسة قسم وغيرها)">
+                <GlobalRoles userId={p.id} roles={(globals ?? []).map((g) => g.role as string)} />
+              </Card>
+            ) : null}
             {canTransfer && transferFrom.length ? (
               <Card title="النقل بين المراكز">
                 <TransferStaff userId={p.id} fromCenters={transferFrom} toCenters={activeCenters ?? []} />
