@@ -109,6 +109,12 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   // في سطر عربي: «من 16:00 إلى 18:00» لا «16:00–18:00» (CLAUDE.md)
   const timeLine = days.filter(([iso]) => slotTimes[iso]?.start).map(([iso, l]) => `${l} من ${slotTimes[iso]!.start} إلى ${slotTimes[iso]!.end}`).join(' · ');
   const count = enrollments?.length ?? 0;
+  // سجلات الحلقة لقرار الحذف (D113، D115): تُحسب لمن يديرها فقط
+  const headCount = async (table: string) => (await supabase.from(table).select('*', { count: 'exact', head: true }).eq('circle_id', id)).count ?? 0;
+  const records = manage
+    ? { attendance: await headCount('student_attendance'), work: await headCount('student_work'), reports: await headCount('monthly_reports'), exams: await headCount('exams') }
+    : { attendance: 0, work: 0, reports: 0, exams: 0 };
+  const isAdmin = me.global_roles.includes('admin');
 
   return (
     <div className="space-y-6">
@@ -291,13 +297,13 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
           </Section>
 
           {manage ? (
-            <details className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <details id="edit" className="rounded-2xl border border-line bg-white p-5 shadow-card">
               <summary className="cursor-pointer text-sm font-bold text-navy">تعديل بيانات الحلقة وتفاصيل انعقادها</summary>
               <div className="mt-4 space-y-6">
                 {circle.type === 'hifz' ? <CirclePrograms circleId={id} programs={(circle.programs as string[] | null) ?? ['hifz']} /> : null}
                 <CircleEditForm circle={row} />
                 <CircleDetailsForm circle={circle as never} />
-                <DeleteCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} activeStudents={count} />
+                <DeleteCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} activeStudents={count} records={records} isAdmin={isAdmin} base={circleHref(circle)} />
               </div>
             </details>
           ) : null}

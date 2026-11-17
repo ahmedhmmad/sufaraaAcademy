@@ -1,6 +1,6 @@
 -- D113: حذف حلقة أو دورة أُضيفت خطأً: بعد تفريغها من الطلاب، وبلا أعمال أو حضور أو تقارير؛ والصلاحية.
 begin;
-select plan(7);
+select plan(10);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -60,6 +60,19 @@ reset role;
 select is((select count(*)::int from public.circles where id = 'c1000000-0000-0000-0000-00000000000a'), 0, 'الحلقة حُذفت');
 select is((select count(*)::int from public.courses where circle_id = 'c1000000-0000-0000-0000-00000000000a'), 0, 'وبيانات الدورة معها');
 select is((select count(*)::int from public.circles where id = 'c1000000-0000-0000-0000-00000000000b'), 1, 'والأخرى باقية');
+
+-- D115: الحذف القسري للمدير وحده، ومع السجلات
+insert into public.profiles (id, full_name, username, account_kind) values ('a0000000-0000-0000-0000-000000000001', 'مدير', 'admin.one', 'staff');
+insert into public.user_global_roles (user_id, role) values ('a0000000-0000-0000-0000-000000000001', 'admin');
+select pg_temp.login('a0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is(pg_temp.err($$select public.delete_circle('c1000000-0000-0000-0000-00000000000b', true)$$), 'forbidden|force_delete_admin_only', 'مشرف المركز لا يحذف قسرياً');
+reset role;
+select pg_temp.login('a0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select is((public.delete_circle('c1000000-0000-0000-0000-00000000000b', true) ->> 'forced')::boolean, true, 'المدير يحذف حلقة لها حضور');
+reset role;
+select is((select count(*)::int from public.student_attendance where circle_id = 'c1000000-0000-0000-0000-00000000000b'), 0, 'وحُذف حضورها معها');
 
 select * from finish();
 rollback;
