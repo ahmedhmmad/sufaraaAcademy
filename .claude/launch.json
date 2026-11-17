@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "web",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["apps/web/node_modules/next/dist/bin/next", "dev", "apps/web", "-p", "3100"],
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "apps/web", "exec", "next", "dev", "-p", "3100"],
       "port": 3100
     }
   ]
