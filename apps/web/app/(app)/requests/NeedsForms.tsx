@@ -24,6 +24,7 @@ export interface RequestInit {
   id: string;
   status: 'draft' | 'returned';
   type_id: string | null;
+  department?: string | null;
   title: string;
   justification: string | null;
   needed_by: string | null;
@@ -60,6 +61,8 @@ export function RequestForm({ centers, types, initial }: { centers: { id: string
             .map((r) => ({ name: r.name.trim(), quantity: Number(r.quantity), unit: r.unit.trim() || null, unit_price: r.unit_price.trim() === '' ? null : Number(r.unit_price), note: r.note.trim() || null }));
           const common = { p_title: String(f.get('title')), p_justification: String(f.get('justification') ?? ''), p_needed_by: String(f.get('needed_by') ?? '') || null, p_items: items };
           const type = String(f.get('type') ?? '') || null;
+          // D110-ب: قسم الطلبية يوصلها إلى رئيس القسم؛ يُضبط قبل الإرسال ليُقرأ عند إنشاء المسار
+          const department = String(f.get('department') ?? '') || null;
           if (initial)
             await run(
               async () => {
@@ -67,12 +70,26 @@ export function RequestForm({ centers, types, initial }: { centers: { id: string
                   const t = await rpc('set_request_type', { p_id: initial.id, p_type: type });
                   if (!t.ok) return t;
                 }
+                if (department !== (initial.department ?? null)) {
+                  const d = await rpc('set_request_department', { p_id: initial.id, p_department: department });
+                  if (!d.ok) return d;
+                }
                 return rpc('save_request', { p_id: initial.id, ...common, p_submit: submit });
               },
               { onOk: () => router.refresh() },
             );
           else
-            await run(() => rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common, p_submit: submit, p_type: type }), {
+            await run(async () => {
+              if (!department) return rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common, p_submit: submit, p_type: type });
+              // بقسم: مسودة ثم القسم ثم الإرسال
+              const c = await rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common, p_submit: false, p_type: type });
+              if (!c.ok) return c;
+              const d = await rpc('set_request_department', { p_id: c.data.id, p_department: department });
+              if (!d.ok) return d;
+              if (!submit) return c;
+              const s = await rpc('save_request', { p_id: c.data.id, ...common, p_submit: true });
+              return s.ok ? c : s;
+            }, {
               refresh: false,
               onOk: (r) => router.push(`/requests/${r.id}`),
             });
@@ -101,6 +118,13 @@ export function RequestForm({ centers, types, initial }: { centers: { id: string
                   {t.name}
                 </option>
               ))}
+            </select>
+          </Field>
+          <Field label="القسم" htmlFor="rq-dept" hint="تصل طلبية القسم إلى رئيسه إن كان في مسار الاعتماد">
+            <select id="rq-dept" name="department" defaultValue={initial?.department ?? ''} className={inputCls}>
+              <option value="">عامة (بلا قسم)</option>
+              <option value="hifz">حلقات التحفيظ</option>
+              <option value="course">الدورات</option>
             </select>
           </Field>
           <Field label="عنوان الطلبية" htmlFor="rq-title">

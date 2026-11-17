@@ -12,6 +12,8 @@ const APPROVERS: { code: string; label: string }[] = [
   { code: 'requests.approve:secretary', label: 'السكرتير' },
   { code: 'requests.approve:general', label: 'المشرف العام' },
   { code: 'requests.approve:admin', label: 'المدير' },
+  // D110-ب: رئيس قسم التحفيظ أو مدير الدورات بحسب «قسم» الطلبية (طلبية بلا قسم: تُتخطى إلى التصعيد)
+  { code: 'requests.approve:department', label: 'رئيس القسم (بحسب قسم الطلبية)' },
 ];
 
 interface Step {

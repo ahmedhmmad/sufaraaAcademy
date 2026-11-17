@@ -168,7 +168,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <RequestForm
             centers={[]}
             types={(types ?? []).filter((t) => t.active || t.id === req.type_id).map((t) => ({ id: t.id as string, name: t.name as string }))}
-            initial={{ id, status: req.status, type_id: req.type_id, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list
+            initial={{ id, status: req.status, type_id: req.type_id, department: (req as { department?: string | null }).department ?? null, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list
               // D89: يبدأ صاحب الطلب من المعتمد بعد التعديلات (البند المرفوض لا يظهر، وعدده وسعره المعدَّلان مكانهما)
               .filter((i) => i.approved_quantity !== 0)
               .map((i) => ({ name: i.name, quantity: i.approved_quantity ?? i.quantity, unit: i.unit, unit_price: i.approved_unit_price ?? i.unit_price, note: [i.note, i.approved_note].filter(Boolean).join(' · ') || null })) }}

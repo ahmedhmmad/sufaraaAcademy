@@ -2,6 +2,9 @@
 -- *** ملف مولَّد: لا يُعدَّل يدوياً. المصدر: docs/spec/permissions.yaml ***
 -- التوليد: node scripts/gen-permissions.mjs
 
+insert into public.permissions (code, module, sensitive) values
+  ('requests.approve:department', 'requests', false);
+
 -- المنحة اللاحقة تحل محل أي صف سابق للدور نفسه (مثل نطاق مشروط أصبح كاملاً)
 delete from public.role_permissions where (role, permission) in (
   ('courses_supervisor', 'attendance.read'),
@@ -13,6 +16,8 @@ delete from public.role_permissions where (role, permission) in (
   ('hifz_supervisor', 'plans.read'),
   ('courses_supervisor', 'recitation.read'),
   ('hifz_supervisor', 'recitation.read'),
+  ('courses_supervisor', 'requests.approve:department'),
+  ('hifz_supervisor', 'requests.approve:department'),
   ('courses_supervisor', 'staff.manage'),
   ('hifz_supervisor', 'staff.manage'),
   ('courses_supervisor', 'staff.read'),
@@ -38,6 +43,8 @@ insert into public.role_permissions (role, permission, scope, qualifier, conditi
   ('hifz_supervisor', 'plans.read', 'global', 'hifz', null, null),
   ('courses_supervisor', 'recitation.read', 'global', 'course', null, null),
   ('hifz_supervisor', 'recitation.read', 'global', 'hifz', null, null),
+  ('courses_supervisor', 'requests.approve:department', 'global', 'course', null, null),
+  ('hifz_supervisor', 'requests.approve:department', 'global', 'hifz', null, null),
   ('courses_supervisor', 'staff.manage', 'global', 'course', null, null),
   ('hifz_supervisor', 'staff.manage', 'global', 'hifz', null, null),
   ('courses_supervisor', 'staff.read', 'global', 'course', null, null),

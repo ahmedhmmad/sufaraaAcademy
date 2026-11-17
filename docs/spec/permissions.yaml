@@ -92,6 +92,7 @@ permissions:
   - {code: "requests.approve:secretary", SE: G, AD: G, GS: G, grants_since: {AD: 87, GS: 87}}
   - {code: "requests.approve:general", GS: G, AD: G, SE: G, grants_since: {AD: 87, SE: 87}}
   - {code: "requests.approve:admin",   since: 7, AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}   # D84: المدير يبقى معتمِداً لخطوة الإدارة (كما في D67)
+  - {code: "requests.approve:department", since: 110, HS: "G h", CS: "G c"}   # D110-ب: رئيس القسم يعتمد طلبات قسمه (requests.department)
   - {code: requests.execute,          SE: G, AC: G, AD: G, GS: G, grants_since: {AD: 87, GS: 87}}
   - {code: approvals.escalated,       GS: G, AD: G, SE: G, grants_since: {AD: 85, SE: 87}}   # D85: المدير يعتمد المصعَّد أيضاً
 
