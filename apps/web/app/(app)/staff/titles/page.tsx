@@ -5,6 +5,7 @@ import { checkedAll } from '@/lib/server/query';
 import { getRoleTitles } from '@/lib/server/role-titles';
 import { requireSession } from '@/lib/server/session';
 import { StaffTabs } from '../StaffTabs';
+import { CenterGroupsBoard, type CenterGroup } from './CenterGroupsBoard';
 import { RoleTitlesBoard, TitlesDelegates, type RoleRow } from './RoleTitlesBoard';
 
 const GLOBAL = ['admin', 'general_supervisor', 'secretary', 'hifz_supervisor', 'courses_supervisor', 'accountant'];
@@ -18,16 +19,31 @@ export default async function RoleTitlesPage() {
   const { supabase, me } = await requireSession();
   const canTitles = can(me, 'role_titles.manage');
   const canAssign = can(me, 'roles.assign_global');
-  if (!canTitles && !canAssign) notFound();
+  const canGroups = can(me, 'centers.assign_supervisor');
+  if (!canTitles && !canAssign && !canGroups) notFound();
 
   const RT = await getRoleTitles(supabase);
   const isAdmin = me.global_roles.includes('admin') || can(me, 'permissions.grant');
   const { data: delegates } = isAdmin ? await supabase.rpc('role_titles_delegates') : { data: [] };
   const [{ data: globals }, { data: members }, { data: staff }] = await checkedAll([
     supabase.from('user_global_roles').select('user_id, role, profiles(full_name)'),
-    supabase.from('center_memberships').select('role').eq('active', true),
+    supabase.from('center_memberships').select('role, amir_group_id').eq('active', true),
     supabase.from('profiles').select('id, full_name').eq('account_kind', 'staff').eq('active', true).order('full_name').limit(1000),
   ]);
+  const [{ data: groupRows }, { data: groupMembers }, { data: amirs }, { data: centerRows }] = canGroups
+    ? await checkedAll([
+        supabase.from('center_groups').select('id, name').order('name'),
+        supabase.from('center_group_members').select('center_id, group_id'),
+        supabase.from('center_group_amirs').select('group_id, user_id').eq('active', true),
+        supabase.from('centers').select('id, name').eq('active', true).order('name'),
+      ])
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+  const groups: CenterGroup[] = (groupRows ?? []).map((g) => ({
+    id: g.id as string,
+    name: g.name as string,
+    centers: (groupMembers ?? []).filter((m) => m.group_id === g.id).map((m) => m.center_id as string),
+    amir: ((amirs ?? []).find((a) => a.group_id === g.id)?.user_id as string | undefined) ?? null,
+  }));
   const rows: RoleRow[] = [
     ...GLOBAL.map((role) => ({
       role,
@@ -38,7 +54,8 @@ export default async function RoleTitlesPage() {
         .map((g) => ({ id: g.user_id as string, name: (g.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' })),
       count: 0,
     })),
-    ...CENTER.map((role) => ({ role, title: RT[role] ?? role, global: false, holders: [], count: (members ?? []).filter((m) => m.role === role).length })),
+    ...CENTER.map((role) => ({ role, title: RT[role] ?? role, global: false, holders: [], count: (members ?? []).filter((m) => m.role === role && !m.amir_group_id).length })),
+    { role: 'centers_amir', title: RT.centers_amir ?? 'أمير مراكز', global: false, holders: [], count: (amirs ?? []).length },
   ];
 
   return (
@@ -53,6 +70,14 @@ export default async function RoleTitlesPage() {
         canAssign={canAssign}
         selfId={me.profile.id}
       />
+      {canGroups ? (
+        <CenterGroupsBoard
+          groups={groups}
+          centers={(centerRows ?? []).map((c) => ({ id: c.id as string, name: c.name as string }))}
+          staff={(staff ?? []).map((s) => ({ id: s.id as string, name: s.full_name as string }))}
+          amirTitle={RT.centers_amir ?? 'أمير مراكز'}
+        />
+      ) : null}
     </div>
   );
 }

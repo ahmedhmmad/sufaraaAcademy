@@ -59,7 +59,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   if (!center) notFound();
 
   const [{ data: staff }, { data: circles }, { count: studentCount }, { data: teachers }] = await checkedAll([
-    supabase.from('center_memberships').select('id, user_id, role, valid_from, profiles(full_name, username, email, active)').eq('center_id', id).eq('active', true).order('role'),
+    supabase.from('center_memberships').select('id, user_id, role, valid_from, amir_group_id, profiles(full_name, username, email, active)').eq('center_id', id).eq('active', true).order('role'),
     supabase.from('circles').select('id, name, type, active, sub_code, group_note').eq('center_id', id).order('name'),
     supabase.from('students').select('id', { count: 'exact', head: true }).eq('home_center_id', id).eq('status', 'active'),
     supabase.from('circle_teachers').select('circle_id, kind, profiles(full_name)').is('valid_to', null),
@@ -80,7 +80,11 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
   // مشرف المركز يُعيَّن من بطاقته (D101): مشرف واحد يحلّ الجديد محل السابق، فلا يُعرض دوراً في نموذج الإضافة
   const canAppoint = can(me, 'centers.assign_supervisor', id);
-  const supervisorRow = (staff ?? []).find((m) => m.role === 'center_supervisor') ?? null;
+  const supervisorRow = (staff ?? []).find((m) => m.role === 'center_supervisor' && !m.amir_group_id) ?? null;
+  const amirRow = (staff ?? []).find((m) => m.role === 'center_supervisor' && m.amir_group_id) ?? null;
+  const amirName = (amirRow?.profiles as unknown as { full_name: string } | null)?.full_name ?? null;
+  const { data: amirGroup } = amirRow ? await supabase.from('center_groups').select('name').eq('id', amirRow.amir_group_id as string).maybeSingle() : { data: null };
+  const amirTitle = amirGroup ? `${RT.centers_amir ?? 'أمير مراكز'} ${amirGroup.name as string}` : null;
   const supervisorName = (supervisorRow?.profiles as unknown as { full_name: string } | null)?.full_name ?? null;
   const supervisors = supervisorName ? [supervisorName] : [];
 
@@ -157,6 +161,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
             <span>العملة: {center.currency}</span>
             <span>{hifz.length} حلقة تحفيظ · {courses.length} دورة · {(staff ?? []).length} من الطاقم</span>
             {supervisors.length ? <span>المشرف: {supervisors.join('، ')}</span> : <span className="text-gold-300">لا مشرف للمركز بعد</span>}
+            {amirName ? <span className="ms-3">{amirTitle}: {amirName}</span> : null}
           </>
         }
         actions={!center.active ? <Badge tone="red">المركز متوقف</Badge> : undefined}
@@ -246,7 +251,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                   {staff.map((m) => {
                     const p = m.profiles as unknown as { full_name: string; username: string | null; email: string | null; active: boolean } | null;
                     const login = p?.username ?? p?.email ?? '';
-                    const manage = can(me, m.role === 'center_supervisor' ? 'centers.assign_supervisor' : 'staff.manage', id);
+                    const manage = !m.amir_group_id && can(me, m.role === 'center_supervisor' ? 'centers.assign_supervisor' : 'staff.manage', id);
                     return (
                       <tr key={m.id} className="hover:bg-paper">
                         <td className="px-4 py-3 text-start">
@@ -254,7 +259,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                           {p && !p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}
                         </td>
                         <td className="px-4 py-3 text-start">
-                          <Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{RT[m.role] ?? m.role}</Badge>
+                          <Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{m.amir_group_id ? (amirTitle ?? RT.centers_amir) : (RT[m.role] ?? m.role)}</Badge>
                         </td>
                         <td className="px-4 py-3 text-start">
                           <span dir="ltr" className="font-mono text-xs text-ink-muted">{login || '—'}</span>

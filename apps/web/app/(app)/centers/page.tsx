@@ -24,7 +24,7 @@ export default async function CentersPage() {
     supabase.from('centers').select('id, name, code, country_code, currency, active, is_online').order('name'),
     supabase.from('circles').select('id, type, center_id').eq('active', true),
     supabase.from('students').select('home_center_id').eq('status', 'active'),
-    supabase.from('center_memberships').select('center_id, role, profiles(full_name)').eq('active', true),
+    supabase.from('center_memberships').select('center_id, role, amir_group_id, profiles(full_name)').eq('active', true),
   ]);
   const { data: ov } = await supabase.rpc('center_overview');
   const monthOf = new Map((((ov as { centers?: Overview[] } | null)?.centers) ?? []).map((r) => [r.id, r]));
@@ -40,7 +40,7 @@ export default async function CentersPage() {
   const staffOf = count(members, (m) => m.center_id as string);
   const supervisorOf = new Map<string, string[]>();
   for (const m of members ?? []) {
-    if (m.role !== 'center_supervisor') continue;
+    if (m.role !== 'center_supervisor' || m.amir_group_id) continue;
     const n = (m.profiles as unknown as { full_name: string } | null)?.full_name;
     if (n) supervisorOf.set(m.center_id as string, [...(supervisorOf.get(m.center_id as string) ?? []), n]);
   }

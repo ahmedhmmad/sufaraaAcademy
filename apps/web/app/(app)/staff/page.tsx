@@ -15,7 +15,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   const RT = await getRoleTitles(supabase);
-  const showTitles = can(me, 'role_titles.manage') || can(me, 'roles.assign_global');
+  const showTitles = can(me, 'role_titles.manage') || can(me, 'roles.assign_global') || can(me, 'centers.assign_supervisor');
 
   const [{ data: members }, { data: centers }, { data: globals }] = await checkedAll([
     supabase
