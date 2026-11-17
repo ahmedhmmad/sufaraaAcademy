@@ -1,6 +1,6 @@
 -- D114 (تتمة): دورتان باسم الكتالوج نفسه في المركز، والمحلِّل يميّزهما بالملاحظة أو باسم المعلم، ويرفض الغموض.
 begin;
-select plan(6);
+select plan(8);
 
 create function pg_temp.err(p_sql text) returns text language plpgsql as $$
 declare v_detail text;
@@ -35,6 +35,12 @@ update public.circles set group_note = 'مسائية' where id = 'c1000000-0000-
 select is(private.circle_by_name('c0000000-0000-0000-0000-00000000000a', 'دورة القراءة العربية — مسائية'), 'c1000000-0000-0000-0000-00000000000b'::uuid, 'والاسم — الملاحظة يميّز');
 select is(pg_temp.err($$insert into public.circles (center_id, name, type) values ('c0000000-0000-0000-0000-00000000000a', 'حلقة الفجر', 'hifz'), ('c0000000-0000-0000-0000-00000000000a', 'حلقة الفجر', 'hifz')$$) like '%duplicate key%', true, 'حلقات التحفيظ تبقى فريدة الاسم');
 select is(private.circle_by_name('c0000000-0000-0000-0000-00000000000a', 'لا يوجد'), null, 'غير الموجود: لا شيء');
+
+-- الكود الفرعي (تتمة 2): يُعطى عند الربط ببرنامج له كود، ويقبله المحلِّل
+insert into public.programs (id, name, type, code) values ('b0000000-0000-0000-0000-000000000001', 'دورة تجربة', 'course', 'C77');
+update public.circles set program_id = 'b0000000-0000-0000-0000-000000000001' where id in ('c1000000-0000-0000-0000-00000000000a', 'c1000000-0000-0000-0000-00000000000b');
+select is((select array_agg(sub_code order by sub_code) from public.circles where program_id = 'b0000000-0000-0000-0000-000000000001'), array['C77-1', 'C77-2'], 'كود فرعي لكل مجموعة في المركز');
+select is(private.circle_by_name('c0000000-0000-0000-0000-00000000000a', 'c77-2') is not null, true, 'والمحلِّل يقبل الكود الفرعي');
 
 select * from finish();
 rollback;

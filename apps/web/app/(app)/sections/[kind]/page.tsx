@@ -22,7 +22,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
 
   const [{ data: centers }, { data: circles }, { data: teachers }, { data: enrolled }] = await checkedAll([
     supabase.from('centers').select('id, name').order('name'),
-    supabase.from('circles').select('id, name, capacity, active, center_id').eq('type', k.type).order('name'),
+    supabase.from('circles').select('id, name, capacity, active, center_id, sub_code, group_note').eq('type', k.type).order('name'),
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('enrollments').select('circle_id').eq('status', 'active'),
   ]);
@@ -74,7 +74,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
             supervisor: supOf.get(c.id) || null,
             enrolled: c.circles.reduce((n, x) => n + (count.get(x.id) ?? 0), 0),
             capacity: c.circles.reduce((n, x) => n + (x.capacity ?? 0), 0),
-            circles: c.circles.map((x) => ({ id: x.id, name: x.name, teacher: teacherOf.get(x.id) ?? null, enrolled: count.get(x.id) ?? 0, capacity: x.capacity, active: x.active })),
+            circles: c.circles.map((x) => ({ id: x.id, name: x.name, sub_code: x.sub_code, group_note: x.group_note, teacher: teacherOf.get(x.id) ?? null, enrolled: count.get(x.id) ?? 0, capacity: x.capacity, active: x.active })),
           }))}
           emptyText={`لا ${k.circleWord === 'دورة' ? 'دورات' : 'حلقات تحفيظ'} بعد.`}
         />
@@ -109,12 +109,13 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
                   noun={kind === 'hifz' ? 'حلقة' : 'دورة'}
                   items={c.circles.map((x) => ({
                     key: x.id,
-                    text: `${x.name} ${teacherOf.get(x.id) ?? ''}`,
+                    text: `${x.name} ${x.sub_code ?? ''} ${x.group_note ?? ''} ${teacherOf.get(x.id) ?? ''}`,
                     node: (
                       <li className="flex flex-wrap items-center justify-between gap-3 py-3">
                         <div className="min-w-0">
                           <Link href={circleHref({ id: x.id, type: k.type })} className="font-bold text-primary-container hover:underline">
                             {x.name}
+                            {x.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{x.sub_code}</span> : null}{x.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({x.group_note})</span> : null}
                           </Link>
                           <div className="text-xs text-ink-muted">{teacherOf.get(x.id) ?? 'لم يُعيَّن معلم'}</div>
                         </div>

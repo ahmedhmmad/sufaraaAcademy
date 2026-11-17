@@ -14,7 +14,7 @@ export interface FigmaSectionProps {
     supervisor: string | null;
     enrolled: number;
     capacity: number;
-    circles: { id: string; name: string; teacher: string | null; enrolled: number; capacity: number | null; active: boolean }[];
+    circles: { id: string; name: string; sub_code?: string | null; group_note?: string | null; teacher: string | null; enrolled: number; capacity: number | null; active: boolean }[];
   }[];
   emptyText: string;
 }
@@ -103,13 +103,14 @@ export function FigmaSection({ isHifz, stats, centers, emptyText }: FigmaSection
                     listClass="divide-y divide-line"
                     items={c.circles.map((x) => ({
                       key: x.id,
-                      text: `${x.name} ${x.teacher ?? ''}`,
+                      text: `${x.name} ${x.sub_code ?? ''} ${x.group_note ?? ''} ${x.teacher ?? ''}`,
                       node: (
                         <li className="grid min-h-[3.5rem] grid-cols-[2.2rem_1fr_auto] items-center gap-2.5">
                           <span className="flex h-[34px] w-[34px] items-center justify-center rounded-[9px] bg-gold-100 text-gold-700">{Icon.book('h-4 w-4')}</span>
                           <div className="min-w-0">
                             <Link href={circleHref({ id: x.id, type: isHifz ? 'hifz' : 'course' })} className="block truncate text-xs font-bold hover:underline">
                               {x.name}
+                              {x.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{x.sub_code}</span> : null}{x.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({x.group_note})</span> : null}
                             </Link>
                             <small className="text-[10px] text-ink-muted">
                               {isHifz ? 'المعلم' : 'المدرب'}: {x.teacher ?? 'لم يُعيَّن'}

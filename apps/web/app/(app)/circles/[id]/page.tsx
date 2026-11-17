@@ -1,5 +1,6 @@
 import { enforceCircleRoute } from '@/lib/server/circle-route';
 import { DeleteCircle } from './DeleteCircle';
+import { CircleNoteForm } from './CircleNoteForm';
 import { circleHref } from '@/lib/circle-href';
 import { KindTag } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
@@ -124,6 +125,8 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         meta={
           <>
             <KindTag type={row.type} />
+            {circle.sub_code ? <span className="font-bold text-gold-300">{circle.sub_code}</span> : null}
+            {circle.group_note ? <span>({circle.group_note})</span> : null}
             <span>المحفّظ: {mainTeacherName ?? <span className="text-gold-300">لم يُعيَّن</span>}</span>
             {days.length ? <span>{days.map(([, l]) => l).join('، ')}</span> : <span className="text-gold-300">لم يُحدَّد جدول</span>}
             {circle.location ? <span>{circle.location}</span> : null}
@@ -302,6 +305,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
               <div className="mt-4 space-y-6">
                 {circle.type === 'hifz' ? <CirclePrograms circleId={id} programs={(circle.programs as string[] | null) ?? ['hifz']} /> : null}
                 <CircleEditForm circle={row} />
+                {circle.type === 'course' ? <CircleNoteForm circleId={id} note={(circle.group_note as string | null) ?? null} subCode={(circle.sub_code as string | null) ?? null} /> : null}
                 <CircleDetailsForm circle={circle as never} />
                 <DeleteCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} activeStudents={count} records={records} isAdmin={isAdmin} base={circleHref(circle)} />
               </div>

@@ -59,7 +59,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
 
   const [{ data: staff }, { data: circles }, { count: studentCount }, { data: teachers }] = await checkedAll([
     supabase.from('center_memberships').select('id, user_id, role, valid_from, profiles(full_name, username, email, active)').eq('center_id', id).eq('active', true).order('role'),
-    supabase.from('circles').select('id, name, type, active').eq('center_id', id).order('name'),
+    supabase.from('circles').select('id, name, type, active, sub_code, group_note').eq('center_id', id).order('name'),
     supabase.from('students').select('id', { count: 'exact', head: true }).eq('home_center_id', id).eq('status', 'active'),
     supabase.from('circle_teachers').select('circle_id, kind, profiles(full_name)').is('valid_to', null),
   ]);
@@ -103,13 +103,13 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
           const att = m ? pct(m.att_present, m.att_base) : null;
           return {
             key: c.id,
-            text: `${c.name} ${teacherOf.get(c.id) ?? ''}`,
+            text: `${c.name} ${c.sub_code ?? ''} ${c.group_note ?? ''} ${teacherOf.get(c.id) ?? ''}`,
             node: (
             <li>
               <Link href={circleHref(c)} className={`group block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}</h3>
+                    <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({c.group_note})</span> : null}</h3>
                     <p className="text-xs text-ink-muted">{teacherOf.get(c.id) ? `المعلم: ${teacherOf.get(c.id)}` : 'لم يُعيَّن معلم رئيسي'}</p>
                   </div>
                   <Badge tone="gray">{m?.students ?? 0} طالب</Badge>
