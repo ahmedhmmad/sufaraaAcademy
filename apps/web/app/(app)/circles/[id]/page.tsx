@@ -1,4 +1,5 @@
 import { enforceCircleRoute } from '@/lib/server/circle-route';
+import { DeleteCircle } from './DeleteCircle';
 import { circleHref } from '@/lib/circle-href';
 import { KindTag } from '@/components/CircleKind';
 import { UUID_RE } from '@/lib/uuid';
@@ -296,6 +297,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                 {circle.type === 'hifz' ? <CirclePrograms circleId={id} programs={(circle.programs as string[] | null) ?? ['hifz']} /> : null}
                 <CircleEditForm circle={row} />
                 <CircleDetailsForm circle={circle as never} />
+                <DeleteCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} activeStudents={count} />
               </div>
             </details>
           ) : null}
