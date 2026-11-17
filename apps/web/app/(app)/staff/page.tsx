@@ -2,7 +2,8 @@ import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
-import { ROLE_LABELS_AR } from '@/lib/gate';
+import { getRoleTitles } from '@/lib/server/role-titles';
+import { StaffTabs } from './StaffTabs';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
@@ -13,6 +14,8 @@ import { ResetPasswordButton } from '@/components/ResetPasswordButton';
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string; status?: string; idle?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
+  const RT = await getRoleTitles(supabase);
+  const showTitles = can(me, 'role_titles.manage') || can(me, 'roles.assign_global');
 
   const [{ data: members }, { data: centers }, { data: globals }] = await checkedAll([
     supabase
@@ -67,6 +70,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           subtitle="من يعمل في مراكزك، وحلقات كل معلم وعدد طلابه"
           action={roles.length && creatable.length ? <Link href="/staff/new" className={primaryLink}>إضافة معلم أو موظف</Link> : null}
         />
+        <StaffTabs current="list" showTitles={showTitles} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} من المراكز`} icon="staff" accent="navy" />
           <Link href={`/staff?idle=1${sp.center ? `&center=${sp.center}` : ''}`} className="block h-full">
@@ -83,7 +87,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </select>
           <select name="role" defaultValue={sp.role ?? ''} className={`${field} min-w-36`}>
             <option value="">كل الأدوار</option>
-            {(['teacher', 'center_supervisor', 'staff'] as const).map((r) => <option key={r} value={r}>{ROLE_LABELS_AR[r]}</option>)}
+            {(['teacher', 'center_supervisor', 'staff'] as const).map((r) => <option key={r} value={r}>{RT[r]}</option>)}
           </select>
           <select name="status" defaultValue={sp.status ?? ''} className={`${field} min-w-32`}>
             <option value="">كل الحسابات</option>
@@ -110,7 +114,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <Link href={`/staff/${m.user_id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
                     {!p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}
                   </td>
-                  <td className={cell}><Badge tone={m.role === 'center_supervisor' ? 'gold' : m.role === 'teacher' ? 'navy' : 'gray'}>{ROLE_LABELS_AR[m.role] ?? m.role}</Badge></td>
+                  <td className={cell}><Badge tone={m.role === 'center_supervisor' ? 'gold' : m.role === 'teacher' ? 'navy' : 'gray'}>{RT[m.role] ?? m.role}</Badge></td>
                   <td className={cell}>{c ? <Link href={`/centers/${c.id}`} className="hover:underline">{c.name}</Link> : '—'}</td>
                   <td className={cell}>
                     {mine.length ? (
@@ -154,7 +158,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   <tr key={`${g.role}-${i}`} className="hover:bg-paper">
                     <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{i + 1}</td>
                     <td className={`${cell} font-bold text-navy`}>{gp?.full_name ?? '—'}</td>
-                    <td className={cell}><Badge tone="navy">{ROLE_LABELS_AR[g.role] ?? g.role}</Badge></td>
+                    <td className={cell}><Badge tone="navy">{RT[g.role] ?? g.role}</Badge></td>
                     <td className={cell}><span dir="ltr" className="font-mono text-xs text-ink-muted">{gp?.username ?? gp?.email ?? '—'}</span></td>
                   </tr>
                 );
@@ -172,6 +176,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         title="الطاقم"
         subtitle="المعلمون ومشرفو المراكز والموظفون. لا بريد يُرسل: كلمة المرور المؤقتة تُسلَّم يدوياً"
       />
+      <StaffTabs current="list" showTitles={showTitles} />
       {roles.length && creatable.length ? <div className="mb-5"><StaffCreateForm centers={creatable} roles={roles} /></div> : null}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
@@ -196,7 +201,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   <tr key={`${p?.full_name}-${g.role}-${i}`}>
                     <td className={td}>{p?.full_name ?? '—'}</td>
                     <td className={td} dir="ltr"><span className="font-mono text-xs">{p?.username ?? p?.email ?? '—'}</span></td>
-                    <td className={td}><Badge tone="navy">{ROLE_LABELS_AR[g.role] ?? g.role}</Badge></td>
+                    <td className={td}><Badge tone="navy">{RT[g.role] ?? g.role}</Badge></td>
                   </tr>
                 );
               })}
@@ -227,7 +232,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 <option value="">كل الأدوار</option>
                 {['teacher', 'center_supervisor', 'staff'].map((r) => (
                   <option key={r} value={r}>
-                    {ROLE_LABELS_AR[r]}
+                    {RT[r]}
                   </option>
                 ))}
               </select>
@@ -250,7 +255,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       {p && !p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}
                     </td>
                     <td className={td} dir="ltr"><span className="font-mono text-xs">{p?.username ?? p?.email ?? '—'}</span></td>
-                    <td className={td}><Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{ROLE_LABELS_AR[m.role] ?? m.role}</Badge></td>
+                    <td className={td}><Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{RT[m.role] ?? m.role}</Badge></td>
                     <td className={td}>
                       {c ? (
                         <Link href={`/centers/${c.id}`} className="text-navy hover:underline">

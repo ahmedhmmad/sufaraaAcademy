@@ -3,7 +3,7 @@ import { circleHref } from '@/lib/circle-href';
 import { notFound } from 'next/navigation';
 import { CollapsibleList } from '@/components/CollapsibleList';
 import { Badge, Card, Empty, PageHeader } from '@/components/ui';
-import { ROLE_LABELS_AR } from '@/lib/gate';
+import { getRoleTitles } from '@/lib/server/role-titles';
 import { requireSession } from '@/lib/server/session';
 import { checkedAll } from '@/lib/server/query';
 import { getTemplate } from '@/lib/server/template';
@@ -19,6 +19,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
   const k = KINDS[kind as keyof typeof KINDS];
   if (!k) notFound();
   const { supabase } = await requireSession();
+  const RT = await getRoleTitles(supabase);
 
   const [{ data: centers }, { data: circles }, { data: teachers }, { data: enrolled }] = await checkedAll([
     supabase.from('centers').select('id, name').order('name'),
@@ -148,7 +149,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
                 {sup.map((s) => (
                   <li key={s.user_id} className="flex items-center justify-between">
                     <span className="font-bold text-primary-container">{(s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—'}</span>
-                    <Badge tone="gold">{ROLE_LABELS_AR[s.role] ?? s.role}</Badge>
+                    <Badge tone="gold">{RT[s.role] ?? s.role}</Badge>
                   </li>
                 ))}
               </ul>

@@ -6,7 +6,7 @@ import { ChangeUsername } from '@/components/ChangeUsername';
 import { GlobalRoles } from '@/components/GlobalRoles';
 import { TransferStaff } from '@/components/TransferForms';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
-import { ROLE_LABELS_AR } from '@/lib/gate';
+import { getRoleTitles } from '@/lib/server/role-titles';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
@@ -118,6 +118,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const sp = await searchParams;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me, user } = await requireSession();
+  const RT = await getRoleTitles(supabase);
   const month = monthOf(sp.m);
   const monthDays = daysOfMonth(month);
   const from = month.first;
@@ -179,7 +180,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const canCorrect = teacherMembership ? can(me, 'teacher_attendance.correct', teacherMembership.center_id) : false;
   const roleLabels = [...(globals ?? []).map((g) => g.role), ...(memberships ?? []).filter((m) => m.active).map((m) => m.role)];
 
-  const heroRoles = [...new Set(roleLabels)].map((r) => ({ key: r, label: ROLE_LABELS_AR[r] ?? r }));
+  const heroRoles = [...new Set(roleLabels)].map((r) => ({ key: r, label: RT[r] ?? r }));
   const heroCenters = (memberships ?? []).filter((m) => m.active).map((m) => ({ id: m.center_id as string, name: (m.centers as unknown as { name: string } | null)?.name ?? '—' }));
   const tabs = (teacherMembership ? TABS : TABS.filter(([k]) => k === 'info')) as readonly (readonly [string, string])[];
   const tab = tabs.some(([k]) => k === sp.tab) ? (sp.tab as string) : sp.m ? 'attendance' : tabs[0]![0];
@@ -356,7 +357,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
           <aside className="space-y-6">
             {p.id !== me.profile.id && can(me, 'roles.assign_global') ? (
               <Card title="الدور العام (رئاسة قسم وغيرها)">
-                <GlobalRoles userId={p.id} roles={(globals ?? []).map((g) => g.role as string)} />
+                <GlobalRoles userId={p.id} roles={(globals ?? []).map((g) => g.role as string)} titles={RT} />
               </Card>
             ) : null}
             {canTransfer && transferFrom.length ? (

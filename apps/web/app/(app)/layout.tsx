@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import './figma.css';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
-import { ROLE_LABELS_AR } from '@/lib/gate';
+import { getRoleTitles } from '@/lib/server/role-titles';
 import { can, isAttendanceManager } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { me, supabase } = await requireSession();
+  const RT = await getRoleTitles(supabase);
   const template = await getTemplate();
 
   // القائمة للعرض فقط؛ كل صفحة ودالة تفحص الصلاحية في قاعدة البيانات بنفسها.
@@ -155,7 +156,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (can(me, 'exams.create')) quick.push({ href: '/exams', label: 'اختبار جديد' });
   if (canImport) quick.push({ href: '/import', label: 'استيراد من Excel' });
 
-  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r).join('، ') || 'طالب أو ولي أمر';
+  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r).join('، ') || 'طالب أو ولي أمر';
 
   return (
     <div data-theme={template} className="min-h-screen bg-paper">

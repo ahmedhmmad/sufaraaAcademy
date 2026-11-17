@@ -10,7 +10,7 @@ import { ResetPasswordButton } from '@/components/ResetPasswordButton';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
 import { Badge, Card, Empty, Meter } from '@/components/ui';
 import { countryName } from '@/lib/countries';
-import { ROLE_LABELS_AR } from '@/lib/gate';
+import { getRoleTitles } from '@/lib/server/role-titles';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
@@ -53,6 +53,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   const tab: Tab = TABS.some(([k]) => k === tabParam) ? (tabParam as Tab) : 'hifz';
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
+  const RT = await getRoleTitles(supabase);
 
   const { data: center } = await supabase.from('centers').select('*').eq('id', id).maybeSingle().throwOnError();
   if (!center) notFound();
@@ -253,7 +254,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                           {p && !p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}
                         </td>
                         <td className="px-4 py-3 text-start">
-                          <Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{ROLE_LABELS_AR[m.role] ?? m.role}</Badge>
+                          <Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{RT[m.role] ?? m.role}</Badge>
                         </td>
                         <td className="px-4 py-3 text-start">
                           <span dir="ltr" className="font-mono text-xs text-ink-muted">{login || '—'}</span>

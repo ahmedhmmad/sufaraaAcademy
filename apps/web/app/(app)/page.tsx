@@ -8,7 +8,7 @@ import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
-import { ROLE_LABELS_AR } from '@/lib/gate';
+import { getRoleTitles } from '@/lib/server/role-titles';
 import { AttendanceCard } from './AttendanceCard';
 import { CenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
@@ -83,11 +83,12 @@ const WEEK_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red
 
 async function StaffDashboard({ session }: { session: Session }) {
   const { supabase, me } = session;
+  const RT = await getRoleTitles(supabase);
   const now = new Date();
   const dow = isoDow(now);
   const dateIso = isoDate(now);
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
-  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => ROLE_LABELS_AR[r] ?? r);
+  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r);
 
   // إقرار الحضور وجدول الأسبوع للمعلم نفسه
   let day: TeacherDay | null = null;

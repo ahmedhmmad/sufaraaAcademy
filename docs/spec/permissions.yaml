@@ -24,6 +24,7 @@ permissions:
   - {code: centers.assign_supervisor, sensitive: true,  AD: G, GS: G, SE: G}
   - {code: permissions.grant,         sensitive: true,  AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
   - {code: settings.manage,           sensitive: true,  AD: G, GS: G, SE: G, grants_since: {GS: 87, SE: 87}}
+  - {code: role_titles.manage,        since: 116, sensitive: false, AD: G}   # D116: تعديل مسمّيات الأدوار؛ تُمنح لغير المدير منحةً فردية
   - {code: center_settings.manage,    sensitive: true,  AD: G, GS: G, SE: G, grants_since: {SE: 87}}
   - {code: devices.revoke,            sensitive: true,  AD: G, GS: G, CSup: C, SE: G, grants_since: {SE: 87}}
   - {code: audit.read,                sensitive: true,  AD: G, GS: G, SE: G, grants_since: {SE: 87}}
