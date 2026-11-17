@@ -15,8 +15,8 @@ describe('كشف الدورات القائمة (D112)', () => {
   });
   it('الصفوف مرتبة بالمركز، والتواريخ بصيغة لا تنقلب، والفارغ شرطة', () => {
     const c = courseListCells(rows);
-    expect(c[0]).toEqual([1, '—', 'مركز أ', 'القراءة العربية', '—', '—', '—', 6, 'إلكتروني']);
-    expect(c[1]).toEqual([2, '—', 'مركز ب', 'التجويد', 'سماهر', '2026/04/12', '2026/12/31', 19, 'وجاهي']);
+    expect(c[0]).toEqual([1, 'مركز أ', 'القراءة العربية', '—', '—', '—', 6, 'إلكتروني']);
+    expect(c[1]).toEqual([2, 'مركز ب', 'التجويد', 'سماهر', '2026/04/12', '2026/12/31', 19, 'وجاهي']);
   });
   it('الملف: الرؤوس كما طُلبت، والمجموع', async () => {
     const buf = await buildCoursesListWorkbook(rows, '2026-11-17').xlsx.writeBuffer();
@@ -24,6 +24,6 @@ describe('كشف الدورات القائمة (D112)', () => {
     await wb.xlsx.load(buf);
     const ws = wb.worksheets[0]!;
     expect((ws.getRow(4).values as unknown[]).slice(1)).toEqual(COURSE_LIST_HEADERS);
-    expect(ws.getRow(7).getCell(8).value).toBe(25);
+    expect(ws.getRow(7).getCell(7).value).toBe(25);
   });
 });
