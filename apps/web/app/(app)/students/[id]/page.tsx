@@ -1,4 +1,5 @@
-import { KindTag } from '@/components/CircleKind';
+import { KindTag, kindStripe } from '@/components/CircleKind';
+import { circleHref } from '@/lib/circle-href';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
@@ -106,7 +107,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
-      .select('id, status, version, start_date, end_date, program, circles(id, name, type, programs)')
+      .select('id, status, version, start_date, end_date, program, circles(id, name, type, programs, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name)))')
       .eq('student_id', id)
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
@@ -267,6 +268,40 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         />
         <Kpi label="الحضور (30 يوماً)" value={attPct === null ? '—' : `${attPct}%`} hint={att && attTotal ? `حاضر ${att.present} · متأخر ${att.late} · غائب ${att.absent} · معذور ${att.excused}` : 'لا حضور مسجَّل بعد'} icon="clock" accent="info" />
       </div>
+
+      {/* الحلقات والدورات الملتحق بها (بطلب المالك): ظاهرة دائماً تحت الترويسة، الحالية أولاً ثم السابقة */}
+      <Section title="الحلقات والدورات" subtitle="ما التحق به الطالب الآن، وما سبق">
+        {enrollments?.length ? (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {enrollments.map((e) => {
+              const c = e.circles as unknown as { id: string; name: string; type: string; sub_code: string | null; group_note: string | null; centers: { name: string } | null; circle_teachers: { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[] } | null;
+              if (!c) return null;
+              const teacher = c.circle_teachers?.find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null;
+              const on = e.status === 'active';
+              return (
+                <li key={e.id}>
+                  <Link href={circleHref(c)} className={`block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-hover ${kindStripe(c.type)} ${on ? '' : 'opacity-70'}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-base font-extrabold text-navy">
+                          {c.name}
+                          {c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}
+                          {c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({c.group_note})</span> : null}
+                        </div>
+                        <div className="text-xs text-ink-muted">{c.centers?.name ?? ''}{teacher ? ` · ${teacher}` : ''}</div>
+                      </div>
+                      <span className="flex items-center gap-1.5"><KindTag type={c.type} /><Badge tone={on ? 'green' : 'gray'}>{on ? 'ملتحق الآن' : e.status === 'transferred' ? 'منقول' : 'انتهى'}</Badge></span>
+                    </div>
+                    <div className="mt-2 text-xs text-ink-muted tabular-nums">من {e.start_date}{e.end_date ? ` إلى ${e.end_date}` : ''}</div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <Empty>لم يُسجَّل في أي حلقة أو دورة بعد.</Empty>
+        )}
+      </Section>
 
       <TabBar base={`/students/${id}`} tabs={TABS} current={tab} label="أقسام الطالب" />
 

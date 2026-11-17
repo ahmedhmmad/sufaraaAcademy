@@ -56,7 +56,27 @@ export function ImportClient({ studentCenters, teacherCenters }: { studentCenter
     if (!valid?.length) return;
     setRunning(true);
     const done: Outcome[] = [];
+    // D118: الطالب الموجود في المركز لا يُنشأ له حساب ثانٍ؛ يُسجَّل حسابه القائم في الحلقة
+    const existing = new Map<number, { username: string; full_name: string }>();
+    if (kind === 'student') {
+      const ex = await rpc<{ row: string; username: string; full_name: string }[]>('existing_students', {
+        p_center: centerId,
+        p_rows: valid.map((r) => ({ row: r.rowNumber, full_name: (r.body as { full_name: string }).full_name, birth_date: (r.body as { birth_date?: string }).birth_date ?? null })),
+      });
+      if (ex.ok) for (const e of ex.data) existing.set(Number(e.row), { username: e.username, full_name: e.full_name });
+    }
     for (const [i, row] of valid.entries()) {
+      const dup = existing.get(row.rowNumber);
+      if (dup) {
+        let status = `موجود مسبقاً (${dup.username}): لم يُنشأ حساب جديد`;
+        if (row.circle) {
+          const placed = await rpc<{ circle: string; already?: boolean }>('import_place_in_circle', { p_center: centerId, p_username: dup.username, p_circle: row.circle, p_start: row.start_date ?? null });
+          status = placed.ok ? `موجود مسبقاً (${dup.username})، ${placed.data.already ? 'ومسجَّل في' : 'وسُجّل في'} ${placed.data.circle}` : `موجود مسبقاً (${dup.username})، ولم يُضف للحلقة: ${placed.message}`;
+        }
+        done.push({ rowNumber: row.rowNumber, username: dup.username, status, ok: false });
+        setProgress(i + 1);
+        continue;
+      }
       const res = await adminApi<{ temporary_password: string }>('/users', row.body);
       let status = res.ok ? 'أُنشئ' : res.message;
       // spec/32 ب-2: التسجيل في الحلقة أو التعيين لها في الخطوة نفسها
