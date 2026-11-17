@@ -1,6 +1,6 @@
 -- D112: استيراد تاريخي البداية والنهاية المتوقعة للحلقات والدورات: الصلاحية، والتحقق، والكتابة في الحلقة والدورة.
 begin;
-select plan(14);
+select plan(15);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -68,6 +68,13 @@ create temp table d3 as select public.import_circle_dates('c0000000-0000-0000-00
 reset role;
 select is((select (j ->> 'count')::int || '|' || jsonb_array_length(j -> 'errors') from d3), '1|1', 'حُفظ الصحيح وأُعيد الخاطئ');
 select is((select start_date::text from public.circles where id = 'c1000000-0000-0000-0000-00000000000a'), '2026-02-02', 'والصحيح مكتوب');
+
+-- اسم معلم لا يطابق: لا رجوع إلى اسم دورة معلم آخر
+select pg_temp.login('a0000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is((public.import_circle_dates('c0000000-0000-0000-0000-00000000000a',
+  '[{"row":2,"circle":"التأهيلية","teacher":"اسم لا يوجد","start_date":"2026-03-03","end_date":null}]'::jsonb, true) -> 'errors' -> 0 ->> 'reason'), 'teacher_not_found', 'معلم غير مطابق: خطأ لا كتابة على دورة أخرى');
+reset role;
 
 -- تطبيع الاسم: الأول والأخير يكفيان، والهمزة والتاء المربوطة لا تمنعان المطابقة
 select ok(private.name_matches('سارة أحمد الحلو', 'ساره منذر خميس الحلو'), 'الاسم الأول والأخير يكفيان مع ة/ه');
