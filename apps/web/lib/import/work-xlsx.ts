@@ -9,6 +9,7 @@ const COLS: Record<WorkImportKind, string[]> = {
   student_work: ['اسم المستخدم للطالب', 'الحلقة', 'التاريخ', 'النوع', 'المقدار (صفحات)', 'ملاحظة'],
   teacher_attendance: ['اسم المستخدم للمعلم', 'التاريخ', 'الحالة'],
   monthly_summary: ['الحلقة', 'الشهر (YYYY-MM)', 'الدروس المنجزة', 'عدد اللقاءات'],
+  circle_dates: ['الحلقة أو الدورة', 'تاريخ البداية', 'تاريخ النهاية المتوقع'],
 };
 
 async function excel() {
@@ -25,12 +26,25 @@ export async function buildWorkTemplate(kind: WorkImportKind) {
   const labels = kind === 'student_work' ? WORK_KIND_LABELS : ATTENDANCE_STATUS_LABELS;
   const dateCol = kind === 'student_work' ? 'C' : 'B';
   for (let r = 2; r <= MAX_ROWS + 1; r++) {
+    if (kind === 'circle_dates') {
+      ws.getCell(`B${r}`).numFmt = '@';
+      ws.getCell(`C${r}`).numFmt = '@';
+      continue;
+    }
     if (kind !== 'monthly_summary') ws.getCell(`${listCol}${r}`).dataValidation = { type: 'list', allowBlank: true, formulae: [`"${labels.join(',')}"`] };
     ws.getCell(`${dateCol}${r}`).numFmt = '@';
   }
   const help = wb.addWorksheet(HELP, { views: [{ rightToLeft: true }] });
   const lines =
-    kind === 'monthly_summary'
+    kind === 'circle_dates'
+      ? [
+          'استيراد تاريخي البداية والنهاية المتوقعة للحلقات والدورات (من ملفات التقارير السابقة)',
+          `ابدأ من الصف 2 في ورقة «${DATA}»، بحد أقصى ${MAX_ROWS} صف. صف واحد لكل حلقة أو دورة.`,
+          'الاسم كما هو في النظام تماماً (للمركز المختار). التاريخ بصيغة YYYY-MM-DD مثل 2026-04-12؛ يكفي أحد التاريخين.',
+          'الخانة الفارغة لا تمسح تاريخاً مسجَّلاً. يظهر التاريخان في كشف الحلقات والدورات القائمة.',
+          'يتطلب الاستيراد صلاحية إدارة الحلقات في المركز. يُرفض الملف كله إن وُجد فيه صف خاطئ.',
+        ]
+      : kind === 'monthly_summary'
       ? [
           'استيراد ملخص التقرير الشهري (الدروس المنجزة وعدد اللقاءات) للأشهر السابقة',
           `ابدأ من الصف 2 في ورقة «${DATA}»، بحد أقصى ${MAX_ROWS} صف. صف واحد لكل حلقة وشهر.`,

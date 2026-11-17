@@ -2,7 +2,7 @@
 // التحقق الكامل (الطالب والحلقة والجدولة والتواريخ والتكرار) يجري في قاعدة البيانات؛ هنا الشكل فقط.
 import { pagesToQuarters } from '@/lib/quarters';
 
-export type WorkImportKind = 'student_work' | 'teacher_attendance' | 'monthly_summary';
+export type WorkImportKind = 'student_work' | 'teacher_attendance' | 'monthly_summary' | 'circle_dates';
 
 export interface RawWorkRow {
   rowNumber: number;
@@ -42,6 +42,15 @@ export function convertWorkRows(kind: WorkImportKind, raw: RawWorkRow[]): { rows
       const q = pages ? pagesToQuarters(pages) : null;
       if (q === null) msgs.push('المقدار بالصفحات رقم موجب، الكسور مقبولة (0.25 أو 0.5 أو 1 ...)');
       if (!msgs.length) rows.push({ row: r.rowNumber, username: username!.toLowerCase(), circle, work_date: date, kind: k, quarters: q, note: note || null });
+    } else if (kind === 'circle_dates') {
+      // تاريخا البداية والنهاية المتوقعة للحلقة أو الدورة (D112)؛ يكفي أحدهما
+      const [circle, start, end] = c;
+      if (!circle) msgs.push('اسم الحلقة أو الدورة مطلوب');
+      if (!start && !end) msgs.push('اكتب تاريخ البداية أو النهاية');
+      if (start && !validDate(start)) msgs.push('تاريخ البداية بصيغة YYYY-MM-DD');
+      if (end && !validDate(end)) msgs.push('تاريخ النهاية بصيغة YYYY-MM-DD');
+      if (start && end && validDate(start) && validDate(end) && end < start) msgs.push('النهاية قبل البداية');
+      if (!msgs.length) rows.push({ row: r.rowNumber, circle, start_date: start || null, end_date: end || null });
     } else if (kind === 'monthly_summary') {
       // ملخص التقرير الشهري (D108): الحلقة، والشهر YYYY-MM، والدروس المنجزة، وعدد اللقاءات (أحدهما على الأقل)
       const [circle, rawMonth, lessons, meetings] = c;

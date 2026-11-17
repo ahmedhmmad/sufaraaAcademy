@@ -34,12 +34,18 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
   const count = new Map<string, number>();
   for (const e of enrolled ?? []) count.set(e.circle_id, (count.get(e.circle_id) ?? 0) + 1);
 
-  // كشف الدورات القائمة (D112): في قسم الدورات فقط
-  const exportBtn = kind === 'courses' ? (
-    <a href="/reports/courses-list/excel" className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
-      تصدير كشف الدورات (Excel)
-    </a>
-  ) : undefined;
+  // كشف الحلقات أو الدورات القائمة (D112): Excel و PDF
+  const listType = kind === 'hifz' ? 'hifz' : 'course';
+  const exportBtn = (
+    <div className="flex flex-wrap gap-2">
+      <a href={`/circles-list-print?type=${listType}&auto=1`} target="_blank" rel="noopener" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-primary-container bg-white px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
+        {kind === 'hifz' ? 'كشف الحلقات PDF' : 'كشف الدورات PDF'}
+      </a>
+      <a href={`/reports/circles-list/excel?type=${listType}`} className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
+        {kind === 'hifz' ? 'كشف الحلقات Excel' : 'كشف الدورات Excel'}
+      </a>
+    </div>
+  );
   const byCenter = (centers ?? []).map((c) => ({ ...c, circles: (circles ?? []).filter((x) => x.center_id === c.id) })).filter((c) => c.circles.length);
   const students = (circles ?? []).reduce((n, c) => n + (count.get(c.id) ?? 0), 0);
 
