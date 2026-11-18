@@ -71,6 +71,8 @@ export async function CorrespondenceTabs({ group, basePath, title, subtitle, arc
           {q ? <Link href={tabHref(tab)} className="inline-flex h-10 items-center px-2 text-sm font-bold text-ink-muted hover:text-navy">مسح</Link> : null}
         </form>
         <LettersList
+          // التنقل داخل الصفحة نفسها (تبويب آخر أو «كتاب جديد») يعيد تهيئة القائمة، فيفتح المحرّر دون تحديث الصفحة
+          key={`${tab}|${sp.new === '1' ? 'new' : ''}|${q}`}
           group={group}
           tab={tab}
           q={q}
