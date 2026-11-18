@@ -30,7 +30,7 @@ export function letterSealFields(d: { ref_number: string; title: string; subject
 export const signersLine = (s: { name: string; title: string }[]) => s.map((x) => `${x.title}: ${x.name}`).join('؛ ');
 
 /** خط الكتب المرفوع من الإعدادات (إن وُجد) */
-async function loadLetterFont(): Promise<LetterFont | null> {
+export async function loadLetterFont(): Promise<LetterFont | null> {
   const { data } = await createAdminClient().rpc('admin_letter_font');
   const v = data as { regular?: { key: string; ext: string }; bold?: { key: string; ext: string } } | null;
   if (!v?.regular && !v?.bold) return null;

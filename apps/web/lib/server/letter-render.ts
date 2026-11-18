@@ -24,6 +24,8 @@ export interface LetterRenderData {
   issued_on: string;
   verify_code: string;
   signers: { name: string; title: string; signed_at: string | null; signature_key: string | null }[];
+  /** معاينة مسودة: علامة «مسودة» ولا باركود ولا رقم (D124) */
+  preview?: boolean;
 }
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -80,7 +82,7 @@ const fontFace = (f: { data: Buffer; ext: string }, weight: number) =>
  */
 export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null = null, size = 14, barcodePage: number | null = null): Promise<string> {
   const bg = dataUri(await readFile(path.join(process.cwd(), 'public', 'letterhead-a4-blank.webp')), 'webp');
-  const barcode = code128Svg(d.verify_code, { module: 0.24, height: 9, color: BRAND.navy });
+  const barcode = d.preview ? '' : code128Svg(d.verify_code, { module: 0.24, height: 9, color: BRAND.navy });
   const signers = await Promise.all(
     d.signers.map(async (s) => ({ ...s, img: s.signature_key ? dataUri(await readCertFile('sig', s.signature_key), s.signature_key.split('.').pop()!) : null })),
   );
@@ -116,6 +118,7 @@ table.sigs .t { font-weight: 700; color: ${BRAND.goldText}; } table.sigs .n { fo
 table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: block; margin: 0.5mm auto; } table.sigs .gap { height: 7mm; }
 .verify { position: absolute; left: 14mm; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
 .verify svg { display: block; margin: 0 auto 0.5mm; }
+.draftmark { position: fixed; top: 140mm; left: 0; width: 210mm; text-align: center; transform: rotate(-30deg); font-size: 44pt; font-weight: 700; color: rgba(185, 28, 28, 0.13); pointer-events: none; }
 .contacts { position: fixed; top: 280mm; left: 10mm; right: 10mm; height: 10mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-family: Tajawal, Amiri, sans-serif; font-size: 8pt; font-weight: 700; line-height: 1; color: ${BRAND.navy}; }
 .contacts .ci { display: flex; align-items: center; gap: 1.5mm; } .contacts .sep { width: 1px; height: 5mm; background: ${BRAND.navy}; margin: 0 1.5mm; }
 .contacts .ic { width: 6.5mm; height: 6.5mm; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(120deg, ${BRAND.goldLight}, ${BRAND.gold}, ${BRAND.goldDark}); }
@@ -139,7 +142,8 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
   </div>
 </td></tr></tbody>
 </table>
-${barcodePage ? `<div class="verify" style="top: ${(barcodePage - 1) * 297 + 259}mm">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi></div>` : ''}
+${d.preview ? `<div class="draftmark">مسودة للمعاينة — غير معتمدة</div>` : ''}
+${barcodePage && !d.preview ? `<div class="verify" style="top: ${(barcodePage - 1) * 297 + 259}mm">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi></div>` : ''}
 ${footerHtml(contacts)}
 </body></html>`;
 }

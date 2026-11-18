@@ -177,6 +177,7 @@ function LetterCard(props: { letter: Letter; options: SignerOption[]; centers: C
             اعتماد وتوقيع
           </button>
         ) : null}
+        {l.status === 'draft' ? <a className={btnGhost} href={`/api/v1/letters/${l.id}/preview`} target="_blank" rel="noreferrer">معاينة PDF</a> : null}
         {manage && l.status === 'draft' ? (
           <>
             <button type="button" className={btnGhost} onClick={() => onEdit(l)}>تعديل</button>
@@ -221,7 +222,9 @@ export function LettersBoard(props: {
   const { letters } = props;
   const toSign = letters.filter((l) => l.my_signature_pending && l.status === 'draft');
   const drafts = letters.filter((l) => l.access === 'manage' && l.status === 'draft' && !toSign.includes(l));
-  const issued = letters.filter((l) => l.status !== 'draft');
+  const issued = letters.filter((l) => l.status === 'issued' || l.status === 'issuing');
+  const cancelled = letters.filter((l) => l.status === 'cancelled');
+  const [allIssued, setAllIssued] = useState(false);
   const card = (l: Letter) => <LetterCard key={l.id} letter={l} {...props} onEdit={(x) => setEditing(x)} />;
   return (
     <section className="mb-6 space-y-3">
@@ -233,7 +236,19 @@ export function LettersBoard(props: {
       {editing ? <Editor key={editing === 'new' ? 'new' : editing.id} letter={editing === 'new' ? null : editing} options={props.options} onDone={() => setEditing(null)} /> : null}
       {toSign.length ? <div className="space-y-2"><p className="text-sm font-bold text-gold-700">بانتظار توقيعك ({toSign.length})</p>{toSign.map(card)}</div> : null}
       {drafts.length ? <div className="space-y-2"><p className="text-sm font-bold text-gold-700">المسودات ({drafts.length})</p>{drafts.map(card)}</div> : null}
-      {issued.length ? <div className="space-y-2"><p className="text-sm font-bold text-gold-700">الصادرة والواردة ({issued.length})</p>{issued.map(card)}</div> : null}
+      {issued.length ? (
+        <div className="space-y-2">
+          <p className="text-sm font-bold text-gold-700">الصادرة والواردة ({issued.length})</p>
+          {(allIssued ? issued : issued.slice(0, 5)).map(card)}
+          {issued.length > 5 ? <button type="button" className={btnGhost} onClick={() => setAllIssued(!allIssued)}>{allIssued ? 'عرض الأحدث فقط' : `عرض الكل (${issued.length})`}</button> : null}
+        </div>
+      ) : null}
+      {cancelled.length ? (
+        <details className="rounded-2xl border border-line bg-white p-3">
+          <summary className="cursor-pointer text-sm font-bold text-ink-muted">الكتب الملغاة ({cancelled.length})</summary>
+          <div className="mt-2 space-y-2">{cancelled.map(card)}</div>
+        </details>
+      ) : null}
       {!letters.length && !editing ? <p className="text-sm text-ink-muted">لا كتب بعد.</p> : null}
     </section>
   );
