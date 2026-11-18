@@ -1,16 +1,14 @@
-import { notFound } from 'next/navigation';
-import { requireSession } from '@/lib/server/session';
-import { DocumentsView } from '../Documents';
+import { CorrespondenceTabs, type CorrSp } from '../CorrespondenceTabs';
 
-export default async function MinutesPage({ searchParams }: { searchParams: Promise<{ s?: string; y?: string; q?: string; t?: string }> }) {
-  const { me } = await requireSession();
-  if (!me.global_roles.length && !me.memberships.length) notFound();
+// محاضر الاجتماعات (spec/43): تُكتب وتُعتمد وتصدر PDF مختوماً كالكتب، وتُرسل للحاضرين؛ والأرشيف للمحاضر المرفوعة ملفات
+export default async function MinutesPage({ searchParams }: { searchParams: Promise<CorrSp> }) {
   return (
-    <DocumentsView
+    <CorrespondenceTabs
+      group="minutes"
       basePath="/correspondence/minutes"
       title="محاضر الاجتماعات"
-      subtitle="أرشيف محاضر الاجتماعات: يرفعها ويؤرشفها المدير والسكرتير العام، ويطّلع عليها من يخصّه الجمهور المحدَّد لكل محضر"
-      categories={[{ value: 'minutes', label: 'محضر اجتماع' }]}
+      subtitle="اكتب المحضر بحاضريه وجدول أعماله وقراراته، ليعتمده رئيس الاجتماع ومقرّره ويصدر PDF مختوماً ويُرسل للحاضرين"
+      archive={{ title: 'محاضر الاجتماعات', categories: [{ value: 'minutes', label: 'محضر اجتماع' }] }}
       sp={await searchParams}
     />
   );

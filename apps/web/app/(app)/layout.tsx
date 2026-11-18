@@ -94,7 +94,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       match: ['/correspondence/minutes', '/correspondence/circulars'],
       tabs: [
         { href: '/correspondence/minutes', label: 'محاضر الاجتماعات' },
-        { href: '/correspondence/circulars', label: 'التعاميم والخطط' },
+        { href: '/correspondence/circulars', label: 'التعاميم والكتب' },
       ],
     },
     {

@@ -18,12 +18,12 @@ insert into public.center_memberships (user_id, center_id, role) values
   ('a0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-00000000000b', 'center_supervisor');
 
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
-select throws_ok($$ select public.save_letter(null, 'circular', 'تعميم', null, null, null, '[{"t":"p","x":"نص"}]', null, null, '[]') $$, 'P0001', null, 'مشرف المركز لا ينشئ كتباً');
+select throws_ok($$ select public.save_letter(null, 'circular', 'تعميم', null, null, null, '[{"t":"p","x":"نص"}]', null, null, '[]', null) $$, 'P0001', null, 'مشرف المركز لا ينشئ كتباً');
 
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 create temp table l as select (public.save_letter(null, 'circular', 'تعميم إداري', 'بشأن الاختبار', 'إلى المشرفين', null,
   '[{"t":"h","x":"أولًا: بند"},{"t":"li","x":"تفصيل"}]', null, null,
-  '[{"user_id":"a0000000-0000-0000-0000-000000000002","title":"المشرف العام"},{"user_id":"a0000000-0000-0000-0000-000000000001","title":"مدير الأكاديمية"}]') ->> 'id')::uuid id;
+  '[{"user_id":"a0000000-0000-0000-0000-000000000002","title":"المشرف العام"},{"user_id":"a0000000-0000-0000-0000-000000000001","title":"مدير الأكاديمية"}]', null) ->> 'id')::uuid id;
 select is((select count(*)::int from public.letter_signers where letter_id = (select id from l)), 2, 'موقّعان من الموقع');
 select is((select count(*)::int from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000002' and kind = 'letter_sign'), 1, 'الموقّع يُبلَّغ');
 
@@ -37,9 +37,9 @@ select is((public.letter_begin_issue((select id from l)) ->> 'ref_number'), extr
 select is((select file_mime from public.archive_documents where id = (select archive_id from public.letters where id = (select id from l))), 'application/pdf', 'محجوز في الأرشيف');
 -- الإنهاء من الخادم (service_role)
 select private.finalize_letter((select id from l), 'f0000000-0000-4000-8000-000000000001.pdf', 1000, repeat('a', 64), 'seal', 'k1', now(), '8 جمادى الآخرة 1448هـ');
-select throws_ok($$ select public.save_letter((select id from l), 'circular', 'تعديل', null, null, null, '[{"t":"p","x":"x"}]', null, null, '[]') $$, 'P0001', null, 'لا تعديل بعد الإصدار');
+select throws_ok($$ select public.save_letter((select id from l), 'circular', 'تعديل', null, null, null, '[{"t":"p","x":"x"}]', null, null, '[]', null) $$, 'P0001', null, 'لا تعديل بعد الإصدار');
 
-select is((public.send_letter((select id from l), array['c0000000-0000-0000-0000-00000000000a']::uuid[], true) ->> 'sent')::int, 2, 'مشرف المركز المختار والمشرف العام (لا المرسل)');
+select is((public.send_letter((select id from l), array['c0000000-0000-0000-0000-00000000000a']::uuid[], true, null) ->> 'sent')::int, 2, 'مشرف المركز المختار والمشرف العام (لا المرسل)');
 select ok(not exists (select 1 from public.letter_recipients where letter_id = (select id from l) and user_id = 'a0000000-0000-0000-0000-000000000004'), 'مشرف مركز لم يُختر لا يستلم');
 
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');

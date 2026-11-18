@@ -9,10 +9,23 @@ import { footerItems, type AcademyContacts } from '@/lib/contacts';
 import { CONTACT_ICON_D } from '@/lib/contact-icons';
 import { readCertFile } from './cert-files';
 
+export interface MinutesMeta {
+  meeting_date?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  place?: string | null;
+  attendees?: { name: string; user_id?: string | null }[];
+  absentees?: { name: string }[];
+  agenda?: string[];
+  decisions?: { x: string; owner?: string | null; due?: string | null }[];
+}
+
 export interface LetterBlock { t: 'h' | 'p' | 'li'; x: string }
 export interface LetterRenderData {
   id: string;
-  kind: 'circular' | 'letter';
+  kind: 'circular' | 'letter' | 'minutes';
+  /** حقول المحضر (spec/43) */
+  meta?: MinutesMeta | null;
   title: string;
   subject: string | null;
   addressee: string | null;
@@ -53,6 +66,33 @@ function footerHtml(contacts: AcademyContacts | null): string {
       return `${i ? '<span class="sep"></span>' : ''}<span class="ci"><span class="ic">${svg}</span><span dir="${it.ltr ? 'ltr' : 'rtl'}">${esc(it.value)}</span></span>`;
     })
     .join('')}</div>`;
+}
+
+/** «من 16:00 إلى 18:00» (الصيغة بالشرطة تنقلب في سطر عربي) */
+const timeRange = (a?: string | null, b?: string | null) => (a && b ? `من ${a} إلى ${b}` : a ? `الساعة ${a}` : '');
+
+/** صدر المحضر: بيانات الاجتماع، والحاضرون والمعتذرون، وجدول الأعمال (والمناقشات بعده من نص الكتاب) */
+function minutesTopHtml(m: MinutesMeta): string {
+  const info: [string, string][] = [];
+  if (m.meeting_date) info.push(['التاريخ', gregorianLine(m.meeting_date)]);
+  const t = timeRange(m.start_time, m.end_time);
+  if (t) info.push(['الوقت', t]);
+  if (m.place) info.push(['المكان', m.place]);
+  const names = (xs?: { name: string }[]) => (xs ?? []).map((x) => esc(x.name)).filter(Boolean).join('، ');
+  return `${info.length ? `<table class="minfo"><tr>${info.map(([k, v]) => `<td><b>${k} : </b>${esc(v)}</td>`).join('')}</tr></table>` : ''}
+  ${m.attendees?.length ? `<p><b class="lbl">الحاضرون (${m.attendees.length}) : </b>${names(m.attendees)}</p>` : ''}
+  ${m.absentees?.length ? `<p><b class="lbl">المعتذرون : </b>${names(m.absentees)}</p>` : ''}
+  ${m.agenda?.length ? `<h3>جدول الأعمال</h3><ol>${m.agenda.map((a) => `<li>${esc(a)}</li>`).join('')}</ol>` : ''}`;
+}
+
+/** القرارات والتوصيات: جدول برأس ذهبي ونص كحلي وتظليل متناوب (هوية الأكاديمية) */
+function decisionsHtml(m: MinutesMeta): string {
+  const ds = (m.decisions ?? []).filter((d) => d.x?.trim());
+  if (!ds.length) return '';
+  const withOwner = ds.some((d) => d.owner || d.due);
+  return `<h3>القرارات والتوصيات</h3><table class="decisions"><thead><tr><th style="width:9mm">م</th><th>القرار أو التوصية</th>${withOwner ? '<th style="width:38mm">المسؤول</th><th style="width:26mm">الموعد</th>' : ''}</tr></thead><tbody>${ds
+    .map((d, i) => `<tr><td class="c">${i + 1}</td><td>${esc(d.x)}</td>${withOwner ? `<td class="c">${esc(d.owner ?? '')}</td><td class="c">${d.due ? esc(gregorianLine(d.due)) : ''}</td>` : ''}</tr>`)
+    .join('')}</tbody></table>`;
 }
 
 function bodyHtml(blocks: LetterBlock[]): string {
@@ -110,6 +150,12 @@ p { margin: 0 0 1.5mm; text-align: justify; }
 ol { margin: 0 0 1.5mm; padding-inline-start: 8mm; } li { margin-bottom: 1mm; text-align: justify; }
 .closing { margin-top: 3mm; white-space: pre-line; }
 .issuer { text-align: center; font-weight: 700; margin-top: 4mm; color: ${BRAND.navy}; }
+table.minfo { width: 100%; border-collapse: collapse; margin: 0 0 2mm; font-size: 12.5pt; } table.minfo td { border: 0.3mm solid ${BRAND.navy}; padding: 1mm 2mm; text-align: center; color: ${BRAND.navy}; }
+table.minfo b, .lbl { color: ${BRAND.goldText}; }
+table.decisions { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; font-size: 12.5pt; }
+table.decisions th { background: ${BRAND.gold}; color: ${BRAND.navy}; font-weight: 700; border: 0.3mm solid ${BRAND.navy}; padding: 1mm 2mm; }
+table.decisions td { border: 0.3mm solid ${BRAND.navy}; padding: 1mm 2mm; vertical-align: top; } table.decisions td.c { text-align: center; }
+table.decisions tbody tr:nth-child(even) td { background: ${BRAND.navyLight}; } table.decisions tr { break-inside: avoid; }
 table.sigs { width: 100%; margin-top: 5mm; border-collapse: collapse; table-layout: fixed; }
 table.sigwrap { width: 100%; border-collapse: collapse; } table.sigwrap > tbody > tr > td { padding: 0; }
 table.sigwrap tr, table.sigs tr { break-inside: avoid; page-break-inside: avoid; }
@@ -133,7 +179,9 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
   ${d.subject ? `<div class="subject">${esc(d.subject)}</div>` : ''}
   ${d.addressee ? `<p class="to">${esc(d.addressee)}</p>` : ''}
   ${d.greeting ? `<p class="greet">${esc(d.greeting)}</p>` : ''}
-  ${bodyHtml(d.body)}
+  ${d.kind === 'minutes' && d.meta ? minutesTopHtml(d.meta) : ''}
+  ${d.kind === 'minutes' && d.body.length ? '<h3>المناقشات</h3>' : ''}${bodyHtml(d.body)}
+  ${d.kind === 'minutes' && d.meta ? decisionsHtml(d.meta) : ''}
   <div>
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
     <table class="sigs"><tr>${signers

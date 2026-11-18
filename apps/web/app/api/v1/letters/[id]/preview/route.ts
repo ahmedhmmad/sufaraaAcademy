@@ -19,8 +19,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ code: 'unauthenticated' }, { status: 401 });
-  const { data: list } = await supabase.rpc('letters_list');
-  const mine = ((list as { letters?: { id: string; status: string }[] } | null)?.letters ?? []).find((l) => l.id === id);
+  // الوصول بدالة الكتاب الواحد (لا قائمة الكتب كلها)
+  const { data: mine } = await supabase.rpc('get_letter', { p_id: id });
   if (!mine) return NextResponse.json({ code: 'not_found', message_ar: 'الكتاب غير موجود' }, { status: 404 });
   const { data } = await createAdminClient().rpc('admin_letter_render_data', { p_id: id });
   if (!data) return NextResponse.json({ code: 'not_found' }, { status: 404 });

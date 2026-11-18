@@ -215,3 +215,4 @@ erDiagram
 - 2026-10-31 (D82): رقم الهوية في `profiles.national_id_enc` (نص `v1:` مشفر AES-256-GCM في خادم التطبيق، bytea) و`profiles.national_id_last4`؛ و`staff_details.national_id` و`student_details.national_id` نصيان قديمان يُحذفان بعد التحويل.
 
 - 2026-11-16 (D108): `monthly_reports.lessons_done text` (≤1000) و`monthly_reports.meetings_count int` (0..31)، كلاهما اختياري (هجرة `20261117000001`).
+- 2026-11-18 (D124، D125): `letters` (النوع `circular|letter|minutes`، والحالة `draft|issuing|issued|cancelled`، والرقم والتاريخ ورمز التحقق والختم، و`meta jsonb` لحقول المحضر: `meeting_date, start_time, end_time, place, attendees[{name,user_id?}], absentees[{name}], agenda[], decisions[{x,owner?,due?}]`)، و`letter_signers` و`letter_recipients`؛ فهارس `letters_kind_status_idx` و`letter_recipients_user_idx` و`letter_signers_user_idx` (هجرتا `20261118000005` و`20261118000007`).

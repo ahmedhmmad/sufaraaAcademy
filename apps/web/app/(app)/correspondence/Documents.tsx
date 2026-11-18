@@ -29,42 +29,51 @@ function FileTile({ mime }: { mime: string }) {
   return <span className={`flex h-14 w-12 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${cls}`}>{label}</span>;
 }
 
-/** عرض وثائق الأرشيف بحسب النوع: بحث وتصفية بالسنة والحالة، وبطاقات واضحة، ورفع وأرشفة للمخوَّلين. */
+const PAGE = 20;
+
+/** عرض وثائق الأرشيف بحسب النوع: بحث وتصفية بالسنة والحالة، وبطاقات واضحة، ورفع وأرشفة للمخوَّلين.
+ *  بصفحات من 20 (spec/43)، و`tab` يُبقي تبويب الصفحة الموحّدة في الروابط، و`embedded` بلا عنوان الصفحة. */
 export async function DocumentsView({
   basePath,
   title,
-  subtitle,
+  subtitle = '',
   categories,
   sp,
+  tab,
+  embedded = false,
 }: {
   basePath: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   categories: { value: string; label: string }[];
-  sp: { s?: string; y?: string; q?: string; t?: string };
+  sp: { s?: string; y?: string; q?: string; t?: string; p?: string };
+  tab?: string;
+  embedded?: boolean;
 }) {
   const { supabase } = await requireSession();
   const status = sp.s === 'archived' ? 'archived' : 'active';
   const cats = categories.map((c) => c.value);
   const catFilter = sp.t && cats.includes(sp.t) ? [sp.t] : cats;
 
+  const pageNo = Math.max(1, Math.min(500, Number(sp.p) || 1));
   let query = supabase.from('archive_documents').select('*').in('category', catFilter).eq('status', status).order('doc_date', { ascending: false }).order('seq', { ascending: false });
   if (sp.y && /^\d{4}$/.test(sp.y)) query = query.eq('doc_year', Number(sp.y));
   const term = (sp.q ?? '').trim().replace(/[%,()]/g, ' ');
   if (term) query = query.or(`title.ilike.%${term}%,summary.ilike.%${term}%,ref_number.ilike.%${term}%`);
   const [{ data: docs, error }, { data: centers }, { data: canRaw }, { data: years }] = await Promise.all([
-    query,
+    query.range((pageNo - 1) * PAGE, pageNo * PAGE),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
     supabase.rpc('can_manage_documents', { p_category: cats[0] }),
-    supabase.from('archive_documents').select('doc_year').in('category', cats),
+    supabase.rpc('archive_doc_years', { p_categories: cats }),
   ]);
   if (error) throw new Error(error.message);
   const canManage = canRaw === true;
-  const list = (docs ?? []) as Doc[];
+  const hasNext = (docs ?? []).length > PAGE;
+  const list = ((docs ?? []) as Doc[]).slice(0, PAGE);
   const centerName = new Map((centers ?? []).map((c) => [c.id as string, c.name as string]));
-  const yearOptions = [...new Set((years ?? []).map((y) => y.doc_year as number))].sort((a, b) => b - a);
+  const yearOptions = (years as number[] | null) ?? [];
   const href = (patch: Record<string, string>) => {
-    const p = new URLSearchParams({ ...(sp.s ? { s: sp.s } : {}), ...(sp.y ? { y: sp.y } : {}), ...(sp.q ? { q: sp.q } : {}), ...(sp.t ? { t: sp.t } : {}), ...patch });
+    const p = new URLSearchParams({ ...(tab ? { tab } : {}), ...(sp.s ? { s: sp.s } : {}), ...(sp.y ? { y: sp.y } : {}), ...(sp.q ? { q: sp.q } : {}), ...(sp.t ? { t: sp.t } : {}), ...patch });
     for (const [k, v] of [...p.entries()]) if (!v) p.delete(k);
     return `${basePath}${p.size ? `?${p}` : ''}`;
   };
@@ -72,10 +81,11 @@ export async function DocumentsView({
   return (
     <>
       <div className="space-y-5">
-        <ListHeader title={title} subtitle={subtitle} />
+        {embedded ? null : <ListHeader title={title} subtitle={subtitle} />}
         {canManage ? <UploadForm categories={categories} centers={centers ?? []} /> : null}
 
-        <FilterBar action={basePath} clearHref={basePath}>
+        <FilterBar action={basePath} clearHref={tab ? `${basePath}?tab=${tab}` : basePath}>
+          {tab ? <input type="hidden" name="tab" value={tab} /> : null}
           <input name="q" defaultValue={sp.q ?? ''} placeholder="بحث بالعنوان أو الرقم" className={`${field} min-w-52`} />
           {categories.length > 1 ? (
             <select name="t" defaultValue={sp.t ?? ''} className={`${field} min-w-32`}>
@@ -102,7 +112,7 @@ export async function DocumentsView({
             ] as const
           ).map(([s, label, on]) => (
             <Link key={label} href={href({ s })} aria-current={on ? 'page' : undefined} className={`rounded-xl px-4 py-2 text-sm font-bold ${on ? 'bg-gold-gradient text-navy-900 shadow' : 'text-navy hover:bg-navy-50'}`}>
-              {label}{on ? ` (${list.length})` : ''}
+              {label}
             </Link>
           ))}
         </nav>
@@ -142,7 +152,15 @@ export async function DocumentsView({
             </article>
           ))}
         </div>
-      ) : (
+      ) : null}
+      {list.length && (pageNo > 1 || hasNext) ? (
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
+          {pageNo > 1 ? <Link href={href({ p: pageNo > 2 ? String(pageNo - 1) : '' })} className="rounded-xl border border-line bg-white px-4 py-2 font-bold text-navy hover:bg-navy-50">السابق</Link> : null}
+          <span className="text-ink-muted">صفحة {pageNo}</span>
+          {hasNext ? <Link href={href({ p: String(pageNo + 1) })} className="rounded-xl border border-line bg-white px-4 py-2 font-bold text-navy hover:bg-navy-50">التالي</Link> : null}
+        </div>
+      ) : null}
+      {list.length ? null : (
         <div className="mt-5">
           <Empty>{status === 'archived' ? 'لا وثائق مؤرشفة.' : 'لا وثائق بعد.'}</Empty>
         </div>
