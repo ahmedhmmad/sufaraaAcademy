@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import './figma.css';
-import { Suspense } from 'react';
 import { BackButton } from '@/components/BackButton';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
@@ -163,7 +162,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div data-theme={template} className="min-h-screen bg-paper">
     <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick} notifications={notifications}>
-      <Suspense fallback={null}><BackButton /></Suspense>
+      <BackButton />
       {children}
     </AppShell>
     <LiveMessages />

@@ -129,7 +129,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         </div>
       ) : null}
       <EntityHero
-        back={{ href: `/centers/${centerId}`, label: row.centers?.name ?? 'المركز' }}
+        back={{ href: `/centers/${centerId}?tab=${circle.type === 'course' ? 'courses' : 'hifz'}`, label: row.centers?.name ?? 'المركز' }}
         title={row.name}
         meta={
           <>

@@ -2,6 +2,7 @@ import { KindTag, kindStripe } from '@/components/CircleKind';
 import { circleHref } from '@/lib/circle-href';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
+import { SetUp } from '@/components/UpTarget';
 import { Badge, Card, Empty, inputCls, btnGhost, Meter, PageHeader } from '@/components/ui';
 import { DELIVERY_MODE } from '@/lib/labels';
 import { can, centersWith } from '@/lib/me';
@@ -61,8 +62,10 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
     { label: 'الطلاب المسجَّلون', value: (circles ?? []).reduce((n, c) => n + (enrolledCount.get(c.id) ?? 0), 0), icon: 'users' as const },
   ];
 
+  const centerName = center ? (centers ?? []).find((c) => c.id === center)?.name : null;
   return (
     <>
+      {center && centerName ? <SetUp href={`/centers/${center}?tab=${type === 'course' ? 'courses' : 'hifz'}`} label={centerName} /> : null}
       {figma ? (
         <div className="page-heading">
           <div>

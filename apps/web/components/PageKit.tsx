@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
+import { SetUp } from '@/components/UpTarget';
 
 export type Accent = 'navy' | 'gold' | 'green' | 'info';
 
@@ -67,6 +68,7 @@ export function TabBar({ base, tabs, current, label, param = 'tab' }: { base: st
 export function EntityHero({ back, title, avatar, meta, badges, actions }: { back: { href: string; label: string }; title: string; avatar?: string; meta: ReactNode; badges?: ReactNode; actions?: ReactNode }) {
   return (
     <section className="relative overflow-hidden rounded-[18px] bg-navy-gradient p-6 text-white shadow-lift md:p-8">
+      <SetUp href={back.href} label={back.label} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-4">
           {avatar ? <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-3xl font-extrabold text-gold-300">{avatar}</span> : null}
