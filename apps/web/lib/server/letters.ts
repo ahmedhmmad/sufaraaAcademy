@@ -3,7 +3,8 @@
 import { createAdminClient } from './admin-client';
 import { removeArchiveFile, saveArchiveFile } from './archive-files';
 import { htmlToPdf } from './cert-render';
-import { hijriLine, letterHtml, type LetterRenderData } from './letter-render';
+import { readCertFile } from './cert-files';
+import { hijriLine, letterHtml, type LetterFont, type LetterRenderData } from './letter-render';
 import { currentKeyId, sealPayload, sha256Hex, type SealPayload } from './seal';
 import type { AcademyContacts } from '@/lib/contacts';
 
@@ -28,6 +29,15 @@ export function letterSealFields(d: { ref_number: string; title: string; subject
 
 export const signersLine = (s: { name: string; title: string }[]) => s.map((x) => `${x.title}: ${x.name}`).join('؛ ');
 
+/** خط الكتب المرفوع من الإعدادات (إن وُجد) */
+async function loadLetterFont(): Promise<LetterFont | null> {
+  const { data } = await createAdminClient().rpc('admin_letter_font');
+  const v = data as { regular?: { key: string; ext: string }; bold?: { key: string; ext: string } } | null;
+  if (!v?.regular && !v?.bold) return null;
+  const load = async (f?: { key: string; ext: string }) => (f ? { data: await readCertFile('sig', f.key), ext: f.ext } : null);
+  return { regular: await load(v.regular), bold: await load(v.bold) };
+}
+
 export async function issueLetter(id: string, contacts: AcademyContacts | null): Promise<{ ok: true; ref: string } | { ok: false; reason: string }> {
   const admin = createAdminClient();
   const { data, error } = await admin.rpc('admin_letter_render_data', { p_id: id });
@@ -37,7 +47,7 @@ export async function issueLetter(id: string, contacts: AcademyContacts | null):
   let key: string | null = null;
   try {
     const issuedAt = new Date();
-    const pdf = await htmlToPdf(await letterHtml(d, letterVerifyUrl(d.verify_code), contacts), false);
+    const pdf = await htmlToPdf(await letterHtml(d, letterVerifyUrl(d.verify_code), contacts, await loadLetterFont()), false);
     const sha = sha256Hex(pdf);
     const keyId = currentKeyId();
     const seal = sealPayload(letterSealFields({ ref_number: d.ref_number, title: d.title, subject: d.subject, signers: signersLine(d.signers), issued_at: issuedAt.toISOString(), pdf_sha256: sha, key_id: keyId }));

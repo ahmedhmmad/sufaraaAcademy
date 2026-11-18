@@ -1,9 +1,9 @@
 // رسم الكتاب الرسمي PDF على الخادم (D124): ورق الأكاديمية الرسمي (A4 عمودي) بترويسته وذيله وسطر الاتصال من الإعدادات،
 // وخط Times New Roman (وإن لم يكن على الخادم فـ Amiri أقرب الخطوط العربية الحرة إليه)، والرقم والتاريخ الميلادي والهجري،
-// والموقّعون بأسمائهم وصفاتهم وصورة توقيع من اعتمد فقط، ورمز QR إلى صفحة التحقق. يُطبع بـ Chromium كما الشهادات.
+// والموقّعون بأسمائهم وصفاتهم وصورة توقيع من اعتمد فقط، وباركود رمز التحقق في الزاوية. يُطبع بـ Chromium كما الشهادات.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import QRCode from 'qrcode';
+import { code128Svg } from '@/lib/barcode128';
 import { BRAND } from '@/lib/brand';
 import { footerItems, type AcademyContacts } from '@/lib/contacts';
 import { CONTACT_ICON_D } from '@/lib/contact-icons';
@@ -69,54 +69,79 @@ function bodyHtml(blocks: LetterBlock[]): string {
   return out;
 }
 
-export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null): Promise<string> {
+export interface LetterFont { regular: { data: Buffer; ext: string } | null; bold: { data: Buffer; ext: string } | null }
+const FONT_MIME: Record<string, string> = { ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
+const fontFace = (f: { data: Buffer; ext: string }, weight: number) =>
+  `@font-face { font-family: 'LetterFont'; font-weight: ${weight}; src: url(data:${FONT_MIME[f.ext] ?? 'font/ttf'};base64,${f.data.toString('base64')}); }`;
+
+/**
+ * صفحات متعددة (طلب المالك 2026-11-18): الورق الرسمي والذيل والباركود عناصر ثابتة (position: fixed) فيكررها Chromium في كل
+ * صفحة مطبوعة، والنص داخل جدول بصفّين فارغين في رأسه وذيله يتكرران في كل صفحة، فيبقى النص في المنطقة الآمنة بين ترويسة الورق وذيله.
+ */
+export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null = null): Promise<string> {
   const bg = dataUri(await readFile(path.join(process.cwd(), 'public', 'letterhead-a4-blank.webp')), 'webp');
-  const qr = await QRCode.toString(verifyUrl, { type: 'svg', margin: 0, color: { dark: BRAND.navy, light: '#0000' } });
+  const barcode = code128Svg(d.verify_code, { module: 0.24, height: 9, color: BRAND.navy });
+  const host = (() => { try { return new URL(verifyUrl).host; } catch { return ''; } })();
   const signers = await Promise.all(
     d.signers.map(async (s) => ({ ...s, img: s.signature_key ? dataUri(await readCertFile('sig', s.signature_key), s.signature_key.split('.').pop()!) : null })),
   );
+  const faces = [font?.regular ? fontFace(font.regular, 400) : '', font?.bold ? fontFace(font.bold, 700) : ''].join('\n');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=block" rel="stylesheet">
 <style>
+${faces}
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; font-family: 'Times New Roman', Amiri, serif; color: ${BRAND.ink}; }
-.page { position: relative; width: 210mm; min-height: 297mm; background: url('${bg}') top center / 210mm 297mm no-repeat; }
-.safe { padding: 70mm 18mm 34mm; font-size: 14pt; line-height: 1.75; }
-.meta { display: flex; justify-content: space-between; font-size: 11.5pt; font-weight: 700; color: ${BRAND.navy}; margin-bottom: 4mm; }
+html, body { margin: 0; }
+body { font-family: ${font?.regular ? "'LetterFont', " : ''}'Times New Roman', Amiri, serif; color: ${BRAND.ink}; font-size: 14pt; line-height: 1.7; }
+.bg { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; }
+table.flow { width: 100%; border-collapse: collapse; }
+table.flow > tbody > tr > td, table.flow > thead > tr > td, table.flow > tfoot > tr > td { padding: 0 18mm; }
+.top-space { height: 70mm; } .bottom-space { height: 42mm; }
+.meta { display: flex; justify-content: space-between; font-size: 11.5pt; font-weight: 700; color: ${BRAND.navy}; margin-bottom: 3mm; }
 .meta b { color: ${BRAND.goldText}; }
 h1 { text-align: center; font-size: 20pt; margin: 0; color: ${BRAND.navy}; }
 .subject { text-align: center; font-size: 15pt; font-weight: 700; margin: 1mm 0 4mm; color: ${BRAND.navy}; }
 .to { font-weight: 700; margin: 0 0 1mm; }
 .greet { font-weight: 700; margin: 0 0 2mm; }
-h3 { font-size: 14.5pt; margin: 3mm 0 1mm; color: ${BRAND.navy}; }
+h3 { font-size: 14.5pt; margin: 3mm 0 1mm; color: ${BRAND.navy}; break-after: avoid; }
 p { margin: 0 0 1.5mm; text-align: justify; }
 ol { margin: 0 0 1.5mm; padding-inline-start: 8mm; } li { margin-bottom: 1mm; text-align: justify; }
 .closing { margin-top: 3mm; white-space: pre-line; }
 .issuer { text-align: center; font-weight: 700; margin-top: 4mm; color: ${BRAND.navy}; }
-.sigs { display: flex; justify-content: space-around; gap: 6mm; margin-top: 6mm; text-align: center; break-inside: avoid; }
-.sig { flex: 1; } .sig .t { font-weight: 700; color: ${BRAND.goldText}; } .sig .n { font-weight: 700; color: ${BRAND.navy}; }
-.sig img { height: 18mm; max-width: 45mm; object-fit: contain; display: block; margin: 1mm auto; } .sig .gap { height: 18mm; }
-.verify { position: absolute; bottom: 20mm; left: 18mm; display: flex; align-items: center; gap: 3mm; font-size: 8.5pt; color: ${BRAND.inkMuted}; }
-.verify .qr { width: 20mm; height: 20mm; } .verify .qr svg { width: 100%; height: 100%; }
-.contacts { position: absolute; top: 280mm; left: 10mm; right: 10mm; height: 10mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-family: Tajawal, Amiri, sans-serif; font-size: 8pt; font-weight: 700; color: ${BRAND.navy}; }
+table.sigs { width: 100%; margin-top: 5mm; border-collapse: collapse; table-layout: fixed; }
+table.sigwrap { width: 100%; border-collapse: collapse; } table.sigwrap > tbody > tr > td { padding: 0; }
+table.sigwrap tr, table.sigs tr { break-inside: avoid; page-break-inside: avoid; }
+table.sigs td { padding: 0 2mm; text-align: center; vertical-align: top; line-height: 1.4; }
+table.sigs .t { font-weight: 700; color: ${BRAND.goldText}; } table.sigs .n { font-weight: 700; color: ${BRAND.navy}; }
+table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: block; margin: 0.5mm auto; } table.sigs .gap { height: 7mm; }
+.verify { position: fixed; bottom: 25mm; left: 14mm; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
+.verify svg { display: block; margin: 0 auto 0.5mm; }
+.contacts { position: fixed; top: 280mm; left: 10mm; right: 10mm; height: 10mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-family: Tajawal, Amiri, sans-serif; font-size: 8pt; font-weight: 700; line-height: 1; color: ${BRAND.navy}; }
 .contacts .ci { display: flex; align-items: center; gap: 1.5mm; } .contacts .sep { width: 1px; height: 5mm; background: ${BRAND.navy}; margin: 0 1.5mm; }
 .contacts .ic { width: 6.5mm; height: 6.5mm; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(120deg, ${BRAND.goldLight}, ${BRAND.gold}, ${BRAND.goldDark}); }
-</style></head><body><div class="page">
-<div class="safe">
+</style></head><body>
+<img class="bg" src="${bg}" alt="">
+<table class="flow">
+<thead><tr><td><div class="top-space"></div></td></tr></thead>
+<tfoot><tr><td><div class="bottom-space"></div></td></tr></tfoot>
+<tbody><tr><td>
   <div class="meta"><span><b>الرقم : </b><bdi dir="ltr">${esc(d.ref_number)}</bdi></span><span><b>التاريخ : </b>${esc(gregorianLine(d.issued_on))} الموافق ${esc(hijriLine(d.issued_on))}</span></div>
   <h1>${esc(d.title)}</h1>
   ${d.subject ? `<div class="subject">${esc(d.subject)}</div>` : ''}
   ${d.addressee ? `<p class="to">${esc(d.addressee)}</p>` : ''}
   ${d.greeting ? `<p class="greet">${esc(d.greeting)}</p>` : ''}
   ${bodyHtml(d.body)}
-  ${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}
-  ${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
-  <div class="sigs">${signers
-    .map((s) => `<div class="sig"><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt="">` : '<div class="gap"></div>'}<div class="n">${esc(s.name)}</div></div>`)
-    .join('')}</div>
-</div>
-<div class="verify"><div class="qr">${qr}</div><div>للتحقق من الكتاب<br><bdi dir="ltr">${esc(d.ref_number)}</bdi></div></div>
+  <div>
+    ${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}
+    <table class="sigwrap"><tr><td>${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
+    <table class="sigs"><tr>${signers
+      .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt="">` : '<div class="gap"></div>'}<div class="n">${esc(s.name)}</div></td>`)
+      .join('')}</tr></table></td></tr></table>
+  </div>
+</td></tr></tbody>
+</table>
+<div class="verify">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi><br>للتحقق: ${esc(host)}/verify/letter</div>
 ${footerHtml(contacts)}
-</div></body></html>`;
+</body></html>`;
 }

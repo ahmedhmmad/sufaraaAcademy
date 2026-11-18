@@ -8,6 +8,7 @@ import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { TemplateForm } from './TemplateForm';
 import { ContactsForm } from './ContactsForm';
+import { LetterFontForm } from './LetterFontForm';
 import type { AcademyContacts } from '@/lib/contacts';
 
 interface Policy {
@@ -69,6 +70,12 @@ export default async function SettingsPage() {
       <Section title="وسائل اتصال الأكاديمية" subtitle="تظهر المعلَّمة منها أسفل الورق الرسمي في كل المطبوعات">
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
           <ContactsForm initial={(contacts as AcademyContacts | null) ?? { fields: {}, show: [] }} />
+        </div>
+      </Section>
+
+      <Section title="خط الكتب الرسمية" subtitle="الخط الذي تُطبع به الكتب والتعاميم الصادرة">
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+          <LetterFontForm names={((await supabase.rpc('letter_font_names')).data as { regular: string | null; bold: string | null } | null) ?? { regular: null, bold: null }} />
         </div>
       </Section>
 
