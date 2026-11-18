@@ -82,9 +82,10 @@ function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number
       <colgroup>
         <col style={{ width: '9mm' }} />
         <col />
-        <col style={{ width: '32mm' }} />
-        <col style={{ width: '28mm' }} />
-        <col style={{ width: '28mm' }} />
+        <col style={{ width: '26mm' }} />
+        <col style={{ width: '22mm' }} />
+        <col style={{ width: '22mm' }} />
+        <col style={{ width: '30mm' }} />
       </colgroup>
       <thead>
         <tr>
@@ -93,6 +94,7 @@ function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number
           <th className={th}>تاريخ الميلاد</th>
           <th className={th}>عدد أيام الحضور</th>
           <th className={th}>عدد أيام الغياب</th>
+          <th className={th}>سورة القراءة الحالية</th>
         </tr>
       </thead>
       <tbody>
@@ -105,6 +107,7 @@ function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number
               <td className={`${tdc} tabular-nums`}>{c.birth}</td>
               <td className={`${tdc} tabular-nums`}>{c.attendance}</td>
               <td className={`${tdc} tabular-nums`}>{c.absence}</td>
+              <td className={tdc}>{c.surah}</td>
             </tr>
           );
         })}

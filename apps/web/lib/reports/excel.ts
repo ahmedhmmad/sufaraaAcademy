@@ -112,8 +112,9 @@ function courseTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
   put(ws, `A${top}`, 'م', h);
   put(ws, `B${top}`, 'اسم الطالب/ـة رباعي', h);
   put(ws, `C${top}:F${top}`, 'تاريخ الميلاد', h);
-  put(ws, `G${top}:I${top}`, 'عدد أيام الحضور', h);
-  put(ws, `J${top}:L${top}`, 'عدد أيام الغياب', h);
+  put(ws, `G${top}:H${top}`, 'عدد أيام الحضور', h);
+  put(ws, `I${top}:J${top}`, 'عدد أيام الغياب', h);
+  put(ws, `K${top}:L${top}`, 'سورة القراءة الحالية', h);
   ws.getRow(top).height = 30;
   d.rows.forEach((row, i) => {
     const r = top + 1 + i;
@@ -122,8 +123,9 @@ function courseTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
     put(ws, `A${r}`, i + 1, s);
     put(ws, `B${r}`, c.name, { ...s, alignment: { ...CENTER, horizontal: 'right' } });
     put(ws, `C${r}:F${r}`, c.birth, s);
-    put(ws, `G${r}:I${r}`, c.attendance, s);
-    put(ws, `J${r}:L${r}`, c.absence, s);
+    put(ws, `G${r}:H${r}`, c.attendance, s);
+    put(ws, `I${r}:J${r}`, c.absence, s);
+    put(ws, `K${r}:L${r}`, c.surah, s);
     ws.getRow(r).height = 24;
   });
   return top + 1 + d.rows.length;

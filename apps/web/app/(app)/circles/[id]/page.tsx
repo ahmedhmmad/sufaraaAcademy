@@ -1,5 +1,7 @@
 import { enforceCircleRoute } from '@/lib/server/circle-route';
 import { ArchiveCircle } from './ArchiveCircle';
+import { CourseSheet } from './CourseSheet';
+import type { CircleExport } from '@/lib/reports/circle-export';
 import { DeleteCircle } from './DeleteCircle';
 import { CircleNoteForm } from './CircleNoteForm';
 import { circleHref } from '@/lib/circle-href';
@@ -30,13 +32,14 @@ const TABS = [
   ['students', 'الطلاب وتقدّمهم'],
   ['team', 'المعلمون والجدول'],
   ['info', 'بيانات الحلقة'],
+  ['sheet', 'سجل المتابعة'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** صفحة الحلقة (إعادة هيكلة بطلب المالك، spec/32): ترويسة بإجراء «أعمال اليوم»، وأربعة مؤشرات للشهر، وتبويبات. */
-export default async function CirclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function CirclePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; m?: string }> }) {
   const { id } = await params;
-  const { tab: tabParam } = await searchParams;
+  const { tab: tabParam, m: monthParam } = await searchParams;
   const tab: Tab = TABS.some(([k]) => k === tabParam) ? (tabParam as Tab) : 'students';
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
@@ -176,7 +179,15 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         </Kpi>
       </div>
 
-      <TabBar base={circleHref(circle)} tabs={TABS} current={tab} label="أقسام الحلقة" />
+      <TabBar base={circleHref(circle)} tabs={circle.type === 'course' ? TABS : TABS.filter(([k]) => k !== 'sheet')} current={tab} label="أقسام الحلقة" />
+
+      {tab === 'sheet' && circle.type === 'course' ? await (async () => {
+        // سجل المتابعة (D122): الشهر من ?m= وإلا الشهر الحالي
+        const sheetMonth = /^\d{4}-\d{2}$/.test(monthParam ?? '') ? (monthParam as string) : new Date().toISOString().slice(0, 7);
+        const { data: sheet, error: sheetErr } = await supabase.rpc('get_circle_month_export', { p_circle: id, p_period: `${sheetMonth}-01` });
+        if (sheetErr || !sheet) return <Empty>لا يمكن عرض سجل المتابعة: {sheetErr?.message ?? 'لا بيانات'}</Empty>;
+        return <CourseSheet d={sheet as CircleExport} circleId={id} month={sheetMonth} editable={manage || can(me, 'recitation.write', centerId)} />;
+      })() : null}
 
       {tab === 'students' ? (
         <Section title="طلاب الحلقة" subtitle={`تقدّم كل طالب في ${month}، وجزؤه الحالي`}>

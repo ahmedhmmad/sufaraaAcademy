@@ -15,6 +15,8 @@ export interface CircleExportRow {
   completed_quran: boolean;
   attendance_days: number;
   absence_days: number;
+  /** سورة القراءة الحالية من سجل المتابعة (D122، الدورات) */
+  current_surah?: string | null;
   notes: string | null;
   program?: 'hifz' | 'arabic_reading' | 'tathbeet' | null;
   reading_from?: number | null;
@@ -229,7 +231,7 @@ export function rowIssues(notes: string | null | undefined): string[] {
 
 /** صف الدورة بقيم العرض */
 export function courseCells(r: CircleExportRow) {
-  return { name: r.name, birth: formatDate(r.birth_date), attendance: r.attendance_days, absence: r.absence_days };
+  return { name: r.name, birth: formatDate(r.birth_date), attendance: r.attendance_days, absence: r.absence_days, surah: r.current_surah?.trim() || DASH };
 }
 
 /** اسم الملف: تقرير-حلقة الفجر-2026-10 */
