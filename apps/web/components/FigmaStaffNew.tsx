@@ -65,7 +65,7 @@ function parseLines(text: string): [string, string | null][] {
     });
 }
 
-export function FigmaStaffNew({ centers }: { centers: { id: string; name: string }[] }) {
+export function FigmaStaffNew({ centers, allowNoCenter = false }: { centers: { id: string; name: string }[]; allowNoCenter?: boolean }) {
   const { busy, error, ready, run } = useAction();
   const [created, setCreated] = useState<{ login: string; password: string; userId: string } | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -91,8 +91,8 @@ export function FigmaStaffNew({ centers }: { centers: { id: string; name: string
         const made = await adminApi<{ user_id: string; temporary_password: string }>('/users', {
           kind: 'staff',
           full_name: v('full_name'),
-          center_id: v('center_id'),
-          membership_role: v('access_role'),
+          // بلا مركز (D123): حساب طاقم بلا عضوية ولا منصب، تُمنح له الصلاحيات بعد ذلك من صفحته
+          ...(v('center_id') ? { center_id: v('center_id'), membership_role: v('access_role') } : {}),
           ...(useEmail ? { email: identifier } : { username: identifier }),
           ...(v('gender') ? { gender: v('gender') } : {}),
         });
@@ -203,9 +203,9 @@ export function FigmaStaffNew({ centers }: { centers: { id: string; name: string
       <Section icon="teacher" tone="bg-navy-50 text-navy" title="الارتباط الوظيفي" description="المركز وصلاحية الدخول فيه، والأدوار الوظيفية، والمؤهل وأوقات الدوام">
         <div className="grid gap-4 md:grid-cols-2">
           <L title="المركز">
-            <select className={field} name="center_id" required defaultValue="">
-              <option value="" disabled>
-                اختر المركز
+            <select className={field} name="center_id" required={!allowNoCenter} defaultValue="">
+              <option value="" disabled={!allowNoCenter}>
+                {allowNoCenter ? 'بلا مركز الآن (تُمنح الصلاحيات لاحقاً)' : 'اختر المركز'}
               </option>
               {centers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -214,7 +214,7 @@ export function FigmaStaffNew({ centers }: { centers: { id: string; name: string
               ))}
             </select>
           </L>
-          <L title="صلاحية الدخول في المركز" hint="هذه هي التي تمنح الصلاحيات في النظام">
+          <L title="صلاحية الدخول في المركز" hint={allowNoCenter ? 'تُتجاهل إن لم يُختر مركز؛ وتُمنح المناصب العامة (مدير، سكرتير…) من صفحة الموظف بعد إنشائه' : 'هذه هي التي تمنح الصلاحيات في النظام'}>
             <select className={field} name="access_role" required defaultValue="teacher">
               {ACCESS_ROLES.map(([value, label]) => (
                 <option key={value} value={value}>

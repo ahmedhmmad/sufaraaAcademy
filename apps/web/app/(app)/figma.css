@@ -269,7 +269,8 @@
 [data-theme='figma'] .error-state .state-icon, [data-theme='figma'] .denied-state .state-icon { color: var(--red); background: var(--red-soft); }
 [data-theme='figma'] .state-card h2 { margin: 16px 0 5px; font-size: 17px; }
 [data-theme='figma'] .state-card p { margin: 0; color: var(--muted); font-size: 11px; }
-[data-theme='figma'] .secondary-button { margin-top: 18px; border: 1px solid #cbd2e1; color: var(--navy); background: #fff; }
+[data-theme='figma'] .secondary-button { border: 1px solid #cbd2e1; color: var(--navy); background: #fff; }
+[data-theme='figma'] .state-card .secondary-button { margin-top: 18px; }
 [data-theme='figma'] .loading-state { align-items: stretch; justify-content: flex-start; }
 [data-theme='figma'] .loading-state > span { height: 19px; margin-bottom: 13px; display: block; border-radius: 8px; background: #eceef2; animation: pulse 1.4s ease-in-out infinite; }
 [data-theme='figma'] .loading-state > span:first-child { width: 35%; height: 120px; }

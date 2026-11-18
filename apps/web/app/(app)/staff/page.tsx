@@ -27,6 +27,23 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     supabase.from('user_global_roles').select('role, profiles(full_name, username, email)').order('role'),
   ]);
 
+  const { data: staffAll } = await supabase.from('profiles').select('id, full_name, username, email, active').eq('account_kind', 'staff').limit(5000);
+  const { data: globalIds } = await supabase.from('user_global_roles').select('user_id');
+  const assigned = new Set([...(members ?? []).map((m) => m.user_id as string), ...(globalIds ?? []).map((g) => g.user_id as string)]);
+  const unassigned = (staffAll ?? []).filter((p) => !assigned.has(p.id as string));
+  const unassignedBox = unassigned.length ? (
+    <div className="mb-5 rounded-2xl border border-gold bg-gold-soft p-4">
+      <p className="mb-2 text-sm font-bold text-navy">موظفون بلا مركز ولا منصب ({unassigned.length}): افتح صفحة الموظف لتمنحه منصباً عاماً أو عضوية مركز</p>
+      <div className="flex flex-wrap gap-2">
+        {unassigned.map((p) => (
+          <Link key={p.id as string} href={`/staff/${p.id as string}`} className="rounded-full border border-line bg-white px-3 py-1 text-sm font-bold text-navy hover:border-gold">
+            {p.full_name as string}{p.active ? '' : ' (معطَّل)'}
+          </Link>
+        ))}
+      </div>
+    </div>
+  ) : null;
+
   const q = (sp.q ?? '').trim();
   const shown = (members ?? []).filter((m) => {
     const p = m.profiles as unknown as { full_name: string; username: string | null; active: boolean } | null;
@@ -71,6 +88,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           action={roles.length && creatable.length ? <Link href="/staff/new" className={primaryLink}>إضافة معلم أو موظف</Link> : null}
         />
         <StaffTabs current="list" showTitles={showTitles} />
+        {unassignedBox}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} من المراكز`} icon="staff" accent="navy" />
           <Link href={`/staff?idle=1${sp.center ? `&center=${sp.center}` : ''}`} className="block h-full">
@@ -177,7 +195,8 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         subtitle="المعلمون ومشرفو المراكز والموظفون. لا بريد يُرسل: كلمة المرور المؤقتة تُسلَّم يدوياً"
       />
       <StaffTabs current="list" showTitles={showTitles} />
-      {roles.length && creatable.length ? <div className="mb-5"><StaffCreateForm centers={creatable} roles={roles} /></div> : null}
+      {unassignedBox}
+      {roles.length && creatable.length ? <div className="mb-5"><StaffCreateForm centers={creatable} roles={roles} allowNoCenter={staffScope === 'all'} /></div> : null}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           ['المعلمون', countOf('teacher')],

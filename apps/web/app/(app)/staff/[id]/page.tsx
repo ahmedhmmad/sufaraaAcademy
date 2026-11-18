@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { AccountActions } from '@/components/AccountActions';
 import { ChangeUsername } from '@/components/ChangeUsername';
 import { GlobalRoles } from '@/components/GlobalRoles';
+import { AddToCenter } from '@/components/AddToCenter';
 import { TransferStaff } from '@/components/TransferForms';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { getRoleTitles } from '@/lib/server/role-titles';
@@ -191,7 +192,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   }
   const canEditDetails = can(me, 'staff.manage');
   const canTransfer = can(me, 'staff.transfer');
-  const { data: activeCenters } = canTransfer ? await supabase.from('centers').select('id, name').eq('active', true).order('name') : { data: [] as { id: string; name: string }[] };
+  const { data: activeCenters } = canTransfer || canEditDetails ? await supabase.from('centers').select('id, name').eq('active', true).order('name') : { data: [] as { id: string; name: string }[] };
   const transferFrom = [...new Map((memberships ?? []).filter((m) => m.active && (m.role === 'teacher' || m.role === 'staff')).map((m) => [m.center_id as string, { id: m.center_id as string, name: (m.centers as unknown as { name: string } | null)?.name ?? '—' }])).values()];
   const facts: [string, string | null][] = details
     ? [
@@ -360,6 +361,16 @@ export default async function StaffMemberPage({ params, searchParams }: { params
                 <GlobalRoles userId={p.id} roles={(globals ?? []).map((g) => g.role as string)} titles={RT} />
               </Card>
             ) : null}
+            {canEditDetails ? (() => {
+              // مراكز يجوز إضافته إليها معلماً أو موظفاً، عدا ما هو فيه أصلاً
+              const inCenters = new Set((memberships ?? []).filter((m) => m.active && m.role !== 'center_supervisor').map((m) => m.center_id as string));
+              const options = (activeCenters ?? []).filter((c) => !inCenters.has(c.id as string) && can(me, 'staff.manage', c.id as string)).map((c) => ({ id: c.id as string, name: c.name as string }));
+              return options.length ? (
+                <Card title="إضافة إلى مركز">
+                  <AddToCenter userId={p.id} centers={options} />
+                </Card>
+              ) : null;
+            })() : null}
             {canTransfer && transferFrom.length ? (
               <Card title="النقل بين المراكز">
                 <TransferStaff userId={p.id} fromCenters={transferFrom} toCenters={activeCenters ?? []} />

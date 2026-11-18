@@ -12,10 +12,12 @@ const ROLE_LABEL: Record<StaffRole, string> = { teacher: 'معلم', center_supe
 export function StaffCreateForm({
   centers,
   roles,
+  allowNoCenter = false,
   defaultCenterId,
 }: {
   centers: { id: string; name: string }[];
   roles: StaffRole[];
+  allowNoCenter?: boolean;
   defaultCenterId?: string;
 }) {
   const { busy, error, ready, run } = useAction();
@@ -34,8 +36,7 @@ export function StaffCreateForm({
         adminApi<{ temporary_password: string }>('/users', {
           kind: 'staff',
           full_name: String(f.get('full_name')),
-          center_id: String(f.get('center_id')),
-          membership_role: String(f.get('role')),
+          ...(String(f.get('center_id') ?? '') ? { center_id: String(f.get('center_id')), membership_role: String(f.get('role')) } : {}),
           ...(useEmail ? { email: identifier } : { username: identifier }),
           ...(gender ? { gender } : {}),
         }),
@@ -66,9 +67,9 @@ export function StaffCreateForm({
           <input id="s-name" name="full_name" required minLength={2} maxLength={120} className={inputCls} />
         </Field>
         <Field label="المركز" htmlFor="s-center">
-          <select id="s-center" name="center_id" required defaultValue={defaultCenterId ?? ''} className={inputCls}>
-            <option value="" disabled>
-              اختر المركز
+          <select id="s-center" name="center_id" required={!allowNoCenter} defaultValue={defaultCenterId ?? ''} className={inputCls}>
+            <option value="" disabled={!allowNoCenter}>
+              {allowNoCenter ? 'بلا مركز الآن (تُمنح الصلاحيات لاحقاً)' : 'اختر المركز'}
             </option>
             {centers.map((c) => (
               <option key={c.id} value={c.id}>

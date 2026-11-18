@@ -21,7 +21,7 @@ export default async function NewStaffPage() {
   return (
     <>
       <PageHeader title="إضافة معلم أو موظف" subtitle="إنشاء سجل وظيفي جديد ضمن نطاق المراكز المسموح لك بها" />
-      <FigmaStaffNew centers={allowed} />
+      <FigmaStaffNew centers={allowed} allowNoCenter={staffScope === 'all'} />
     </>
   );
 }
