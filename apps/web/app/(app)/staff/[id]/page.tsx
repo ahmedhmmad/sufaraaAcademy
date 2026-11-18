@@ -15,6 +15,7 @@ import { readNationalId } from '@/lib/server/national-id';
 import { requireSession } from '@/lib/server/session';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { FigmaStaffEdit, type StaffEditValues } from '@/components/FigmaStaffEdit';
+import { HonorificField } from '@/components/HonorificField';
 import { UUID_RE } from '@/lib/uuid';
 import { AssignToCircle } from '../../circles/[id]/Members';
 import { CorrectAttendance } from '../../attendance/CorrectAttendance';
@@ -126,7 +127,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const to = monthDays[monthDays.length - 1] ?? month.first;
 
   const [{ data: profile }, { data: memberships }, { data: globals }, { data: circleRows }] = await checkedAll([
-    supabase.from('profiles').select('id, full_name, username, phone, email, gender, active, birth_date').eq('id', id).maybeSingle(),
+    supabase.from('profiles').select('id, full_name, username, phone, email, gender, active, birth_date, honorific').eq('id', id).maybeSingle(),
     supabase.from('center_memberships').select('center_id, role, active, centers(id, name)').eq('user_id', id),
     supabase.from('user_global_roles').select('role').eq('user_id', id),
     supabase.from('circle_teachers').select('kind, circles(id, name, type, center_id, centers(name))').eq('user_id', id).is('valid_to', null),
@@ -351,6 +352,10 @@ export default async function StaffMemberPage({ params, searchParams }: { params
                 <summary className="cursor-pointer text-sm font-bold text-navy">تعديل بيانات العضو</summary>
                 <div className="mt-4">
                   <FigmaStaffEdit userId={p.id} canManage values={staffEditValues(p, details)} />
+                </div>
+                <div className="mt-5 border-t border-line pt-4">
+                  <p className="mb-2 text-sm font-bold text-gold-700">اللقب في التوقيع والرسميات :</p>
+                  <HonorificField userId={p.id} initial={(p as { honorific?: string | null }).honorific ?? null} name={p.full_name} />
                 </div>
               </details>
             ) : null}

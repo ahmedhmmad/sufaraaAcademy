@@ -8,13 +8,14 @@ import { Badge, btnDanger, btnGhost, btnPrimary, Empty, Field, inputCls, Notice 
 import { rpc } from '@/lib/client-api';
 import { LETTER_DEFAULTS, letterBodyText, parseLetterBody, type LetterBlock } from '@/lib/letters';
 import { useAction } from '@/lib/use-action';
+import { withHonorific } from '@/lib/honorific';
 
 export type LetterGroup = 'letters' | 'minutes';
 export type LetterTab = 'inbox' | 'outbox' | 'issued' | 'drafts' | 'cancelled';
 type Kind = 'circular' | 'letter' | 'minutes';
 type Status = 'draft' | 'issuing' | 'issued' | 'cancelled';
 
-interface SignerLite { user_id: string; name: string; title: string; signed_at: string | null }
+interface SignerLite { user_id: string; name: string; title: string; signed_at: string | null; honorific?: string | null }
 /** صف القائمة المختصر (letters_page) */
 export interface LetterLite {
   id: string; kind: Kind; title: string; subject: string | null; status: Status; ref_number: string | null; issued_on: string | null;
@@ -31,7 +32,7 @@ interface LetterFull extends Omit<LetterLite, 'recipients_total' | 'recipients_r
   addressee: string | null; greeting: string | null; body: LetterBlock[]; closing: string | null; issuer_line: string | null;
   meta: MinutesMeta | null; recipients: { name: string; read_at: string | null }[] | null;
 }
-export interface SignerOption { id: string; name: string; title: string; has_signature: boolean }
+export interface SignerOption { id: string; name: string; title: string; has_signature: boolean; honorific?: string | null }
 export interface CenterOpt { id: string; name: string }
 export interface GroupOpt { id: string; name: string; centers: string[] }
 export interface PageData { items: LetterLite[]; has_more: boolean }
@@ -81,7 +82,7 @@ function MinutesFields({ meta, setMeta, options }: { meta: MinutesMeta; setMeta:
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select aria-label="إضافة حاضر من الطاقم" value="" className={`${inputCls} w-64`}
-            onChange={(e) => { const o = options.find((x) => x.id === e.target.value); if (o) addAtt({ name: o.name, user_id: o.id }); }}>
+            onChange={(e) => { const o = options.find((x) => x.id === e.target.value); if (o) addAtt({ name: withHonorific(o.name, o.honorific), user_id: o.id }); }}>
             <option value="">إضافة من الطاقم…</option>
             {options.filter((o) => !att.some((a) => a.user_id === o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
@@ -139,12 +140,12 @@ function Editor({ letter, group, options, onDone }: { letter: LetterFull | null;
   const [closing, setClosing] = useState(letter?.closing ?? (minutes ? '' : LETTER_DEFAULTS.closing));
   const [issuer, setIssuer] = useState(letter?.issuer_line ?? LETTER_DEFAULTS.issuer_line);
   const [meta, setMeta] = useState<MinutesMeta>(letter?.meta && Object.keys(letter.meta).length ? letter.meta : { meeting_date: today(), attendees: [], absentees: [], agenda: [], decisions: [] });
-  const [signers, setSigners] = useState<{ user_id: string; title: string }[]>(
-    letter?.signers.map((s) => ({ user_id: s.user_id, title: s.title })) ??
-      (minutes ? [{ user_id: '', title: 'رئيس الاجتماع' }, { user_id: '', title: 'مقرّر الاجتماع' }] : [{ user_id: '', title: '' }]),
+  const [signers, setSigners] = useState<{ user_id: string; title: string; honorific: string }[]>(
+    letter?.signers.map((s) => ({ user_id: s.user_id, title: s.title, honorific: s.honorific ?? '' })) ??
+      (minutes ? [{ user_id: '', title: 'رئيس الاجتماع', honorific: '' }, { user_id: '', title: 'مقرّر الاجتماع', honorific: '' }] : [{ user_id: '', title: '', honorific: '' }]),
   );
   const blocks = parseLetterBody(body);
-  const setSigner = (i: number, p: Partial<{ user_id: string; title: string }>) => setSigners(signers.map((s, k) => (k === i ? { ...s, ...p } : s)));
+  const setSigner = (i: number, p: Partial<{ user_id: string; title: string; honorific: string }>) => setSigners(signers.map((s, k) => (k === i ? { ...s, ...p } : s)));
   const ready2 =
     title.trim().length >= 2 && blocks.length > 0 && signers.some((s) => s.user_id) && signers.every((s) => !s.user_id || s.title.trim().length >= 2) && (!minutes || !!meta.meeting_date);
   const noun = minutes ? 'المحضر' : 'الكتاب';
@@ -181,15 +182,16 @@ function Editor({ letter, group, options, onDone }: { letter: LetterFull | null;
         {signers.map((s, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
             <select aria-label="الموقّع" value={s.user_id} className={`${inputCls} w-64`}
-              onChange={(e) => { const o = options.find((x) => x.id === e.target.value); setSigner(i, { user_id: e.target.value, title: minutes && s.title ? s.title : o?.title || s.title }); }}>
+              onChange={(e) => { const o = options.find((x) => x.id === e.target.value); setSigner(i, { user_id: e.target.value, title: minutes && s.title ? s.title : o?.title || s.title, honorific: o?.honorific ?? '' }); }}>
               <option value="">اختر من الموقع</option>
               {options.map((o) => <option key={o.id} value={o.id}>{o.name}{o.has_signature ? ' ✎' : ''}</option>)}
             </select>
+            <input aria-label="اللقب" placeholder="اللقب (د.، الشيخ…)" value={s.honorific} maxLength={30} onChange={(e) => setSigner(i, { honorific: e.target.value })} className={`${inputCls} w-36`} />
             <input aria-label="الصفة" placeholder="الصفة (مثل: مدير الأكاديمية)" value={s.title} onChange={(e) => setSigner(i, { title: e.target.value })} className={`${inputCls} w-64`} />
             <button type="button" className={btnGhost} onClick={() => setSigners(signers.filter((_, k) => k !== i))}>إزالة</button>
           </div>
         ))}
-        {signers.length < 6 ? <button type="button" className={btnGhost} onClick={() => setSigners([...signers, { user_id: '', title: '' }])}>إضافة موقّع</button> : null}
+        {signers.length < 6 ? <button type="button" className={btnGhost} onClick={() => setSigners([...signers, { user_id: '', title: '', honorific: '' }])}>إضافة موقّع</button> : null}
         <p className="text-xs text-ink-muted">✎ له توقيع محفوظ: يظهر في {noun} إن اعتمد. تعديل {noun} بعد الحفظ يُسقط التوقيعات ليعتمدها أصحابها من جديد.</p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -316,7 +318,7 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
         <div className="flex flex-wrap gap-1.5 text-xs">
           {l.signers.map((s) => (
             <span key={s.user_id} className={`rounded-full border px-2 py-0.5 ${s.signed_at ? 'border-ok-bd bg-ok-bg text-ok-fg' : 'border-line text-ink-muted'}`}>
-              {s.title}: {s.name} {s.signed_at ? '✓' : '· لم يعتمد'}
+              {s.title}: {withHonorific(s.name, s.honorific)} {s.signed_at ? '✓' : '· لم يعتمد'}
             </span>
           ))}
         </div>

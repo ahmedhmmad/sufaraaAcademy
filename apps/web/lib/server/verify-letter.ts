@@ -13,7 +13,7 @@ export interface LetterVerify {
   hijri_date: string | null;
   cancel_reason: string | null;
   pdf_sha256: string;
-  signers: { name: string; title: string; signed: boolean }[];
+  signers: { name: string; title: string; signed: boolean; honorific?: string | null }[];
   seal_valid: boolean;
 }
 

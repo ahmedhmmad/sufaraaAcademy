@@ -2,6 +2,7 @@
 // وخط Times New Roman (وإن لم يكن على الخادم فـ Amiri أقرب الخطوط العربية الحرة إليه)، والرقم والتاريخ الميلادي والهجري،
 // والموقّعون بأسمائهم وصفاتهم وصورة توقيع من اعتمد فقط، وباركود رمز التحقق في الزاوية. يُطبع بـ Chromium كما الشهادات.
 import { readFile } from 'node:fs/promises';
+import { withHonorific } from '@/lib/honorific';
 import path from 'node:path';
 import { code128Svg } from '@/lib/barcode128';
 import { BRAND } from '@/lib/brand';
@@ -36,7 +37,7 @@ export interface LetterRenderData {
   ref_number: string;
   issued_on: string;
   verify_code: string;
-  signers: { name: string; title: string; signed_at: string | null; signature_key: string | null; user_id?: string | null }[];
+  signers: { name: string; title: string; signed_at: string | null; signature_key: string | null; user_id?: string | null; honorific?: string | null }[];
   /** معاينة مسودة: علامة «مسودة» ولا باركود ولا رقم (D124) */
   preview?: boolean;
 }
@@ -186,7 +187,7 @@ table.sigs .sc { font-size: 6.5pt; color: ${BRAND.inkMuted}; line-height: 1.2; m
   <div>
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
     <table class="sigs"><tr>${signers
-      .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt=""><div class="sc">${esc(d.ref_number ?? '')}${d.verify_code ? ` · <bdi dir="ltr">${esc(d.verify_code)}</bdi>` : ''}</div>` : '<div class="gap"></div>'}<div class="n">${esc(s.name)}</div></td>`)
+      .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt=""><div class="sc">${esc(d.ref_number ?? '')}${d.verify_code ? ` · <bdi dir="ltr">${esc(d.verify_code)}</bdi>` : ''}</div>` : '<div class="gap"></div>'}<div class="n">${esc(withHonorific(s.name, s.honorific))}</div></td>`)
       .join('')}</tr></table></td></tr></table>
   </div>
 </td></tr></tbody>

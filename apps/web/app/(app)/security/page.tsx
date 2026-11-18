@@ -3,10 +3,12 @@ import { Card, PageHeader } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import { MfaSettings } from './MfaSettings';
 import { MySignature, type MySignatureState } from './MySignature';
+import { HonorificField } from '@/components/HonorificField';
 
 // أمان الحساب لكل مستخدم: تغيير كلمة المرور، والتحقق بخطوتين الاختياري (D77)، و«توقيعي» للموظفين (D126)
 export default async function SecurityPage() {
-  const { supabase } = await requireSession();
+  const { supabase, me } = await requireSession();
+  const { data: prof } = await supabase.from('profiles').select('honorific').eq('id', me.profile.id).maybeSingle();
   const { data: sig } = await supabase.rpc('my_signature');
   const signature = sig as MySignatureState | null;
   return (
@@ -29,6 +31,12 @@ export default async function SecurityPage() {
               </p>
               <MySignature state={signature} />
             </Card>
+            <div className="mt-5">
+              <Card title="لقبي في التوقيع والرسميات">
+                <p className="mb-3 text-sm leading-7 text-ink-muted">يُطبع قبل اسمك تحت التوقيع في الكتب والمحاضر والشهادات وصفحة التحقق فقط؛ ويبقى اسمك كما هو في القوائم والكشوف.</p>
+                <HonorificField userId={me.profile.id} initial={(prof?.honorific as string | null) ?? null} name={me.profile.full_name} />
+              </Card>
+            </div>
           </div>
         ) : null}
         <Card title="كلمة المرور">
