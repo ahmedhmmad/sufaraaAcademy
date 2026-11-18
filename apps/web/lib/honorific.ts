@@ -26,3 +26,9 @@ export function threePartName(full: string): string {
 
 /** سطر الاسم تحت التوقيع: «د. أحمد محمد أبو زعنونة» */
 export const signerDisplay = (name: string, honorific?: string | null) => withHonorific(threePartName(name), honorific);
+
+/** الاسم المختصر للبطاقات الضيقة (الشريط الجانبي، بطلب المالك): الاسم الأول والأخير */
+export function shortName(full: string): string {
+  const p = nameParts(full);
+  return p.length <= 2 ? p.join(' ') : `${p[0]} ${p[p.length - 1]}`;
+}

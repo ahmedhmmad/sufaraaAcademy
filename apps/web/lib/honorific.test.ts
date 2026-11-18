@@ -18,3 +18,12 @@ describe('الاسم الثلاثي في التوقيع', () => {
     expect(signerDisplay('أحمد محمد عبد الله أبو زعنونة', 'د.')).toBe('د. أحمد محمد أبو زعنونة');
   });
 });
+
+describe('الاسم المختصر', () => {
+  it('الأول والأخير', async () => {
+    const { shortName } = await import('./honorific');
+    expect(shortName('عبدالرحمن محمود وصفي أبو زعنونة')).toBe('عبدالرحمن أبو زعنونة');
+    expect(shortName('عبد الرحمن محمود الحتو')).toBe('عبد الرحمن الحتو');
+    expect(shortName('مدير فحص')).toBe('مدير فحص');
+  });
+});

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Icon } from '@/components/icons';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
 import { SignOutButton } from '@/components/SignOutButton';
+import { shortName } from '@/lib/honorific';
 
 export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield' | 'mail' | 'clipboard' | 'star' | 'bell' | 'alert';
 
@@ -101,7 +102,7 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
           {name.trim().charAt(0)}
         </span>
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-sm font-bold text-white">{name}</div>
+          <div className="truncate text-sm font-bold text-white" title={name}>{shortName(name)}</div>
           <div className="truncate text-[11px] text-white/70">{roles}</div>
         </div>
       </div>
