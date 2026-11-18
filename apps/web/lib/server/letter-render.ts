@@ -36,7 +36,7 @@ export interface LetterRenderData {
   ref_number: string;
   issued_on: string;
   verify_code: string;
-  signers: { name: string; title: string; signed_at: string | null; signature_key: string | null }[];
+  signers: { name: string; title: string; signed_at: string | null; signature_key: string | null; user_id?: string | null }[];
   /** معاينة مسودة: علامة «مسودة» ولا باركود ولا رقم (D124) */
   preview?: boolean;
 }
@@ -162,6 +162,7 @@ table.sigwrap tr, table.sigs tr { break-inside: avoid; page-break-inside: avoid;
 table.sigs td { padding: 0 2mm; text-align: center; vertical-align: top; line-height: 1.4; }
 table.sigs .t { font-weight: 700; color: ${BRAND.goldText}; } table.sigs .n { font-weight: 700; color: ${BRAND.navy}; }
 table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: block; margin: 0.5mm auto; } table.sigs .gap { height: 7mm; }
+table.sigs .sc { font-size: 6.5pt; color: ${BRAND.inkMuted}; line-height: 1.2; margin: 0.8mm 0 0.5mm; }
 .verify { position: absolute; left: 14mm; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
 .verify svg { display: block; margin: 0 auto 0.5mm; }
 .draftmark { position: fixed; top: 140mm; left: 0; width: 210mm; text-align: center; transform: rotate(-30deg); font-size: 44pt; font-weight: 700; color: rgba(185, 28, 28, 0.13); pointer-events: none; }
@@ -185,7 +186,7 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
   <div>
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
     <table class="sigs"><tr>${signers
-      .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt="">` : '<div class="gap"></div>'}<div class="n">${esc(s.name)}</div></td>`)
+      .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt=""><div class="sc">${esc(d.ref_number ?? '')}${d.verify_code ? ` · <bdi dir="ltr">${esc(d.verify_code)}</bdi>` : ''}</div>` : '<div class="gap"></div>'}<div class="n">${esc(s.name)}</div></td>`)
       .join('')}</tr></table></td></tr></table>
   </div>
 </td></tr></tbody>

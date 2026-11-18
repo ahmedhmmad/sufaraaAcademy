@@ -216,3 +216,4 @@ erDiagram
 
 - 2026-11-16 (D108): `monthly_reports.lessons_done text` (≤1000) و`monthly_reports.meetings_count int` (0..31)، كلاهما اختياري (هجرة `20261117000001`).
 - 2026-11-18 (D124، D125): `letters` (النوع `circular|letter|minutes`، والحالة `draft|issuing|issued|cancelled`، والرقم والتاريخ ورمز التحقق والختم، و`meta jsonb` لحقول المحضر: `meeting_date, start_time, end_time, place, attendees[{name,user_id?}], absentees[{name}], agenda[], decisions[{x,owner?,due?}]`)، و`letter_signers` و`letter_recipients`؛ فهارس `letters_kind_status_idx` و`letter_recipients_user_idx` و`letter_signers_user_idx` (هجرتا `20261118000005` و`20261118000007`).
+- 2026-11-19 (D126): `user_signatures` (`user_id` مفتاح، `signature_key`، `legacy`، `uploaded_at`، `disabled_at/by/reason`)، RLS بلا أي منح؛ و`signatories.signature_key` مرآة يضعها trigger من التوقيع الصالح لصاحبه.

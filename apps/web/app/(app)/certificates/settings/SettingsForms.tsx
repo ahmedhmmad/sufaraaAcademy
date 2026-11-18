@@ -99,17 +99,9 @@ export function TemplateEditor({ initial, signatories }: { initial?: Template; s
 }
 
 export function SignatoriesEditor({ signatories, staff }: { signatories: Signatory[]; staff: { id: string; full_name: string }[] }) {
-  const router = useRouter();
-  const { busy, error, ready, run, setError } = useAction();
+  const { busy, error, ready, run } = useAction();
   const [user, setUser] = useState('');
   const [title, setTitle] = useState('');
-  const upload = async (id: string, file: File) => {
-    const fd = new FormData();
-    fd.set('file', file);
-    const res = await fetch(`/api/v1/signatories/${id}/signature`, { method: 'POST', body: fd });
-    if (!res.ok) setError(((await res.json().catch(() => ({}))) as { message_ar?: string }).message_ar ?? 'تعذّر رفع التوقيع');
-    router.refresh();
-  };
   return (
     <div className="space-y-3">
       <ul className="divide-y divide-line rounded-xl border border-line text-sm">
@@ -117,13 +109,9 @@ export function SignatoriesEditor({ signatories, staff }: { signatories: Signato
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
             <span>
               <b className={s.active ? 'text-navy' : 'text-ink-muted line-through'}>{s.name}</b> · {s.title} ·{' '}
-              {s.has_signature ? <span className="text-ok-fg">صورة التوقيع مرفوعة</span> : <span className="text-gold-700">بلا صورة توقيع</span>}
+              {s.has_signature ? <span className="text-ok-fg">له توقيع</span> : <span className="text-gold-700">لم يرفع توقيعه بعد (من «توقيعي» في صفحة حسابه)</span>}
             </span>
             <span className="flex flex-wrap items-center gap-2">
-              <label className={`${btnGhost} cursor-pointer`}>
-                {s.has_signature ? 'تغيير صورة التوقيع' : 'رفع صورة التوقيع'}
-                <input type="file" accept="image/png,image/webp,image/jpeg" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(s.id, e.target.files[0])} />
-              </label>
               <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => run(() => rpc('save_signatory', { p_user: s.user_id, p_title: s.title, p_active: !s.active }))}>
                 {s.active ? 'إيقاف' : 'تفعيل'}
               </button>
@@ -151,6 +139,36 @@ export function SignatoriesEditor({ signatories, staff }: { signatories: Signato
       </div>
       <p className="text-xs text-ink-muted">صورة التوقيع PNG بخلفية شفافة (حتى 2 م.ب). تُحفظ على الخادم ولا يمكن عرضها أو تنزيلها من أي حساب.</p>
       {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
+export interface SignatureRow { user_id: string; name: string; legacy: boolean; uploaded_at: string; disabled: boolean; disabled_reason: string | null; active_account: boolean }
+
+/** تواقيع الموظفين (D126): الحالة والإيقاف الطارئ فقط؛ الصورة لا يراها إلا صاحبها */
+export function SignaturesOverview({ rows }: { rows: SignatureRow[] }) {
+  const { busy, error, done, ready, run } = useAction();
+  if (!rows.length) return <p className="text-sm text-ink-muted">لم يرفع أحد توقيعه بعد.</p>;
+  return (
+    <div className="space-y-2">
+      <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+        {rows.map((r) => (
+          <li key={r.user_id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <span>
+              <b className="text-navy">{r.name}</b> ·{' '}
+              {r.disabled ? <span className="text-bad-fg">موقوف: {r.disabled_reason}</span> : !r.active_account ? <span className="text-ink-muted">الحساب معطَّل (لا يُستعمل)</span> : <span className="text-ok-fg">صالح</span>}
+              {r.legacy ? <span className="text-ink-muted"> · رفعته الإدارة سابقاً</span> : null}
+            </span>
+            {!r.disabled ? (
+              <button type="button" className={btnGhost} disabled={busy || !ready}
+                onClick={() => { const why = window.prompt(`سبب إيقاف توقيع ${r.name} (يُبلَّغ به):`); if (why) void run(() => rpc('disable_signature', { p_user: r.user_id, p_reason: why }), { success: 'أُوقف التوقيع' }); }}>
+                إيقاف التوقيع
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }

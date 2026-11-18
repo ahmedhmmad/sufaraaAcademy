@@ -34,5 +34,8 @@ export async function issueCertificate(certId: string): Promise<{ ok: true } | {
     await removeCertFile('pdf', key);
     return { ok: false, reason: 'certificate_not_rendering' };
   }
+  // D126: إشعار من طُبع توقيعه في الشهادة، وتدقيق الاستعمال
+  const used = d.signatures.filter((s) => s.signature_key && s.user_id).map((s) => s.user_id as string);
+  if (used.length) await admin.rpc('admin_signature_used', { p_users: used, p_title: `شهادة ${d.serial}`, p_link: '/certificates', p_entity_type: 'certificate', p_entity_id: certId });
   return { ok: true };
 }

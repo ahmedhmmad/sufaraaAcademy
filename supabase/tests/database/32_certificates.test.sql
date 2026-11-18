@@ -74,9 +74,10 @@ create temp table tp on commit drop as select (public.save_certificate_template(
 create temp table th on commit drop as select (public.save_certificate_template(null, 'تكريم', 'honor', 'شهادة تكريم', 'تكرّم الأكاديمية {student} {reason}', '{}') ->> 'id')::uuid as id;
 grant select on sg, tp, th to public;
 reset role;
--- صورة التوقيع: service_role يضبطها، ولا يقرؤها أي حساب (AC-8.6)
+-- صورة التوقيع: service_role يضبطها لصاحبها، ولا يقرؤها أي حساب غيره (AC-8.6 معدَّل بـD126)
 set local role service_role;
-select public.admin_set_signature_key((select id from sg), '11111111-1111-1111-1111-111111111111.png');
+-- D126: يرفعه صاحبه عبر خادم التطبيق، فيصل إلى قائمة الموقّعين مرآةً
+select public.admin_set_user_signature('a0000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111.png');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;

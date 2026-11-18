@@ -75,6 +75,9 @@ export async function issueLetter(id: string, contacts: AcademyContacts | null):
       p_id: id, p_file_key: key, p_file_size: pdf.byteLength, p_sha: sha, p_seal: seal, p_key_id: keyId, p_issued_at: issuedAt.toISOString(), p_hijri: hijriLine(d.issued_on),
     });
     if (fin.error) throw new Error(fin.error.message);
+    // D126: إشعار من طُبع توقيعه في المستند الصادر، وتدقيق الاستعمال
+    const used = d.signers.filter((s) => s.signature_key && s.user_id).map((s) => s.user_id as string);
+    if (used.length) await admin.rpc('admin_signature_used', { p_users: used, p_title: `${d.title} (${d.ref_number})`, p_link: d.kind === 'minutes' ? '/correspondence/minutes?tab=issued' : '/correspondence/circulars?tab=outbox', p_entity_type: 'letter', p_entity_id: id });
     return { ok: true, ref: d.ref_number };
   } catch (e) {
     if (key) await removeArchiveFile(key).catch(() => undefined);
