@@ -23,7 +23,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
 
   const [{ data: centers }, { data: circles }, { data: teachers }, { data: enrolled }] = await checkedAll([
     supabase.from('centers').select('id, name').order('name'),
-    supabase.from('circles').select('id, name, capacity, active, center_id, sub_code, group_note').eq('type', k.type).order('name'),
+    supabase.from('circles').select('id, name, capacity, active, center_id, sub_code, group_note').eq('type', k.type).is('archived_at', null).order('name'),
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('enrollments').select('circle_id').eq('status', 'active'),
   ]);

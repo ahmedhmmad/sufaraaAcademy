@@ -17,7 +17,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
   const { center, type } = await searchParams;
   const { supabase, me } = await requireSession();
 
-  let q = supabase.from('circles').select('id, name, type, gender, capacity, active, center_id, delivery_mode, centers(name)').order('name');
+  let q = supabase.from('circles').select('id, name, type, gender, capacity, active, center_id, delivery_mode, centers(name)').is('archived_at', null).order('name');
   if (center) q = q.eq('center_id', center);
   if (type === 'hifz' || type === 'course') q = q.eq('type', type);
 
@@ -77,6 +77,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
           subtitle="حلقات التحفيظ والدورات في مراكزك"
         />
       )}
+      <div className="mb-3 text-start"><Link href="/circles/archive" className="text-sm font-bold text-gold-700 hover:underline">أرشيف الحلقات والدورات</Link></div>
       {can(me, 'circles.manage') && creatable.length ? <div className="mb-5"><CircleCreateForm centers={creatable} defaultCenterId={center} programs={programOptions} isGlobal={manage === 'all'} /></div> : null}
       {figma ? (
         <div className="stat-grid department-stats">

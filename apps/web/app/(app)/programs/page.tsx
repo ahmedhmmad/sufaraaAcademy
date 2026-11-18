@@ -15,7 +15,7 @@ export default async function ProgramsPage() {
     supabase.from('programs').select('*').order('name'),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
     supabase.from('center_programs').select('center_id, program_id'),
-    supabase.from('circles').select('id, name, type, center_id, program_id, centers(name)').order('name'),
+    supabase.from('circles').select('id, name, type, center_id, program_id, centers(name)').is('archived_at', null).order('name'),
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('center_memberships').select('user_id, center_id, profiles(full_name)').eq('role', 'teacher').eq('active', true),
   ]);

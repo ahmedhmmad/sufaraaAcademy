@@ -1,4 +1,5 @@
 import { enforceCircleRoute } from '@/lib/server/circle-route';
+import { ArchiveCircle } from './ArchiveCircle';
 import { DeleteCircle } from './DeleteCircle';
 import { CircleNoteForm } from './CircleNoteForm';
 import { circleHref } from '@/lib/circle-href';
@@ -117,8 +118,16 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
     : { attendance: 0, work: 0, reports: 0, exams: 0 };
   const isAdmin = me.global_roles.includes('admin');
 
+  const archivedAt = (circle.archived_at as string | null) ?? null;
   return (
     <div className="space-y-6">
+      {archivedAt ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gold bg-gold-soft p-4">
+          <b className="text-navy">{circle.type === 'course' ? 'هذه الدورة مؤرشفة' : 'هذه الحلقة مؤرشفة'} منذ {archivedAt.slice(0, 10)}</b>
+          <span className="text-sm text-ink-muted">لا تظهر في القوائم والكشوف والتقارير، وطلابها وتقدمهم محفوظون.</span>
+          {manage ? <div className="ms-auto"><ArchiveCircle circleId={id} name={circle.name as string} isCourse={circle.type === 'course'} archived /></div> : null}
+        </div>
+      ) : null}
       <EntityHero
         back={{ href: `/centers/${centerId}`, label: row.centers?.name ?? 'المركز' }}
         title={row.name}
@@ -307,6 +316,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                 <CircleEditForm circle={row} />
                 {circle.type === 'course' ? <CircleNoteForm circleId={id} note={(circle.group_note as string | null) ?? null} subCode={(circle.sub_code as string | null) ?? null} /> : null}
                 <CircleDetailsForm circle={circle as never} />
+                {archivedAt ? null : <ArchiveCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} archived={false} />}
                 <DeleteCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} activeStudents={count} records={records} isAdmin={isAdmin} base={circleHref(circle)} />
               </div>
             </details>

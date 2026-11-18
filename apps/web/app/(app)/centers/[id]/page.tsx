@@ -60,7 +60,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
 
   const [{ data: staff }, { data: circles }, { count: studentCount }, { data: teachers }] = await checkedAll([
     supabase.from('center_memberships').select('id, user_id, role, valid_from, amir_group_id, profiles(full_name, username, email, active)').eq('center_id', id).eq('active', true).order('role'),
-    supabase.from('circles').select('id, name, type, active, sub_code, group_note').eq('center_id', id).order('name'),
+    supabase.from('circles').select('id, name, type, active, sub_code, group_note').eq('center_id', id).is('archived_at', null).order('name'),
     supabase.from('students').select('id', { count: 'exact', head: true }).eq('home_center_id', id).eq('status', 'active'),
     supabase.from('circle_teachers').select('circle_id, kind, profiles(full_name)').is('valid_to', null),
   ]);
