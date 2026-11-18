@@ -4,6 +4,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { adminApi, rpc, saveNationalIdChange } from '@/lib/client-api';
+import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 
@@ -160,6 +161,8 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
     if (raw && q === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
     const month = String(f.get('plan_month') ?? '');
     const juz = String(f.get('memorized_juz') ?? '').trim();
+    const waN = normalizePhone(String(f.get('whatsapp') ?? ''));
+    if (!waN.ok) return setLocalError(`رقم الواتساب غير صالح: ${PHONE_HINT}`);
     await run(
       async () => {
         const saved = await rpc('set_student_details', {
@@ -170,7 +173,7 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
           p_curriculum: String(f.get('curriculum') ?? ''),
           p_delivery_mode: String(f.get('delivery_mode') ?? ''),
           p_memorized_juz: juz ? Number(juz) : null,
-          p_whatsapp: values.pii || String(f.get('whatsapp') ?? '').trim() ? String(f.get('whatsapp') ?? '').trim() : null,
+          p_whatsapp: values.pii || waN.value ? (waN.value ?? '') : null,
           p_plan_quarters: q,
           p_plan_month: month ? `${month}-01` : null,
           p_ahkam: f.getAll('ahkam').map(String),

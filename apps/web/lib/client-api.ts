@@ -10,6 +10,23 @@ export interface Failure {
 }
 export type Result<T> = { ok: true; data: T } | Failure;
 
+// أسماء الحقول التي يذكرها الخادم في details.fields، بالعربية
+const FIELD_AR: Record<string, string> = {
+  full_name: 'الاسم الكامل', name: 'الاسم', username: 'اسم المستخدم', email: 'البريد الإلكتروني', phone: 'رقم الجوال', whatsapp: 'رقم الواتساب',
+  gender: 'الجنس', birth_date: 'تاريخ الميلاد', national_id: 'رقم الهوية', center_id: 'المركز', center: 'المركز', membership_role: 'الدور في المركز',
+  role: 'الدور', global_roles: 'المناصب العامة', guardian_of: 'الأبناء', marital_status: 'الحالة الاجتماعية', residence: 'مكان السكن',
+  qualification: 'المؤهل', specialization: 'التخصص', monthly_reward: 'المكافأة الشهرية', work_start: 'بداية الدوام', work_end: 'نهاية الدوام',
+  annual_leave_days: 'أيام الإجازة السنوية', used_leave_days: 'أيام الإجازة المستخدمة', quran_memorized_parts: 'الأجزاء المحفوظة',
+  quran_mastered_parts: 'الأجزاء المتقنة', job_roles: 'المهام', relation: 'صلة القرابة', age_group: 'الفئة العمرية', ahkam_courses: 'دورات الأحكام',
+  password: 'كلمة المرور', new_password: 'كلمة المرور الجديدة', current_password: 'كلمة المرور الحالية', start_date: 'تاريخ البداية',
+  end_date: 'تاريخ النهاية', plan_end_date: 'تاريخ النهاية المتوقع', valid_from: 'تاريخ البداية', valid_to: 'تاريخ النهاية', capacity: 'السعة',
+  curriculum: 'الكتاب المقرر', schedule_note: 'الموعد', location: 'المكان', meeting_link: 'رابط اللقاء', group_link: 'رابط المجموعة',
+  supervisor_name: 'اسم المشرف', code: 'الرمز', country: 'البلد', currency: 'العملة', timezone: 'المنطقة الزمنية', title: 'العنوان', body: 'النص',
+  amount: 'المبلغ', date: 'التاريخ', work_date: 'التاريخ', period: 'الشهر', description: 'الوصف', note: 'الملاحظة', reason: 'السبب',
+  meetings_count: 'عدد اللقاءات', lessons_done: 'الدروس المنجزة', attendance: 'أيام الحضور', absence: 'أيام الغياب', surah: 'السورة',
+  website: 'الموقع الإلكتروني', group_note: 'الملاحظة', type: 'النوع', kind: 'النوع', status: 'الحالة', score: 'الدرجة', grade: 'التقدير',
+};
+
 export function describe(code: string, details: Record<string, unknown> | undefined): string {
   const reason = typeof details?.reason === 'string' ? details.reason : undefined;
   if (reason && REASON_AR[reason]) return REASON_AR[reason];
@@ -20,6 +37,15 @@ export function describe(code: string, details: Record<string, unknown> | undefi
   }
   if (code === 'validation_failed' && Array.isArray(details?.fields) && details.fields.includes('carry_quarters')) {
     return `الفائض المرحَّل لا يتجاوز ${(details.max as number) / 4} صفحة`;
+  }
+  // «البيانات غير صالحة» تسمّي الحقول (طلب المالك 2026-11-18): لا رسالة عامة لا يُعرف منها ما الخطأ
+  if (code === 'validation_failed' && Array.isArray(details?.fields) && details.fields.length) {
+    const names = [...new Set((details.fields as unknown[]).map((f) => FIELD_AR[String(f).split('.')[0]!] ?? null).filter(Boolean))] as string[];
+    if (names.length) {
+      const phone = (details.fields as unknown[]).some((f) => /phone|whatsapp/.test(String(f)));
+      const user = (details.fields as unknown[]).some((f) => String(f) === 'username');
+      return `تحقق من: ${names.join('، ')}${phone ? ' (رقم الجوال مثل 0599123456 أو 00970599123456)' : ''}${user ? ' (اسم المستخدم: أحرف إنجليزية صغيرة وأرقام والنقطة، من 4 إلى 30)' : ''}`;
+    }
   }
   if (code === 'conflict') {
     const field = details?.field;

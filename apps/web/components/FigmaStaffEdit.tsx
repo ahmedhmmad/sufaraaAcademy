@@ -4,6 +4,7 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { JOB_ROLES } from '@/components/FigmaStaffNew';
 import { rpc, saveNationalIdChange } from '@/lib/client-api';
+import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { useAction } from '@/lib/use-action';
 
 export interface StaffEditValues {
@@ -84,12 +85,16 @@ export function FigmaStaffEdit({ userId, values, canManage }: { userId: string; 
             });
         void run(
           async () => {
+            const phone = normalizePhone(v('phone'));
+            if (!phone.ok) return { ok: false as const, code: 'validation_failed', message: `رقم الجوال غير صالح: ${PHONE_HINT}` };
+            const whatsapp = normalizePhone(v('whatsapp'));
+            if (!whatsapp.ok) return { ok: false as const, code: 'validation_failed', message: `رقم الواتساب غير صالح: ${PHONE_HINT}` };
             const saved = await rpc('set_staff_details', {
               p_user: userId,
               p_full_name: v('full_name'),
-              p_phone: v('phone') || null,
+              p_phone: phone.value,
               p_birth_date: v('birth_date') || null,
-              p_whatsapp: v('whatsapp') || null,
+              p_whatsapp: whatsapp.value,
               p_marital_status: v('marital_status') || null,
               p_residence: v('residence') || null,
               p_qualification: v('qualification') || null,

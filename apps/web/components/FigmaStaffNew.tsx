@@ -8,6 +8,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { AcademyIcon } from '@/components/AcademyIcon';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { adminApi, rpc, saveNationalId } from '@/lib/client-api';
+import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { useAction } from '@/lib/use-action';
 
 export const JOB_ROLES: [string, string][] = [
@@ -83,6 +84,10 @@ export function FigmaStaffNew({ centers }: { centers: { id: string; name: string
     const pass = { value: '' };
     void run(
       async () => {
+        const phone = normalizePhone(v('phone'));
+        if (!phone.ok) return { ok: false as const, code: 'validation_failed', message: `رقم الجوال غير صالح: ${PHONE_HINT}` };
+        const whatsapp = normalizePhone(v('whatsapp'));
+        if (!whatsapp.ok) return { ok: false as const, code: 'validation_failed', message: `رقم الواتساب غير صالح: ${PHONE_HINT}` };
         const made = await adminApi<{ user_id: string; temporary_password: string }>('/users', {
           kind: 'staff',
           full_name: v('full_name'),
@@ -96,12 +101,12 @@ export function FigmaStaffNew({ centers }: { centers: { id: string; name: string
         const details = await rpc('set_staff_details', {
           p_user: made.data.user_id,
           p_full_name: v('full_name'),
-          p_phone: v('phone') || null,
+          p_phone: phone.value,
           p_birth_date: v('birth_date') || null,
           p_marital_status: v('marital_status') || null,
           p_residence: v('residence') || null,
           p_qualification: v('qualification') || null,
-          p_whatsapp: v('whatsapp') || null,
+          p_whatsapp: whatsapp.value,
           p_specialization: v('specialization') || null,
           p_work_start: v('work_start') || null,
           p_work_end: v('work_end') || null,

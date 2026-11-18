@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { AHKAM, CURRICULUM, DELIVERY } from '@/lib/labels';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc, saveNationalIdChange } from '@/lib/client-api';
+import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 
@@ -56,7 +57,10 @@ export function StudentDetailsCard({
     if (pagesRaw && q === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
     const month = String(f.get('plan_month') ?? '');
     const juz = String(f.get('memorized_juz') ?? '').trim();
-    const wa = String(f.get('whatsapp') ?? '').trim();
+    const waRaw = String(f.get('whatsapp') ?? '').trim();
+    const waN = normalizePhone(waRaw);
+    if (!waN.ok) return setLocalError(`رقم الواتساب غير صالح: ${PHONE_HINT}`);
+    const wa = waN.value ?? '';
     await run(
       async () => {
         const saved = await rpc('set_student_details', {

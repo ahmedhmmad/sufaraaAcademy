@@ -7,6 +7,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { AcademyIcon } from '@/components/AcademyIcon';
 import { adminApi, rpc, saveNationalId } from '@/lib/client-api';
+import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 
@@ -68,6 +69,8 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
     const password = { value: '' };
     await run(
       async () => {
+        const wa = normalizePhone(v('whatsapp'));
+        if (!wa.ok) return { ok: false as const, code: 'validation_failed', message: `رقم الواتساب غير صالح: ${PHONE_HINT}` };
         const made = await adminApi<{ temporary_password: string; student_id?: string }>('/users', {
           kind: 'student',
           full_name: v('full_name'),
@@ -88,7 +91,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           p_curriculum: v('curriculum') || null,
           p_delivery_mode: v('delivery_mode') || null,
           p_memorized_juz: juz ? Number(juz) : null,
-          p_whatsapp: v('whatsapp') || null,
+          p_whatsapp: wa.value,
           p_plan_quarters: quarters,
           p_plan_month: month ? `${month}-01` : null,
           p_ahkam: [],
