@@ -78,7 +78,7 @@ const fontFace = (f: { data: Buffer; ext: string }, weight: number) =>
  * صفحات متعددة (طلب المالك 2026-11-18): الورق الرسمي والذيل والباركود عناصر ثابتة (position: fixed) فيكررها Chromium في كل
  * صفحة مطبوعة، والنص داخل جدول بصفّين فارغين في رأسه وذيله يتكرران في كل صفحة، فيبقى النص في المنطقة الآمنة بين ترويسة الورق وذيله.
  */
-export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null = null): Promise<string> {
+export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null = null, size = 14): Promise<string> {
   const bg = dataUri(await readFile(path.join(process.cwd(), 'public', 'letterhead-a4-blank.webp')), 'webp');
   const barcode = code128Svg(d.verify_code, { module: 0.24, height: 9, color: BRAND.navy });
   const signers = await Promise.all(
@@ -92,7 +92,7 @@ ${faces}
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html, body { margin: 0; }
-body { font-family: ${font?.regular ? "'LetterFont', " : ''}'Times New Roman', Amiri, serif; color: ${BRAND.ink}; font-size: 14pt; line-height: 1.7; }
+body { font-family: ${font?.regular ? "'LetterFont', " : ''}'Times New Roman', Amiri, serif; color: ${BRAND.ink}; font-size: ${size}pt; line-height: 1.7; }
 .bg { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; }
 table.flow { width: 100%; border-collapse: collapse; }
 table.flow > tbody > tr > td, table.flow > thead > tr > td, table.flow > tfoot > tr > td { padding: 0 18mm; }
@@ -103,7 +103,7 @@ h1 { text-align: center; font-size: 20pt; margin: 0; color: ${BRAND.navy}; }
 .subject { text-align: center; font-size: 15pt; font-weight: 700; margin: 1mm 0 4mm; color: ${BRAND.navy}; }
 .to { font-weight: 700; margin: 0 0 1mm; }
 .greet { font-weight: 700; margin: 0 0 2mm; }
-h3 { font-size: 14.5pt; margin: 3mm 0 1mm; color: ${BRAND.navy}; break-after: avoid; }
+h3 { font-size: ${size + 0.5}pt; margin: 3mm 0 1mm; color: ${BRAND.navy}; break-after: avoid; }
 p { margin: 0 0 1.5mm; text-align: justify; }
 ol { margin: 0 0 1.5mm; padding-inline-start: 8mm; } li { margin-bottom: 1mm; text-align: justify; }
 .closing { margin-top: 3mm; white-space: pre-line; }
@@ -114,7 +114,7 @@ table.sigwrap tr, table.sigs tr { break-inside: avoid; page-break-inside: avoid;
 table.sigs td { padding: 0 2mm; text-align: center; vertical-align: top; line-height: 1.4; }
 table.sigs .t { font-weight: 700; color: ${BRAND.goldText}; } table.sigs .n { font-weight: 700; color: ${BRAND.navy}; }
 table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: block; margin: 0.5mm auto; } table.sigs .gap { height: 7mm; }
-.verify { width: fit-content; margin: 3mm 0 0 auto; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
+.verify { width: fit-content; margin: 3mm auto 0 0; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
 .verify svg { display: block; margin: 0 auto 0.5mm; }
 .contacts { position: fixed; top: 280mm; left: 10mm; right: 10mm; height: 10mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-family: Tajawal, Amiri, sans-serif; font-size: 8pt; font-weight: 700; line-height: 1; color: ${BRAND.navy}; }
 .contacts .ci { display: flex; align-items: center; gap: 1.5mm; } .contacts .sep { width: 1px; height: 5mm; background: ${BRAND.navy}; margin: 0 1.5mm; }
@@ -141,4 +141,9 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
 </table>
 ${footerHtml(contacts)}
 </body></html>`;
+}
+
+/** عدد صفحات ملف PDF */
+export function pdfPageCount(pdf: Uint8Array): number {
+  return (Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
 }

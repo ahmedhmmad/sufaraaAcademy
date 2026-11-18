@@ -4,7 +4,7 @@ import { createAdminClient } from './admin-client';
 import { removeArchiveFile, saveArchiveFile } from './archive-files';
 import { htmlToPdf } from './cert-render';
 import { readCertFile } from './cert-files';
-import { hijriLine, letterHtml, type LetterFont, type LetterRenderData } from './letter-render';
+import { hijriLine, letterHtml, pdfPageCount, type LetterFont, type LetterRenderData } from './letter-render';
 import { currentKeyId, sealPayload, sha256Hex, type SealPayload } from './seal';
 import type { AcademyContacts } from '@/lib/contacts';
 
@@ -38,6 +38,21 @@ async function loadLetterFont(): Promise<LetterFont | null> {
   return { regular: await load(v.regular), bold: await load(v.bold) };
 }
 
+/**
+ * الرسم بحجم الخط المعتاد (14)، وإن كان تصغيره قليلاً (حتى 12.5) يوفّر صفحة، كأن تنتقل كتلة الختام والتوقيعات وحدها إلى
+ * صفحة جديدة، فبالحجم الأصغر (طلب المالك 2026-11-18: «التوقيعات لا تظهر في صفحة منفردة، وإن كان ولابد يُصغَّر الخط قليلاً»).
+ */
+export async function renderLetterPdf(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null): Promise<Uint8Array> {
+  const base = await htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, 14), false);
+  const pages = pdfPageCount(base);
+  if (pages < 2) return base;
+  for (const size of [13.5, 13, 12.5]) {
+    const smaller = await htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, size), false);
+    if (pdfPageCount(smaller) < pages) return smaller;
+  }
+  return base;
+}
+
 export async function issueLetter(id: string, contacts: AcademyContacts | null): Promise<{ ok: true; ref: string } | { ok: false; reason: string }> {
   const admin = createAdminClient();
   const { data, error } = await admin.rpc('admin_letter_render_data', { p_id: id });
@@ -47,7 +62,7 @@ export async function issueLetter(id: string, contacts: AcademyContacts | null):
   let key: string | null = null;
   try {
     const issuedAt = new Date();
-    const pdf = await htmlToPdf(await letterHtml(d, letterVerifyUrl(d.verify_code), contacts, await loadLetterFont()), false);
+    const pdf = await renderLetterPdf(d, letterVerifyUrl(d.verify_code), contacts, await loadLetterFont());
     const sha = sha256Hex(pdf);
     const keyId = currentKeyId();
     const seal = sealPayload(letterSealFields({ ref_number: d.ref_number, title: d.title, subject: d.subject, signers: signersLine(d.signers), issued_at: issuedAt.toISOString(), pdf_sha256: sha, key_id: keyId }));
