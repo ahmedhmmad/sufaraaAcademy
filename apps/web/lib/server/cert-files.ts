@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const KEY_RE = /^[0-9a-f-]{36}\.(png|webp|jpg|jpeg|pdf)$/;
+const KEY_RE = /^[0-9a-f-]{36}\.(png|webp|jpg|jpeg|pdf|ttf|otf|woff|woff2)$/;
 const dir = (kind: 'pdf' | 'sig') =>
   kind === 'pdf' ? process.env.CERT_DIR || path.join(process.cwd(), '.data', 'certificates') : process.env.SIGNATURE_DIR || path.join(process.cwd(), '.data', 'signatures');
 

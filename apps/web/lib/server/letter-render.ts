@@ -81,7 +81,6 @@ const fontFace = (f: { data: Buffer; ext: string }, weight: number) =>
 export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null = null): Promise<string> {
   const bg = dataUri(await readFile(path.join(process.cwd(), 'public', 'letterhead-a4-blank.webp')), 'webp');
   const barcode = code128Svg(d.verify_code, { module: 0.24, height: 9, color: BRAND.navy });
-  const host = (() => { try { return new URL(verifyUrl).host; } catch { return ''; } })();
   const signers = await Promise.all(
     d.signers.map(async (s) => ({ ...s, img: s.signature_key ? dataUri(await readCertFile('sig', s.signature_key), s.signature_key.split('.').pop()!) : null })),
   );
@@ -115,7 +114,7 @@ table.sigwrap tr, table.sigs tr { break-inside: avoid; page-break-inside: avoid;
 table.sigs td { padding: 0 2mm; text-align: center; vertical-align: top; line-height: 1.4; }
 table.sigs .t { font-weight: 700; color: ${BRAND.goldText}; } table.sigs .n { font-weight: 700; color: ${BRAND.navy}; }
 table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: block; margin: 0.5mm auto; } table.sigs .gap { height: 7mm; }
-.verify { position: fixed; bottom: 25mm; left: 14mm; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
+.verify { width: fit-content; margin: 3mm 0 0 auto; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
 .verify svg { display: block; margin: 0 auto 0.5mm; }
 .contacts { position: fixed; top: 280mm; left: 10mm; right: 10mm; height: 10mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-family: Tajawal, Amiri, sans-serif; font-size: 8pt; font-weight: 700; line-height: 1; color: ${BRAND.navy}; }
 .contacts .ci { display: flex; align-items: center; gap: 1.5mm; } .contacts .sep { width: 1px; height: 5mm; background: ${BRAND.navy}; margin: 0 1.5mm; }
@@ -133,15 +132,13 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
   ${d.greeting ? `<p class="greet">${esc(d.greeting)}</p>` : ''}
   ${bodyHtml(d.body)}
   <div>
-    ${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}
-    <table class="sigwrap"><tr><td>${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
+    <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
     <table class="sigs"><tr>${signers
       .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt="">` : '<div class="gap"></div>'}<div class="n">${esc(s.name)}</div></td>`)
-      .join('')}</tr></table></td></tr></table>
+      .join('')}</tr></table><div class="verify">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi></div></td></tr></table>
   </div>
 </td></tr></tbody>
 </table>
-<div class="verify">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi><br>للتحقق: ${esc(host)}/verify/letter</div>
 ${footerHtml(contacts)}
 </body></html>`;
 }
