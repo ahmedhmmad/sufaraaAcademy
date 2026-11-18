@@ -196,10 +196,47 @@ function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notificatio
           </span>
         ) : null}
       </Link>
-      <span className="ui-topavatar hidden h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gold-gradient text-sm font-extrabold text-navy-900" aria-hidden="true">
-        {name.trim().charAt(0)}
-      </span>
+      <AvatarMenu name={name} />
     </header>
+  );
+}
+
+/** الأفاتار بجانب الجرس: قائمة بأمان الحساب (ومعه «توقيعي») وتسجيل الخروج */
+function AvatarMenu({ name }: { name: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <div className="ui-topavatar relative hidden shrink-0" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label="قائمة الحساب"
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-gold-gradient text-sm font-extrabold text-navy-900 hover:ring-[3px] hover:ring-gold/30"
+      >
+        {name.trim().charAt(0)}
+      </button>
+      {open ? (
+        <div role="menu" className="absolute end-0 top-12 z-40 w-56 rounded-2xl border border-gold/20 bg-white p-1.5 shadow-lift">
+          <p className="truncate px-3 py-2 text-xs font-bold text-ink-muted">{name}</p>
+          <Link href="/security" role="menuitem" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-bold text-primary-container hover:bg-navy-50">
+            أمان الحساب
+          </Link>
+          <SignOutButton className="block w-full rounded-xl px-3 py-2.5 text-start text-sm font-bold text-bad-fg hover:bg-navy-50" />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
