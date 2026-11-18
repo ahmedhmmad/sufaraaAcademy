@@ -1,6 +1,7 @@
 // خط الكتب الرسمية (D124): رفعه أو إزالته من الإعدادات (settings.manage). الملف في مجلد التوقيعات على الخادم.
 import { NextResponse } from 'next/server';
 import { removeCertFile, saveCertFile } from '@/lib/server/cert-files';
+import { fontHasArabic } from '@/lib/server/font-check';
 import { createSupabaseServer } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -26,7 +27,12 @@ export async function POST(request: Request) {
   const m = EXT.exec(file.name);
   if (!m) return fail(400, 'validation_failed', 'ملف الخط TTF أو OTF أو WOFF/WOFF2');
   const ext = m[1]!.toLowerCase();
-  const key = await saveCertFile('sig', new Uint8Array(await file.arrayBuffer()), ext);
+  const bytes = Buffer.from(await file.arrayBuffer());
+  // الكتب عربية: خط بلا حروف عربية يُطبع بالبديل (مثل «Times New Roman Cyr»)، فيُرفض بسبب واضح
+  if (fontHasArabic(bytes) === false) {
+    return fail(400, 'validation_failed', 'هذا الخط لا يحتوي الحروف العربية، فلن يظهر به نص الكتاب. لـ Times New Roman ارفع الملف times.ttf (والعريض timesbd.ttf) من مجلد خطوط Windows (C:/Windows/Fonts)');
+  }
+  const key = await saveCertFile('sig', new Uint8Array(bytes), ext);
   const { data: old, error } = await supabase.rpc('set_letter_font', { p_weight: weight, p_key: key, p_name: file.name.slice(0, 120), p_ext: ext });
   if (error) {
     await removeCertFile('sig', key);

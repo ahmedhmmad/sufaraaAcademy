@@ -78,7 +78,7 @@ const fontFace = (f: { data: Buffer; ext: string }, weight: number) =>
  * صفحات متعددة (طلب المالك 2026-11-18): الورق الرسمي والذيل والباركود عناصر ثابتة (position: fixed) فيكررها Chromium في كل
  * صفحة مطبوعة، والنص داخل جدول بصفّين فارغين في رأسه وذيله يتكرران في كل صفحة، فيبقى النص في المنطقة الآمنة بين ترويسة الورق وذيله.
  */
-export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null = null, size = 14): Promise<string> {
+export async function letterHtml(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null = null, size = 14, barcodePage: number | null = null): Promise<string> {
   const bg = dataUri(await readFile(path.join(process.cwd(), 'public', 'letterhead-a4-blank.webp')), 'webp');
   const barcode = code128Svg(d.verify_code, { module: 0.24, height: 9, color: BRAND.navy });
   const signers = await Promise.all(
@@ -114,7 +114,7 @@ table.sigwrap tr, table.sigs tr { break-inside: avoid; page-break-inside: avoid;
 table.sigs td { padding: 0 2mm; text-align: center; vertical-align: top; line-height: 1.4; }
 table.sigs .t { font-weight: 700; color: ${BRAND.goldText}; } table.sigs .n { font-weight: 700; color: ${BRAND.navy}; }
 table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: block; margin: 0.5mm auto; } table.sigs .gap { height: 7mm; }
-.verify { width: fit-content; margin: 3mm auto 0 0; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
+.verify { position: absolute; left: 14mm; text-align: center; font-family: Tajawal, Amiri, sans-serif; font-size: 7pt; line-height: 1.3; color: ${BRAND.inkMuted}; }
 .verify svg { display: block; margin: 0 auto 0.5mm; }
 .contacts { position: fixed; top: 280mm; left: 10mm; right: 10mm; height: 10mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-family: Tajawal, Amiri, sans-serif; font-size: 8pt; font-weight: 700; line-height: 1; color: ${BRAND.navy}; }
 .contacts .ci { display: flex; align-items: center; gap: 1.5mm; } .contacts .sep { width: 1px; height: 5mm; background: ${BRAND.navy}; margin: 0 1.5mm; }
@@ -135,10 +135,11 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
     <table class="sigs"><tr>${signers
       .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt="">` : '<div class="gap"></div>'}<div class="n">${esc(s.name)}</div></td>`)
-      .join('')}</tr></table><div class="verify">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi></div></td></tr></table>
+      .join('')}</tr></table></td></tr></table>
   </div>
 </td></tr></tbody>
 </table>
+${barcodePage ? `<div class="verify" style="top: ${(barcodePage - 1) * 297 + 259}mm">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi></div>` : ''}
 ${footerHtml(contacts)}
 </body></html>`;
 }

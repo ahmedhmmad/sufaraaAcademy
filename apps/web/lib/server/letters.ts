@@ -43,14 +43,18 @@ async function loadLetterFont(): Promise<LetterFont | null> {
  * صفحة جديدة، فبالحجم الأصغر (طلب المالك 2026-11-18: «التوقيعات لا تظهر في صفحة منفردة، وإن كان ولابد يُصغَّر الخط قليلاً»).
  */
 export async function renderLetterPdf(d: LetterRenderData, verifyUrl: string, contacts: AcademyContacts | null, font: LetterFont | null): Promise<Uint8Array> {
+  // الحجم: 14، وأصغر قليلاً إن وفّر صفحة. ثم الرسم النهائي بالباركود في أسفل الصفحة الأخيرة فوق الذيل (لا يزيد الصفحات:
+  // موضعه مطلق في صفحة معروفة العدد)
   const base = await htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, 14), false);
-  const pages = pdfPageCount(base);
-  if (pages < 2) return base;
-  for (const size of [13.5, 13, 12.5]) {
-    const smaller = await htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, size), false);
-    if (pdfPageCount(smaller) < pages) return smaller;
+  let pages = pdfPageCount(base);
+  let size = 14;
+  if (pages >= 2) {
+    for (const s of [13.5, 13, 12.5]) {
+      const n = pdfPageCount(await htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, s), false));
+      if (n < pages) { pages = n; size = s; break; }
+    }
   }
-  return base;
+  return htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, size, Math.max(pages, 1)), false);
 }
 
 export async function issueLetter(id: string, contacts: AcademyContacts | null): Promise<{ ok: true; ref: string } | { ok: false; reason: string }> {
