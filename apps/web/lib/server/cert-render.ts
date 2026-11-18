@@ -1,7 +1,7 @@
 // رسم الشهادة PDF على الخادم (D91-1، D91-2): HTML بهوية الأكاديمية (أفقي A4، إطار ذهبي، كحلي، الشعار، Tajawal)
 // يُطبع بـ Chromium خفي (playwright-core). صور التوقيعات تُقرأ من مجلدها على الخادم وتُضمَّن في الملف وحده (AC-8.6).
 import { readFile } from 'node:fs/promises';
-import { withHonorific } from '@/lib/honorific';
+import { signerDisplay } from '@/lib/honorific';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { BRAND } from '@/lib/brand';
@@ -95,7 +95,7 @@ ${bg ? `<img class="bg" src="${bg}">` : '<div class="frame"></div><div class="co
   <div class="body">${fillBody(d.template.body, d, issuedAt)}</div>
   <div class="sigs">${sigs
     .map(
-      (s) => `<div class="sig">${s.img ? `<img src="${s.img}"><div class="sc">${esc(`${d.serial} · ${d.verify_code}`)}</div>` : '<div style="height:16mm"></div>'}<div class="line">${esc(withHonorific(s.name, s.honorific))}</div><div class="t">${esc(s.title)}</div></div>`,
+      (s) => `<div class="sig">${s.img ? `<img src="${s.img}"><div class="sc">${esc(`${d.serial} · ${d.verify_code}`)}</div>` : '<div style="height:16mm"></div>'}<div class="line">${esc(signerDisplay(s.name, s.honorific))}</div><div class="t">${esc(s.title)}</div></div>`,
     )
     .join('')}</div>
 </div>

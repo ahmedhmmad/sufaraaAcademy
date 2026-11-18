@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { withHonorific } from '@/lib/honorific';
+import { signerDisplay } from '@/lib/honorific';
 import { verifyLetter } from '@/lib/server/verify-letter';
 import { FileCheck } from '../../[code]/FileCheck';
 
@@ -36,7 +36,7 @@ export default async function VerifyLetterPage({ params }: { params: Promise<{ c
               <dt className="text-gold-700">التاريخ</dt>
               <dd className="font-bold text-navy">{r.issued_on.split('-').reverse().join('/')}م{r.hijri_date ? ` الموافق ${r.hijri_date}` : ''}</dd>
               <dt className="text-gold-700">الموقّعون</dt>
-              <dd className="font-bold text-navy">{r.signers.map((s) => `${s.title}: ${withHonorific(s.name, s.honorific)}${s.signed ? ' (موقَّع)' : ''}`).join('، ')}</dd>
+              <dd className="font-bold text-navy">{r.signers.map((s) => `${s.title}: ${signerDisplay(s.name, s.honorific)}${s.signed ? ' (موقَّع)' : ''}`).join('، ')}</dd>
               {r.status === 'cancelled' ? (
                 <>
                   <dt className="text-gold-700">سبب الإلغاء</dt>
