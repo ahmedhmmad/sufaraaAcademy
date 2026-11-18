@@ -105,14 +105,14 @@ ${bg ? `<img class="bg" src="${bg}">` : '<div class="frame"></div><div class="co
 }
 
 /** يطبع HTML إلى PDF بـ Chromium خفي. CHROMIUM_PATH اختياري (وإلا متصفح playwright المثبَّت) */
-export async function htmlToPdf(html: string): Promise<Uint8Array> {
+export async function htmlToPdf(html: string, landscape = true): Promise<Uint8Array> {
   const { chromium } = await import('playwright-core');
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: 'networkidle', timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
-    return await page.pdf({ format: 'A4', landscape: true, printBackground: true, preferCSSPageSize: true });
+    return await page.pdf({ format: 'A4', landscape, printBackground: true, preferCSSPageSize: true });
   } finally {
     await browser.close();
   }

@@ -1,0 +1,55 @@
+// إصدار الكتاب الرسمي (D124): رقم الأرشيف ورمز التحقق من القاعدة (بصلاحية المستخدم)، ثم الرسم والبصمة والختم والحفظ
+// على الخادم (service_role)، ثم الإنهاء. عند أي فشل يُلغى الإصدار ويعود الكتاب مسودة ويُحرَّر رقمه.
+import { createAdminClient } from './admin-client';
+import { removeArchiveFile, saveArchiveFile } from './archive-files';
+import { htmlToPdf } from './cert-render';
+import { hijriLine, letterHtml, type LetterRenderData } from './letter-render';
+import { currentKeyId, sealPayload, sha256Hex, type SealPayload } from './seal';
+import type { AcademyContacts } from '@/lib/contacts';
+
+export function letterVerifyUrl(code: string): string {
+  const base = (process.env.PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
+  return `${base}/verify/letter/${code}`;
+}
+
+/** حمولة الختم بالحقول نفسها التي تختم بها الشهادات (serial = رقم الكتاب، related = الموقّعون) */
+export function letterSealFields(d: { ref_number: string; title: string; subject: string | null; signers: string; issued_at: string; pdf_sha256: string; key_id: string }): SealPayload {
+  return {
+    serial: d.ref_number,
+    student_display_name: [d.title, d.subject].filter(Boolean).join(' — '),
+    kind: 'letter',
+    related: d.signers,
+    issued_at: d.issued_at,
+    center_code: '',
+    pdf_sha256: d.pdf_sha256,
+    key_id: d.key_id,
+  };
+}
+
+export const signersLine = (s: { name: string; title: string }[]) => s.map((x) => `${x.title}: ${x.name}`).join('؛ ');
+
+export async function issueLetter(id: string, contacts: AcademyContacts | null): Promise<{ ok: true; ref: string } | { ok: false; reason: string }> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc('admin_letter_render_data', { p_id: id });
+  if (error || !data) return { ok: false, reason: 'not_found' };
+  const d = data as LetterRenderData & { status: string };
+  if (d.status !== 'issuing') return { ok: false, reason: 'letter_not_issuing' };
+  let key: string | null = null;
+  try {
+    const issuedAt = new Date();
+    const pdf = await htmlToPdf(await letterHtml(d, letterVerifyUrl(d.verify_code), contacts), false);
+    const sha = sha256Hex(pdf);
+    const keyId = currentKeyId();
+    const seal = sealPayload(letterSealFields({ ref_number: d.ref_number, title: d.title, subject: d.subject, signers: signersLine(d.signers), issued_at: issuedAt.toISOString(), pdf_sha256: sha, key_id: keyId }));
+    key = await saveArchiveFile(Buffer.from(pdf), 'pdf');
+    const fin = await admin.rpc('admin_finalize_letter', {
+      p_id: id, p_file_key: key, p_file_size: pdf.byteLength, p_sha: sha, p_seal: seal, p_key_id: keyId, p_issued_at: issuedAt.toISOString(), p_hijri: hijriLine(d.issued_on),
+    });
+    if (fin.error) throw new Error(fin.error.message);
+    return { ok: true, ref: d.ref_number };
+  } catch (e) {
+    if (key) await removeArchiveFile(key).catch(() => undefined);
+    await admin.rpc('admin_abort_letter_issue', { p_id: id });
+    throw e;
+  }
+}

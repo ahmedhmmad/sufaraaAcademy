@@ -15,3 +15,6 @@ backups/
 *.tsbuildinfo
 .dev/
 courses-credentials.csv
+
+# ملفات الأرشيف والشهادات المحلية (بيانات، لا كود)
+apps/web/.data/
