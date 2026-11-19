@@ -197,7 +197,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
             <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
               <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل طلاب في الحلقة</summary>
               <div className="mt-3">
-                <EnrollMany circleId={id} students={studentOptions} capacityLeft={row.capacity ? Math.max(0, row.capacity - count) : null} />
+                <EnrollMany circleId={id} students={studentOptions} capacityLeft={row.capacity ? Math.max(0, row.capacity - count) : null} programs={circle.type === 'hifz' ? ((circle.programs as string[] | null) ?? ['hifz']) : []} />
               </div>
             </details>
           ) : null}

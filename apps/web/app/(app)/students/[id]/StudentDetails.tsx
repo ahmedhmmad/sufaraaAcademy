@@ -68,7 +68,8 @@ export function StudentDetailsCard({
           p_full_name: String(f.get('full_name')),
           p_birth_date: String(f.get('birth_date') ?? '') || null,
           p_gender: String(f.get('gender')),
-          p_curriculum: String(f.get('curriculum') ?? ''),
+          // «المنهج» أُوقف (D128): البرنامج من تسجيل الحلقة؛ تُرسل القيمة القائمة كما هي
+          p_curriculum: details.curriculum ?? '',
           p_delivery_mode: String(f.get('delivery_mode') ?? ''),
           p_memorized_juz: juz ? Number(juz) : null,
           p_whatsapp: details.pii || wa ? wa : null,
@@ -116,16 +117,6 @@ export function StudentDetailsCard({
           </Field>
           <Field label="رقم الواتساب" htmlFor="sd-wa" hint="بصيغة دولية مثل +970599123456">
             <input id="sd-wa" name="whatsapp" dir="ltr" inputMode="tel" defaultValue={details.whatsapp ?? ''} placeholder="+970…" className={inputCls} />
-          </Field>
-          <Field label="المنهج" htmlFor="sd-cur">
-            <select id="sd-cur" name="curriculum" defaultValue={details.curriculum ?? ''} className={inputCls}>
-              <option value="">غير محدد</option>
-              {Object.entries(CURRICULUM).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
           </Field>
           <Field label="طريقة الشرح" htmlFor="sd-del">
             <select id="sd-del" name="delivery_mode" defaultValue={details.delivery_mode ?? ''} className={inputCls}>
@@ -182,7 +173,6 @@ export function StudentDetailsCard({
             {row('تاريخ الميلاد', details.pii ? details.birth_date : 'مخفي')}
             {row('رقم الهوية', details.national_id)}
             {row('رقم الواتساب', details.pii ? details.whatsapp : 'مخفي')}
-            {row('المنهج', details.curriculum ? CURRICULUM[details.curriculum] : null)}
             {row('طريقة الشرح', details.delivery_mode ? DELIVERY[details.delivery_mode] : null)}
             {row('عدد الأجزاء التي يحفظها', details.memorized_juz != null ? String(details.memorized_juz) : null)}
           </dl>

@@ -9,6 +9,7 @@ import { getTemplate } from '@/lib/server/template';
 import { TemplateForm } from './TemplateForm';
 import { ContactsForm } from './ContactsForm';
 import { LetterFontForm } from './LetterFontForm';
+import { HifzProgramsForm, type HifzProgram } from './HifzProgramsForm';
 import type { AcademyContacts } from '@/lib/contacts';
 
 interface Policy {
@@ -35,6 +36,7 @@ export default async function SettingsPage() {
   const policy = data as Policy;
   const template = await getTemplate();
   const { data: contacts } = await supabase.rpc('get_academy_contacts');
+  const { data: hifzPrograms } = await supabase.from('hifz_programs').select('code, name, measure, book_title, book_pages, active').order('position');
 
   const tiles: { href: string; title: string; text: string; icon: keyof typeof Icon; show: boolean }[] = [
     { href: '/centers', title: 'المراكز', text: 'إضافة مركز، وبلده وعملته، ومشرفه، وسماح المشرف بإضافة المعلمين والطلاب', icon: 'structure', show: can(me, 'centers.manage') },
@@ -65,6 +67,12 @@ export default async function SettingsPage() {
               </li>
             ))}
         </ul>
+      </Section>
+
+      <Section title="برامج التحفيظ" subtitle="البرامج التي يُسجَّل فيها طالب حلقة التحفيظ (تحفيظ، قراءة عربية، تثبيت…)، وطريقة قياس كل برنامج">
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+          <HifzProgramsForm programs={(hifzPrograms as HifzProgram[] | null) ?? []} />
+        </div>
       </Section>
 
       <Section title="وسائل اتصال الأكاديمية" subtitle="تظهر المعلَّمة منها أسفل الورق الرسمي في كل المطبوعات">

@@ -18,7 +18,9 @@ export interface CircleExportRow {
   /** سورة القراءة الحالية من سجل المتابعة (D122، الدورات) */
   current_surah?: string | null;
   notes: string | null;
-  program?: 'hifz' | 'arabic_reading' | 'tathbeet' | null;
+  program?: string | null;
+  /** اسم برنامج التحفيظ وطريقة قياسه وكتابه (D128) */
+  program_info?: { name: string; measure: 'quran' | 'book' | 'pages'; book_title: string | null; book_pages: number | null } | null;
   reading_from?: number | null;
   reading_to?: number | null;
   program_pages?: number;
@@ -173,14 +175,15 @@ const PROGRAM_NAME: Record<string, string> = { hifz: 'تحفيظ', arabic_readin
  * يُنقل إلى عمودَي «من» و«إلى» إن لم يُسجَّل موضع الآيات، وتبقى بقية الملاحظة.
  */
 export function hifzCells(r: CircleExportRow, workingDays: number | null = null) {
-  const program = PROGRAM_NAME[r.program ?? 'hifz'] ?? 'تحفيظ';
+  const program = r.program_info?.name ?? PROGRAM_NAME[r.program ?? 'hifz'] ?? 'تحفيظ';
+  const measure = r.program_info?.measure ?? (r.program === 'arabic_reading' ? 'book' : r.program === 'tathbeet' ? 'pages' : 'quran');
   const pct = r.program_percent == null ? null : Math.round(r.program_percent * 10) / 10;
   const attendance = r.attendance_days;
   const base = { name: r.name, program, attendance, notes: r.notes ?? '' };
-  if (r.program === 'arabic_reading') {
+  if (measure === 'book') {
     return { ...base, from: r.reading_from ? `صفحة ${r.reading_from}` : DASH, to: r.reading_to ? `صفحة ${r.reading_to}` : DASH, pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من الكتاب` };
   }
-  if (r.program === 'tathbeet') {
+  if (measure === 'pages') {
     return { ...base, from: DASH, to: DASH, pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من القرآن` };
   }
   const nr = parseNotesRange(r.notes);

@@ -145,7 +145,7 @@ export interface StudentEditValues {
   ahkam_courses: string[];
 }
 
-/** تعديل بيانات الطالب الإضافية (الاسم والهوية والمنهج والخطة والدورات). */
+/** تعديل بيانات الطالب الإضافية (الاسم والهوية والخطة والدورات). البرنامج من تسجيل الحلقة (D128). */
 export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: string; values: StudentEditValues; canManage: boolean }) {
   const { busy, error, done, ready, run } = useAction();
   const [editing, setEditing] = useState(false);
@@ -170,7 +170,8 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
           p_full_name: String(f.get('full_name')),
           p_birth_date: String(f.get('birth_date') ?? '') || null,
           p_gender: String(f.get('gender')),
-          p_curriculum: String(f.get('curriculum') ?? ''),
+          // «المنهج» أُوقف (D128): تُرسل القيمة القائمة كما هي
+          p_curriculum: values.curriculum ?? '',
           p_delivery_mode: String(f.get('delivery_mode') ?? ''),
           p_memorized_juz: juz ? Number(juz) : null,
           p_whatsapp: values.pii || waN.value ? (waN.value ?? '') : null,
@@ -190,7 +191,7 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
   if (!editing)
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-ink-muted">{done ?? 'الاسم والهوية والمنهج والخطة والدورات. التعديل من هذا النموذج فقط.'}</p>
+        <p className="text-xs text-ink-muted">{done ?? 'الاسم والهوية والخطة والدورات. التعديل من هذا النموذج فقط.'}</p>
         {canManage ? (
           <button type="button" className="gold-button" onClick={() => setEditing(true)} disabled={!ready}>
             تعديل البيانات
@@ -219,16 +220,6 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
         </Field>
         <Field title="رقم الواتساب" hint="بصيغة دولية مثل +970599000000">
           <input name="whatsapp" defaultValue={values.whatsapp ?? ''} dir="ltr" disabled={!values.pii && values.whatsapp !== null} className={input} />
-        </Field>
-        <Field title="المنهج">
-          <select name="curriculum" defaultValue={values.curriculum ?? ''} className={input}>
-            <option value="">لم يُحدد</option>
-            {CURRICULUM_OPTIONS.map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </select>
         </Field>
         <Field title="طريقة الشرح">
           <select name="delivery_mode" defaultValue={values.delivery_mode ?? ''} className={input}>

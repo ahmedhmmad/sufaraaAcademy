@@ -9,7 +9,7 @@ import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
 import { EMPTY_POS, formatRange, isEmptyPos, nextPosition, parsePos, positionOf, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
-import { ATTENDANCE_AR, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
+import { ATTENDANCE_AR, isProgramWork, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 
 export interface HistoryItem {
   date: string;
@@ -40,7 +40,7 @@ const ATT_ON: Record<AttendanceStatus, string> = {
   excused: 'border-info-bd bg-info-bg text-info-fg',
 };
 const ATT_DOT: Record<AttendanceStatus, string> = { present: 'bg-ok-fg', late: 'bg-warn-fg', absent: 'bg-bad-fg', excused: 'bg-info-fg' };
-const KIND_AR = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب', reading: 'قراءة عربية', tathbeet: 'تثبيت' } as const;
+const KIND_AR = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب', reading: 'قراءة', tathbeet: 'تثبيت' } as const;
 const doneRange = (s: DayStudent, kind: string) => {
   const w = s.work.filter((x) => x.kind === kind && x.start_idx != null);
   if (!w.length) return null;
@@ -210,7 +210,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
               </div>
               <CourseAttendance key={current.student_id} circleId={circleId} date={date} student={current} disabled={disabled} />
             </div>
-          ) : current && (current.program === 'arabic_reading' || current.program === 'tathbeet') ? (
+          ) : current && isProgramWork(current) ? (
             <StudentWork key={current.student_id} circleId={circleId} date={date} student={current} canConfirmJuz={false} disabled={disabled} />
           ) : current ? (
             <Drawer

@@ -1,6 +1,5 @@
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { can } from '@/lib/me';
-import { STUDENT_PROGRAM_SHORT } from '@/lib/labels';
 import { requireSession } from '@/lib/server/session';
 import { WeightsForm } from './WeightsForm';
 
@@ -46,7 +45,10 @@ function Top({ title, rows, value, unit }: { title: string; rows: Row[]; value: 
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; center?: string; program?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
-  const program = sp.program && ['hifz', 'arabic_reading', 'tathbeet'].includes(sp.program) ? sp.program : null;
+  // برامج التحفيظ من القائمة (D128)
+  const { data: progRows } = await supabase.from('hifz_programs').select('code, name').order('position');
+  const programNames = new Map(((progRows ?? []) as { code: string; name: string }[]).map((p) => [p.code, p.name]));
+  const program = sp.program && programNames.has(sp.program) ? sp.program : null;
   const center = sp.center && /^[0-9a-f-]{36}$/i.test(sp.center) ? sp.center : null;
   const [{ data, error }, { data: centers }] = await Promise.all([
     supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program }),
@@ -73,7 +75,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             <span className="mb-1 block font-bold text-gold-700">البرنامج :</span>
             <select name="program" defaultValue={program ?? ''} className={sel}>
               <option value="">كل البرامج</option>
-              {Object.entries(STUDENT_PROGRAM_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {[...programNames].map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
           <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">عرض</button>
@@ -109,7 +111,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                           <td className="px-3 py-2 tabular-nums">{i + 1}</td>
                           <td className="px-3 py-2 font-bold text-navy">{r.name}</td>
                           <td className="px-3 py-2">{r.center}</td>
-                          <td className="px-3 py-2">{r.program ? STUDENT_PROGRAM_SHORT[r.program] ?? r.program : '—'}</td>
+                          <td className="px-3 py-2">{r.program ? programNames.get(r.program) ?? r.program : '—'}</td>
                           <td className="px-3 py-2 tabular-nums">{num(r.new_pages)}</td>
                           <td className="px-3 py-2 tabular-nums">{num(r.review_pages)}</td>
                           <td className="px-3 py-2 tabular-nums">{num(r.reading_pages)}</td>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useHifzPrograms } from '@/lib/use-hifz-programs';
 import { useMemo, useState } from 'react';
 import { btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -48,7 +49,12 @@ function useFiltered(items: Option[]) {
 }
 
 /** تسجيل عدة طلاب دفعة واحدة: بحث، تحديد متعدد، وتقرير بما نجح وما تعذّر. السعة تُراعى هنا وتُفرض في الخادم. */
-export function EnrollMany({ circleId, students, capacityLeft }: { circleId: string; students: Option[]; capacityLeft: number | null }) {
+export function EnrollMany({ circleId, students, capacityLeft, programs = [] }: { circleId: string; students: Option[]; capacityLeft: number | null; programs?: string[] }) {
+  // برنامج المسجَّلين (D128): من برامج حلقة التحفيظ النشطة
+  const { rows: programRows, name: programName } = useHifzPrograms();
+  const progs = programs.filter((p) => programRows.find((r) => r.code === p)?.active !== false);
+  const [program, setProgram] = useState('');
+  const chosenProgram = program || (progs.includes('hifz') ? 'hifz' : progs[0] ?? '');
   const router = useRouter();
   const ready = useHydrated();
   const { q, setQ, filtered } = useFiltered(students);
@@ -71,7 +77,7 @@ export function EnrollMany({ circleId, students, capacityLeft }: { circleId: str
     let ok = 0;
     const failed: string[] = [];
     for (const id of sel) {
-      const r = await rpc('enroll_student', { p_student: id, p_circle: circleId, p_client_op_id: crypto.randomUUID() });
+      const r = await rpc('enroll_student', { p_student: id, p_circle: circleId, p_client_op_id: crypto.randomUUID(), p_program: progs.length ? chosenProgram : null });
       if (r.ok) ok += 1;
       else failed.push(`${students.find((s) => s.id === id)?.name ?? ''}: ${r.message}`);
     }
@@ -90,6 +96,14 @@ export function EnrollMany({ circleId, students, capacityLeft }: { circleId: str
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث باسم الطالب…" aria-label="بحث عن طالب" className={`${inputCls} w-full`} />
       <SearchList items={filtered} selected={sel} onToggle={toggle} empty="لا نتائج مطابقة." />
+      {progs.length > 1 ? (
+        <label className="flex flex-wrap items-center gap-2 text-sm font-bold text-navy">
+          برنامج المحددين:
+          <select value={chosenProgram} onChange={(e) => setProgram(e.target.value)} className={`${inputCls} w-56`}>
+            {progs.map((p) => <option key={p} value={p}>تحفيظ - {programName(p)}</option>)}
+          </select>
+        </label>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btnGhost} onClick={() => setSel(new Set(filtered.slice(0, capacityLeft ?? filtered.length).map((o) => o.id)))} disabled={!filtered.length}>
           تحديد المعروض

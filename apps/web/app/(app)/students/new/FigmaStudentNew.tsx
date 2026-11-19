@@ -10,13 +10,8 @@ import { adminApi, rpc, saveNationalId } from '@/lib/client-api';
 import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
+import { useHifzPrograms } from '@/lib/use-hifz-programs';
 
-const CURRICULUM: [string, string][] = [
-  ['reading_arabic', 'قراءة عربية'],
-  ['tajweed_improvement', 'تحسين تلاوة'],
-  ['memorization', 'حفظ'],
-  ['consolidation', 'تثبيت'],
-];
 
 const field = 'w-full rounded-xl border border-[#d6dbe5] bg-white px-3 py-2.5 text-xs text-ink focus:border-gold focus:outline-none';
 
@@ -47,12 +42,19 @@ function L({ title, hint, children, wide = false }: { title: string; hint?: stri
   );
 }
 
-export function FigmaStudentNew({ centers, circles }: { centers: { id: string; name: string }[]; circles: { id: string; name: string; center: string }[] }) {
+export interface NewStudentCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[]; course: string | null }
+
+export function FigmaStudentNew({ centers, circles }: { centers: { id: string; name: string }[]; circles: NewStudentCircle[] }) {
   const { busy, error, ready, run } = useAction();
   const [center, setCenter] = useState('');
   const [created, setCreated] = useState<{ login: string; password: string; studentId: string } | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const visibleCircles = useMemo(() => circles.filter((c) => !center || c.center === center), [center, circles]);
+  // البرنامج عند التسجيل (D128): للتحفيظ برنامج فرعي من برامج الحلقة، وللدورة دورة الحلقة نفسها
+  const [circleId, setCircleId] = useState('');
+  const chosen = circles.find((c) => c.id === circleId) ?? null;
+  const { rows: programRows, name: programName } = useHifzPrograms();
+  const progs = chosen?.type === 'hifz' ? chosen.programs.filter((p) => programRows.find((r) => r.code === p)?.active !== false) : [];
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -88,7 +90,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           p_full_name: v('full_name'),
           p_birth_date: v('birth_date') || null,
           p_gender: v('gender'),
-          p_curriculum: v('curriculum') || null,
+          p_curriculum: null,
           p_delivery_mode: v('delivery_mode') || null,
           p_memorized_juz: juz ? Number(juz) : null,
           p_whatsapp: wa.value,
@@ -104,7 +106,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
         }
         const circle = v('circle_id');
         if (circle) {
-          const en = await rpc('enroll_student', { p_student: studentId, p_circle: circle, p_client_op_id: crypto.randomUUID() });
+          const en = await rpc('enroll_student', { p_student: studentId, p_circle: circle, p_client_op_id: crypto.randomUUID(), p_program: chosen?.type === 'hifz' ? v('program') || null : null });
           if (!en.ok) return en;
         }
         return { ok: true as const, data: { studentId } };
@@ -157,18 +159,8 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
         </div>
       </Section>
 
-      <Section icon="book" tone="bg-[#e8f5ef] text-[#047857]" title="البيانات التعليمية" description="المنهج وطريقة التعلم ومستوى الحفظ">
+      <Section icon="book" tone="bg-[#e8f5ef] text-[#047857]" title="البيانات التعليمية" description="طريقة التعلم ومستوى الحفظ (البرنامج يُختار مع الحلقة أدناه)">
         <div className="grid gap-4 md:grid-cols-3">
-          <L title="المنهج">
-            <select className={field} name="curriculum" defaultValue="">
-              <option value="">لم يُحدد</option>
-              {CURRICULUM.map(([v, t]) => (
-                <option key={v} value={v}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </L>
           <L title="طريقة التعلم">
             <select className={field} name="delivery_mode" defaultValue="in_person">
               <option value="in_person">وجاهي</option>
@@ -194,15 +186,26 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
             </select>
           </L>
           <L title="الحلقة أو الدورة" hint="اختياري: يمكن تسجيله لاحقاً من ملفه">
-            <select className={field} name="circle_id" defaultValue="" disabled={!center}>
+            <select className={field} name="circle_id" value={circleId} onChange={(e) => setCircleId(e.target.value)} disabled={!center}>
               <option value="">بدون تسجيل الآن</option>
               {visibleCircles.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {c.type === 'course' ? 'دورة: ' : 'تحفيظ: '}{c.name}
                 </option>
               ))}
             </select>
           </L>
+          {chosen ? (
+            <L title="البرنامج" hint={chosen.type === 'hifz' ? 'البرنامج الفرعي من برامج الحلقة، ويمكن تغييره لاحقاً ويبقى سجله' : 'برنامج الدورة هو دورتها في الكتالوج'}>
+              {chosen.type === 'hifz' ? (
+                <select className={field} name="program" defaultValue={progs.includes('hifz') ? 'hifz' : progs[0]}>
+                  {progs.map((p) => <option key={p} value={p}>تحفيظ - {programName(p)}</option>)}
+                </select>
+              ) : (
+                <p className="flex h-11 items-center rounded-xl bg-navy-50 px-3 text-sm font-bold text-navy">دورة - {chosen.course ?? chosen.name}</p>
+              )}
+            </L>
+          ) : null}
         </div>
       </Section>
 

@@ -1,24 +1,27 @@
 'use client';
 
-// البرامج المسموحة داخل حلقة التحفيظ (D104): تحفيظ (يشمل المراجعة)، قراءة عربية، تثبيت القرآن الكريم.
+// البرامج المسموحة داخل حلقة التحفيظ (D104، والقائمة من «برامج التحفيظ» D128): تحفيظ، قراءة عربية، تثبيت، وما تضيفه الإدارة.
 import { useState } from 'react';
 import { btnPrimary, Notice } from '@/components/ui';
-import { STUDENT_PROGRAM, STUDENT_PROGRAM_KEYS } from '@/lib/labels';
+import { useHifzPrograms } from '@/lib/use-hifz-programs';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
 export function CirclePrograms({ circleId, programs }: { circleId: string; programs: string[] }) {
   const { busy, error, done, ready, run } = useAction();
   const [sel, setSel] = useState<string[]>(programs);
+  const { rows } = useHifzPrograms();
+  // النشطة، وما في الحلقة وإن أوقف
+  const list = rows.filter((r) => r.active || programs.includes(r.code));
   const toggle = (p: string) => setSel((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]));
   return (
     <div className="space-y-2">
       <p className="text-sm font-bold text-navy">برامج الحلقة</p>
       <div className="flex flex-wrap gap-3">
-        {STUDENT_PROGRAM_KEYS.map((p) => (
-          <label key={p} className="inline-flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={sel.includes(p)} onChange={() => toggle(p)} />
-            {STUDENT_PROGRAM[p]}
+        {list.map((p) => (
+          <label key={p.code} className="inline-flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={sel.includes(p.code)} onChange={() => toggle(p.code)} />
+            {p.name}{p.measure === 'book' ? ` (كتاب «${p.book_title}» ${p.book_pages} صفحة)` : ''}
           </label>
         ))}
       </div>

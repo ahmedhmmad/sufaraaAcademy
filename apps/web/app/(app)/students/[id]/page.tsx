@@ -21,6 +21,7 @@ import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { getTemplate } from '@/lib/server/template';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { FigmaStudentEdit } from '@/components/FigmaForms';
+import { programLabel, StudentPrograms, type ProgramsHistory } from './StudentPrograms';
 import { EnrollInCircle, EnrollmentProgram, GuardianCreate, MemorizationPlanForm, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
@@ -104,6 +105,10 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       return { id: r.report_id as string, period: m.period, status: m.status, circle: m.circles?.name ?? '', newQ: r.new_quarters as number, reviewQ: r.review_quarters as number, notes: r.teacher_notes as string | null };
     })
     .sort((a, b) => b.period.localeCompare(a.period));
+  // البرامج وسجلها وتقدّمها (D128)
+  const { data: progHist } = await supabase.rpc('student_programs_history', { p_student: id });
+  const programs = (progHist as ProgramsHistory | null) ?? { enrollments: [], changes: [], progress: [] };
+  const programOf = new Map(programs.enrollments.map((e) => [e.id, programLabel(e)]));
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
@@ -193,7 +198,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         ['الجنس', GENDER[details.gender] ?? null],
         ['رقم الهوية', details.national_id],
         ['واتساب', details.whatsapp ? details.whatsapp.replace(/^[+]/, '00') : null],
-        ['المنهج', details.curriculum ? (CURRICULUM[details.curriculum] ?? details.curriculum) : null],
+        ['البرنامج', programs.enrollments.filter((e) => e.status === 'active').map(programLabel).join('، ') || null],
         ['طريقة التعلم', details.delivery_mode ? (DELIVERY[details.delivery_mode] ?? details.delivery_mode) : null],
         ['المحفوظ عند الالتحاق', details.memorized_juz != null ? `${details.memorized_juz} جزءاً` : null],
         ['الخطة الشهرية', details.plan_quarters != null ? `${formatQuarters(details.plan_quarters)}${details.plan_month ? ` · أُنجز منها ${formatQuarters(planDone)}` : ''}` : null],
@@ -292,7 +297,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                       </div>
                       <span className="flex items-center gap-1.5"><KindTag type={c.type} /><Badge tone={on ? 'green' : 'gray'}>{on ? 'ملتحق الآن' : e.status === 'transferred' ? 'منقول' : 'انتهى'}</Badge></span>
                     </div>
-                    <div className="mt-2 text-xs text-ink-muted tabular-nums">من {e.start_date}{e.end_date ? ` إلى ${e.end_date}` : ''}</div>
+                    {programOf.get(e.id) ? <div className="mt-2 text-sm font-bold text-gold-700">البرنامج: {programOf.get(e.id)}</div> : null}
+                    <div className="mt-1 text-xs text-ink-muted tabular-nums">من {e.start_date}{e.end_date ? ` إلى ${e.end_date}` : ''}</div>
                   </Link>
                 </li>
               );
@@ -302,6 +308,12 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           <Empty>لم يُسجَّل في أي حلقة أو دورة بعد.</Empty>
         )}
       </Section>
+
+      {programs.progress.length || programs.changes.length || programs.enrollments.some((e) => e.status !== 'active') ? (
+        <Section title="البرامج والتقدّم" subtitle="تقدّم الطالب في كل برنامج، وسجل برامجه السابقة">
+          <StudentPrograms h={programs} />
+        </Section>
+      ) : null}
 
       <TabBar base={`/students/${id}`} tabs={TABS} current={tab} label="أقسام الطالب" />
 

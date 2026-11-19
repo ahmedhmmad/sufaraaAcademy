@@ -14,13 +14,24 @@ export default async function NewStudentPage() {
 
   const [{ data: centers }, { data: circles }] = await checkedAll([
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
-    supabase.from('circles').select('id, name, center_id, centers(name)').eq('active', true).order('name'),
+    supabase.from('circles').select('id, name, type, programs, sub_code, group_note, center_id, centers(name), course:program_id(code, name)').eq('active', true).order('name'),
   ]);
   const scope = centersWith(me, 'users.create_student');
   const allowed = (centers ?? []).filter((c) => scope === 'all' || scope.includes(c.id));
   const circleRows = (circles ?? [])
     .filter((c) => allowed.some((x) => x.id === c.center_id))
-    .map((c) => ({ id: c.id as string, name: c.name as string, center: c.center_id as string }));
+    .map((c) => {
+      const course = c.course as unknown as { code: string | null; name: string } | null;
+      return {
+        id: c.id as string,
+        // الاسم مع رمزه وصفّه، كما في صفحات المشرف (لتمييز الدورات المتشابهة)
+        name: [c.name, c.sub_code, c.group_note ? `(${c.group_note})` : null].filter(Boolean).join(' '),
+        center: c.center_id as string,
+        type: c.type as 'hifz' | 'course',
+        programs: (c.programs as string[] | null) ?? [],
+        course: course ? [course.code, course.name].filter(Boolean).join(' ') : null,
+      };
+    });
 
   return (
     <>

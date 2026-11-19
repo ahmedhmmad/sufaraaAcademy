@@ -5,7 +5,8 @@ import { ConfirmButton } from '@/components/ConfirmButton';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { adminApi, rpc } from '@/lib/client-api';
-import { STUDENT_PROGRAM, STUDENT_STATUS } from '@/lib/labels';
+import { STUDENT_STATUS } from '@/lib/labels';
+import { useHifzPrograms } from '@/lib/use-hifz-programs';
 import { useAction } from '@/lib/use-action';
 
 export function StatusForm({ studentId, status, version }: { studentId: string; status: string; version: number }) {
@@ -145,7 +146,9 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
   const { busy, error, ready, run } = useAction();
   const [circleId, setCircleId] = useState('');
   const chosen = circles.find((c) => c.id === circleId);
-  const progs = chosen && chosen.type === 'hifz' ? chosen.programs : [];
+  const { rows: programRows, name: programName } = useHifzPrograms();
+  // البرنامج المتوقف لا يُختار لتسجيل جديد (D128)
+  const progs = chosen && chosen.type === 'hifz' ? chosen.programs.filter((p) => programRows.find((r) => r.code === p)?.active !== false) : [];
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -186,7 +189,7 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
       {progs.length ? (
         <Field label="برنامج الطالب" htmlFor="ec-program" hint="يمكن تغييره بعد التسجيل">
           <select id="ec-program" name="program" defaultValue={progs.includes('hifz') ? 'hifz' : progs[0]} className={`${inputCls} min-w-44`}>
-            {progs.map((p) => <option key={p} value={p}>{STUDENT_PROGRAM[p] ?? p}</option>)}
+            {progs.map((p) => <option key={p} value={p}>{programName(p)}</option>)}
           </select>
         </Field>
       ) : null}
@@ -244,8 +247,9 @@ export function MemorizationPlanForm({ studentId, startJuz, direction }: { stude
 /** تعديل برنامج الطالب في تسجيل قائم (D104) */
 export function EnrollmentProgram({ enrollmentId, version, program, options, editable }: { enrollmentId: string; version: number; program: string | null; options: string[]; editable: boolean }) {
   const { busy, error, ready, run } = useAction();
+  const { name: programName } = useHifzPrograms();
   if (!program) return <span className="text-ink-muted">—</span>;
-  if (!editable || options.length < 2) return <span>{STUDENT_PROGRAM[program] ?? program}</span>;
+  if (!editable || options.length < 2) return <span>{programName(program)}</span>;
   return (
     <span className="inline-flex flex-col gap-1">
       <select
@@ -255,7 +259,7 @@ export function EnrollmentProgram({ enrollmentId, version, program, options, edi
         onChange={(e) => run(() => rpc('set_enrollment_program', { p_enrollment: enrollmentId, p_program: e.target.value, p_expected_version: version }))}
         className={`${inputCls} h-9 min-w-40 py-0`}
       >
-        {options.map((p) => <option key={p} value={p}>{STUDENT_PROGRAM[p] ?? p}</option>)}
+        {options.map((p) => <option key={p} value={p}>{programName(p)}</option>)}
       </select>
       {error ? <Notice kind="error">{error}</Notice> : null}
     </span>

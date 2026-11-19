@@ -29,14 +29,16 @@ export interface DayStudent {
     juz_completion_pending: boolean;
     total_new_quarters: number;
   } | null;
-  program: 'hifz' | 'arabic_reading' | 'tathbeet' | null;
+  program: string | null;
+  /** برنامج الطالب من «برامج التحفيظ» (D128): اسمه وطريقة قياسه وكتابه */
+  program_info?: { name: string; measure: 'quran' | 'book' | 'pages'; book_title: string | null; book_pages: number | null } | null;
   program_progress: { pages_done: number; total_pages: number; percent: number; last_page: number | null; sessions: number; completed_at: string | null } | null;
   attendance: { status: AttendanceStatus; note: string | null } | null;
   work: WorkRecord[];
   open_assignments: { id: string; work_date: string; quarters: number; note: string | null }[];
 }
 
-const KIND_AR: Record<WorkRecord['kind'], string> = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب جديد', reading: 'قراءة عربية', tathbeet: 'تثبيت' };
+const KIND_AR: Record<WorkRecord['kind'], string> = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب جديد', reading: 'قراءة', tathbeet: 'تثبيت' };
 const KIND_TONE = { new_memorization: 'green', review: 'navy', new_assignment: 'gold', reading: 'navy', tathbeet: 'gold' } as const;
 const QUICK = [1, 2, 4, 6, 8, 12];
 const chipCls = 'h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-bold tabular-nums transition';
@@ -64,10 +66,10 @@ export function StudentWork({
   const limit = p?.juz_limit_quarters ?? 80;
   const inJuz = p?.quarters_in_current_juz ?? 0;
   const pct = Math.min(100, Math.round((inJuz / limit) * 100));
-  const isProg = student.program === 'arabic_reading' || student.program === 'tathbeet';
+  const isProg = isProgramWork(student);
 
   if (collapsible && !open) {
-    const todayText = student.work.length ? student.work.map((w) => `${KIND_AR[w.kind]} ${formatQuarters(w.quarters)}`).join(' · ') : null;
+    const todayText = student.work.length ? student.work.map((w) => `${(w.kind === 'reading' || w.kind === 'tathbeet') && student.program_info ? student.program_info.name : KIND_AR[w.kind]} ${formatQuarters(w.quarters)}`).join(' · ') : null;
     return (
       <section className="rounded-2xl border border-line bg-white p-3 shadow-card sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -93,7 +95,7 @@ export function StudentWork({
           </span>
           <div className="min-w-0">
             <h2 className="truncate text-lg font-extrabold text-primary-container">{student.name}</h2>
-            <p className="text-xs text-ink-muted tabular-nums">{isProg ? PROGRAM_AR[student.program as 'arabic_reading' | 'tathbeet'] : `الجزء ${p?.current_juz ?? 1} · إجمالي الحفظ ${formatQuarters(p?.total_new_quarters ?? 0)}`}</p>
+            <p className="text-xs text-ink-muted tabular-nums">{isProg ? programLabel(student) : `الجزء ${p?.current_juz ?? 1} · إجمالي الحفظ ${formatQuarters(p?.total_new_quarters ?? 0)}`}</p>
           </div>
         </div>
         <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
@@ -358,14 +360,20 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
   );
 }
 
-const PROGRAM_AR = { arabic_reading: 'قراءة عربية · كتاب من 42 صفحة', tathbeet: 'تثبيت القرآن الكريم' } as const;
+/** برنامج يُسجَّل بكتاب أو بصفحات حرة (لا بالقرآن) */
+export const isProgramWork = (s: Pick<DayStudent, 'program' | 'program_info'>) =>
+  s.program_info ? s.program_info.measure !== 'quran' : s.program === 'arabic_reading' || s.program === 'tathbeet';
+const isBook = (s: Pick<DayStudent, 'program' | 'program_info'>) => (s.program_info ? s.program_info.measure === 'book' : s.program === 'arabic_reading');
+const bookPages = (s: Pick<DayStudent, 'program' | 'program_info'>) => s.program_info?.book_pages ?? 42;
+const programLabel = (s: DayStudent) =>
+  isBook(s) ? `${s.program_info?.name ?? 'قراءة عربية'} · كتاب «${s.program_info?.book_title ?? 'القراءة العربية'}» من ${bookPages(s)} صفحة` : (s.program_info?.name ?? 'تثبيت القرآن الكريم');
 
 /** تقدم القراءة العربية (من 42 صفحة) أو التثبيت (نسبة من 604 صفحة) */
 function ProgramBar({ student }: { student: DayStudent }) {
   const pp = student.program_progress;
-  const reading = student.program === 'arabic_reading';
+  const reading = isBook(student);
   const done = pp?.pages_done ?? 0;
-  const total = pp?.total_pages ?? (reading ? 42 : 604);
+  const total = pp?.total_pages ?? (reading ? bookPages(student) : 604);
   const pct = Math.min(100, Number(pp?.percent ?? 0));
   return (
     <div className={`mb-4 rounded-xl border p-3 ${pp?.completed_at ? 'border-gold/50 bg-gold-50' : 'border-line bg-navy-50/50'}`}>
@@ -387,10 +395,11 @@ function ProgramBar({ student }: { student: DayStudent }) {
 /** إدخال القراءة العربية (من صفحة إلى صفحة) أو التثبيت (صفحات بكسور حرة) */
 function AddProgramWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
   const { busy, error, done, ready, run } = useAction();
-  const reading = student.program === 'arabic_reading';
+  const reading = isBook(student);
+  const max = bookPages(student);
   const last = student.program_progress?.last_page ?? 0;
   // الصفحة التالية لآخر ما قرأه تُملأ تلقائياً (D106)، وللمعلم تغييرها
-  const suggested = last >= 1 && last < 42 ? String(last + 1) : '';
+  const suggested = last >= 1 && last < max ? String(last + 1) : '';
   const [from, setFrom] = useState(suggested);
   const [to, setTo] = useState('');
   const [pages, setPages] = useState('');
@@ -404,12 +413,12 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
     if (reading) {
       const a = Number(from);
       const b = Number(to || from);
-      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b > 42 || b < a) return setLocalError('الصفحات من 1 إلى 42، ونهاية الجلسة لا تسبق بدايتها');
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b > max || b < a) return setLocalError(`الصفحات من 1 إلى ${max}، ونهاية الجلسة لا تسبق بدايتها`);
       const ok = await run(() =>
         rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'reading', p_quarters: (b - a + 1) * 4, p_work_date: date, p_start_idx: a, p_end_idx: b, p_note: note, p_client_op_id: crypto.randomUUID() }),
         { success: 'تم تسجيل القراءة ✓' },
       );
-      if (ok !== null) { setFrom(b < 42 ? String(b + 1) : ''); setTo(''); }
+      if (ok !== null) { setFrom(b < max ? String(b + 1) : ''); setTo(''); }
     } else {
       const q = pagesToQuarters(pages);
       if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.5 أو 1.3 أو 3)');
@@ -423,7 +432,7 @@ function AddProgramWork({ circleId, date, student }: { circleId: string; date: s
       {reading ? (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)]">
           <Field label="من صفحة" htmlFor={`rf-${sid}`} hint={last ? `آخر صفحة سُجّلت: ${last}، والبداية مقترحة بعدها وتُغيَّر` : undefined}>
-            <input id={`rf-${sid}`} value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" placeholder={String(Math.min(42, last + 1))} />
+            <input id={`rf-${sid}`} value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" placeholder={String(Math.min(max, last + 1))} />
           </Field>
           <Field label="إلى صفحة" htmlFor={`rt-${sid}`}>
             <input id={`rt-${sid}`} value={to} onChange={(e) => setTo(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" />
