@@ -60,6 +60,8 @@ interface CircleToday {
   id: string;
   name: string;
   type: string;
+  sub_code: string | null;
+  group_note: string | null;
   centers: { name: string } | null;
   circle_teachers: { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[];
 }
@@ -123,7 +125,7 @@ async function StaffDashboard({ session }: { session: Session }) {
   const worked = new Map<string, Set<string>>();
   if (circleIds.length) {
     const [{ data: c }, { data: e }, { data: w }] = await checkedAll([
-      supabase.from('circles').select('id, name, type, centers(name), circle_teachers(kind, valid_to, profiles(full_name))').in('id', circleIds).eq('active', true).order('name'),
+      supabase.from('circles').select('id, name, type, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name))').in('id', circleIds).eq('active', true).order('name'),
       supabase.from('enrollments').select('circle_id').in('circle_id', circleIds).eq('status', 'active'),
       supabase.from('student_work').select('circle_id, student_id').in('circle_id', circleIds).eq('work_date', dateIso).is('voided_at', null),
     ]);
@@ -197,6 +199,8 @@ async function StaffDashboard({ session }: { session: Session }) {
           id: c.id,
           name: c.name,
           type: c.type,
+          sub_code: c.sub_code,
+          group_note: c.group_note,
           center: c.centers?.name ?? null,
           teacher: c.circle_teachers.find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null,
           enrolled: enrolled.get(c.id) ?? 0,
@@ -298,7 +302,7 @@ async function StaffDashboard({ session }: { session: Session }) {
                             </span>
                           ) : null}
                         </div>
-                        <h3 className="text-xl font-extrabold text-primary-container">{c.name}</h3>
+                        <h3 className="text-xl font-extrabold text-primary-container">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({c.group_note})</span> : null}</h3>
                         <p className="mt-1 text-sm text-ink-muted">{main ? `المعلم: ${main}` : 'لم يُعيَّن معلم رئيسي'}</p>
                       </div>
                       <div className="rounded-xl bg-navy-50 px-4 py-3 text-center">

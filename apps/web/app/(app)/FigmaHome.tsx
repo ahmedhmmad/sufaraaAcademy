@@ -8,6 +8,9 @@ import { formatQuarters } from '@/lib/quarters';
 export interface FigmaCircle {
   id: string;
   name: string;
+  /** رمز الدورة الفرعي وملاحظة المجموعة (الصف) */
+  sub_code?: string | null;
+  group_note?: string | null;
   type: string;
   center: string | null;
   teacher: string | null;
@@ -165,7 +168,7 @@ export function FigmaHome(p: FigmaHomeProps) {
                   <li key={c.id} className="grid grid-cols-[2.6rem_1fr_auto] items-center gap-3 py-3 md:grid-cols-[2.6rem_1fr_12rem_auto]">
                     <span className="flex h-[38px] w-[38px] items-center justify-center rounded-[10px] bg-gold-100 text-gold-700">{Icon.book('h-4 w-4')}</span>
                     <div className="min-w-0">
-                      <b className="block truncate text-sm">{c.name}</b>
+                      <b className="block truncate text-sm">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({c.group_note})</span> : null}</b>
                       <small className="block text-[11px] text-ink-muted">
                         {c.type === 'hifz' ? 'تحفيظ' : 'دورة'}
                         {c.center ? ` · ${c.center}` : ''}
