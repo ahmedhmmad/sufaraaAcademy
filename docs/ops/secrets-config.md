@@ -50,3 +50,4 @@
 | `r2.env` | `R2_ACCESS_KEY_ID`، `R2_SECRET_ACCESS_KEY`، `R2_BUCKET`، `R2_ENDPOINT` (و`R2_ACCOUNT_ID`) | 600 root. المفتاح Object Read & Write على bucket واحد |
 | `backup-recipients.txt` | المفاتيح **العامة** لـ age (سطر لكل شخص) | ليس سراً، لكنه يحدد من يفتح النسخ. المفاتيح الخاصة عند أصحابها فقط |
 | `pii.env` | `PII_ENCRYPTION_KEY` (32 بايت base64) | يولّده `deploy/install-pii-key.sh` ويربطه بخدمة الويب بـ drop-in. **خارج `/opt/sufraa/app.env` عمداً (provision.sh يعيد كتابته)**، وخارج النسخ الاحتياطية. نسختان: مدير كلمات مرور المالك + مطبوعة عند شخص ثانٍ |
+| `sendwhats.env` | `SENDWHATS_URL` (افتراضياً `http://127.0.0.1:4100`)، `SENDWHATS_API_KEY` | D133. يضعه `deploy/install-sendwhats-key.sh` (يُلصق المفتاح فلا يظهر ولا يُحفظ في سجل الأوامر) ويربطه بخدمة الويب بـ drop-in؛ `--check` يتحقق، و`--remove` يوقف الإرسال الآلي. المفتاح يُنشأ من مؤسسة الأكاديمية في SendWhats ويُلغى منها |

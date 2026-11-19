@@ -2,12 +2,11 @@
 import { notFound } from 'next/navigation';
 import { Badge, Card, PageHeader } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
+import { LETTER_KIND_AR, letterMessageTemplate } from '@/lib/letter-message';
+import { sendWhatsConfig } from '@/lib/server/sendwhats';
 import { UUID_RE } from '@/lib/uuid';
 import { Reader, type MyReceipt } from './Reader';
 import { Receipts, type ReceiptRow } from './Receipts';
-
-const KIND: Record<string, string> = { circular: 'تعميم', letter: 'كتاب', minutes: 'محضر اجتماع' };
-const BASE = process.env.NEXT_PUBLIC_SITE_URL || 'https://app.sufaraaalquran.com';
 
 export default async function ReadLetterPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -22,11 +21,9 @@ export default async function ReadLetterPage({ params }: { params: Promise<{ id:
   ]);
   const receipt = mine as MyReceipt | null;
   const rows = (rec as ReceiptRow[] | null) ?? null;
-  const kind = KIND[l.kind] ?? 'كتاب';
+  const kind = LETTER_KIND_AR[l.kind] ?? 'كتاب';
   const back = l.kind === 'minutes' ? '/correspondence/minutes' : '/correspondence/circulars';
-  const link = `${BASE}/correspondence/read/${id}`;
-  const template =
-    `السلام عليكم ورحمة الله {name}،\nصدر ${kind} رقم ${l.ref_number ?? ''} بعنوان «${l.title}»${l.subject ? ` ${l.subject}` : ''}.\nيُرجى الدخول إلى موقع الأكاديمية للاطلاع عليه والإقرار بالاطلاع:\n${link}`;
+  const template = letterMessageTemplate(l);
 
   return (
     <>
@@ -35,7 +32,7 @@ export default async function ReadLetterPage({ params }: { params: Promise<{ id:
       <div className="space-y-6">
         {rows ? (
           <Card title="متابعة الاطلاع">
-            {rows.length ? <Receipts rows={rows} template={template} sheetHref={`/api/v1/letters/${id}/acks`} /> : <p className="text-sm text-ink-muted">لم يُرسل إلى أحد بعد. أرسله من صفحة {l.kind === 'minutes' ? 'المحاضر' : 'التعاميم والكتب'}.</p>}
+            {rows.length ? <Receipts letterId={id} rows={rows} template={template} sheetHref={`/api/v1/letters/${id}/acks`} waAuto={!!sendWhatsConfig() && l.status === 'issued'} /> : <p className="text-sm text-ink-muted">لم يُرسل إلى أحد بعد. أرسله من صفحة {l.kind === 'minutes' ? 'المحاضر' : 'التعاميم والكتب'}.</p>}
           </Card>
         ) : null}
         <Reader id={id} receipt={receipt} isRecipient={!!receipt} canAck={l.status === 'issued'} pdfHref={`/api/v1/letters/${id}/pdf`} />

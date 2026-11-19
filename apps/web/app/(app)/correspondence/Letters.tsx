@@ -5,7 +5,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, Empty, Field, inputCls, Notice } from '@/components/ui';
-import { rpc } from '@/lib/client-api';
+import { letterWhatsapp, rpc, type Result } from '@/lib/client-api';
 import { LETTER_DEFAULTS, letterBodyText, parseLetterBody, type LetterBlock } from '@/lib/letters';
 import { useAction } from '@/lib/use-action';
 import { withHonorific } from '@/lib/honorific';
@@ -213,8 +213,9 @@ function Editor({ letter, group, options, onDone }: { letter: LetterFull | null;
 }
 
 // ---------------------------------------------------------------- الإرسال
-function SendBox({ letter, centers, groups, amirCenters, isManager }: { letter: LetterLite; centers: CenterOpt[]; groups: GroupOpt[]; amirCenters: string[]; isManager: boolean }) {
-  const { busy, error, done, ready, run } = useAction();
+function SendBox({ letter, centers, groups, amirCenters, isManager, waAuto }: { letter: LetterLite; centers: CenterOpt[]; groups: GroupOpt[]; amirCenters: string[]; isManager: boolean; waAuto: boolean }) {
+  const { busy, error, done, ready, run, setDone } = useAction();
+  const [wa, setWa] = useState(waAuto); // واتساب آلي عبر SendWhats (D133، إجابة المالك 1-أ: مختار افتراضياً)
   const allowed = isManager ? centers : centers.filter((c) => amirCenters.includes(c.id));
   const [sel, setSel] = useState<string[]>([]);
   const [mgmt, setMgmt] = useState(false);
@@ -280,8 +281,20 @@ function SendBox({ letter, centers, groups, amirCenters, isManager }: { letter: 
           </ul>
         ) : null}
       </div>
+      {waAuto ? (
+        <label className="flex items-center gap-2 font-bold text-navy">
+          <input type="checkbox" checked={wa} onChange={(e) => setWa(e.target.checked)} /> وإرسال رسالة واتساب للمستلمين
+          <span className="font-normal text-ink-muted">(من رقم الأكاديمية، برابط صفحة الاطلاع)</span>
+        </label>
+      ) : null}
       <button type="button" className={btnPrimary} disabled={busy || !ready || (!sel.length && !mgmt && !users.length)}
-        onClick={() => run(() => rpc<{ sent: number }>('send_letter', { p_id: letter.id, p_centers: sel, p_management: mgmt, p_users: users }), { success: 'أُرسل' })}>
+        onClick={() => run(async (): Promise<Result<{ sent: number; note?: string }>> => {
+          const r = await rpc<{ sent: number }>('send_letter', { p_id: letter.id, p_centers: sel, p_management: mgmt, p_users: users });
+          if (!r.ok || !(waAuto && wa)) return r;
+          const w = await letterWhatsapp(letter.id, 'new');
+          const note = w.ok ? `، وأُرسلت رسالة واتساب إلى ${w.data.queued}${w.data.rejected ? ` (رقم غير صالح: ${w.data.rejected})` : ''}` : w.code === 'invalid_state' && /10 دقائق/.test(w.message) ? '' : `؛ لكن الواتساب: ${w.message}`;
+          return { ok: true, data: { ...r.data, note } };
+        }, { onOk: (d) => setDone(`أُرسل${(d as { note?: string }).note ?? ''}`) })}>
         إرسال
       </button>
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
@@ -290,7 +303,7 @@ function SendBox({ letter, centers, groups, amirCenters, isManager }: { letter: 
 }
 
 // ---------------------------------------------------------------- بطاقة
-interface Ctx { tab: LetterTab; centers: CenterOpt[]; groups: GroupOpt[]; amirCenters: string[]; isManager: boolean; onEdit: (id: string) => void }
+interface Ctx { tab: LetterTab; centers: CenterOpt[]; groups: GroupOpt[]; amirCenters: string[]; isManager: boolean; waAuto: boolean; onEdit: (id: string) => void }
 
 function Recipients({ id }: { id: string }) {
   const [list, setList] = useState<LetterFull['recipients'] | undefined>(undefined);
@@ -387,7 +400,7 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
           </>
         ) : null}
       </div>
-      {showSend ? <SendBox letter={l} centers={ctx.centers} groups={ctx.groups} amirCenters={ctx.amirCenters} isManager={ctx.isManager} /> : null}
+      {showSend ? <SendBox letter={l} centers={ctx.centers} groups={ctx.groups} amirCenters={ctx.amirCenters} isManager={ctx.isManager} waAuto={ctx.waAuto} /> : null}
       {showRec ? <div className="rounded-xl border border-line bg-navy-50 p-3 text-sm"><Recipients id={l.id} /></div> : null}
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </article>
@@ -401,7 +414,7 @@ const EMPTY: Record<LetterTab, string> = {
 /** قائمة التبويب: الصفحة الأولى من الخادم، و«المزيد» يجلب التالية؛ والمحرّر في تبويب المسودات */
 export function LettersList(props: {
   group: LetterGroup; tab: LetterTab; q: string; initial: PageData; openNew: boolean; canWrite: boolean; isManager: boolean; amirCenters: string[];
-  options: SignerOption[]; centers: CenterOpt[]; groups: GroupOpt[]; newHref: string;
+  options: SignerOption[]; centers: CenterOpt[]; groups: GroupOpt[]; newHref: string; waAuto?: boolean;
 }) {
   const router = useRouter();
   const [more, setMore] = useState<LetterLite[]>([]);
@@ -425,7 +438,7 @@ export function LettersList(props: {
     if (f) { setEditing(f); window.scrollTo({ top: 0, behavior: 'smooth' }); } else setEditErr('تعذّر فتح المسودة');
   }
   const done = () => { setEditing(null); if (props.openNew) router.replace(props.newHref.replace('&new=1', '')); };
-  const ctx: Ctx = { tab: props.tab, centers: props.centers, groups: props.groups, amirCenters: props.amirCenters, isManager: props.isManager, onEdit: (id) => void edit(id) };
+  const ctx: Ctx = { tab: props.tab, centers: props.centers, groups: props.groups, amirCenters: props.amirCenters, isManager: props.isManager, waAuto: !!props.waAuto, onEdit: (id) => void edit(id) };
   const toSign = props.tab === 'drafts' ? items.filter((l) => l.my_signature_pending) : [];
   const rest = props.tab === 'drafts' ? items.filter((l) => !l.my_signature_pending) : items;
   return (

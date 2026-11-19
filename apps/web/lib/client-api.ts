@@ -117,3 +117,17 @@ export async function saveNationalIdChange(id: string, typed: string, full: bool
   if (!nid && full && current) return saveNationalId(id, null);
   return null;
 }
+
+/** واتساب آلي لمستلمي كتاب (D133): mode new لمن لم تُرسل له رسالة، وpending لمن لم يُقرّ؛ وGET يحدّث الحالات */
+export async function letterWhatsapp(id: string, mode: 'new' | 'pending'): Promise<Result<{ recipients: number; queued: number; rejected: number }>> {
+  const res = await fetch(`/api/v1/letters/${id}/whatsapp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode }) });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.ok) return { ok: true, data: json as { recipients: number; queued: number; rejected: number } };
+  const code = typeof json.code === 'string' ? json.code : 'internal';
+  return { ok: false, code, message: describe(code, (json.details ?? {}) as Record<string, unknown>) };
+}
+export async function refreshLetterWhatsapp(id: string): Promise<number> {
+  const res = await fetch(`/api/v1/letters/${id}/whatsapp`, { cache: 'no-store' }).catch(() => null);
+  const json = res?.ok ? ((await res.json().catch(() => ({}))) as { updated?: number }) : {};
+  return Number(json.updated ?? 0);
+}

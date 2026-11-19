@@ -7,6 +7,7 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { DocumentsView } from './Documents';
 import { LettersList, type GroupOpt, type LetterGroup, type LetterTab, type PageData, type SignerOption } from './Letters';
+import { sendWhatsConfig } from '@/lib/server/sendwhats';
 
 type Tab = LetterTab | 'archive';
 interface Counts { inbox_unread: number; to_sign: number; can_write: boolean; is_manager: boolean; amir_centers: string[] | null }
@@ -85,6 +86,7 @@ export async function CorrespondenceTabs({ group, basePath, title, subtitle, arc
           centers={(centers ?? []).map((x) => ({ id: x.id as string, name: x.name as string }))}
           groups={groupOpts}
           newHref={newHref}
+          waAuto={!!sendWhatsConfig()}
         />
       </div>
     );
