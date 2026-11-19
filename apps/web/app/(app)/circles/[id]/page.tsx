@@ -2,6 +2,7 @@ import { enforceCircleRoute } from '@/lib/server/circle-route';
 import { ArchiveCircle } from './ArchiveCircle';
 import { CourseSheet } from './CourseSheet';
 import { HifzSheet } from './HifzSheet';
+import { TransferRequestButton, type TransferTarget } from './TransferRequest';
 import type { CircleExport } from '@/lib/reports/circle-export';
 import { DeleteCircle } from './DeleteCircle';
 import { CircleNoteForm } from './CircleNoteForm';
@@ -69,6 +70,23 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const canWork = can(me, 'recitation.write', centerId) || me.memberships.some((m) => m.role === 'teacher' && m.center_id === centerId);
   const manage = can(me, 'circles.manage', centerId);
   const canEnroll = can(me, 'enrollments.manage', centerId);
+  // طلب النقل للمعلم (D130): معلم الحلقة بلا صلاحية النقل المباشر يطلبه، ويعتمده مشرف المركز
+  const canRequestTransfer = !canEnroll && (teachers ?? []).some((t) => t.user_id === me.profile.id);
+  // الوجهات بدالة في الخادم: المعلم لا يرى حلقات غيره بقراءة الجدول
+  const [{ data: targetRaw }, { data: pendingRows }] = canRequestTransfer
+    ? await Promise.all([
+        supabase.rpc('transfer_targets', { p_circle: id }),
+        supabase.from('transfer_requests').select('from_enrollment_id').eq('from_circle_id', id).eq('status', 'pending'),
+      ])
+    : [{ data: null }, { data: [] }];
+  const targetRows = (targetRaw as { id: string; name: string; type: string; programs: string[] | null; sub_code: string | null; group_note: string | null }[] | null) ?? [];
+  const transferTargets: TransferTarget[] = targetRows.map((c) => ({
+    id: c.id as string,
+    name: [c.name, c.sub_code, c.group_note ? `(${c.group_note})` : null].filter(Boolean).join(' '),
+    type: c.type as 'hifz' | 'course',
+    programs: (c.programs as string[] | null) ?? [],
+  }));
+  const pendingTransfer = new Set((pendingRows ?? []).map((r) => r.from_enrollment_id as string));
 
   // خيارات الإسناد والتسجيل (تظهر لمن يملك الصلاحية فقط)
   const [{ data: centerTeachers }, { data: centerStudents }] = await checkedAll([
@@ -224,7 +242,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                         <td className="px-4 py-3 text-start font-bold tabular-nums text-gold-700">{x?.n ? formatQuarters(x.n) : '—'}</td>
                         <td className="px-4 py-3 text-start font-bold tabular-nums text-ok-fg">{x?.r ? formatQuarters(x.r) : '—'}</td>
                         <td className="px-4 py-3 text-start tabular-nums text-ink-muted">{e.start_date}</td>
-                        <td className="px-4 py-3 text-start">{canEnroll ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : null}</td>
+                        <td className="px-4 py-3 text-start">{canEnroll ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : canRequestTransfer && s ? <TransferRequestButton enrollmentId={e.id} studentName={s.profiles?.full_name ?? ''} targets={transferTargets} pending={pendingTransfer.has(e.id)} /> : null}</td>
                       </tr>
                     );
                   })}

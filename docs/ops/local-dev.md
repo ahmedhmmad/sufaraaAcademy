@@ -73,3 +73,8 @@ bash scripts/restore-drill.sh                        # نسخة، هدف نظي�
 - الهدف مشروع Supabase ثانٍ في `.rehearsal/` (خارج git) على المنافذ 58321 وما حولها. **لا تستخدم المنافذ 55224–55323 و55931–56030**: يحجزها ويندوز (Hyper-V).
 - النسخ والاستعادة منفردين: `scripts/backup.sh` و `scripts/restore.sh` و `scripts/restore-verify.mjs` (التفاصيل في `ops/backup-restore.md` و `ops/vps-migration.md`).
 - سكربتات bash تحوّل المسارات بـ `cygpath` للأدوات الأصلية في ويندوز (openssl، node، supabase CLI).
+
+## حسابات الفحص المحلية (للمتصفح فقط، لا تُستعمل على الخادم)
+- المدير: `verify-ui@example.org`.
+- معلم «حلقة البقرة» (مركز الرمال): `t.yusuf@users.academy.local`.
+- كلمة المرور نفسها للحسابين، وتُضبط محلياً بـ`update auth.users set encrypted_password = extensions.crypt('<كلمة المرور>', extensions.gen_salt('bf')) where email = '…'`.

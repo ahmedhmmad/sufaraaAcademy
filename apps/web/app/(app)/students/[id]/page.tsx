@@ -22,6 +22,7 @@ import { getTemplate } from '@/lib/server/template';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { FigmaStudentEdit } from '@/components/FigmaForms';
 import { programLabel, StudentPrograms, type ProgramsHistory } from './StudentPrograms';
+import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
 import { EnrollInCircle, EnrollmentProgram, GuardianCreate, MemorizationPlanForm, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
@@ -109,6 +110,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const { data: progHist } = await supabase.rpc('student_programs_history', { p_student: id });
   const programs = (progHist as ProgramsHistory | null) ?? { enrollments: [], changes: [], progress: [] };
   const programOf = new Map(programs.enrollments.map((e) => [e.id, programLabel(e)]));
+  // طلبات النقل (D130): المشرف يعتمد أو يرفض هنا
+  const { data: trRaw } = await supabase.rpc('student_transfer_requests', { p_student: id });
+  const transfers = (trRaw as TransferRequestRow[] | null) ?? [];
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
@@ -308,6 +312,12 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           <Empty>لم يُسجَّل في أي حلقة أو دورة بعد.</Empty>
         )}
       </Section>
+
+      {transfers.length ? (
+        <Section title="طلبات النقل" subtitle={transfers.some((r) => r.status === 'pending') ? 'طلب ينتظر اعتماد مشرف المركز' : 'سجل طلبات نقل الطالب'}>
+          <TransferRequests rows={transfers} />
+        </Section>
+      ) : null}
 
       {programs.progress.length || programs.changes.length || programs.enrollments.some((e) => e.status !== 'active') ? (
         <Section title="البرامج والتقدّم" subtitle="تقدّم الطالب في كل برنامج، وسجل برامجه السابقة">
