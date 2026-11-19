@@ -219,3 +219,4 @@ erDiagram
 - 2026-11-19 (D126): `user_signatures` (`user_id` مفتاح، `signature_key`، `legacy`، `uploaded_at`، `disabled_at/by/reason`)، RLS بلا أي منح؛ و`signatories.signature_key` مرآة يضعها trigger من التوقيع الصالح لصاحبه.
 - 2026-11-19 (D127): `profiles.honorific text` (1..30، بلا أرقام) و`letter_signers.honorific text`؛ ونسخة موقّعي الشهادة (`template_snapshot.signatories[].honorific`) يملؤها trigger عند الطلب أو الموافقة.
 - 2026-11-19 (D128): `hifz_programs` (code، name، measure quran|book|pages، book_title، book_pages، active، position)؛ `enrollments.program` و`student_program_progress.program` و`student_work.program` مراجع إليه، و`circles.programs` يُتحقق منه بـtrigger؛ `enrollments.course_program_id` (دورة الكتالوج)؛ `enrollment_program_log` (from/to/source/changed_at/by). `student_details.curriculum` موقوف.
+- 2026-11-19 (D129): `profiles.name_norm text generated always as (private.norm_ar_name(full_name)) stored` بفهرس `gin_trgm_ops`.

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { arabicIncludes } from '@/lib/arabic';
 import { btnGhost, btnGold, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
@@ -24,7 +25,7 @@ export function AppointSupervisor({ centerId, centerName, currentName, options }
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return options.filter((o) => !t || o.name.toLowerCase().includes(t) || (o.username ?? '').toLowerCase().includes(t));
+    return options.filter((o) => !t || arabicIncludes(o.name, t) || (o.username ?? '').toLowerCase().includes(t));
   }, [options, q]);
   const chosen = options.find((o) => o.id === picked);
 

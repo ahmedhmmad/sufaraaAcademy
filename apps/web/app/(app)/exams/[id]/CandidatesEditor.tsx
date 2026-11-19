@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { arabicIncludes } from '@/lib/arabic';
 import { btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
@@ -10,7 +11,7 @@ export function CandidatesEditor({ examId, version, students, selected }: { exam
   const [picked, setPicked] = useState(() => new Set(selected));
   const [q, setQ] = useState('');
   const { busy, error, done, ready, run } = useAction();
-  const shown = students.filter((s) => !q.trim() || s.name.includes(q.trim()));
+  const shown = students.filter((s) => arabicIncludes(s.name, q));
   const toggle = (id: string) =>
     setPicked((p) => {
       const n = new Set(p);

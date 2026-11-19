@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { arabicIncludes } from '@/lib/arabic';
 import { Empty, inputCls } from '@/components/ui';
 
 export interface ProgramEntry {
@@ -34,7 +35,7 @@ export function ProgramsBrowser({ entries, centers }: { entries: ProgramEntry[];
       (kind === 'all' || e.type === kind) &&
       (!center || e.allowed.includes(center)) &&
       (status === 'all' || (status === 'active' ? e.active : !e.active)) &&
-      (!needle || e.text.toLowerCase().includes(needle)),
+      (!needle || arabicIncludes(e.text, needle)),
   );
   const chip = (on: boolean) => `rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${on ? 'border-gold bg-gold-50 text-primary-container' : 'border-line bg-white text-ink-muted hover:bg-navy-50'}`;
   return (

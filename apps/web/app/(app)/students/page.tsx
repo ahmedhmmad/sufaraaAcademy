@@ -1,4 +1,5 @@
 import { checkedAll } from '@/lib/server/query';
+import { normalizeArabic } from '@/lib/arabic';
 import Link from 'next/link';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
 import { can, centersWith } from '@/lib/me';
@@ -23,7 +24,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     .limit(3000); // كل طلاب النطاق (كان 200 فيُخفي معظمهم بعد استيراد المراكز)
   if (center) q = q.eq('home_center_id', center);
   if (status && STATUS_AR[status]) q = q.eq('status', status);
-  if (search?.trim()) q = q.ilike('profiles.full_name', `%${search.trim().replace(/[%_]/g, '')}%`);
+  // البحث بالاسم الموحَّد (D129): «اسلام» تجد «إسلام»
+  if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
 
   const [{ data: students }, { data: centers }, { data: enrollments }] = await checkedAll([
     q,

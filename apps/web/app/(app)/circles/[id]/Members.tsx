@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { arabicIncludes } from '@/lib/arabic';
 import { useHifzPrograms } from '@/lib/use-hifz-programs';
 import { useMemo, useState } from 'react';
 import { btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
@@ -43,7 +44,7 @@ function useFiltered(items: Option[]) {
   const [q, setQ] = useState('');
   const filtered = useMemo(() => {
     const t = q.trim();
-    return t ? items.filter((o) => o.name.includes(t)) : items;
+    return t ? items.filter((o) => arabicIncludes(o.name, t)) : items;
   }, [items, q]);
   return { q, setQ, filtered };
 }

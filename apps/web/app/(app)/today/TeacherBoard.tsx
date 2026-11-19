@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { arabicIncludes } from '@/lib/arabic';
 import { Icon } from '@/components/icons';
 import { Badge, btnGhost, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
@@ -78,7 +79,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
 
   const visible = useMemo(() => {
     const q = query.trim();
-    return students.filter((s) => (!q || s.name.includes(q)) && (tab === 'all' || (tab === 'done' ? isDone(s) : tab === 'pending' ? !isDone(s) : needsFollow(s))));
+    return students.filter((s) => (!q || arabicIncludes(s.name, q)) && (tab === 'all' || (tab === 'done' ? isDone(s) : tab === 'pending' ? !isDone(s) : needsFollow(s))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [students, query, tab]);
 

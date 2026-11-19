@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useState, type ReactNode } from 'react';
+import { arabicIncludes } from '@/lib/arabic';
 import { inputCls } from '@/components/ui';
 
 export interface CollapsibleItem {
@@ -19,7 +20,7 @@ export function CollapsibleList({ items, limit = 5, noun = 'عنصراً', listC
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
-  const filtered = needle ? items.filter((i) => i.text.toLowerCase().includes(needle)) : items;
+  const filtered = needle ? items.filter((i) => arabicIncludes(i.text, needle)) : items;
   const shown = open || needle ? filtered : filtered.slice(0, limit);
   const hidden = filtered.length - shown.length;
   return (

@@ -1,4 +1,5 @@
 import { checkedAll } from '@/lib/server/query';
+import { arabicIncludes } from '@/lib/arabic';
 import Link from 'next/link';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
@@ -48,7 +49,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   const shown = (members ?? []).filter((m) => {
     const p = m.profiles as unknown as { full_name: string; username: string | null; active: boolean } | null;
     const c = m.centers as unknown as { id: string } | null;
-    return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!sp.status || (sp.status === 'active') === (p?.active ?? false)) && (!q || (p?.full_name ?? '').includes(q) || (p?.username ?? '').includes(q));
+    return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!sp.status || (sp.status === 'active') === (p?.active ?? false)) && (!q || arabicIncludes(p?.full_name, q) || (p?.username ?? '').includes(q));
   });
   const countOf = (role: string) => (members ?? []).filter((m) => m.role === role).length;
 
