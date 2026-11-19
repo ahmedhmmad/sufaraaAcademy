@@ -202,3 +202,62 @@ ${footerHtml(contacts)}
 export function pdfPageCount(pdf: Uint8Array): number {
   return (Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? []).length;
 }
+
+/** كشف توقيعات الاطلاع (D131): على ورق الأكاديمية نفسه، بعنوان الكتاب ورقمه، وجدول (م، الاسم، الصفة، تاريخ الاطلاع، التوقيع) */
+export interface AckSheetData {
+  kind: string; title: string; subject: string | null; ref_number: string | null; issued_on: string | null; verify_code: string | null;
+  rows: { name: string; title: string; acknowledged_at: string | null; opened_at: string | null; signature_key: string | null }[];
+}
+export async function ackSheetHtml(d: AckSheetData, contacts: AcademyContacts | null, font: LetterFont | null = null): Promise<string> {
+  const bg = dataUri(await readFile(path.join(process.cwd(), 'public', 'letterhead-a4-blank.webp')), 'webp');
+  const rows = await Promise.all(
+    d.rows.map(async (r) => ({ ...r, img: r.acknowledged_at && r.signature_key ? dataUri(await readCertFile('sig', r.signature_key).catch(() => Buffer.alloc(0)), r.signature_key.split('.').pop()!) : null })),
+  );
+  const kind = d.kind === 'minutes' ? 'محضر الاجتماع' : d.kind === 'letter' ? 'الكتاب' : 'التعميم';
+  const day = (iso: string | null) => (iso ? gregorianLine(iso.slice(0, 10)) : '');
+  const faces = [font?.regular ? fontFace(font.regular, 400) : '', font?.bold ? fontFace(font.bold, 700) : ''].join('\n');
+  const done = rows.filter((r) => r.acknowledged_at).length;
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=block" rel="stylesheet">
+<style>
+${faces}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; }
+body { font-family: ${font?.regular ? "'LetterFont', " : ''}'Times New Roman', Amiri, serif; color: ${BRAND.ink}; font-size: 12.5pt; line-height: 1.6; }
+.bg { position: fixed; top: 0; left: 0; width: 210mm; height: 297mm; z-index: -1; }
+table.flow { width: 100%; border-collapse: collapse; }
+table.flow > tbody > tr > td, table.flow > thead > tr > td, table.flow > tfoot > tr > td { padding: 0 18mm; }
+.top-space { height: 70mm; } .bottom-space { height: 42mm; }
+h1 { text-align: center; font-size: 18pt; margin: 0 0 1mm; color: ${BRAND.navy}; }
+.sub { text-align: center; font-weight: 700; color: ${BRAND.navy}; margin-bottom: 1mm; }
+.meta { text-align: center; font-size: 11pt; color: ${BRAND.inkMuted}; margin-bottom: 4mm; } .meta b { color: ${BRAND.goldText}; }
+table.acks { width: 100%; border-collapse: collapse; }
+table.acks th { background: ${BRAND.gold}; color: ${BRAND.navy}; font-weight: 700; border: 0.3mm solid ${BRAND.navy}; padding: 1.5mm 2mm; }
+table.acks td { border: 0.3mm solid ${BRAND.navy}; padding: 1mm 2mm; vertical-align: middle; color: ${BRAND.navy}; height: 15mm; }
+table.acks td.c { text-align: center; } table.acks tbody tr:nth-child(even) td { background: ${BRAND.navyLight}; } table.acks tr { break-inside: avoid; }
+table.acks img { height: 12mm; max-width: 40mm; object-fit: contain; display: block; margin: 0 auto; }
+.e { font-size: 9pt; color: ${BRAND.inkMuted}; }
+.contacts { position: fixed; top: 280mm; left: 10mm; right: 10mm; height: 10mm; display: flex; align-items: center; justify-content: center; gap: 2mm; font-family: Tajawal, Amiri, sans-serif; font-size: 8pt; font-weight: 700; line-height: 1; color: ${BRAND.navy}; }
+.contacts .ci { display: flex; align-items: center; gap: 1.5mm; } .contacts .sep { width: 1px; height: 5mm; background: ${BRAND.navy}; margin: 0 1.5mm; }
+.contacts .ic { width: 6.5mm; height: 6.5mm; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(120deg, ${BRAND.goldLight}, ${BRAND.gold}, ${BRAND.goldDark}); }
+</style></head><body>
+<img class="bg" src="${bg}" alt="">
+<table class="flow">
+<thead><tr><td><div class="top-space"></div></td></tr></thead>
+<tfoot><tr><td><div class="bottom-space"></div></td></tr></tfoot>
+<tbody><tr><td>
+  <h1>كشف الاطلاع على ${kind}</h1>
+  <div class="sub">«${esc(d.title)}»${d.subject ? ` ${esc(d.subject)}` : ''}</div>
+  <div class="meta"><b>الرقم : </b><bdi dir="ltr">${esc(d.ref_number ?? '')}</bdi>${d.issued_on ? ` · <b>تاريخه : </b>${esc(gregorianLine(d.issued_on))}` : ''} · <b>أقرّ </b>${done} من ${rows.length}</div>
+  <table class="acks">
+    <thead><tr><th style="width:9mm">م</th><th>الاسم</th><th style="width:40mm">الصفة</th><th style="width:30mm">تاريخ الاطلاع</th><th style="width:44mm">التوقيع</th></tr></thead>
+    <tbody>${rows
+      .map((r, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(r.name)}</b></td><td class="c">${esc(r.title)}</td><td class="c">${r.acknowledged_at ? esc(day(r.acknowledged_at)) : r.opened_at ? '<span class="e">فتحه ولم يُقرّ</span>' : '<span class="e">لم يطّلع</span>'}</td><td class="c">${r.img ? `<img src="${r.img}" alt="">` : r.acknowledged_at ? '<span class="e">أقرّ إلكترونياً</span>' : ''}</td></tr>`)
+      .join('')}</tbody>
+  </table>
+</td></tr></tbody>
+</table>
+${footerHtml(contacts)}
+</body></html>`;
+}

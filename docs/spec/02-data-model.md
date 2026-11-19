@@ -221,3 +221,4 @@ erDiagram
 - 2026-11-19 (D128): `hifz_programs` (code، name، measure quran|book|pages، book_title، book_pages، active، position)؛ `enrollments.program` و`student_program_progress.program` و`student_work.program` مراجع إليه، و`circles.programs` يُتحقق منه بـtrigger؛ `enrollments.course_program_id` (دورة الكتالوج)؛ `enrollment_program_log` (from/to/source/changed_at/by). `student_details.curriculum` موقوف.
 - 2026-11-19 (D129): `profiles.name_norm text generated always as (private.norm_ar_name(full_name)) stored` بفهرس `gin_trgm_ops`.
 - 2026-11-19 (D130): `transfer_requests` (student، from_enrollment، from/to circle، center، program، reason، status pending|approved|rejected|cancelled|void، requested/decided by/at، decision_note)، وفهرس فريد جزئي لطلب واحد قائم للطالب.
+- 2026-11-19 (D131): `letter_recipients` + `view_seconds`، `reached_end`، `pages`، `read_complete_at`، `acknowledged_at`، `ack_name`، `ack_title`، `ack_signature_key` (`read_at` = أول فتح).

@@ -9,6 +9,7 @@ import { rpc } from '@/lib/client-api';
 import { LETTER_DEFAULTS, letterBodyText, parseLetterBody, type LetterBlock } from '@/lib/letters';
 import { useAction } from '@/lib/use-action';
 import { withHonorific } from '@/lib/honorific';
+import { arabicIncludes } from '@/lib/arabic';
 
 export type LetterGroup = 'letters' | 'minutes';
 export type LetterTab = 'inbox' | 'outbox' | 'issued' | 'drafts' | 'cancelled';
@@ -223,7 +224,13 @@ function SendBox({ letter, centers, groups, amirCenters, isManager }: { letter: 
     if (letter.kind !== 'minutes') return;
     void loadFull(letter.id).then((f) => setAttendees((f?.meta?.attendees ?? []).filter((a) => a.user_id).map((a) => ({ id: a.user_id as string, name: a.name }))));
   }, [letter.id, letter.kind]);
-  const users = toAtt ? (attendees ?? []).map((a) => a.id) : [];
+  // أشخاص بأعينهم من قائمة الطاقم (D131)
+  const [people, setPeople] = useState<{ id: string; name: string; honorific: string | null; title: string | null; centers: string | null }[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [pq, setPq] = useState('');
+  useEffect(() => { void rpc<typeof people>('letter_recipient_options').then((r) => setPeople(r.ok ? r.data ?? [] : [])); }, []);
+  const users = [...new Set([...(toAtt ? (attendees ?? []).map((a) => a.id) : []), ...picked])];
+  const shownPeople = (people ?? []).filter((p) => !picked.includes(p.id) && pq.trim() && (arabicIncludes(p.name, pq) || arabicIncludes(p.centers, pq) || arabicIncludes(p.title, pq))).slice(0, 12);
   const toggle = (id: string) => setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   return (
     <div className="space-y-2 rounded-xl border border-line bg-navy-50 p-3 text-sm">
@@ -250,6 +257,29 @@ function SendBox({ letter, centers, groups, amirCenters, isManager }: { letter: 
         ))}
       </div>
       <label className="flex items-center gap-2 font-bold text-navy"><input type="checkbox" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} /> الإدارة (المدير، والمشرف العام، والسكرتير)</label>
+      <div className="space-y-2 rounded-xl border border-line bg-white p-2">
+        <p className="font-bold text-navy">أشخاص بأسمائهم {picked.length ? `(${picked.length})` : ''}</p>
+        {picked.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            {picked.map((id) => { const p = people?.find((x) => x.id === id); return (
+              <span key={id} className="inline-flex items-center gap-1 rounded-full border border-gold bg-gold-soft px-2.5 py-0.5 text-navy">
+                {p ? withHonorific(p.name, p.honorific) : id}
+                <button type="button" aria-label="إزالة" className="font-bold text-ink-muted" onClick={() => setPicked(picked.filter((x) => x !== id))}>×</button>
+              </span>
+            ); })}
+          </div>
+        ) : null}
+        <input value={pq} onChange={(e) => setPq(e.target.value)} placeholder={people === null ? 'جارٍ تحميل الأسماء…' : 'ابحث بالاسم أو المركز أو الصفة…'} aria-label="بحث عن مستلم" className={`${inputCls} w-full`} />
+        {shownPeople.length ? (
+          <ul className="max-h-56 divide-y divide-line overflow-auto rounded-lg border border-line">
+            {shownPeople.map((p) => (
+              <li key={p.id}><button type="button" className="w-full px-3 py-1.5 text-start hover:bg-navy-50" onClick={() => { setPicked([...picked, p.id]); setPq(''); }}>
+                <b className="text-navy">{withHonorific(p.name, p.honorific)}</b>{p.title || p.centers ? <span className="text-xs text-ink-muted"> · {[p.title, p.centers].filter(Boolean).join(' · ')}</span> : null}
+              </button></li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
       <button type="button" className={btnPrimary} disabled={busy || !ready || (!sel.length && !mgmt && !users.length)}
         onClick={() => run(() => rpc<{ sent: number }>('send_letter', { p_id: letter.id, p_centers: sel, p_management: mgmt, p_users: users }), { success: 'أُرسل' })}>
         إرسال
@@ -341,7 +371,8 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
         ) : null}
         {l.status === 'issued' || l.status === 'cancelled' ? (
           <>
-            <a className={btnGhost} href={`/api/v1/letters/${l.id}/pdf`} target="_blank" rel="noreferrer" onClick={() => unread && setTimeout(() => router.refresh(), 1500)}>فتح PDF</a>
+            <a className={unread ? btnPrimary : btnGhost} href={`/correspondence/read/${l.id}`}>{manage ? 'عرض ومتابعة الاطلاع' : unread ? 'اطّلع الآن' : 'عرض'}</a>
+            <a className={btnGhost} href={`/api/v1/letters/${l.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
             {l.verify_code ? <a className={btnGhost} href={`/verify/letter/${l.verify_code}`} target="_blank" rel="noreferrer">صفحة التحقق</a> : null}
           </>
         ) : null}
