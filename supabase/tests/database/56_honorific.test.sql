@@ -1,6 +1,6 @@
 -- D127 (spec/45): «اللقب» قبل الاسم في الرسميات: يضبطه صاحبه أو الإدارة، ويُحفظ في المستند ولا يتغيّر بعد صدوره
 begin;
-select plan(9);
+select plan(10);
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
 $$;
@@ -31,5 +31,6 @@ select lives_ok($$ select public.set_honorific('a0000000-0000-0000-0000-00000000
 reset role;
 select is((select honorific from public.letter_signers where letter_id = (select id from l) and position = 1), 'د.', 'ولا يتغيّر في الكتاب المحفوظ');
 
+select ok(has_column_privilege('authenticated', 'public.profiles', 'honorific', 'select'), 'اللقب يُقرأ كالاسم (صفحة الموظف وبطاقة «لقبي»)');
 select * from finish();
 rollback;
