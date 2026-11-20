@@ -231,12 +231,15 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               final all = (d['students'] as List).cast<Map<String, dynamic>>();
               final s = all.where((x) => x['student_id'] == widget.studentId).firstOrNull;
               if (s == null) return const AsyncBody.empty('الطالب غير موجود في الحلقة لهذا اليوم');
+              if ((d['circle'] as Map?)?['type'] == 'course') {
+                return const AsyncBody.empty('الدورة لا يُرصد فيها حفظ ولا مراجعة؛ سجّل الحضور وملاحظة المعلم من شاشة الدورة');
+              }
               return _form(s, all);
             },
           ),
         ),
       ]),
-      bottomNavigationBar: day.value == null
+      bottomNavigationBar: day.value == null || (day.value!['circle'] as Map?)?['type'] == 'course'
           ? null
           : SafeArea(
               child: Padding(

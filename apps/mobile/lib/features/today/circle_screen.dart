@@ -15,8 +15,10 @@ StatusColor statusColor(String s) => switch (s) {
       _ => StatusColors.info,
     };
 
-/// سطر البرنامج تحت اسم الطالب: «تحفيظ · الجزء 27» أو «القراءة العربية · ص 14».
-String programLine(Map<String, dynamic> s) {
+/// سطر البرنامج تحت اسم الطالب: «تحفيظ · الجزء 27» أو «القراءة العربية · ص 14»، و«دورة» في الدورة
+/// (الدورة لا حفظ فيها ولا مراجعة، كما في الويب CourseAttendance).
+String programLine(Map<String, dynamic> s, {String? circleType}) {
+  if (circleType == 'course') return 'دورة';
   final info = s['program_info'] as Map<String, dynamic>?;
   final measure = info?['measure'] as String? ?? 'quran';
   if (measure == 'book') {
@@ -63,8 +65,13 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
         for (final s in students)
           s['student_id'] as String: ((s['attendance'] as Map?)?['version'] as num?)?.toInt(),
       };
+      // الخادم يستبدل الملاحظة مع الحالة: نرسل الملاحظة المحفوظة كي لا يمحوها تغيير الحالة
+      final notes = {
+        for (final s in students) s['student_id'] as String: (s['attendance'] as Map?)?['note'] as String?,
+      };
       final items = [
-        for (final e in _pending.entries) (studentId: e.key, status: e.value, baseVersion: versions[e.key]),
+        for (final e in _pending.entries)
+          (studentId: e.key, status: e.value, baseVersion: versions[e.key], note: notes[e.key]),
       ];
       await ref
           .read(apiProvider)
@@ -89,6 +96,55 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
       return false;
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// الدورة: ملاحظة المعلم فقط، تُحفظ مع حالة الحضور (لا رصد أعمال)، كما في الويب.
+  Future<void> _openNote(List<Map<String, dynamic>> students, Map<String, dynamic> student) async {
+    if (!await _save(students)) return;
+    if (!mounted) return;
+    final id = student['student_id'] as String;
+    Map<String, dynamic> current = student;
+    try {
+      final fresh = await ref.read(circleDayProvider(widget.circleId).future);
+      current = _students(fresh).firstWhere((x) => x['student_id'] == id, orElse: () => student);
+    } catch (_) {}
+    if (!mounted) return;
+    final att = current['attendance'] as Map?;
+    final status = att?['status'] as String?;
+    if (status == null) return;
+    final ctl = TextEditingController(text: att?['note'] as String? ?? '');
+    final note = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('ملاحظة المعلم · ${student['name']}'),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          maxLines: 4,
+          maxLength: 500,
+          decoration: const InputDecoration(hintText: 'ملاحظة قصيرة عن أداء الطالب في الدورة...'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('تراجع')),
+          TextButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (note == null || !mounted) return;
+    try {
+      await ref.read(apiProvider).recordStudentAttendance(
+        widget.circleId,
+        [(studentId: id, status: status, baseVersion: (att?['version'] as num?)?.toInt(), note: note)],
+        opId: TeacherApi.newOpId(),
+        date: ref.read(selectedDateProvider),
+      );
+      ref.invalidate(circleDayProvider(widget.circleId));
+      if (mounted) showToast(context, 'حُفظت ملاحظة ${student['name']}');
+    } catch (e) {
+      final err = ApiError.from(e);
+      if (err.code == 'stale_version') ref.invalidate(circleDayProvider(widget.circleId));
+      if (mounted) showToast(context, err.message, error: true);
     }
   }
 
@@ -215,7 +271,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('تحضير الطلاب', style: Theme.of(context).textTheme.titleMedium),
-                Text('${students.length} ${students.length == 1 ? 'طالب' : 'طلاب'} في الحلقة',
+                Text('${students.length} ${students.length == 1 ? 'طالب' : 'طلاب'} في ${type == 'course' ? 'الدورة' : 'الحلقة'}',
                     style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
               ]),
             ),
@@ -240,7 +296,10 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               status: _statusOf(students[i]),
               enabled: !closed,
               onStatus: (st) => _setPending(students[i]['student_id'] as String, st),
-              onRecord: () => _openWork(students, students[i]['student_id'] as String),
+              isCourse: type == 'course',
+              onRecord: () => type == 'course'
+                  ? _openNote(students, students[i])
+                  : _openWork(students, students[i]['student_id'] as String),
             ),
         ],
       ),
@@ -256,6 +315,7 @@ class _StudentRow extends StatelessWidget {
     required this.enabled,
     required this.onStatus,
     required this.onRecord,
+    this.isCourse = false,
   });
 
   final Map<String, dynamic> student;
@@ -264,11 +324,13 @@ class _StudentRow extends StatelessWidget {
   final bool enabled;
   final ValueChanged<String> onStatus;
   final VoidCallback onRecord;
+  final bool isCourse;
 
   @override
   Widget build(BuildContext context) {
     final name = student['name'] as String? ?? '';
-    final works = (student['work'] as List?)?.length ?? 0;
+    final works = isCourse ? 0 : (student['work'] as List?)?.length ?? 0;
+    final String? note = isCourse ? ((student['attendance'] as Map?)?['note'] as String?) : null;
     final canRecord = status == 'present' || status == 'late';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -285,7 +347,11 @@ class _StudentRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Brand.ink)),
-              Text(programLine(student), style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+              Text(programLine(student, circleType: isCourse ? 'course' : null),
+                  style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+              if (note != null && note.isNotEmpty)
+                Text('ملاحظة: $note',
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.navy, fontSize: 13)),
             ]),
           ),
           if (works > 0)
@@ -322,8 +388,8 @@ class _StudentRow extends StatelessWidget {
                 minimumSize: const Size(0, 40),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              icon: const Icon(Icons.edit_note, size: 20),
-              label: const Text('رصد الأداء', style: TextStyle(fontWeight: FontWeight.w700)),
+              icon: Icon(isCourse ? Icons.sticky_note_2_outlined : Icons.edit_note, size: 20),
+              label: Text(isCourse ? 'ملاحظة المعلم' : 'رصد الأداء', style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
         ],

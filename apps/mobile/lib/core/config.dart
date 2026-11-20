@@ -12,7 +12,7 @@ const apiBase = String.fromEnvironment('API_BASE', defaultValue: 'https://app.su
 const academyDomain = String.fromEnvironment('ACADEMY_DOMAIN', defaultValue: 'academy.local');
 
 /// نسخة التطبيق للمقارنة مع min_app_version.
-const appVersion = '0.1.0';
+const appVersion = '0.1.2';
 
 /// إعداد العميل من GET /api/v1/config (D1): التطبيق لا يضمّن عنوان Supabase، ويحفظ آخر قيمة.
 class AppConfig {

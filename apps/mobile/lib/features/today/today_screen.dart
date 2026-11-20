@@ -316,7 +316,8 @@ class _CircleCard extends StatelessWidget {
                 Expanded(child: Text('اليوم مغلق، التعديل للمشرف', style: TextStyle(color: Brand.inkMuted))),
               ])
             else
-              const Text('اضغط لتحضير الطلاب ورصد أعمالهم', style: TextStyle(color: Brand.inkMuted, fontSize: 13)),
+              Text(type == 'course' ? 'اضغط لتحضير الطلاب وملاحظاتهم' : 'اضغط لتحضير الطلاب ورصد أعمالهم',
+                  style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
           ]),
         ),
         const SizedBox(width: 10),

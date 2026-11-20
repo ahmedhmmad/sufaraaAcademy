@@ -43,7 +43,7 @@ class TeacherApi {
   /// حضور دفعة بمعرّف عملية (الإعادة لا تكرر) وبالإصدار الذي قُرئ لكل طالب (`stale_version` إن غيّره غيرك).
   Future<Map<String, dynamic>> recordStudentAttendance(
     String circleId,
-    List<({String studentId, String status, int? baseVersion})> items, {
+    List<({String studentId, String status, int? baseVersion, String? note})> items, {
     required String opId,
     DateTime? date,
   }) =>
@@ -51,7 +51,7 @@ class TeacherApi {
         'p_circle': circleId,
         'p_items': [
           for (final i in items)
-            {'student_id': i.studentId, 'status': i.status, 'base_version': ?i.baseVersion},
+            {'student_id': i.studentId, 'status': i.status, 'base_version': ?i.baseVersion, 'note': ?i.note},
         ],
         'p_work_date': _date(date),
         'p_client_op_id': opId,

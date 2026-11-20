@@ -62,8 +62,11 @@ class _StudentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = student['progress'] as Map<String, dynamic>?;
     final pp = student['program_progress'] as Map<String, dynamic>?;
+    final type = circle['type'] as String? ?? 'hifz';
     double? ratio;
-    if (p?['current_juz'] != null && (student['program_info'] as Map?)?['measure'] != 'book') {
+    if (type == 'course') {
+      // الدورة لا تقدّم حفظ فيها (كالويب)
+    } else if (p?['current_juz'] != null && (student['program_info'] as Map?)?['measure'] != 'book') {
       final limit = (p!['juz_limit_quarters'] as num?) ?? 80;
       ratio = limit == 0 ? 0 : ((p['quarters_in_current_juz'] as num?) ?? 0) / limit;
     } else if (pp?['percent'] != null) {
@@ -73,16 +76,16 @@ class _StudentCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: CardBox(
-        stripe: kindStripe(circle['type'] as String? ?? 'hifz'),
+        stripe: kindStripe(type),
         onTap: () => context.push('/student/${student['student_id']}',
-            extra: <String, String?>{'name': name, 'subtitle': '${programLine(student)} · ${circle['name']}'}),
+            extra: <String, String?>{'name': name, 'subtitle': '${programLine(student, circleType: type)} · ${circle['name']}'}),
         child: Row(children: [
           Initials(name),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              Text('${programLine(student)} · ${circle['name']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+              Text('${programLine(student, circleType: type)} · ${circle['name']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
               if (ratio != null) ...[const SizedBox(height: 8), GoldProgress(ratio.toDouble())],
             ]),
           ),
