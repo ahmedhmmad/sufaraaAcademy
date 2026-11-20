@@ -28,7 +28,7 @@ erDiagram
 | `permissions` | `code text PK`، و `module`، و `description_ar`، و `sensitive bool` (تصنيف؛ لا يتطلب aal2 منذ D77) | كتالوج ثابت عبر migration |
 | `role_permissions` | `role text`، و `permission` FK، و `scope` CK(global, center, circle, self, children) | PK(role, permission). يعدَّل بـ migration فقط |
 | `user_permission_grants` | `user_id`، و `permission` FK، و `center_id` (NULL = الكل)، و `granted_by` NN، و `reason` NN، و `expires_at`، و `revoked_at` | IX(user_id) where revoked_at is null |
-| `devices` | `user_id`، و `platform`، و `app_version`، و `public_key bytea` (Ed25519)، و `fcm_token`، و `last_seen_at`، و `pending_ops_reported int`، و `revoked_at`، و `revoke_reason` | U(public_key) |
+| `devices` | `user_id`، و `platform`، و `app_version`، و `public_key bytea` (Ed25519)، و `fcm_token`، و `last_seen_at`، و `pending_ops_reported int`، و `revoked_at`، و `revoke_reason`، و `oldest_pending_at` | U(public_key). الكتابة عبر `register_device` و`device_heartbeat` فقط (D135)، ورمز FCM لسجل واحد في كل لحظة |
 | `consents` | `subject_id` FK profiles، و `type` CK(data_processing, photos, messaging)، و `version`، و `given_by` FK profiles، و `given_at`، و `withdrawn_at` | — |
 
 ## 2. الهيكل الإداري

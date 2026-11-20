@@ -19,7 +19,7 @@ class MessagesScreen extends ConsumerWidget {
     final data = ref.watch(_conversationsProvider);
     return Scaffold(
       body: Column(children: [
-        AppHeader(title: 'الرسائل', onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
+        AppHeader(title: 'الرسائل', onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
         Expanded(
           child: data.when(
             loading: () => const AsyncBody.loading(),
@@ -34,7 +34,11 @@ class MessagesScreen extends ConsumerWidget {
                 const SectionHeading(kicker: 'تواصل الأكاديمية', title: 'المحادثات'),
                 const SizedBox(height: 12),
                 if (list.isEmpty) const AsyncBody.empty('لا محادثات بعد'),
-                for (final c in list) _ConversationRow(c),
+                for (final c in list)
+                  _ConversationRow(c, onReturn: () {
+                    ref.invalidate(_conversationsProvider);
+                    ref.invalidate(unreadMessagesProvider);
+                  }),
               ]),
             ),
           ),
@@ -45,8 +49,9 @@ class MessagesScreen extends ConsumerWidget {
 }
 
 class _ConversationRow extends StatelessWidget {
-  const _ConversationRow(this.c);
+  const _ConversationRow(this.c, {required this.onReturn});
   final Map<String, dynamic> c;
+  final VoidCallback onReturn;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +61,11 @@ class _ConversationRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: CardBox(
+        color: unread > 0 ? Brand.goldSoft : null,
+        onTap: () async {
+          await context.push('/conversation/${c['id']}');
+          onReturn();
+        },
         child: Row(children: [
           Initials(title),
           const SizedBox(width: 12),

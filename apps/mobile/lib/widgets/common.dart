@@ -7,10 +7,13 @@ import '../theme/brand.dart';
 
 /// ترويسة الشاشة: كحلي عميق، وعلامة «س» أو زر رجوع، وجرس الإشعارات بعدّاد.
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, required this.title, this.onBack, this.onBell, this.bellCount = 0, this.bottom});
+  const AppHeader({super.key, required this.title, this.onBack, this.onBell, this.onAccount, this.bellCount = 0, this.bottom});
 
   final String title;
   final VoidCallback? onBack;
+
+  /// الضغط على علامة «س» يفتح «حسابي»
+  final VoidCallback? onAccount;
   final VoidCallback? onBell;
   final int bellCount;
 
@@ -28,12 +31,20 @@ class AppHeader extends StatelessWidget {
           if (onBack != null)
             _HeaderButton(icon: Icons.arrow_forward, label: 'رجوع', onTap: onBack!)
           else
-            Container(
-              width: 50,
-              height: 50,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Brand.gold, width: 1.5)),
-              child: const Text('س', style: TextStyle(color: Brand.goldLight, fontSize: 24, fontWeight: FontWeight.w700)),
+            Semantics(
+              button: onAccount != null,
+              label: 'حسابي',
+              child: InkWell(
+                onTap: onAccount,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Brand.gold, width: 1.5)),
+                  child: const Text('س', style: TextStyle(color: Brand.goldLight, fontSize: 24, fontWeight: FontWeight.w700)),
+                ),
+              ),
             ),
           const SizedBox(width: 12),
           Expanded(

@@ -40,17 +40,21 @@ class TeacherApi {
   Future<Map<String, dynamic>> circleDay(String circleId, [DateTime? date]) =>
       _rpc<Map<String, dynamic>>('list_circle_day', {'p_circle': circleId, 'p_work_date': _date(date)});
 
+  /// حضور دفعة بمعرّف عملية (الإعادة لا تكرر) وبالإصدار الذي قُرئ لكل طالب (`stale_version` إن غيّره غيرك).
   Future<Map<String, dynamic>> recordStudentAttendance(
     String circleId,
-    List<({String studentId, String status})> items, [
+    List<({String studentId, String status, int? baseVersion})> items, {
+    required String opId,
     DateTime? date,
-  ]) =>
+  }) =>
       _rpc<Map<String, dynamic>>('record_student_attendance', {
         'p_circle': circleId,
         'p_items': [
-          for (final i in items) {'student_id': i.studentId, 'status': i.status},
+          for (final i in items)
+            {'student_id': i.studentId, 'status': i.status, 'base_version': ?i.baseVersion},
         ],
         'p_work_date': _date(date),
+        'p_client_op_id': opId,
       });
 
   // رصد الطالب. المقدار بالصفحات في الواجهة، ويُرسل بالأرباع (×4) كما 51 §3.
@@ -84,6 +88,74 @@ class TeacherApi {
 
   Future<Object?> confirmJuzCompletion(String studentId) =>
       _rpc<Object?>('confirm_juz_completion', {'p_student': studentId});
+
+  // تقدم الطالب
+  Future<Map<String, dynamic>> studentProgress(String studentId) =>
+      _rpc<Map<String, dynamic>>('get_student_progress', {'p_student': studentId});
+
+  /// صفحة من سجل الأعمال (الأحدث أولاً) بمؤشر.
+  Future<Map<String, dynamic>> studentWork(String studentId, {String? cursor, int limit = 30}) =>
+      _rpc<Map<String, dynamic>>('list_student_work', {'p_student': studentId, 'p_limit': limit, 'p_cursor': cursor});
+
+  // الأجهزة (D135)
+  Future<Map<String, dynamic>> registerDevice({
+    required String platform,
+    required String appVersion,
+    required String publicKey,
+    String? fcmToken,
+  }) =>
+      _rpc<Map<String, dynamic>>('register_device', {
+        'p_platform': platform,
+        'p_app_version': appVersion,
+        'p_public_key': publicKey,
+        'p_fcm_token': fcmToken,
+      });
+
+  Future<Map<String, dynamic>> heartbeat(String deviceId, {required String appVersion, int pendingOps = 0}) =>
+      _rpc<Map<String, dynamic>>('device_heartbeat', {
+        'p_device': deviceId,
+        'p_app_version': appVersion,
+        'p_pending_ops': pendingOps,
+      });
+
+  Future<void> unregisterPush(String deviceId) => _rpc<Object?>('unregister_push', {'p_device': deviceId});
+
+  // رصد الاختبارات
+  Future<Map<String, dynamic>> examsToScore({String? cursor}) =>
+      _rpc<Map<String, dynamic>>('my_exams_to_score', {'p_limit': 50, 'p_cursor': cursor});
+
+  Future<Map<String, dynamic>> examSheet(String examId) =>
+      _rpc<Map<String, dynamic>>('get_exam_scoring_sheet', {'p_exam': examId});
+
+  Future<List<dynamic>> submitExamScores(String examId, List<Map<String, dynamic>> items) async =>
+      (await _rpc<Object?>('submit_exam_scores', {'p_exam': examId, 'p_items': items}) as List?) ?? const [];
+
+  // التقرير الشهري
+  /// ينشئ مسودة تقرير الشهر للحلقة أو يحدّث أرقامها من الأعمال والحضور، ويعيد التقرير.
+  Future<Map<String, dynamic>> buildMonthlyReport(String circleId, DateTime period) =>
+      _rpc<Map<String, dynamic>>('build_monthly_report', {'p_circle': circleId, 'p_period': _date(period)});
+
+  Future<Map<String, dynamic>> monthlyReport(String reportId) =>
+      _rpc<Map<String, dynamic>>('get_monthly_report', {'p_report': reportId});
+
+  Future<Object?> setMonthlyReportSummary(String reportId,
+          {required String lessons, required int? meetings, required int? expectedVersion}) =>
+      _rpc<Object?>('set_monthly_report_summary', {
+        'p_report': reportId,
+        'p_lessons': lessons,
+        'p_meetings': meetings,
+        'p_expected': expectedVersion,
+      });
+
+  Future<Object?> setMonthlyReportNote(String reportId, String studentId, String notes) =>
+      _rpc<Object?>('set_monthly_report_note', {'p_report': reportId, 'p_student': studentId, 'p_notes': notes});
+
+  // المحادثة
+  Future<Map<String, dynamic>> conversation(String id) =>
+      _rpc<Map<String, dynamic>>('get_conversation', {'p_conversation': id});
+
+  Future<Object?> sendMessage(String conversationId, String body) =>
+      _rpc<Object?>('send_message', {'p_conversation': conversationId, 'p_body': body});
 
   // التقارير
   Future<List<dynamic>> monthlyReports() async {

@@ -2,10 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/api.dart';
+import 'device.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
 
 final apiProvider = Provider<TeacherApi>((ref) => TeacherApi(ref.watch(supabaseProvider)));
+
+final deviceProvider = Provider<DeviceService>((ref) => DeviceService(ref.watch(apiProvider)));
+
+/// الخروج: يُزال رمز Push لهذا الجهاز أولاً، ثم تنتهي الجلسة.
+Future<void> signOut(WidgetRef ref) async {
+  final db = ref.read(supabaseProvider);
+  final uid = db.auth.currentUser?.id;
+  if (uid != null) await ref.read(deviceProvider).beforeSignOut(uid);
+  await db.auth.signOut();
+}
 
 /// تغيّر الجلسة (دخول، خروج، انتهاء): يعيد بناء ما يعتمد عليها.
 final authStateProvider = StreamProvider<AuthState>((ref) => ref.watch(supabaseProvider).auth.onAuthStateChange);

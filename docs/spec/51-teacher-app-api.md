@@ -1,6 +1,6 @@
 # 51: مرجع الـ API لتطبيق المعلم (Flutter)
 
-**الحالة**: مرجع للمبني فعلاً حتى 2026-11-19، ومقروء من الهجرات الحالية. **العقود غير مجمَّدة بعد** (الفجوة 50 §4-أ). كل بند مبني عليه علامة ✅، وكل بند لم يُبنَ عليه ⏳ مع رقم الفجوة.
+**الحالة**: مرجع للمبني فعلاً حتى 2026-11-20، ومقروء من الهجرات الحالية. **العقود غير مجمَّدة بعد** (الفجوة 50 §4-أ). كل بند مبني عليه علامة ✅، وكل بند لم يُبنَ عليه ⏳ مع رقم الفجوة.
 
 ## 1. الاتصال
 | البند | القيمة |
@@ -63,13 +63,13 @@
 - إذا كان `attendance_required = true` تأتي `students` فارغة، ويعرض التطبيق «أقرّ حضورك أولاً» (D54).
 - **صف `student_work`**: `id`، و `student_id`، و `circle_id`، و `center_id`، و `teacher_id`، و `work_date`، و `kind`، و `quarters`، و `start_idx`، و `end_idx`، و `note`، و `fulfills_id`، و `program`، و `version`، و `entered_at`، و `voided_at`.
 
-**`record_student_attendance(p_circle uuid, p_items jsonb, p_work_date date = null)`**
-- `p_items` = `[{ "student_id": "...", "status": "present|absent|late|excused", "note": "..." }]`، حتى 500 عنصر. «تحضير الكل» = عنصر لكل طالب بـ `present`.
-- **المخرج**: `{ circle_id, work_date, count }`.
-- **أخطاء** (`invalid_state` بالأسباب التالية):
-  - `circle_not_scheduled`، و `circle_cancelled`، و `teacher_attendance_required`، و `student_not_enrolled_on_date`.
-  - إضافةً إلى `forbidden`، ويشمل اليوم السابق بلا `work.record_past_day` (**الفجوة ج، قرار ت-2**).
-- ⏳ **لا `client_op_id` ولا `version` بعد** (الفجوة ب). التحديث يستبدل الحالة السابقة.
+**`record_student_attendance(p_circle uuid, p_items jsonb, p_work_date date = null, p_client_op_id uuid = null)`** ✅ (الفجوتان ب وج سُدّتا بـ D135)
+- `p_items` = `[{ "student_id": "...", "status": "present|absent|late|excused", "note": "...", "base_version": 1 }]`، حتى 500 عنصر. «تحضير الكل» = عنصر لكل طالب بـ `present`.
+- **`p_client_op_id`**: معرّف واحد للدفعة. الإعادة به ترجع ما سُجّل أول مرة بـ `duplicate: true` دون تطبيق جديد.
+- **`base_version`**: إصدار الحضور الذي قرأه التطبيق من `list_circle_day` (`attendance.version`)، ويُترك للطالب الذي لا حضور له. إن تغيّر في الخادم: `stale_version` ومعه `{student_id, version, status}`، فيعيد التطبيق القراءة.
+- **المخرج**: `{ circle_id, work_date, count, items: [{student_id, status, version}], duplicate }`.
+- **اليوم السابق** (ت-2): معلم الحلقة الذي أقرّ بحضوره في ذلك اليوم ضمن نافذة المركز، كقاعدة `create_work`.
+- **أخطاء**: `invalid_state` بالأسباب `circle_not_scheduled`، و `circle_cancelled`، و `teacher_attendance_required`، و `student_not_enrolled_on_date`؛ و `stale_version`؛ و `forbidden`.
 
 ### 4.3 رصد الطالب ✅
 **`create_work(p_student, p_circle, p_kind, p_quarters, p_work_date = null, p_start_idx = null, p_end_idx = null, p_note = null, p_fulfills = null, p_teacher = null, p_client_op_id = null)`**
@@ -95,6 +95,8 @@
 ### 4.4 تقدم الطالب ✅
 **`get_student_progress(p_student uuid)`**: يشمل الجزء الحالي، والأرباع في الجزء، والحد، والإتمامات (`completions`)، ومجاميع الحفظ والمراجعة، وآخر مراجعة. **شكل المخرج الكامل يُثبَّت عند تجميد v1** (الفجوة أ).
 
+**`list_student_work(p_student uuid, p_limit int = 30, p_cursor text = null)`** ✅ (D135، الفجوة هـ): سجل الأعمال الأحدث أولاً بلا الملغى. المخرج `{items: [{id, work_date, kind, quarters, start_idx, end_idx, note, program, circle_id, cursor}], next_cursor}`؛ و`next_cursor = null` في آخر صفحة.
+
 ### 4.5 التقرير الشهري ✅
 | الدالة | الغرض |
 |---|---|
@@ -111,7 +113,9 @@
 | `get_exam_scoring_sheet(p_exam uuid)` | ورقة الرصد: المختبَرون والبنود |
 | `submit_exam_scores(p_exam uuid, p_items jsonb)` | رصد الدرجات. الخادم يحسب المجموع والتقدير، ويرفض بعد الاعتماد (BR-3.3) |
 
-⏳ **قائمة «اختباراتي في حالة الرصد»**: الويب يقرأ جدول `exams` مباشرة بلا ترقيم بمؤشر. يلزم دالة للمعلم (الفجوة هـ).
+**`my_exams_to_score(p_limit int = 20, p_cursor text = null)`** ✅ (D135، الفجوة هـ): الاختبارات في حالة «الرصد» التي أنا مُختبِرها أو أملك `exams.score` في مركزها. المخرج `{items: [{id, title, kind, status, scheduled_at, circle{id, name, type}, candidates, scored, cursor}], next_cursor}`.
+
+**ورقة الرصد**: `get_exam_scoring_sheet` يعيد `exam` (ومعه `template_snapshot.criteria.items[{key, label, weight, max}]` و`penalties` و`pass_mark`) و`rows[{student_id, name, result}]`. و`submit_exam_scores` يقبل لكل عنصر `{student_id, scores: {key: درجة}, mistakes, hesitations, notes?, client_op_id?, base_version?}`، والخادم يحسب المجموع والتقدير.
 
 ### 4.7 المراسلات والإشعارات ✅
 | الدالة | الغرض |
@@ -126,23 +130,28 @@
 | `unread_notification_count()` | عدد الإشعارات غير المقروءة |
 | `mark_notifications_read(p_ids uuid[] = null)` | تعليم كمقروء (`null` = الكل) |
 
-⏳ **Push**: `register_device`، و `heartbeat`، وحفظ `fcm_token`، ومرسل FCM من Admin API (الفجوة د). حمولة الإشعار المقترحة: `{ type, entity_type, entity_id }` فقط، **بلا أسماء ولا بيانات طلاب** (08 §1)، ويجلب التطبيق التفاصيل بعد الفتح.
+**الجهاز** ✅ (D135، الفجوة د):
+- `register_device(p_platform, p_app_version, p_public_key, p_fcm_token = null)` بعد الدخول: المفتاح العام Ed25519 (32 بايت base64) يولّده التطبيق **لكل مستخدم** ويحفظه. المخرج `{device_id}`.
+- `device_heartbeat(p_device, p_app_version, p_pending_ops = 0, p_oldest_pending_at = null, p_fcm_token = null)` عند الفتح ودورياً. `revoked = true`: ادفع ما يمكن ثم سجّل الخروج وامحُ.
+- `unregister_push(p_device)` عند الخروج.
+
+⏳ **مرسل Push**: إرسال FCM من Admin API عند إنشاء إشعار ينتظر مشروع Firebase وحساب الخدمة (`FCM_SERVICE_ACCOUNT`). حمولة الإشعار: `{ type, entity_type, entity_id }` فقط، **بلا أسماء ولا بيانات طلاب** (08 §1)، ويجلب التطبيق التفاصيل بعد الفتح.
 
 ## 5. ما سيُبنى لاحقاً (للعلم، لا يُستدعى الآن) ⏳
 | الدالة أو الـ endpoint | المرحلة | المرجع |
 |---|---|---|
-| `register_device(p_platform, p_app_version, p_public_key, p_fcm_token)`، و `heartbeat(...)` | F1 | 05 §2 |
-| `my_exams_to_score(p_limit, p_cursor)` (اسم مقترح) | F1 | الفجوة هـ |
+| مرسل FCM في Admin API | F1 | الفجوة د (ينتظر Firebase) |
 | `sync_push`، و `sync_pull`، و `list_sync_rejections`، و `resubmit_rejection` | F2 | 07 (بعد تحديثه) |
 | `POST /api/v1/sync/handover` | F2 | 07 §6.1 |
 
 ## 6. تدفق المعلم النموذجي (F1)
-1. `GET /config` ← الدخول ← `me()`.
+1. `GET /config` ← الدخول ← `me()` ← `register_device` ← `device_heartbeat`.
 2. `list_teacher_day()` ← إذا كانت `attendance = null`: زر «أقرّ حضوري» ← `record_teacher_attendance(op_id)`.
-3. اختيار حلقة ← `list_circle_day(circle)` ← «تحضير الكل» ← `record_student_attendance`.
+3. اختيار حلقة ← `list_circle_day(circle)` ← «تحضير الكل» ← `record_student_attendance(..., op_id)` مع `base_version` لكل طالب له حضور.
 4. لكل طالب حاضر: `create_work(..., p_client_op_id)` ← «حفظ والانتقال للتالي».
 5. عند `juz_completion_pending` للجزء 30: `confirm_juz_completion`.
 6. نهاية الشهر: `list_monthly_reports` ← `get_monthly_report` ← الملخص والملاحظات.
 
 ## سجل التغييرات
 - 2026-11-19: الإصدار الأول (D132)، مقروء من الهجرات حتى `20261119000003`.
+- 2026-11-20: الفجوات ب وج ود (عدا مرسل FCM) وهـ مبنية بالهجرة `20261120000001_teacher_app_gaps.sql` (D135).

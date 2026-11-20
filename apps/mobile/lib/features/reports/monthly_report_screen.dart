@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/errors.dart';
+import '../../core/providers.dart';
+import '../../core/quran.dart';
+import '../../theme/brand.dart';
+import '../../widgets/common.dart';
+
+final monthlyReportProvider = FutureProvider.family<Map<String, dynamic>, String>(
+  (ref, id) => ref.watch(apiProvider).monthlyReport(id),
+);
+
+/// «التقرير الشهري» (البرومبت 2-د، D108): الدروس المنجزة، وعدد اللقاءات بمقترح من الحضور، وملاحظة كل طالب.
+/// المسودة تُعدَّل، والمعتمد للقراءة فقط (الخادم يرفض التعديل بعد الاعتماد).
+class MonthlyReportScreen extends ConsumerStatefulWidget {
+  const MonthlyReportScreen({super.key, required this.id});
+  final String id;
+
+  @override
+  ConsumerState<MonthlyReportScreen> createState() => _MonthlyReportScreenState();
+}
+
+class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
+  final _lessons = TextEditingController();
+  final _meetings = TextEditingController();
+  String? _loadedFor;
+  bool _saving = false;
+  bool _rebuilding = false;
+
+  @override
+  void dispose() {
+    _lessons.dispose();
+    _meetings.dispose();
+    super.dispose();
+  }
+
+  void _fill(Map<String, dynamic> d) {
+    final r = d['report'] as Map<String, dynamic>;
+    final key = '${r['id']}:${r['version']}';
+    if (_loadedFor == key) return;
+    _loadedFor = key;
+    _lessons.text = r['lessons_done'] as String? ?? '';
+    _meetings.text = r['meetings_count'] == null ? '' : '${r['meetings_count']}';
+  }
+
+  Future<void> _saveSummary(Map<String, dynamic> report) async {
+    final meetings = _meetings.text.trim().isEmpty ? null : int.tryParse(_meetings.text.trim());
+    setState(() => _saving = true);
+    try {
+      await ref.read(apiProvider).setMonthlyReportSummary(
+            widget.id,
+            lessons: _lessons.text,
+            meetings: meetings,
+            expectedVersion: (report['version'] as num?)?.toInt(),
+          );
+      _loadedFor = null;
+      ref.invalidate(monthlyReportProvider(widget.id));
+      if (mounted) showToast(context, 'حُفظ ملخص الشهر');
+    } catch (e) {
+      final err = ApiError.from(e);
+      if (err.code == 'stale_version') {
+        _loadedFor = null;
+        ref.invalidate(monthlyReportProvider(widget.id));
+      }
+      if (mounted) showToast(context, err.message, error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _rebuild(Map<String, dynamic> d) async {
+    setState(() => _rebuilding = true);
+    try {
+      final r = d['report'] as Map<String, dynamic>;
+      await ref.read(apiProvider).buildMonthlyReport((d['circle'] as Map)['id'] as String, parseDate(r['period'])!);
+      ref.invalidate(monthlyReportProvider(widget.id));
+      if (mounted) showToast(context, 'حُدّثت أرقام الشهر من الأعمال والحضور');
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    } finally {
+      if (mounted) setState(() => _rebuilding = false);
+    }
+  }
+
+  Future<void> _note(Map<String, dynamic> row) async {
+    final c = TextEditingController(text: row['teacher_notes'] as String? ?? '');
+    final saved = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Brand.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(ctx).bottom + 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('ملاحظة: ${row['name']}', style: Theme.of(ctx).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          TextField(controller: c, maxLines: 4, maxLength: 1000, autofocus: true),
+          const SizedBox(height: 8),
+          PrimaryButton(label: 'حفظ الملاحظة', onPressed: () => Navigator.pop(ctx, c.text)),
+        ]),
+      ),
+    );
+    if (saved == null) return;
+    try {
+      await ref.read(apiProvider).setMonthlyReportNote(widget.id, row['student_id'] as String, saved);
+      ref.invalidate(monthlyReportProvider(widget.id));
+      if (mounted) showToast(context, 'حُفظت الملاحظة');
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(monthlyReportProvider(widget.id));
+    return Scaffold(
+      body: Column(children: [
+        AppHeader(title: 'التقرير الشهري', onBack: () => context.pop()),
+        Expanded(
+          child: data.when(
+            loading: () => const AsyncBody.loading(),
+            error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(monthlyReportProvider(widget.id))),
+            data: (d) {
+              _fill(d);
+              return _body(d);
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _body(Map<String, dynamic> d) {
+    final r = d['report'] as Map<String, dynamic>;
+    final circle = d['circle'] as Map<String, dynamic>;
+    final rows = ((d['rows'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final canEdit = d['can_edit'] == true;
+    final approved = r['status'] == 'approved';
+    final suggested = (d['suggested_meetings'] as num?)?.toInt();
+
+    return RefreshIndicator(
+      color: Brand.gold,
+      onRefresh: () {
+        _loadedFor = null;
+        return ref.refresh(monthlyReportProvider(widget.id).future);
+      },
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        CardBox(
+          stripe: kindStripe(circle['type'] as String? ?? 'hifz'),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(arabicMonth(parseDate(r['period'])!),
+                      style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w500)),
+                  Text(circle['name'] as String? ?? '', style: Theme.of(context).textTheme.titleLarge),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: approved ? StatusColors.ok.bg : Brand.goldSoft,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (approved) Icon(Icons.lock_outline, size: 14, color: StatusColors.ok.fg),
+                  if (approved) const SizedBox(width: 4),
+                  Text(approved ? 'معتمد' : 'مسودة',
+                      style: TextStyle(
+                          color: approved ? StatusColors.ok.fg : Brand.goldText, fontWeight: FontWeight.w700, fontSize: 13)),
+                ]),
+              ),
+            ]),
+            if (canEdit) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _rebuilding ? null : () => _rebuild(d),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('تحديث الأرقام من الأعمال والحضور'),
+                ),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 16),
+        const Text('الدروس المنجزة :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        TextField(controller: _lessons, enabled: canEdit, maxLines: 4, maxLength: 1000),
+        const SizedBox(height: 6),
+        const Text('عدد اللقاءات :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Row(children: [
+          SizedBox(
+            width: 110,
+            child: TextField(
+              controller: _meetings,
+              enabled: canEdit,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (suggested != null)
+            Expanded(
+              child: Row(children: [
+                Flexible(
+                  child: Text('مقترح من الحضور: $suggested', style: const TextStyle(color: Brand.goldText)),
+                ),
+                if (canEdit)
+                  TextButton(onPressed: () => _meetings.text = '$suggested', child: const Text('قبول')),
+              ]),
+            ),
+        ]),
+        if (canEdit) ...[
+          const SizedBox(height: 14),
+          PrimaryButton(label: 'حفظ الملخص', busy: _saving, onPressed: () => _saveSummary(r)),
+        ],
+        const SizedBox(height: 22),
+        SectionHeading(kicker: 'الطلاب', title: 'مجاميع الشهر', trailing: CountBadge('${rows.length} طالباً')),
+        const SizedBox(height: 10),
+        if (rows.isEmpty) const AsyncBody.empty('لا طلاب في التقرير؛ حدّث الأرقام'),
+        for (var i = 0; i < rows.length; i++) _row(rows[i], i.isOdd, canEdit),
+      ]),
+    );
+  }
+
+  Widget _row(Map<String, dynamic> row, bool alt, bool canEdit) {
+    String pages(Object? q) => formatPages(((q as num?) ?? 0) / 4);
+    final note = (row['teacher_notes'] as String?)?.trim();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: alt ? Brand.navyLight : Brand.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Brand.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Text(row['name'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          ),
+          if (row['completed_quran'] == true)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(gradient: Brand.goldGradient, borderRadius: BorderRadius.circular(99)),
+              child: const Text('خاتم', style: TextStyle(color: Brand.navy, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+        ]),
+        const SizedBox(height: 4),
+        Text('حفظ ${pages(row['new_quarters'])} ص · مراجعة ${pages(row['review_quarters'])} ص · حضور ${row['attendance_days'] ?? 0} يوماً',
+            style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+        if (note != null && note.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(note, style: const TextStyle(color: Brand.ink)),
+        ],
+        if (canEdit)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: () => _note(row),
+              icon: const Icon(Icons.edit_note, size: 18),
+              label: Text(note == null || note.isEmpty ? 'ملاحظة' : 'تعديل الملاحظة'),
+            ),
+          ),
+      ]),
+    );
+  }
+}

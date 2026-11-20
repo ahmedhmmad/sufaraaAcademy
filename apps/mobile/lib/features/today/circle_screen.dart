@@ -45,21 +45,47 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   String? _statusOf(Map<String, dynamic> s) =>
       _pending[s['student_id']] ?? (s['attendance'] as Map?)?['status'] as String?;
 
+  /// معرّف العملية للدفعة المعلّقة: يبقى عند إعادة المحاولة بعد انقطاع، ويتجدد إن تغيّرت الدفعة (M2، AC-T4).
+  String? _opId;
+
+  void _setPending(String studentId, String status) => setState(() {
+        _pending[studentId] = status;
+        _opId = null;
+      });
+
   Future<bool> _save(List<Map<String, dynamic>> students) async {
     if (_pending.isEmpty) return true;
     setState(() => _saving = true);
+    _opId ??= TeacherApi.newOpId();
     try {
+      // الإصدار الذي قرأناه لكل طالب له حضور: إن غيّره غيرنا يرفض الخادم بدل الاستبدال الصامت
+      final versions = {
+        for (final s in students)
+          s['student_id'] as String: ((s['attendance'] as Map?)?['version'] as num?)?.toInt(),
+      };
       final items = [
-        for (final e in _pending.entries) (studentId: e.key, status: e.value),
+        for (final e in _pending.entries) (studentId: e.key, status: e.value, baseVersion: versions[e.key]),
       ];
-      await ref.read(apiProvider).recordStudentAttendance(widget.circleId, items, ref.read(selectedDateProvider));
+      await ref
+          .read(apiProvider)
+          .recordStudentAttendance(widget.circleId, items, opId: _opId!, date: ref.read(selectedDateProvider));
       final n = items.length;
       _pending.clear();
+      _opId = null;
       ref.invalidate(circleDayProvider(widget.circleId));
       if (mounted) showToast(context, 'حُفظ حضور $n ${n == 1 ? 'طالب' : 'طلاب'}');
       return true;
     } catch (e) {
-      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+      final err = ApiError.from(e);
+      if (err.code == 'stale_version') {
+        // سجّل غيرك حالة طالب بعد قراءتك: نعرض الحالة الحالية ونبقي تعديلاتك على الباقين
+        _pending.remove(err.details?['student_id']);
+        _opId = null;
+        ref.invalidate(circleDayProvider(widget.circleId));
+        if (mounted) showToast(context, 'غيّر غيرك حضور أحد الطلاب بعد فتحك الشاشة؛ راجع حالته ثم احفظ من جديد', error: true);
+      } else if (mounted) {
+        showToast(context, err.message, error: true);
+      }
       return false;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -201,6 +227,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                   for (final s in students) {
                     _pending[s['student_id'] as String] = 'present';
                   }
+                  _opId = null;
                 }),
               ),
           ]),
@@ -212,7 +239,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               alt: i.isOdd,
               status: _statusOf(students[i]),
               enabled: !closed,
-              onStatus: (st) => setState(() => _pending[students[i]['student_id'] as String] = st),
+              onStatus: (st) => _setPending(students[i]['student_id'] as String, st),
               onRecord: () => _openWork(students, students[i]['student_id'] as String),
             ),
         ],

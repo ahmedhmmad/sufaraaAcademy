@@ -28,7 +28,7 @@ class StudentsScreen extends ConsumerWidget {
     final data = ref.watch(_myStudentsProvider);
     return Scaffold(
       body: Column(children: [
-        AppHeader(title: 'طلابي', onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
+        AppHeader(title: 'طلابي', onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
         Expanded(
           child: data.when(
             loading: () => const AsyncBody.loading(),
@@ -74,6 +74,8 @@ class _StudentCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: CardBox(
         stripe: kindStripe(circle['type'] as String? ?? 'hifz'),
+        onTap: () => context.push('/student/${student['student_id']}',
+            extra: <String, String?>{'name': name, 'subtitle': '${programLine(student)} · ${circle['name']}'}),
         child: Row(children: [
           Initials(name),
           const SizedBox(width: 12),

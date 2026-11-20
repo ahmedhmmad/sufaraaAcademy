@@ -7,12 +7,39 @@ import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
 /// الشريط السفلي: يومي، طلابي، التقارير، الرسائل (بعدّاد غير المقروء).
-class AppShell extends ConsumerWidget {
+/// وعند الفتح: تسجيل الجهاز ونبضته (D135)؛ الجهاز الملغى يُخرج المستخدم ويمحو مفتاحه.
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  @override
+  void initState() {
+    super.initState();
+    _checkIn();
+  }
+
+  Future<void> _checkIn() async {
+    final uid = ref.read(supabaseProvider).auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final revoked = await ref.read(deviceProvider).checkIn(uid);
+      if (revoked && mounted) {
+        await ref.read(deviceProvider).wipe(uid);
+        await ref.read(supabaseProvider).auth.signOut();
+      }
+    } catch (_) {
+      // بلا اتصال: النبضة التالية عند الفتح القادم
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shell = widget.shell;
     final unread = ref.watch(unreadMessagesProvider).value ?? 0;
     const items = [
       (Icons.home_outlined, 'يومي'),

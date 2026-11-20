@@ -6,10 +6,15 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/auth/login_screen.dart';
+import 'features/messages/conversation_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/messages/notifications_screen.dart';
+import 'features/reports/exam_sheet_screen.dart';
+import 'features/reports/monthly_report_screen.dart';
 import 'features/reports/reports_screen.dart';
+import 'features/shell/account_screen.dart';
 import 'features/shell/shell.dart';
+import 'features/students/student_progress_screen.dart';
 import 'features/students/students_screen.dart';
 import 'features/today/circle_screen.dart';
 import 'features/today/today_screen.dart';
@@ -43,6 +48,17 @@ final _router = GoRouter(
   routes: [
     GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
     GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
+    GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
+    GoRoute(
+      path: '/student/:id',
+      builder: (_, s) {
+        final extra = s.extra as Map<String, String?>?;
+        return StudentProgressScreen(studentId: s.pathParameters['id']!, name: extra?['name'], subtitle: extra?['subtitle']);
+      },
+    ),
+    GoRoute(path: '/conversation/:id', builder: (_, s) => ConversationScreen(id: s.pathParameters['id']!)),
+    GoRoute(path: '/report/:id', builder: (_, s) => MonthlyReportScreen(id: s.pathParameters['id']!)),
+    GoRoute(path: '/exam/:id', builder: (_, s) => ExamSheetScreen(id: s.pathParameters['id']!)),
     GoRoute(
       path: '/circle/:id',
       builder: (_, s) => CircleScreen(circleId: s.pathParameters['id']!),
