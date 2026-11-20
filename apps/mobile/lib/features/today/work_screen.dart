@@ -72,6 +72,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   String _measure(Map<String, dynamic> s) => (s['program_info'] as Map?)?['measure'] as String? ?? 'quran';
 
+  /// طالب هذه الشاشة في دورة لها كتاب معتمد (D142)
+  bool _courseBook(Map<String, dynamic> d) {
+    final s = (d['students'] as List).cast<Map<String, dynamic>>().where((x) => x['student_id'] == widget.studentId).firstOrNull;
+    return s != null && _measure(s) == 'book';
+  }
+
   /// سجل واحد لكل نوع (حفظ، مراجعة، قراءة، تثبيت) للطالب في اليوم (D69): نمنعه هنا بدل أن يُرفض عند الإرسال.
   void _checkNotDuplicate(Map<String, dynamic> student, String kind) {
     if (kind == 'new_assignment') return;
@@ -244,15 +250,16 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               final all = (d['students'] as List).cast<Map<String, dynamic>>();
               final s = all.where((x) => x['student_id'] == widget.studentId).firstOrNull;
               if (s == null) return const AsyncBody.empty('الطالب غير موجود في الحلقة لهذا اليوم');
-              if ((d['circle'] as Map?)?['type'] == 'course') {
-                return const AsyncBody.empty('الدورة لا يُرصد فيها حفظ ولا مراجعة؛ سجّل الحضور وملاحظة المعلم من شاشة الدورة');
+              // الدورة: القراءة من كتابها المعتمد فقط (D142)، ولا حفظ ولا مراجعة
+              if ((d['circle'] as Map?)?['type'] == 'course' && _measure(s) != 'book') {
+                return const AsyncBody.empty('لم يُحدَّد كتاب لهذه الدورة؛ سجّل الحضور وملاحظة المعلم من شاشة الدورة');
               }
               return _form(s, all);
             },
           ),
         ),
       ]),
-      bottomNavigationBar: day.value == null || (day.value!['circle'] as Map?)?['type'] == 'course'
+      bottomNavigationBar: day.value == null || ((day.value!['circle'] as Map?)?['type'] == 'course' && !_courseBook(day.value!))
           ? null
           : SafeArea(
               child: Padding(

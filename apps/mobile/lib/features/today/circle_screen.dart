@@ -17,11 +17,20 @@ StatusColor statusColor(String s) => switch (s) {
       _ => StatusColors.info,
     };
 
+/// للطالب كتاب يُقرأ منه (برنامج تحفيظ بكتاب، أو كتاب الدورة المعتمد D142)
+bool hasBook(Map<String, dynamic> s) => (s['program_info'] as Map?)?['measure'] == 'book';
+
 /// سطر البرنامج تحت اسم الطالب: «تحفيظ · الجزء 27» أو «القراءة العربية · ص 14»، و«دورة» في الدورة
-/// (الدورة لا حفظ فيها ولا مراجعة، كما في الويب CourseAttendance).
+/// (الدورة حضور وغياب + كتابها المعتمد إن ضُبط، D142؛ ولا حفظ فيها ولا مراجعة، كما في الويب CourseAttendance).
 String programLine(Map<String, dynamic> s, {String? circleType}) {
-  if (circleType == 'course') return 'دورة';
   final info = s['program_info'] as Map<String, dynamic>?;
+  if (circleType == 'course') {
+    if (!hasBook(s)) return 'دورة';
+    final p = s['program_progress'] as Map?;
+    final last = p?['last_page'];
+    final pct = p?['percent'];
+    return 'دورة · كتاب «${info?['book_title'] ?? ''}»${last == null ? '' : ' · ص $last'}${pct == null ? '' : ' · ${(pct as num).round()}%'}';
+  }
   final measure = info?['measure'] as String? ?? 'quran';
   if (measure == 'book') {
     final last = (s['program_progress'] as Map?)?['last_page'];
@@ -272,6 +281,8 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               onRecord: () => type == 'course'
                   ? _openNote(students, students[i])
                   : _openWork(students, students[i]['student_id'] as String),
+              // الدورة ذات الكتاب (D142): القراءة من صفحة إلى صفحة في شاشة الرصد نفسها
+              onBook: type == 'course' && hasBook(students[i]) ? () => _openWork(students, students[i]['student_id'] as String) : null,
             ),
         ],
       ),
@@ -288,6 +299,7 @@ class _StudentRow extends StatelessWidget {
     required this.onStatus,
     required this.onRecord,
     this.isCourse = false,
+    this.onBook,
   });
 
   final Map<String, dynamic> student;
@@ -297,11 +309,12 @@ class _StudentRow extends StatelessWidget {
   final ValueChanged<String> onStatus;
   final VoidCallback onRecord;
   final bool isCourse;
+  final VoidCallback? onBook;
 
   @override
   Widget build(BuildContext context) {
     final name = student['name'] as String? ?? '';
-    final works = isCourse ? 0 : (student['work'] as List?)?.length ?? 0;
+    final works = isCourse && onBook == null ? 0 : (student['work'] as List?)?.length ?? 0;
     final String? note = isCourse ? ((student['attendance'] as Map?)?['note'] as String?) : null;
     final canRecord = status == 'present' || status == 'late';
     final pendingSync = (student['attendance'] as Map?)?['pending'] == true ||
@@ -353,9 +366,20 @@ class _StudentRow extends StatelessWidget {
         ]),
         if (canRecord && enabled) ...[
           const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
+          Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 6, children: [
+            if (onBook != null)
+              TextButton.icon(
+                onPressed: onBook,
+                style: TextButton.styleFrom(
+                  foregroundColor: Brand.navy,
+                  backgroundColor: Brand.navyLight,
+                  minimumSize: const Size(0, 40),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.menu_book_outlined, size: 20),
+                label: const Text('القراءة من الكتاب', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            TextButton.icon(
               onPressed: onRecord,
               style: TextButton.styleFrom(
                 foregroundColor: Brand.goldText,
@@ -366,7 +390,7 @@ class _StudentRow extends StatelessWidget {
               icon: Icon(isCourse ? Icons.sticky_note_2_outlined : Icons.edit_note, size: 20),
               label: Text(isCourse ? 'ملاحظة المعلم' : 'رصد الأداء', style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
-          ),
+          ]),
         ],
       ]),
     );
