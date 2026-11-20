@@ -3,6 +3,7 @@
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
 import { DELIVERY_MODE } from '@/lib/labels';
+import { polishWorkbook } from './xlsx-polish';
 
 export type ListKind = 'course' | 'hifz';
 
@@ -108,5 +109,5 @@ export function buildCoursesListWorkbook(rows: CourseListRow[], asOf: string, ki
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.goldSoft) } };
   }
   ws.views = [{ rightToLeft: true, state: 'frozen', ySplit: 4 }];
-  return wb;
+  return polishWorkbook(wb);
 }

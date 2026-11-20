@@ -2,6 +2,7 @@
 // بالهوية البصرية (رأس ذهبي بنص كحلي، تظليل كحلي فاتح، حدود كحلية، تسمية الحقل بالذهبي الداكن). خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
+import { polishWorkbook } from './xlsx-polish';
 
 const NAVY = { argb: argb(BRAND.navy) };
 const EDGE = { style: 'thin' as const, color: NAVY };
@@ -59,5 +60,5 @@ export function buildSheetsWorkbook(sheets: Sheet[]): ExcelJS.Workbook {
     s.rows.forEach((row, i) => put(head + 1 + i, row, false, i % 2 === 1));
     if (s.total) put(head + 1 + s.rows.length, s.total, true, false);
   }
-  return wb;
+  return polishWorkbook(wb);
 }

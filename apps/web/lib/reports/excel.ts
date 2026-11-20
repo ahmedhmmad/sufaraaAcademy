@@ -5,6 +5,7 @@
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
 import { courseCells, footerFields, headerFields, hifzCells, reportTitle, type CircleExport } from './circle-export';
+import { polishWorkbook } from './xlsx-polish';
 
 const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
 const ZEBRA: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.navyLight) } };
@@ -152,5 +153,5 @@ export function buildCircleWorkbook(d: CircleExport): ExcelJS.Workbook {
     put(ws, `B${r}:${d.circle.type === 'course' ? 'L' : 'M'}${r}`, field(f.label, f.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
     ws.getRow(r).height = 22;
   });
-  return wb;
+  return polishWorkbook(wb);
 }

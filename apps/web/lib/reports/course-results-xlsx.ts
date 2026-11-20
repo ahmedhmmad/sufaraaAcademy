@@ -2,6 +2,7 @@
 // خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
+import { polishWorkbook } from './xlsx-polish';
 
 export interface CourseResultsExport {
   course: { title: string; pass_mark: number; results_status: string; results_approved_at: string | null };
@@ -64,5 +65,5 @@ export function buildCourseResultsWorkbook(d: CourseResultsExport): ExcelJS.Work
       c.alignment = { horizontal: k === 1 ? 'right' : 'center', vertical: 'middle', readingOrder: 'rtl' };
     });
   });
-  return wb;
+  return polishWorkbook(wb);
 }

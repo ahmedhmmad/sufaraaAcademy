@@ -2,6 +2,7 @@
 import ExcelJS from 'exceljs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BRAND, argb } from '@/lib/brand';
+import { polishWorkbook } from './xlsx-polish';
 
 export const PAY_HEADERS = ['م', 'الاسم', 'القسم', 'العمل', 'طريقة الصرف', 'المبلغ', 'مكافأة', 'خصم', 'قسط سلفة', 'الصافي'];
 const SECTION: Record<string, string> = { hifz: 'تحفيظ', course: 'دورات' };
@@ -99,5 +100,5 @@ export function buildPaySheetWorkbook(s: PaySheet): ExcelJS.Workbook {
     ws.views = [{ rightToLeft: true, state: 'frozen', ySplit: 4 }];
   }
   if (!s.groups.length) wb.addWorksheet('الكشف');
-  return wb;
+  return polishWorkbook(wb);
 }
