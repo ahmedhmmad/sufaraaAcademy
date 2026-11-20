@@ -1,0 +1,336 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/errors.dart';
+import '../../core/providers.dart';
+import '../../data/api.dart';
+import '../../theme/brand.dart';
+import '../../widgets/common.dart';
+
+StatusColor statusColor(String s) => switch (s) {
+      'present' => StatusColors.ok,
+      'late' => StatusColors.warn,
+      'absent' => StatusColors.bad,
+      _ => StatusColors.info,
+    };
+
+/// سطر البرنامج تحت اسم الطالب: «تحفيظ · الجزء 27» أو «القراءة العربية · ص 14».
+String programLine(Map<String, dynamic> s) {
+  final info = s['program_info'] as Map<String, dynamic>?;
+  final measure = info?['measure'] as String? ?? 'quran';
+  if (measure == 'book') {
+    final last = (s['program_progress'] as Map?)?['last_page'];
+    return '${info?['name'] ?? 'قراءة'}${last == null ? '' : ' · ص $last'}';
+  }
+  if (measure == 'pages') return info?['name'] as String? ?? 'تثبيت';
+  final juz = (s['progress'] as Map?)?['current_juz'];
+  return 'تحفيظ${juz == null ? '' : ' · الجزء $juz'}';
+}
+
+/// «الحلقة اليوم»: تحضير الطلاب (الكل بضغطة) ثم الانتقال لرصد الحاضر والمتأخر فقط (D55).
+class CircleScreen extends ConsumerStatefulWidget {
+  const CircleScreen({super.key, required this.circleId});
+  final String circleId;
+
+  @override
+  ConsumerState<CircleScreen> createState() => _CircleScreenState();
+}
+
+class _CircleScreenState extends ConsumerState<CircleScreen> {
+  /// تعديلات لم تُحفظ بعد: معرّف الطالب ← الحالة
+  final Map<String, String> _pending = {};
+  bool _saving = false;
+
+  String? _statusOf(Map<String, dynamic> s) =>
+      _pending[s['student_id']] ?? (s['attendance'] as Map?)?['status'] as String?;
+
+  Future<bool> _save(List<Map<String, dynamic>> students) async {
+    if (_pending.isEmpty) return true;
+    setState(() => _saving = true);
+    try {
+      final items = [
+        for (final e in _pending.entries) (studentId: e.key, status: e.value),
+      ];
+      await ref.read(apiProvider).recordStudentAttendance(widget.circleId, items, ref.read(selectedDateProvider));
+      final n = items.length;
+      _pending.clear();
+      ref.invalidate(circleDayProvider(widget.circleId));
+      if (mounted) showToast(context, 'حُفظ حضور $n ${n == 1 ? 'طالب' : 'طلاب'}');
+      return true;
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _openWork(List<Map<String, dynamic>> students, String studentId) async {
+    // الرصد يشترط حضوراً محفوظاً في الخادم: نحفظ المعلّق أولاً
+    if (!await _save(students)) return;
+    if (mounted) await context.push('/circle/${widget.circleId}/work/$studentId');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final day = ref.watch(circleDayProvider(widget.circleId));
+    return PopScope(
+      canPop: _pending.isEmpty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('حضور غير محفوظ'),
+            content: const Text('لم تحفظ حضور الطلاب بعد. هل تخرج دون حفظ؟'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('البقاء')),
+              TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('الخروج دون حفظ')),
+            ],
+          ),
+        );
+        if (leave == true && context.mounted) {
+          _pending.clear();
+          context.pop();
+        }
+      },
+      child: Scaffold(
+        body: Column(children: [
+          AppHeader(title: 'الحلقة اليوم', onBack: () => Navigator.maybePop(context)),
+          Expanded(
+            child: day.when(
+              loading: () => const AsyncBody.loading(),
+              error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(circleDayProvider(widget.circleId))),
+              data: _body,
+            ),
+          ),
+        ]),
+        bottomNavigationBar: day.value == null || (day.value!['students'] as List).isEmpty || day.value!['closed'] == true
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: PrimaryButton(
+                    label: 'حفظ حضور الطلاب',
+                    busy: _saving,
+                    onPressed: _pending.isEmpty ? null : () => _save(_students(day.value!)),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _students(Map<String, dynamic> d) => (d['students'] as List).cast<Map<String, dynamic>>();
+
+  Widget _body(Map<String, dynamic> d) {
+    final circle = d['circle'] as Map<String, dynamic>;
+    final students = _students(d);
+    final type = circle['type'] as String? ?? 'hifz';
+
+    if (d['attendance_required'] == true) {
+      return const AsyncBody.empty('أقرّ حضورك أولاً من «يومي» لتظهر أسماء الطلاب');
+    }
+    final counts = {for (final k in attendanceLabels.keys) k: students.where((s) => _statusOf(s) == k).length};
+    final closed = d['closed'] == true;
+    final blockReason = d['cancelled'] == true
+        ? 'الحلقة ملغاة في هذا اليوم'
+        : d['scheduled'] == false
+            ? 'لا موعد للحلقة في هذا اليوم'
+            : closed
+                ? 'اليوم مغلق، التعديل للمشرف'
+                : null;
+
+    return RefreshIndicator(
+      color: Brand.gold,
+      onRefresh: () => ref.refresh(circleDayProvider(widget.circleId).future),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          CardBox(
+            stripe: kindStripe(type),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(arabicDay(parseDate(d['date'])!),
+                        style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w500)),
+                    Text(circle['name'] as String? ?? '', style: Theme.of(context).textTheme.titleLarge),
+                  ]),
+                ),
+                KindTag(type),
+              ]),
+              const SizedBox(height: 12),
+              Wrap(spacing: 14, runSpacing: 6, children: [
+                for (final e in attendanceLabels.entries)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(width: 8, height: 8, decoration: BoxDecoration(color: statusColor(e.key).fg, shape: BoxShape.circle)),
+                    const SizedBox(width: 5),
+                    Text('${e.value} ', style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+                    Text('${counts[e.key]}', style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700)),
+                  ]),
+              ]),
+            ]),
+          ),
+          if (blockReason != null) ...[
+            const SizedBox(height: 12),
+            CardBox(
+              color: Brand.navyLight,
+              child: Row(children: [
+                Icon(closed ? Icons.lock_outline : Icons.info_outline, color: Brand.navy),
+                const SizedBox(width: 10),
+                Expanded(child: Text(blockReason, style: const TextStyle(color: Brand.navy))),
+              ]),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('تحضير الطلاب', style: Theme.of(context).textTheme.titleMedium),
+                Text('${students.length} ${students.length == 1 ? 'طالب' : 'طلاب'} في الحلقة',
+                    style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+              ]),
+            ),
+            if (!closed && students.isNotEmpty)
+              OutlineBtn(
+                label: 'تحضير الكل',
+                icon: Icons.done_all,
+                onPressed: () => setState(() {
+                  for (final s in students) {
+                    _pending[s['student_id'] as String] = 'present';
+                  }
+                }),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          if (students.isEmpty) const AsyncBody.empty('لا طلاب مسجلون في الحلقة في هذا اليوم'),
+          for (var i = 0; i < students.length; i++)
+            _StudentRow(
+              student: students[i],
+              alt: i.isOdd,
+              status: _statusOf(students[i]),
+              enabled: !closed,
+              onStatus: (st) => setState(() => _pending[students[i]['student_id'] as String] = st),
+              onRecord: () => _openWork(students, students[i]['student_id'] as String),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StudentRow extends StatelessWidget {
+  const _StudentRow({
+    required this.student,
+    required this.alt,
+    required this.status,
+    required this.enabled,
+    required this.onStatus,
+    required this.onRecord,
+  });
+
+  final Map<String, dynamic> student;
+  final bool alt;
+  final String? status;
+  final bool enabled;
+  final ValueChanged<String> onStatus;
+  final VoidCallback onRecord;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = student['name'] as String? ?? '';
+    final works = (student['work'] as List?)?.length ?? 0;
+    final canRecord = status == 'present' || status == 'late';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: alt ? Brand.navyLight : Brand.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Brand.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Initials(name, size: 40),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Brand.ink)),
+              Text(programLine(student), style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+            ]),
+          ),
+          if (works > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: StatusColors.ok.bg, borderRadius: BorderRadius.circular(99)),
+              child: Text('رُصد $works', style: TextStyle(color: StatusColors.ok.fg, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          for (final e in attendanceLabels.entries)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: _StatusChip(
+                  label: e.value,
+                  color: statusColor(e.key),
+                  selected: status == e.key,
+                  onTap: enabled ? () => onStatus(e.key) : null,
+                ),
+              ),
+            ),
+        ]),
+        if (canRecord && enabled) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: onRecord,
+              style: TextButton.styleFrom(
+                foregroundColor: Brand.goldText,
+                backgroundColor: Brand.goldSoft,
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.edit_note, size: 20),
+              label: const Text('رصد الأداء', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip({required this.label, required this.color, required this.selected, required this.onTap});
+  final String label;
+  final StatusColor color;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? color.fg : Brand.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: selected ? color.fg : Brand.line),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                color: selected ? Brand.white : Brand.inkMuted,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 14,
+              )),
+        ),
+      );
+}

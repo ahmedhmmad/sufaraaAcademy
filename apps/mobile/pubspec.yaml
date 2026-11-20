@@ -1,0 +1,33 @@
+name: sufaraa_app
+description: "تطبيق أكاديمية سفراء القرآن (المعلم أولاً، D132 وD135)"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.1.4
+  google_fonts: ^9.0.0
+  http: ^1.6.0
+  intl: ^0.20.3
+  shared_preferences: ^2.5.6
+  supabase_flutter: ^2.18.3
+  uuid: ^4.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    # نسختان من ملفات الويب (M6 وD53)؛ test/*_test.dart يفشل إن اختلفتا عن apps/web/lib
+    - assets/error-dictionary.json
+    - assets/quran-surahs.json

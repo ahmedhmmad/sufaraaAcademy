@@ -1,0 +1,31 @@
+// معرّفات الدخول: نقل حرفي لقاعدة apps/web/lib/identity.ts (spec/11، والفجوة 50 §4-ط).
+// test/identity_test.dart يحمل نفس حالات الويب؛ أي تغيير هنا يتبعه تغيير هناك.
+
+final usernameRe = RegExp(r'^[a-z0-9._]{4,30}$');
+final e164Re = RegExp(r'^\+[1-9][0-9]{6,14}$');
+
+/// البادئة المحجوزة للبريد الاصطناعي المشتق من الجوال.
+const phoneLoginPrefix = 'tel.';
+
+String normalizeUsername(String input) => input.trim().toLowerCase();
+
+bool isValidUsername(String username) => usernameRe.hasMatch(username) && !username.startsWith(phoneLoginPrefix);
+
+/// البريد الاصطناعي لاسم المستخدم (بلا MX، ولا يُرسل إليه شيء: D31).
+String usernameToLoginEmail(String username, String academyDomain) =>
+    '${normalizeUsername(username)}@users.$academyDomain';
+
+/// ولي الأمر يدخل بجوّاله، ويُخزَّن في Auth ببريد اصطناعي مشتق منه.
+String phoneToLoginEmail(String phone, String academyDomain) =>
+    '$phoneLoginPrefix${phone.replaceAll(RegExp(r'\D'), '')}@users.$academyDomain';
+
+/// بريد حقيقي، أو جوال E.164، أو اسم مستخدم: كلها تنتهي ببريد دخول، وإلا null.
+String? resolveLoginEmail(String input, String academyDomain) {
+  final value = input.trim();
+  if (value.isEmpty) return null;
+  if (value.contains('@')) return value.toLowerCase();
+  if (e164Re.hasMatch(value)) return phoneToLoginEmail(value, academyDomain);
+  final username = normalizeUsername(value);
+  if (isValidUsername(username)) return usernameToLoginEmail(username, academyDomain);
+  return null;
+}
