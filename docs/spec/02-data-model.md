@@ -223,3 +223,4 @@ erDiagram
 - 2026-11-19 (D130): `transfer_requests` (student، from_enrollment، from/to circle، center، program، reason، status pending|approved|rejected|cancelled|void، requested/decided by/at، decision_note)، وفهرس فريد جزئي لطلب واحد قائم للطالب.
 - 2026-11-19 (D131): `letter_recipients` + `view_seconds`، `reached_end`، `pages`، `read_complete_at`، `acknowledged_at`، `ack_name`، `ack_title`، `ack_signature_key` (`read_at` = أول فتح).
 - 2026-11-19 (D133): `letter_recipients` + `wa_batch`، `wa_status` (pending|queued|sending|sent|delivered|read|failed|cancelled|rejected)، `wa_sent_at`، `wa_sent_by`، `wa_delivered_at`، `wa_error` (≤300)، `wa_count`.
+- 2026-11-20 (D136): `programs.short_name` (اختياري، 2–40 حرفاً): الاسم المختصر في كشف الحلقات والدورات.

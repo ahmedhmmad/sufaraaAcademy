@@ -26,6 +26,8 @@ export interface Program {
   version: number;
   /** كود الدورة في الكتالوج (D114) */
   code?: string | null;
+  /** الاسم المختصر في التقارير (D136) */
+  short_name?: string | null;
   /** شروط الدورة (D117): المدة والساعات والمكافأة */
   duration_months?: number | null;
   weekly_hours?: number | null;
@@ -45,6 +47,9 @@ function Fields({ p, id }: { p?: Program; id: string }) {
     <>
       <Field label="اسم البرنامج" htmlFor={`${id}-name`}>
         <input id={`${id}-name`} name="name" required minLength={2} maxLength={120} defaultValue={p?.name ?? ''} className={inputCls} />
+      </Field>
+      <Field label="الاسم المختصر (للتقارير)" htmlFor={`${id}-short`} hint="مثل «دورة تأهيلية»؛ فارغ = الاسم الكامل">
+        <input id={`${id}-short`} name="short_name" minLength={2} maxLength={40} defaultValue={p?.short_name ?? ''} className={inputCls} />
       </Field>
       <Field label="النوع" htmlFor={`${id}-type`}>
         <select id={`${id}-type`} name="type" defaultValue={p?.type ?? 'hifz'} className={inputCls}>
@@ -101,6 +106,15 @@ function args(f: FormData, p?: Program) {
   };
 }
 
+/** يحفظ البرنامج ثم اسمه المختصر (D136) إن تغيّر */
+async function saveProgram(f: FormData, p?: Program) {
+  const r = await rpc<{ id: string }>('upsert_program', args(f, p));
+  if (!r.ok) return r;
+  const short = String(f.get('short_name') ?? '').trim();
+  if (short === (p?.short_name ?? '')) return r;
+  return rpc('set_program_short_name', { p_id: r.data.id, p_short_name: short });
+}
+
 export function ProgramCreate() {
   const { busy, error, ready, run } = useAction();
   const [open, setOpen] = useState(false);
@@ -116,7 +130,8 @@ export function ProgramCreate() {
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={async (e: FormEvent<HTMLFormElement>) => {
           e.preventDefault();
-          await run(() => rpc('upsert_program', args(new FormData(e.currentTarget))), { onOk: () => setOpen(false) });
+          const f = new FormData(e.currentTarget);
+          await run(() => saveProgram(f), { onOk: () => setOpen(false) });
         }}
       >
         <Fields id="pc" />
@@ -154,7 +169,7 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
     <article className={`rounded-2xl border border-line bg-white p-5 shadow-card ui-card ${kindStripe(p.type)}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-lg font-extrabold text-primary-container">{p.code ? <span className="me-2 rounded-lg bg-gold-soft px-2 py-0.5 text-sm text-gold-700">{p.code}</span> : null}{p.name}</h3>
+          <h3 className="text-lg font-extrabold text-primary-container">{p.code ? <span className="me-2 rounded-lg bg-gold-soft px-2 py-0.5 text-sm text-gold-700">{p.code}</span> : null}{p.name}{p.short_name ? <span className="ms-2 text-sm font-bold text-ink-muted">({p.short_name})</span> : null}</h3>
           {p.description ? <p className="mt-0.5 text-sm text-ink-muted">{p.description}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -256,7 +271,8 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
           className="mt-3 grid gap-3 rounded-xl bg-navy-50/50 p-3 sm:grid-cols-2"
           onSubmit={async (e: FormEvent<HTMLFormElement>) => {
             e.preventDefault();
-            await edit.run(() => rpc('upsert_program', args(new FormData(e.currentTarget), p)), { onOk: () => setEditing(false) });
+            const f = new FormData(e.currentTarget);
+            await edit.run(() => saveProgram(f, p), { onOk: () => setEditing(false) });
           }}
         >
           <Fields p={p} id={`pe-${p.id}`} />

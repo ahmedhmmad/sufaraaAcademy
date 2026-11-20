@@ -5,7 +5,7 @@ import type { CourseListRow, ListKind } from '@/lib/reports/courses-list-xlsx';
 
 export async function loadCirclesList(supabase: SupabaseClient, kind: ListKind): Promise<CourseListRow[]> {
   const [circles, teachers, enrolled] = await Promise.all([
-    supabase.from('circles').select('id, name, start_date, plan_end_date, delivery_mode, centers(name), courses(start_date, end_date), programs(code), sub_code').eq('type', kind).eq('active', true),
+    supabase.from('circles').select('id, name, start_date, plan_end_date, delivery_mode, centers(name), courses(start_date, end_date), programs(code, short_name), sub_code').eq('type', kind).eq('active', true),
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('enrollments').select('circle_id').eq('status', 'active'),
   ]);
@@ -25,7 +25,8 @@ export async function loadCirclesList(supabase: SupabaseClient, kind: ListKind):
     return {
       center: (c.centers as unknown as { name: string } | null)?.name ?? '',
       code: (c.sub_code as string | null) ?? (c.programs as unknown as { code: string | null } | null)?.code ?? null,
-      course: c.name,
+      // الاسم المختصر من الكتالوج إن وُجد (D136)، وإلا اسم الحلقة
+      course: (c.programs as unknown as { short_name: string | null } | null)?.short_name || c.name,
       teacher: teacherOf.get(c.id) || null,
       start_date: k?.start_date ?? c.start_date ?? null,
       end_date: k?.end_date ?? c.plan_end_date ?? null,

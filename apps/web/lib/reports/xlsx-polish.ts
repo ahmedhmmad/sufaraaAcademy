@@ -1,10 +1,11 @@
 // تنسيق موحّد لجداول تقارير Excel المصدَّرة (طلب المالك 2026-11-20): خط أكبر وعريض، وتوسيط الرأس والمحتوى،
-// وسطر واحد بلا التفاف، وعروض أعمدة تتسع لأطول نص فلا تتداخل الأعمدة ولا يُقصّ النص.
+// والمحتوى بسطر واحد بلا التفاف، ورأس الجدول على سطرين متوازنين (فلا يوسّع رأسٌ طويل عموده)،
+// وعروض أعمدة تتسع لأطول نص فلا تتداخل الأعمدة ولا يُقصّ النص.
 // خلية الجدول = خلية لها حدود؛ ورأس الجدول = خلية بتعبئة ذهبية. ما سواها (العنوان وحقول الترويسة) لا يُمَس.
 import type ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
 
-export const TABLE_FONT = 13;
+export const TABLE_FONT = 14;
 export const HEADER_FONT = 14;
 const MAX_WIDTH = 90;
 
@@ -27,6 +28,22 @@ export function widthFor(s: string, size: number): number {
   const longest = Math.max(0, ...s.split('\n').map((l) => [...l].length));
   if (!longest) return 0;
   return Math.ceil(longest * (size / 11) * 1.4 + 3);
+}
+
+/** رأس على سطرين على الأكثر: السطور الصريحة (\n) كما هي، وإلا يُقسم عند أقرب مسافة لمنتصفه */
+export function headerLines(s: string): string[] {
+  if (s.includes('\n')) return s.split('\n');
+  const words = s.split(' ');
+  if (words.length < 2) return [s];
+  let best: string[] = [s];
+  let bestLen = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
+    const m = Math.max([...a].length, [...b].length);
+    if (m < bestLen) { bestLen = m; best = [a, b]; }
+  }
+  return best;
 }
 
 function isHeader(cell: ExcelJS.Cell): boolean {
@@ -54,17 +71,23 @@ export function polishSheet(ws: ExcelJS.Worksheet) {
   const need = new Map<number, number>(); // عمود → أقل عرض
   const spanNeeds: { left: number; right: number; width: number }[] = [];
   const rowSize = new Map<number, number>();
+  const rowLines = new Map<number, number>();
 
   ws.eachRow({ includeEmpty: false }, (row, r) => {
     row.eachCell({ includeEmpty: true }, (cell, c) => {
       if (!hasBorder(cell)) return;
-      const size = Math.max(Number(cell.font?.size ?? 11), isHeader(cell) ? HEADER_FONT : TABLE_FONT);
+      const head = isHeader(cell);
+      const size = Math.max(Number(cell.font?.size ?? 11), head ? HEADER_FONT : TABLE_FONT);
       cell.font = { ...cell.font, bold: true, size };
-      cell.alignment = { ...cell.alignment, horizontal: 'center', vertical: 'middle', wrapText: false, shrinkToFit: false, readingOrder: 'rtl' };
+      cell.alignment = { ...cell.alignment, horizontal: 'center', vertical: 'middle', wrapText: head, shrinkToFit: false, readingOrder: 'rtl' };
       rowSize.set(r, Math.max(rowSize.get(r) ?? 0, size));
       const m = merges.find((x) => r >= x.top && r <= x.bottom && c >= x.left && c <= x.right);
       if (m && (m.top !== r || m.left !== c)) return; // خلية تابعة في دمج: قيمتها في خلية البداية
-      const w = widthFor(text(cell.value), size);
+      const raw = text(cell.value);
+      const parts = head ? headerLines(raw) : [raw];
+      if (!m || m.top === m.bottom) rowLines.set(r, Math.max(rowLines.get(r) ?? 1, parts.length));
+      // الرأس يلتف داخل عموده (Excel)، والعرض لسطرين متوازنين مع هامش فلا ينزل لسطر ثالث
+      const w = widthFor(parts.join('\n'), size) + (head && parts.length > 1 ? 2 : 0);
       if (m && m.right > m.left) spanNeeds.push({ left: m.left, right: m.right, width: w });
       else need.set(c, Math.max(need.get(c) ?? 0, w));
     });
@@ -83,8 +106,8 @@ export function polishSheet(ws: ExcelJS.Worksheet) {
       col.width = Math.min(MAX_WIDTH, (col.width ?? 8.43) + (s.width - sum));
     }
   }
-  // ارتفاع سطر واحد بالخط الأكبر في الصف (الرأس المكوَّن من صفين يبقى صفين)
-  for (const [r, size] of rowSize) ws.getRow(r).height = Math.round(size * 1.9 + 4);
+  // ارتفاع الصف لسطر واحد، أو لسطرين في الرأس (الرأس المكوَّن من صفين يبقى صفين)
+  for (const [r, size] of rowSize) ws.getRow(r).height = Math.round(size * (1.9 + ((rowLines.get(r) ?? 1) - 1) * 1.4) + 4);
 
   // الطباعة: الجدول كله بعرض الصفحة مهما اتسعت الأعمدة
   ws.pageSetup = { ...ws.pageSetup, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true };

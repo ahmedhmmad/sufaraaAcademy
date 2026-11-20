@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { BRAND, argb } from '@/lib/brand';
-import { HEADER_FONT, TABLE_FONT, polishSheet, widthFor } from './xlsx-polish';
+import { HEADER_FONT, TABLE_FONT, headerLines, polishSheet, widthFor } from './xlsx-polish';
 
 const EDGE = { style: 'thin' as const, color: { argb: argb(BRAND.navy) } };
 const THIN = { top: EDGE, left: EDGE, bottom: EDGE, right: EDGE };
@@ -31,7 +31,10 @@ describe('تنسيق جداول Excel المصدَّرة', () => {
 
     expect(h.font).toMatchObject({ bold: true, size: HEADER_FONT });
     expect(b.font).toMatchObject({ bold: true, size: TABLE_FONT });
-    for (const c of [h, b]) expect(c.alignment).toMatchObject({ horizontal: 'center', vertical: 'middle', wrapText: false });
+    expect(h.alignment).toMatchObject({ horizontal: 'center', vertical: 'middle', wrapText: true }); // الرأس على سطرين
+    expect(b.alignment).toMatchObject({ horizontal: 'center', vertical: 'middle', wrapText: false }); // المحتوى سطر واحد
+    expect(headerLines('تاريخ متوقع لنهاية الدورة')).toEqual(['تاريخ متوقع', 'لنهاية الدورة']);
+    expect(headerLines('عدد\nالطلبة')).toEqual(['عدد', 'الطلبة']);
     expect(ws.getColumn(2).width).toBeGreaterThanOrEqual(widthFor(b.value as string, TABLE_FONT));
     expect((ws.getColumn(3).width ?? 0) + (ws.getColumn(4).width ?? 0)).toBeGreaterThanOrEqual(widthFor('من سورة البقرة آية 255', TABLE_FONT));
     expect(ws.getCell('A1').font?.bold).toBeFalsy(); // ما خارج الجدول لا يُمَس
