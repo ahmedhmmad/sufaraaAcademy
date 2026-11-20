@@ -161,3 +161,29 @@ describe('ملخص الشهر في الترويسة (D108)', () => {
     expect(plain).not.toContain('الدروس المنجزة');
   });
 });
+
+describe('الأنشطة والفعاليات في تقرير الحلقة (D141)', () => {
+  const acts = [
+    { id: 'a1', date: '2026-10-12', kind: 'honor' as const, kind_ar: 'حفل تكريم', title: 'تكريم الحفاظ', status: 'done' as const, attendees: 35, teacher_report: 'ح'.repeat(100), reason: null, honorees: [{ name: 'طالب أول', reason: 'أتمّ حفظ القرآن' }] },
+    { id: 'a2', date: '2026-10-20', kind: 'trip' as const, kind_ar: 'رحلة', title: 'رحلة', status: 'not_done' as const, attendees: null, teacher_report: null, reason: 'المطر', honorees: [] },
+  ];
+  const texts = (ws: ExcelJS.Worksheet) => {
+    const out: string[] = [];
+    ws.eachRow((row) => row.eachCell((c) => out.push(String(c.value))));
+    return out;
+  };
+
+  it('قسم الأنشطة والمكرَّمون بعد جدول الطلاب، والملاحظة الطويلة مختصرة، و«لم تُنفَّذ» بسببها', () => {
+    const ws = buildCircleWorkbook({ ...sample('hifz'), activities: acts }).worksheets[0]!;
+    const t = texts(ws);
+    expect(t).toContain('الأنشطة والفعاليات');
+    expect(t).toContain('المكرَّمون');
+    expect(t).toContain('أتمّ حفظ القرآن');
+    expect(t).toContain('لم تُنفَّذ: المطر');
+    expect(t.find((x) => x.startsWith('ححح'))!.length).toBe(60);
+  });
+
+  it('بلا فعاليات لا يظهر القسم', () => {
+    expect(texts(buildCircleWorkbook(sample('course')).worksheets[0]!)).not.toContain('الأنشطة والفعاليات');
+  });
+});

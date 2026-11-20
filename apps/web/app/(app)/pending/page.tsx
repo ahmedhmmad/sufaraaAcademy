@@ -19,6 +19,7 @@ const KIND: Record<string, { label: string; tone: 'navy' | 'gold' | 'info' | 'gr
   reward: { label: 'مكافأة', tone: 'amber' },
   monthly_report: { label: 'تقرير شهري', tone: 'green' },
   transfer: { label: 'طلب نقل', tone: 'gold' },
+  activity: { label: 'فعالية', tone: 'info' },
 };
 
 /** spec/32 ب-1 (D98): كل ما ينتظر قرارك في مكان واحد. القرار نفسه في صفحة كل بند بفحوصها المعتادة. */

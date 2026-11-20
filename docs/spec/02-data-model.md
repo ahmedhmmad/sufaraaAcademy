@@ -226,3 +226,8 @@ erDiagram
 - 2026-11-19 (D131): `letter_recipients` + `view_seconds`، `reached_end`، `pages`، `read_complete_at`، `acknowledged_at`، `ack_name`، `ack_title`، `ack_signature_key` (`read_at` = أول فتح).
 - 2026-11-19 (D133): `letter_recipients` + `wa_batch`، `wa_status` (pending|queued|sending|sent|delivered|read|failed|cancelled|rejected)، `wa_sent_at`، `wa_sent_by`، `wa_delivered_at`، `wa_error` (≤300)، `wa_count`.
 - 2026-11-20 (D136): `programs.short_name` (اختياري، 2–40 حرفاً): الاسم المختصر في كشف الحلقات والدورات.
+
+## إضافة 2026-11-21 (D141): أنشطة الحلقة
+- `circle_activities` (circle_id، center_id، kind، title، details، date، time_from، time_to، place، needs، status: draft|submitted|approved|returned|rejected|done_teacher|done|not_done|cancelled، submitted_at، decided_by/at، decision_note، teacher_done_by/at، teacher_report، attendees، supervisor_done_by/at، close_reason، والإصدار والطوابع والتدقيق).
+- `activity_honorees` (activity_id، student_id، reason؛ المفتاح الزوج)، و`activity_photos` (activity_id، file_key، file_name، file_size، file_mime: صور فقط).
+- `monthly_reports.activities jsonb`: لقطة فعاليات الشهر عند الاعتماد (مشغّل `trg_snapshot_activities`).

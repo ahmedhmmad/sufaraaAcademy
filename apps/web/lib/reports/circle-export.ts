@@ -2,6 +2,7 @@
 // التي يستعملها ملف Excel ونسخة PDF معاً (فلا يختلف المخرجان).
 import { positionOf } from '@/lib/quran';
 import { derivedMemorizedJuz, formatEnd, parseNotesRange } from './notes-range';
+import type { MonthActivity } from '@/lib/activities';
 
 export interface CircleExportRow {
   student_id: string;
@@ -50,6 +51,8 @@ export interface CircleExport {
   working_days: number;
   teacher_absent_days: number | null;
   rows: CircleExportRow[];
+  /** فعاليات الشهر المنفَّذة أو التي لم تُنفَّذ (D141): لقطة التقرير المعتمد أو الحالية */
+  activities?: MonthActivity[];
 }
 
 const DASH = '—';
@@ -269,4 +272,21 @@ export function paginate<T>(rows: T[], opts: { first: number; rest: number; last
     pages.push(last.slice(keep));
   }
   return pages;
+}
+
+/** صف فعالية في قسم «الأنشطة والفعاليات» (D141). الملاحظة تُختصر في Excel (الجدول بسطر واحد) وكاملة في صفحة الفعالية */
+export function activityCells(a: MonthActivity, maxNote = 0) {
+  const note = a.status === 'not_done' ? `لم تُنفَّذ: ${a.reason ?? ''}` : (a.teacher_report ?? '');
+  return {
+    title: a.title,
+    kind: a.kind_ar,
+    date: a.date.slice(0, 10).replace(/-/g, '/'),
+    attendees: a.status === 'done' && a.attendees !== null ? String(a.attendees) : DASH,
+    note: (maxNote && note.length > maxNote ? `${note.slice(0, maxNote - 1)}…` : note) || DASH,
+  };
+}
+
+/** المكرَّمون في فعاليات الشهر المنفَّذة: الطالب وسبب تكريمه والفعالية */
+export function honoreeRows(list: MonthActivity[] = []) {
+  return list.filter((a) => a.status === 'done').flatMap((a) => a.honorees.map((h) => ({ name: h.name, reason: h.reason, activity: a.title })));
 }

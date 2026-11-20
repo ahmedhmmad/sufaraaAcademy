@@ -5,6 +5,8 @@ import { HifzSheet } from './HifzSheet';
 import { TransferRequestButton, type TransferTarget } from './TransferRequest';
 import type { CircleExport } from '@/lib/reports/circle-export';
 import { DeleteCircle } from './DeleteCircle';
+import { CircleActivities } from './Activities';
+import type { ActivityListItem } from '@/lib/activities';
 import { CircleNoteForm } from './CircleNoteForm';
 import { circleHref } from '@/lib/circle-href';
 import { KindTag } from '@/components/CircleKind';
@@ -35,6 +37,7 @@ const TABS = [
   ['team', 'المعلمون والجدول'],
   ['info', 'بيانات الحلقة'],
   ['sheet', 'سجل المتابعة'],
+  ['activities', 'الأنشطة والفعاليات'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -207,6 +210,20 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         if (sheetErr || !sheet) return <Empty>لا يمكن عرض سجل المتابعة: {sheetErr?.message ?? 'لا بيانات'}</Empty>;
         if (circle.type !== 'course') return <HifzSheet d={sheet as CircleExport} circleId={id} month={sheetMonth} />;
         return <CourseSheet d={sheet as CircleExport} circleId={id} month={sheetMonth} editable={manage || can(me, 'recitation.write', centerId)} />;
+      })() : null}
+
+      {tab === 'activities' ? await (async () => {
+        const { data: acts, error: actsErr } = await supabase.rpc('list_activities', { p_circle: id });
+        if (actsErr) return <Empty>تعذّر عرض الفعاليات: {actsErr.message}</Empty>;
+        const mine = (teachers ?? []).some((t) => t.user_id === me.profile.id);
+        return (
+          <CircleActivities
+            circleId={id}
+            items={(acts ?? []) as ActivityListItem[]}
+            canPropose={mine || can(me, 'activities.propose', centerId)}
+            today={new Date().toISOString().slice(0, 10)}
+          />
+        );
       })() : null}
 
       {tab === 'students' ? (

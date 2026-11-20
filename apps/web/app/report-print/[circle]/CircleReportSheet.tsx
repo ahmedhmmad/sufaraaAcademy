@@ -1,7 +1,9 @@
 import { LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import type { AcademyContacts } from '@/lib/contacts';
 import {
+  activityCells,
   courseCells,
+  honoreeRows,
   exportFileBase,
   footerFields,
   headerFields,
@@ -106,6 +108,9 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
   // سطر ترويسة إضافي (الدروس المنجزة أو عدد اللقاءات، D108) يأخذ مكان صف في الصفحة الأولى
   const extraLines = Math.max(0, Math.max(right.length, left.length) - (course ? 4 : 3));
   const pages = paginate(d.rows, { first: (course ? 17 : 16) - extraLines, rest: course ? 21 : 19, lastReserve: course ? 4 : 3 });
+  // صفحات «الأنشطة والفعاليات» و«المكرَّمون» بعد جدول الطلاب (D141)، إن كانت في الشهر فعاليات
+  const extra = activityPages(d);
+  const total = pages.length + extra.length;
 
   return (
     <div className="report-print bg-navy-100 print:bg-white">
@@ -179,12 +184,104 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
                 </div>
               ) : null}
               <p className="mt-1 text-center text-[9px] text-ink-muted">
-                صفحة {p + 1} من {pages.length}
+                صفحة {p + 1} من {total}
               </p>
             </div>
           </section>
         );
       })}
+      {extra.map((part, k) => (
+        <section key={`a${k}`} className="page">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={LETTERHEAD_SRC} alt="" className="lh" />
+          <LetterheadFooter contacts={contacts} />
+          <div className="safe flex flex-col text-[11px] text-ink">
+            <p className="mb-2 text-center text-[12px] font-bold text-navy">
+              تابع {title} — {d.circle.name}
+            </p>
+            {part.acts.length ? (
+              <>
+                <h2 className="mb-1 border-b-2 border-gold pb-0.5 text-[14px] font-extrabold text-navy">الأنشطة والفعاليات</h2>
+                <table className="rtable data mb-3 w-full border-collapse">
+                  <thead>
+                    <tr>
+                      {['م', 'الفعالية', 'التاريخ', 'النوع', 'الحضور', 'ملاحظة التنفيذ'].map((h) => (
+                        <th key={h} className={th}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {part.acts.map(({ a, n }) => {
+                      const c = activityCells(a);
+                      return (
+                        <tr key={a.id} className={n % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
+                          <td className={tdc}>{n + 1}</td>
+                          <td className={`${tdc} font-bold`}>{c.title}</td>
+                          <td className={`${tdc} tabular-nums`}>{c.date}</td>
+                          <td className={tdc}>{c.kind}</td>
+                          <td className={`${tdc} tabular-nums`}>{c.attendees}</td>
+                          <td className={`${tdc} rt-wrap`}><span className="clamp">{c.note}</span></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
+            {part.honorees.length ? (
+              <>
+                <h2 className="mb-1 border-b-2 border-gold pb-0.5 text-[14px] font-extrabold text-navy">المكرَّمون</h2>
+                <table className="rtable data w-full border-collapse">
+                  <thead>
+                    <tr>
+                      {['م', 'اسم الطالب/ـة', 'سبب التكريم', 'الفعالية'].map((h) => (
+                        <th key={h} className={th}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {part.honorees.map(({ h, n }) => (
+                      <tr key={n} className={n % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
+                        <td className={tdc}>{n + 1}</td>
+                        <td className={`${tdc} font-bold`}>{h.name}</td>
+                        <td className={tdc}>{h.reason}</td>
+                        <td className={tdc}>{h.activity}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
+            <p className="mt-auto pt-1 text-center text-[9px] text-ink-muted">
+              صفحة {pages.length + k + 1} من {total}
+            </p>
+          </div>
+        </section>
+      ))}
     </div>
   );
+}
+
+const ACT_PAGE = 18; // صفوف في صفحة الأنشطة (عنوان القسم ورأسه يأخذان مكان صفين)
+
+/** يوزّع الفعاليات ثم المكرَّمين على صفحات إضافية؛ المكرَّمون يلحقون الفعاليات في صفحتها إن اتسعت */
+function activityPages(d: CircleExport) {
+  const acts = (d.activities ?? []).map((a, n) => ({ a, n }));
+  const honorees = honoreeRows(d.activities).map((h, n) => ({ h, n }));
+  const out: { acts: typeof acts; honorees: typeof honorees }[] = [];
+  for (let i = 0; i < acts.length; i += ACT_PAGE - 2) out.push({ acts: acts.slice(i, i + ACT_PAGE - 2), honorees: [] });
+  let i = 0;
+  while (i < honorees.length) {
+    const lastPage = out[out.length - 1];
+    const used = lastPage ? lastPage.acts.length + 2 + (lastPage.honorees.length ? lastPage.honorees.length + 2 : 0) : ACT_PAGE;
+    const room = ACT_PAGE - used - 2;
+    if (lastPage && room >= 1) {
+      lastPage.honorees.push(...honorees.slice(i, i + room));
+      i += room;
+    } else {
+      out.push({ acts: [], honorees: honorees.slice(i, i + ACT_PAGE - 2) });
+      i += ACT_PAGE - 2;
+    }
+  }
+  return out;
 }

@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { exportFileBase, monthParam, type CircleExport } from '@/lib/reports/circle-export';
 import { buildCircleWorkbook } from '@/lib/reports/excel';
 import { createSupabaseServer } from '@/lib/supabase/server';
+import { withMonthActivities } from '@/lib/server/month-activities';
 import { UUID_RE } from '@/lib/uuid';
 
 export async function GET(request: Request, context: { params: Promise<{ circle: string }> }) {
@@ -20,7 +21,7 @@ export async function GET(request: Request, context: { params: Promise<{ circle:
     const code = error?.message === 'forbidden' ? 403 : 404;
     return NextResponse.json({ code: error?.message ?? 'not_found' }, { status: code });
   }
-  const report = data as CircleExport;
+  const report = await withMonthActivities(supabase, data as CircleExport);
   const buffer = await buildCircleWorkbook(report).xlsx.writeBuffer();
   return new NextResponse(buffer as ArrayBuffer, {
     headers: {

@@ -4,7 +4,7 @@
 // خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
-import { courseCells, footerFields, headerFields, hifzCells, reportTitle, type CircleExport } from './circle-export';
+import { activityCells, courseCells, footerFields, headerFields, hifzCells, honoreeRows, reportTitle, type CircleExport } from './circle-export';
 import { polishWorkbook } from './xlsx-polish';
 
 const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
@@ -153,5 +153,58 @@ export function buildCircleWorkbook(d: CircleExport): ExcelJS.Workbook {
     put(ws, `B${r}:${d.circle.type === 'course' ? 'L' : 'M'}${r}`, field(f.label, f.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
     ws.getRow(r).height = 22;
   });
+  activitiesTable(ws, d, end + foot.length + 2);
   return polishWorkbook(wb);
+}
+
+/** قسم «الأنشطة والفعاليات» ثم «المكرَّمون» بعد الترويسة السفلية (D141)؛ لا شيء إن لم تكن فعاليات في الشهر */
+function activitiesTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
+  const list = d.activities ?? [];
+  if (!list.length) return;
+  const last = d.circle.type === 'course' ? 'L' : 'M';
+  const h = { font: { bold: true, size: 13 }, fill: GOLD, alignment: CENTER, border: THIN };
+  const title = { font: { bold: true, size: 14 }, alignment: RIGHT };
+  let r = top;
+  put(ws, `A${r}:${last}${r}`, 'الأنشطة والفعاليات', title);
+  ws.getRow(r).height = 22;
+  r += 1;
+  put(ws, `A${r}`, 'م', h);
+  put(ws, `B${r}`, 'الفعالية', h);
+  put(ws, `C${r}:E${r}`, 'التاريخ', h);
+  put(ws, `F${r}:H${r}`, 'النوع', h);
+  put(ws, `I${r}:J${r}`, 'الحضور', h);
+  put(ws, `K${r}:${last}${r}`, 'ملاحظة التنفيذ', h);
+  ws.getRow(r).height = 26;
+  list.forEach((a, i) => {
+    r += 1;
+    const c = activityCells(a, 60);
+    const s = { font: { bold: true, size: 12 }, alignment: CENTER, border: THIN, ...(i % 2 === 1 ? { fill: ZEBRA } : {}) };
+    put(ws, `A${r}`, i + 1, s);
+    put(ws, `B${r}`, c.title, s);
+    put(ws, `C${r}:E${r}`, c.date, s);
+    put(ws, `F${r}:H${r}`, c.kind, s);
+    put(ws, `I${r}:J${r}`, c.attendees, s);
+    put(ws, `K${r}:${last}${r}`, c.note, s);
+    ws.getRow(r).height = 24;
+  });
+  const honorees = honoreeRows(list);
+  if (!honorees.length) return;
+  r += 2;
+  put(ws, `A${r}:${last}${r}`, 'المكرَّمون', title);
+  ws.getRow(r).height = 22;
+  r += 1;
+  put(ws, `A${r}`, 'م', h);
+  put(ws, `B${r}`, 'اسم الطالب/ـة', h);
+  put(ws, `C${r}:H${r}`, 'سبب التكريم', h);
+  put(ws, `I${r}:${last}${r}`, 'الفعالية', h);
+  ws.getRow(r).height = 26;
+  honorees.forEach((x, i) => {
+    r += 1;
+    const s = { font: { bold: true, size: 12 }, alignment: CENTER, border: THIN, ...(i % 2 === 1 ? { fill: ZEBRA } : {}) };
+    put(ws, `A${r}`, i + 1, s);
+    put(ws, `B${r}`, x.name, s);
+    put(ws, `C${r}:H${r}`, x.reason, s);
+    put(ws, `I${r}:${last}${r}`, x.activity, s);
+    ws.getRow(r).height = 24;
+  });
 }

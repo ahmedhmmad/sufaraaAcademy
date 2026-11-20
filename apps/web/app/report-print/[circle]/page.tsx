@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { monthParam, type CircleExport } from '@/lib/reports/circle-export';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
+import { withMonthActivities } from '@/lib/server/month-activities';
 import { CircleReportSheet } from './CircleReportSheet';
 
 export const metadata: Metadata = { title: 'تقرير PDF' };
@@ -25,5 +26,5 @@ export default async function CircleReportPrint({
   const { supabase } = await requireSession();
   const { data, error } = await supabase.rpc('get_circle_month_export', { p_circle: circle, p_period: period });
   if (error || !data) notFound();
-  return <CircleReportSheet d={data as CircleExport} auto={sp.auto === '1'} contacts={await getAcademyContacts()} />;
+  return <CircleReportSheet d={await withMonthActivities(supabase, data as CircleExport)} auto={sp.auto === '1'} contacts={await getAcademyContacts()} />;
 }

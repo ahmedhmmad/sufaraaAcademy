@@ -7,6 +7,8 @@ import { reportStarts } from '@/lib/server/report-starts';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { ReportEditor, type ReportData } from './ReportEditor';
+import Link from 'next/link';
+import { slashDay, type MonthActivity } from '@/lib/activities';
 
 const monthName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -31,6 +33,9 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
     for (const [sid, s] of Object.entries(await reportStarts(supabase, report.circle.id, r.period))) starts[sid] = s.label;
   }
   const m = r.period.slice(0, 7);
+  // فعاليات الشهر (D141): لقطة التقرير المعتمد أو الحالية
+  const { data: actsRaw } = await supabase.rpc('circle_month_activities', { p_circle: report.circle.id, p_period: r.period });
+  const acts = (actsRaw ?? []) as MonthActivity[];
   const rows = report.rows;
   const sum = (k: 'new_quarters' | 'review_quarters') => rows.reduce((s, x) => s + x[k], 0);
   const withNew = rows.filter((x) => x.new_quarters > 0).length;
@@ -75,6 +80,37 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
           <ReportEditor report={report} starts={starts} />
         </div>
+      </Section>
+
+      <Section title="الأنشطة والفعاليات" subtitle="ما أقرّ المعلم والمشرف بتنفيذه في الشهر، أو سُجّل أنه لم يُنفَّذ؛ ويثبت في التقرير عند اعتماده">
+        {acts.length ? (
+          <div className="space-y-3">
+            {acts.map((a) => (
+              <div key={a.id} className="rounded-2xl border border-line bg-white p-4 shadow-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link href={`/activities/${a.id}`} className="font-bold text-navy hover:underline">{a.title}</Link>
+                  <Badge tone={a.status === 'done' ? 'green' : 'red'}>{a.status === 'done' ? 'منفَّذة' : 'لم تُنفَّذ'}</Badge>
+                </div>
+                <p className="mt-1 text-sm text-ink-muted">
+                  {a.kind_ar} · {slashDay(a.date)}
+                  {a.status === 'done' && a.attendees !== null ? ` · الحضور ${a.attendees}` : ''}
+                </p>
+                {a.status === 'done' ? (a.teacher_report ? <p className="mt-2 text-sm text-navy">{a.teacher_report}</p> : null) : <p className="mt-2 text-sm text-bad-fg">{a.reason}</p>}
+                {a.honorees.length ? (
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {a.honorees.map((h) => (
+                      <li key={h.name}>
+                        <b className="text-navy">{h.name}</b> <span className="text-ink-muted">· {h.reason}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-ink-muted">لا فعاليات منفَّذة في هذا الشهر.</p>
+        )}
       </Section>
     </div>
   );
