@@ -1,4 +1,5 @@
 import { CircleFilter } from './CircleFilter';
+import { TableExport } from '@/components/TableExport';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader } from '@/components/ui';
@@ -77,9 +78,12 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
         <div className="mt-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <MonthBar month={month} base="/student-attendance" keep={keep} />
-            <Link href={`/circles/${circle.id}`} className="text-sm font-bold text-primary-container hover:underline">
-              {circle.name}
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link href={`/circles/${circle.id}`} className="text-sm font-bold text-primary-container hover:underline">
+                {circle.name}
+              </Link>
+              <TableExport report="student-attendance" params={{ circle: circle.id, m: month.key }} />
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Kpi label="الطلاب" value={rows.length} />

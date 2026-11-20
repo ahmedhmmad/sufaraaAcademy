@@ -1,4 +1,5 @@
 import { Card, Empty, PageHeader } from '@/components/ui';
+import { TableExport } from '@/components/TableExport';
 import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
 
@@ -68,6 +69,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
           <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">
             عرض
           </button>
+          {res ? <div className="ms-auto"><TableExport report="metrics" params={{ from: res.from, to: res.to }} /></div> : null}
         </form>
         {error ? (
           <Empty>تعذّر حساب المقاييس: الفترة لا تتجاوز سنة.</Empty>

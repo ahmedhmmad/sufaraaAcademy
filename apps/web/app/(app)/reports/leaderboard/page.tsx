@@ -1,4 +1,5 @@
 import { Card, Empty, PageHeader } from '@/components/ui';
+import { TableExport } from '@/components/TableExport';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { WeightsForm } from './WeightsForm';
@@ -79,6 +80,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             </select>
           </label>
           <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">عرض</button>
+          {res ? <div className="ms-auto"><TableExport report="leaderboard" params={{ from: res.from, to: res.to, center, program }} /></div> : null}
         </form>
       </Card>
       {error ? (
