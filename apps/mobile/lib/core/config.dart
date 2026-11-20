@@ -7,8 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// `flutter run --dart-define=API_BASE=http://10.0.2.2:3000 --dart-define=ACADEMY_DOMAIN=...`
 const apiBase = String.fromEnvironment('API_BASE', defaultValue: 'https://app.sufaraaalquran.com');
 
-/// نطاق البريد الاصطناعي لأسماء المستخدمين (يطابق إعداد الويب).
-const academyDomain = String.fromEnvironment('ACADEMY_DOMAIN', defaultValue: 'sufaraaalquran.com');
+/// نطاق البريد الاصطناعي لأسماء المستخدمين: يطابق NEXT_PUBLIC_ACADEMY_DOMAIN في الويب (deploy/provision.sh).
+/// هو `academy.local` عمداً: معرّف داخلي لأسماء الدخول لا نطاق الموقع، وتغييره يكسر الدخول (deploy/README.md).
+const academyDomain = String.fromEnvironment('ACADEMY_DOMAIN', defaultValue: 'academy.local');
 
 /// نسخة التطبيق للمقارنة مع min_app_version.
 const appVersion = '0.1.0';
