@@ -112,7 +112,7 @@ interface LeaderRow {
 }
 
 const leaderboard: Loader = async (supabase, _me, sp) => {
-  const { data: progRows } = await supabase.from('hifz_programs').select('code, name').order('position');
+  const { data: progRows } = await supabase.from('hifz_programs').select('code, name').is('course_program_id', null).order('position');
   const programs = new Map(((progRows ?? []) as { code: string; name: string }[]).map((p) => [p.code, p.name]));
   const program = sp.program && programs.has(sp.program) ? sp.program : null;
   const center = sp.center && UUID_RE.test(sp.center) ? sp.center : null;

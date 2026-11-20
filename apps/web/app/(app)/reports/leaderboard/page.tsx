@@ -47,7 +47,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   // برامج التحفيظ من القائمة (D128)
-  const { data: progRows } = await supabase.from('hifz_programs').select('code, name').order('position');
+  const { data: progRows } = await supabase.from('hifz_programs').select('code, name').is('course_program_id', null).order('position');
   const programNames = new Map(((progRows ?? []) as { code: string; name: string }[]).map((p) => [p.code, p.name]));
   const program = sp.program && programNames.has(sp.program) ? sp.program : null;
   const center = sp.center && /^[0-9a-f-]{36}$/i.test(sp.center) ? sp.center : null;

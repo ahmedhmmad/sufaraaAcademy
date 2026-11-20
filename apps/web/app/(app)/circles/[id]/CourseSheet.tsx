@@ -6,13 +6,13 @@ import { useState } from 'react';
 import { Badge, btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { parseFollowupFile, type FollowupHeader, type FollowupRow } from '@/lib/import/followup-sheet';
-import { courseCells, headerFields, type CircleExport, type CircleExportRow } from '@/lib/reports/circle-export';
+import { courseCells, courseHasBook, headerFields, type CircleExport, type CircleExportRow } from '@/lib/reports/circle-export';
 import { useAction } from '@/lib/use-action';
 
 const th = 'border border-navy bg-gold px-2 py-1.5 text-center text-xs font-extrabold text-navy';
 const td = 'border border-navy px-2 py-1 text-center text-sm text-navy';
 
-function Row({ r, i, circleId, period, editable }: { r: CircleExportRow; i: number; circleId: string; period: string; editable: boolean }) {
+function Row({ r, i, circleId, period, editable, book }: { r: CircleExportRow; i: number; circleId: string; period: string; editable: boolean; book: boolean }) {
   const { busy, error, ready, run } = useAction();
   const c = courseCells(r);
   const [att, setAtt] = useState(String(r.attendance_days));
@@ -46,6 +46,12 @@ function Row({ r, i, circleId, period, editable }: { r: CircleExportRow; i: numb
           <td className={td}>{c.surah}</td>
         </>
       )}
+      {book ? (
+        <>
+          <td className={td}>{c.pages}</td>
+          <td className={`${td} tabular-nums`}>{c.percent}</td>
+        </>
+      ) : null}
     </tr>
   );
 }
@@ -132,9 +138,9 @@ export function CourseSheet({ d, circleId, month, editable }: { d: CircleExport;
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[40rem] border-collapse">
             <thead>
-              <tr><th className={th}>م</th><th className={th}>اسم الطالب</th><th className={th}>تاريخ الميلاد</th><th className={th}>عدد أيام الحضور</th><th className={th}>عدد أيام الغياب</th><th className={th}>سورة القراءة الحالية</th>{editable ? <th className={th} /> : null}</tr>
+              <tr><th className={th}>م</th><th className={th}>اسم الطالب</th><th className={th}>تاريخ الميلاد</th><th className={th}>عدد أيام الحضور</th><th className={th}>عدد أيام الغياب</th><th className={th}>سورة القراءة الحالية</th>{editable ? <th className={th} /> : null}{courseHasBook(d) ? <><th className={th}>صفحات الشهر من الكتاب</th><th className={th}>نسبة إنجاز الكتاب</th></> : null}</tr>
             </thead>
-            <tbody>{d.rows.map((r, i) => <Row key={`${r.student_id}-${month}`} r={r} i={i} circleId={circleId} period={`${month}-01`} editable={editable} />)}</tbody>
+            <tbody>{d.rows.map((r, i) => <Row key={`${r.student_id}-${month}`} r={r} i={i} circleId={circleId} period={`${month}-01`} editable={editable} book={courseHasBook(d)} />)}</tbody>
           </table>
           {!d.rows.length ? <p className="mt-3 text-center text-sm text-ink-muted">لا طلاب في الدورة في هذا الشهر.</p> : null}
         </div>

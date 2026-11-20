@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
-import { ATTENDANCE_AR, type AttendanceStatus, type DayStudent } from './StudentWork';
+import { AddProgramWork, ATTENDANCE_AR, isBook, ProgramBar, WorkRow, type AttendanceStatus, type DayStudent } from './StudentWork';
 
 const ON: Record<AttendanceStatus, string> = {
   present: 'bg-ok-fg text-white border-ok-fg',
@@ -13,7 +13,7 @@ const ON: Record<AttendanceStatus, string> = {
   excused: 'bg-info-fg text-white border-info-fg',
 };
 
-/** طالب في دورة: الحضور وملاحظة المعلم فقط (لا حفظ ولا مراجعة: الدورة قد تكون تلاوة أو أحكاماً أو غير ذلك). الملاحظة تُحفظ مع حالة الحضور. */
+/** طالب في دورة: الحضور وملاحظة المعلم، وكتاب الدورة إن ضُبط (D142): تقدّمه في الكتاب وقراءة اليوم من صفحة إلى صفحة. لا حفظ ولا مراجعة. */
 export function CourseAttendance({ circleId, date, student, disabled, compact = false, onSaved }: { circleId: string; date: string; student: DayStudent; disabled: boolean; compact?: boolean; onSaved?: () => void }) {
   const { busy, error, ready, run } = useAction();
   const [note, setNote] = useState(student.attendance?.note ?? '');
@@ -58,6 +58,21 @@ export function CourseAttendance({ circleId, date, student, disabled, compact = 
         </button>
       </form>
       {error ? <Notice kind="error">{error}</Notice> : null}
+      {isBook(student) ? (
+        <div className="space-y-2 border-t border-line pt-3">
+          <ProgramBar student={student} />
+          {student.work.length ? (
+            <ul className="divide-y divide-line text-sm">
+              {student.work.map((w) => (
+                <WorkRow key={w.id} w={w} />
+              ))}
+            </ul>
+          ) : null}
+          {!disabled && current && current !== 'absent' && current !== 'excused' && !student.work.some((w) => w.kind === 'reading') ? (
+            <AddProgramWork circleId={circleId} date={date} student={student} />
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

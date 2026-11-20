@@ -194,7 +194,7 @@ function JuzConfirm({ studentId, excess }: { studentId: string; excess: number }
   );
 }
 
-function WorkRow({ w }: { w: WorkRecord }) {
+export function WorkRow({ w }: { w: WorkRecord }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'void'>('view');
   const { busy, error, done, ready, run } = useAction();
 
@@ -363,13 +363,13 @@ function AddWork({ circleId, date, student }: { circleId: string; date: string; 
 /** برنامج يُسجَّل بكتاب أو بصفحات حرة (لا بالقرآن) */
 export const isProgramWork = (s: Pick<DayStudent, 'program' | 'program_info'>) =>
   s.program_info ? s.program_info.measure !== 'quran' : s.program === 'arabic_reading' || s.program === 'tathbeet';
-const isBook = (s: Pick<DayStudent, 'program' | 'program_info'>) => (s.program_info ? s.program_info.measure === 'book' : s.program === 'arabic_reading');
+export const isBook = (s: Pick<DayStudent, 'program' | 'program_info'>) => (s.program_info ? s.program_info.measure === 'book' : s.program === 'arabic_reading');
 const bookPages = (s: Pick<DayStudent, 'program' | 'program_info'>) => s.program_info?.book_pages ?? 42;
 const programLabel = (s: DayStudent) =>
   isBook(s) ? `${s.program_info?.name ?? 'قراءة عربية'} · كتاب «${s.program_info?.book_title ?? 'القراءة العربية'}» من ${bookPages(s)} صفحة` : (s.program_info?.name ?? 'تثبيت القرآن الكريم');
 
 /** تقدم القراءة العربية (من 42 صفحة) أو التثبيت (نسبة من 604 صفحة) */
-function ProgramBar({ student }: { student: DayStudent }) {
+export function ProgramBar({ student }: { student: DayStudent }) {
   const pp = student.program_progress;
   const reading = isBook(student);
   const done = pp?.pages_done ?? 0;
@@ -393,7 +393,7 @@ function ProgramBar({ student }: { student: DayStudent }) {
 }
 
 /** إدخال القراءة العربية (من صفحة إلى صفحة) أو التثبيت (صفحات بكسور حرة) */
-function AddProgramWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
+export function AddProgramWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
   const { busy, error, done, ready, run } = useAction();
   const reading = isBook(student);
   const max = bookPages(student);

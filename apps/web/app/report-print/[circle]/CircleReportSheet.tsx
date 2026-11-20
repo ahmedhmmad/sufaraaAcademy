@@ -3,6 +3,7 @@ import type { AcademyContacts } from '@/lib/contacts';
 import {
   activityCells,
   courseCells,
+  courseHasBook,
   honoreeRows,
   exportFileBase,
   footerFields,
@@ -67,7 +68,7 @@ function HifzTable({ rows, offset, workingDays }: { rows: CircleExportRow[]; off
   );
 }
 
-function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }) {
+function CourseTable({ rows, offset, book = false }: { rows: CircleExportRow[]; offset: number; book?: boolean }) {
   return (
     <table className="rtable data w-full table-fixed border-collapse">
       <thead>
@@ -77,7 +78,14 @@ function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number
           <th className={th}>تاريخ الميلاد</th>
           <th className={th}>عدد أيام الحضور</th>
           <th className={th}>عدد أيام الغياب</th>
-          <th className={th}>سورة القراءة الحالية</th>
+          {book ? (
+            <>
+              <th className={th}>{'صفحات الشهر\nمن الكتاب'}</th>
+              <th className={th}>{'نسبة إنجاز\nالكتاب'}</th>
+            </>
+          ) : (
+            <th className={th}>سورة القراءة الحالية</th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -90,7 +98,14 @@ function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number
               <td className={`${tdc} tabular-nums`}>{c.birth}</td>
               <td className={`${tdc} tabular-nums`}>{c.attendance}</td>
               <td className={`${tdc} tabular-nums`}>{c.absence}</td>
-              <td className={tdc}>{c.surah}</td>
+              {book ? (
+                <>
+                  <td className={tdc}>{c.pages}</td>
+                  <td className={`${tdc} tabular-nums`}>{c.percent}</td>
+                </>
+              ) : (
+                <td className={tdc}>{c.surah}</td>
+              )}
             </tr>
           );
         })}
@@ -165,7 +180,7 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
                   تابع {title} — {d.circle.name}
                 </p>
               )}
-              {rows.length ? (course ? <CourseTable rows={rows} offset={offset} /> : <HifzTable rows={rows} offset={offset} workingDays={d.working_days} />) : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
+              {rows.length ? (course ? <CourseTable rows={rows} offset={offset} book={courseHasBook(d)} /> : <HifzTable rows={rows} offset={offset} workingDays={d.working_days} />) : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
               {last ? (
                 <div className="mt-auto pt-3 font-bold">
                   {foot.map((f) => (

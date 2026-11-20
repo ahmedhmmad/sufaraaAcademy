@@ -12,7 +12,7 @@ let pending: Promise<HifzProgramRow[]> | null = null;
 
 function load(): Promise<HifzProgramRow[]> {
   if (cache) return Promise.resolve(cache);
-  pending ??= Promise.resolve(createSupabaseBrowser().from('hifz_programs').select('code, name, measure, book_title, book_pages, active').order('position'))
+  pending ??= Promise.resolve(createSupabaseBrowser().from('hifz_programs').select('code, name, measure, book_title, book_pages, active').is('course_program_id', null).order('position'))
     .then(({ data }) => (cache = (data as HifzProgramRow[] | null) ?? []))
     .catch(() => []);
   return pending;

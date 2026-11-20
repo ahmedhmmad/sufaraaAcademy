@@ -4,7 +4,7 @@
 // خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
-import { activityCells, courseCells, footerFields, headerFields, hifzCells, honoreeRows, reportTitle, type CircleExport } from './circle-export';
+import { activityCells, courseCells, courseHasBook, footerFields, headerFields, hifzCells, honoreeRows, reportTitle, type CircleExport } from './circle-export';
 import { polishWorkbook } from './xlsx-polish';
 
 const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
@@ -109,6 +109,7 @@ function hifzTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
 }
 
 function courseTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
+  if (courseHasBook(d)) return courseBookTable(ws, d, top);
   const h = { font: { bold: true, size: 13 }, fill: GOLD, alignment: CENTER, border: THIN };
   put(ws, `A${top}`, 'م', h);
   put(ws, `B${top}`, 'اسم الطالب/ـة رباعي', h);
@@ -127,6 +128,33 @@ function courseTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
     put(ws, `G${r}:H${r}`, c.attendance, s);
     put(ws, `I${r}:J${r}`, c.absence, s);
     put(ws, `K${r}:L${r}`, c.surah, s);
+    ws.getRow(r).height = 24;
+  });
+  return top + 1 + d.rows.length;
+}
+
+/** دورة بكتاب معتمد (D142): الحضور والغياب وصفحات الشهر من الكتاب ونسبة الإنجاز */
+function courseBookTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
+  const h = { font: { bold: true, size: 13 }, fill: GOLD, alignment: CENTER, border: THIN };
+  put(ws, `A${top}`, 'م', h);
+  put(ws, `B${top}`, 'اسم الطالب/ـة رباعي', h);
+  put(ws, `C${top}:D${top}`, 'تاريخ الميلاد', h);
+  put(ws, `E${top}:F${top}`, 'عدد أيام\nالحضور', h);
+  put(ws, `G${top}:H${top}`, 'عدد أيام\nالغياب', h);
+  put(ws, `I${top}:J${top}`, 'صفحات الشهر\nمن الكتاب', h);
+  put(ws, `K${top}:L${top}`, 'نسبة إنجاز\nالكتاب', h);
+  ws.getRow(top).height = 30;
+  d.rows.forEach((row, i) => {
+    const r = top + 1 + i;
+    const c = courseCells(row);
+    const s = { font: { bold: true, size: 12 }, alignment: CENTER, border: THIN, ...(i % 2 === 1 ? { fill: ZEBRA } : {}) };
+    put(ws, `A${r}`, i + 1, s);
+    put(ws, `B${r}`, c.name, { ...s, alignment: { ...CENTER, horizontal: 'right' } });
+    put(ws, `C${r}:D${r}`, c.birth, s);
+    put(ws, `E${r}:F${r}`, c.attendance, s);
+    put(ws, `G${r}:H${r}`, c.absence, s);
+    put(ws, `I${r}:J${r}`, c.pages, s);
+    put(ws, `K${r}:L${r}`, c.percent, s);
     ws.getRow(r).height = 24;
   });
   return top + 1 + d.rows.length;

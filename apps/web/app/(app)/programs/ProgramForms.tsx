@@ -38,6 +38,9 @@ export interface Program {
   reward_every_months?: number | null;
   reward_max_months?: number | null;
   terms_note?: string | null;
+  /** كتاب الدورة المعتمد وعدد صفحاته (D142): يُقاس به تقدم الطالب */
+  book_title?: string | null;
+  book_pages?: number | null;
 }
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
@@ -50,6 +53,12 @@ function Fields({ p, id }: { p?: Program; id: string }) {
       </Field>
       <Field label="الاسم المختصر (للتقارير)" htmlFor={`${id}-short`} hint="مثل «دورة تأهيلية»؛ فارغ = الاسم الكامل">
         <input id={`${id}-short`} name="short_name" minLength={2} maxLength={40} defaultValue={p?.short_name ?? ''} className={inputCls} />
+      </Field>
+      <Field label="كتاب الدورة المعتمد" htmlFor={`${id}-book`} hint="للدورات: يُسجَّل لكل طالب ما قرأه منه من صفحة إلى صفحة، ويُحسب تقدمه بالصفحات">
+        <input id={`${id}-book`} name="book_title" minLength={2} maxLength={100} defaultValue={p?.book_title ?? ''} className={inputCls} placeholder="مثل: القراءة العربية" />
+      </Field>
+      <Field label="عدد صفحات الكتاب" htmlFor={`${id}-pages`} hint="لا يقل عن أعلى صفحة سُجّلت لطالب">
+        <input id={`${id}-pages`} name="book_pages" type="number" min={1} max={2000} defaultValue={p?.book_pages ?? ''} className={inputCls} />
       </Field>
       <Field label="النوع" htmlFor={`${id}-type`}>
         <select id={`${id}-type`} name="type" defaultValue={p?.type ?? 'hifz'} className={inputCls}>
@@ -106,13 +115,22 @@ function args(f: FormData, p?: Program) {
   };
 }
 
-/** يحفظ البرنامج ثم اسمه المختصر (D136) إن تغيّر */
+/** يحفظ البرنامج ثم اسمه المختصر (D136) وكتاب الدورة (D142) إن تغيّرا */
 async function saveProgram(f: FormData, p?: Program) {
   const r = await rpc<{ id: string }>('upsert_program', args(f, p));
   if (!r.ok) return r;
   const short = String(f.get('short_name') ?? '').trim();
-  if (short === (p?.short_name ?? '')) return r;
-  return rpc('set_program_short_name', { p_id: r.data.id, p_short_name: short });
+  if (short !== (p?.short_name ?? '')) {
+    const s = await rpc('set_program_short_name', { p_id: r.data.id, p_short_name: short });
+    if (!s.ok) return s;
+  }
+  const book = String(f.get('book_title') ?? '').trim();
+  const pages = Number(f.get('book_pages')) || null;
+  if (String(f.get('type')) === 'course' && (book !== (p?.book_title ?? '') || pages !== (p?.book_pages ?? null))) {
+    const b = await rpc('set_course_book', { p_program: r.data.id, p_book_title: book, p_book_pages: book ? pages : null });
+    if (!b.ok) return b;
+  }
+  return r;
 }
 
 export function ProgramCreate() {
@@ -170,6 +188,12 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-lg font-extrabold text-primary-container">{p.code ? <span className="me-2 rounded-lg bg-gold-soft px-2 py-0.5 text-sm text-gold-700">{p.code}</span> : null}{p.name}{p.short_name ? <span className="ms-2 text-sm font-bold text-ink-muted">({p.short_name})</span> : null}</h3>
+          {p.type === 'course' ? (
+            <p className="text-sm">
+              <span className="font-bold text-gold-700">كتاب الدورة : </span>
+              <span className="font-bold text-navy">{p.book_title ? `${p.book_title} (${p.book_pages} صفحة)` : 'لم يُحدَّد بعد'}</span>
+            </p>
+          ) : null}
           {p.description ? <p className="mt-0.5 text-sm text-ink-muted">{p.description}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

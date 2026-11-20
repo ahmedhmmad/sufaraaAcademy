@@ -144,7 +144,8 @@ function baseHeaderFields(d: CircleExport): { right: HeaderField[]; left: Header
         { label: 'وقت الدورة', value: time },
       ],
       left: [
-        { label: 'الكتاب المقرر', value: d.circle.curriculum ?? DASH },
+        // كتاب الدورة المعتمد (D142) إن ضُبط، وإلا المنهج القديم
+        { label: 'الكتاب المقرر', value: courseBookLabel(d) ?? d.circle.curriculum ?? DASH },
         { label: 'عدد أيام الدوام', value: days },
         { label: 'اسم المركز', value: center },
         { label: 'تاريخ بداية الدورة', value: formatDate(d.circle.start_date) },
@@ -237,7 +238,27 @@ export function rowIssues(notes: string | null | undefined): string[] {
 
 /** صف الدورة بقيم العرض */
 export function courseCells(r: CircleExportRow) {
-  return { name: r.name, birth: formatDate(r.birth_date), attendance: r.attendance_days, absence: r.absence_days, surah: r.current_surah?.trim() || DASH };
+  return {
+    name: r.name,
+    birth: formatDate(r.birth_date),
+    attendance: r.attendance_days,
+    absence: r.absence_days,
+    surah: r.current_surah?.trim() || DASH,
+    /** كتاب الدورة (D142): صفحات الشهر ونسبة الإنجاز من الكتاب كله */
+    pages: r.reading_from ? `من ${r.reading_from} إلى ${r.reading_to}` : DASH,
+    percent: r.program_percent !== null && r.program_percent !== undefined ? `${Math.round(Number(r.program_percent))}%` : DASH,
+  };
+}
+
+/** «القراءة العربية (42 صفحة)» من كتاب الدورة المعتمد (D142) */
+export function courseBookLabel(d: CircleExport): string | null {
+  const b = d.rows.find((r) => r.program_info?.measure === 'book')?.program_info;
+  return b?.book_title ? `${b.book_title} (${b.book_pages} صفحة)` : null;
+}
+
+/** للدورة كتاب معتمد (D142): يظهر في كشفها عمودا صفحات الشهر والإنجاز */
+export function courseHasBook(d: CircleExport): boolean {
+  return d.circle.type === 'course' && d.rows.some((r) => r.program_info?.measure === 'book');
 }
 
 /** اسم الملف: تقرير-حلقة الفجر-2026-10 */

@@ -36,7 +36,7 @@ export default async function SettingsPage() {
   const policy = data as Policy;
   const template = await getTemplate();
   const { data: contacts } = await supabase.rpc('get_academy_contacts');
-  const { data: hifzPrograms } = await supabase.from('hifz_programs').select('code, name, measure, book_title, book_pages, active').order('position');
+  const { data: hifzPrograms } = await supabase.from('hifz_programs').select('code, name, measure, book_title, book_pages, active').is('course_program_id', null).order('position');
 
   const tiles: { href: string; title: string; text: string; icon: keyof typeof Icon; show: boolean }[] = [
     { href: '/centers', title: 'المراكز', text: 'إضافة مركز، وبلده وعملته، ومشرفه، وسماح المشرف بإضافة المعلمين والطلاب', icon: 'structure', show: can(me, 'centers.manage') },

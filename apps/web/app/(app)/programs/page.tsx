@@ -19,6 +19,9 @@ export default async function ProgramsPage() {
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('center_memberships').select('user_id, center_id, profiles(full_name)').eq('role', 'teacher').eq('active', true),
   ]);
+  // كتب الدورات (D142)
+  const { data: books } = await supabase.from('hifz_programs').select('course_program_id, book_title, book_pages').not('course_program_id', 'is', null);
+  const bookOf = new Map(((books ?? []) as { course_program_id: string; book_title: string; book_pages: number }[]).map((b) => [b.course_program_id, b]));
   const teacherOf = new Map<string, string>();
   for (const m of mains ?? []) teacherOf.set(m.circle_id, (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—');
   const teachersByCenter: Record<string, { id: string; name: string }[]> = {};
@@ -27,7 +30,7 @@ export default async function ProgramsPage() {
     (circles ?? [])
       .filter((c) => c.program_id === id)
       .map((c) => ({ id: c.id, name: c.name, type: c.type, centerId: c.center_id, center: (c.centers as unknown as { name: string } | null)?.name ?? '', teacher: teacherOf.get(c.id) ?? null }));
-  const list = (programs ?? []) as Program[];
+  const list = ((programs ?? []) as Program[]).map((p) => ({ ...p, book_title: bookOf.get(p.id)?.book_title ?? null, book_pages: bookOf.get(p.id)?.book_pages ?? null }));
   const allowedOf = (id: string) => (allowed ?? []).filter((a) => a.program_id === id).map((a) => a.center_id as string);
 
   return (

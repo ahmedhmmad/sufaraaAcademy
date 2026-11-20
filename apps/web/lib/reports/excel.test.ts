@@ -187,3 +187,17 @@ describe('الأنشطة والفعاليات في تقرير الحلقة (D141
     expect(texts(buildCircleWorkbook(sample('course')).worksheets[0]!)).not.toContain('الأنشطة والفعاليات');
   });
 });
+
+describe('كتاب الدورة في تقريرها (D142)', () => {
+  it('دورة بكتاب: عمودا صفحات الشهر ونسبة الإنجاز، والكتاب المقرر في الترويسة', () => {
+    const d = sample('course');
+    d.rows = d.rows.map((r, i) => ({ ...r, program_info: { name: 'كتاب', measure: 'book' as const, book_title: 'القراءة العربية', book_pages: 42 }, reading_from: i ? null : 1, reading_to: i ? null : 5, program_percent: i ? null : 11.9 }));
+    const ws = buildCircleWorkbook(d).worksheets[0]!;
+    const t: string[] = [];
+    ws.eachRow((row) => row.eachCell((c) => t.push(c.value && typeof c.value === 'object' && 'richText' in c.value ? c.value.richText.map((x) => x.text).join('') : String(c.value))));
+    expect(t).toContain('من 1 إلى 5');
+    expect(t).toContain('12%');
+    expect(t.some((x) => x.includes('القراءة العربية (42 صفحة)'))).toBe(true);
+    expect(t).not.toContain('سورة القراءة الحالية');
+  });
+});

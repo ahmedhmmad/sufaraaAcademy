@@ -231,3 +231,6 @@ erDiagram
 - `circle_activities` (circle_id، center_id، kind، title، details، date، time_from، time_to، place، needs، status: draft|submitted|approved|returned|rejected|done_teacher|done|not_done|cancelled، submitted_at، decided_by/at، decision_note، teacher_done_by/at، teacher_report، attendees، supervisor_done_by/at، close_reason، والإصدار والطوابع والتدقيق).
 - `activity_honorees` (activity_id، student_id، reason؛ المفتاح الزوج)، و`activity_photos` (activity_id، file_key، file_name، file_size، file_mime: صور فقط).
 - `monthly_reports.activities jsonb`: لقطة فعاليات الشهر عند الاعتماد (مشغّل `trg_snapshot_activities`).
+
+## إضافة 2026-11-21 (D142): كتاب الدورة
+- `hifz_programs.course_program_id uuid unique` → `programs(id)`: برنامج «كتاب» يمثّل كتاب دورة الكتالوج (غير نشط في قوائم برامج التحفيظ). وتسجيلات طلاب الدورة (`enrollments.program`) تحمل رمزه، فتسجيلات القراءة (`student_work.kind = reading`) وتقدمها (`student_program_progress`) كما في برامج التحفيظ ذات الكتاب.
