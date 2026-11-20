@@ -1,3 +1,4 @@
+import { PdfDownload } from '@/components/PdfDownload';
 import { notFound } from 'next/navigation';
 import { Badge } from '@/components/ui';
 import { EntityHero, Kpi, Section } from '@/components/PageKit';
@@ -54,6 +55,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
               <a href={`/report-print/${report.circle.id}?m=${m}&auto=1`} target="_blank" rel="noopener" className="inline-flex h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 text-sm font-bold text-white">
                 تصدير PDF
               </a>
+              <PdfDownload path={`/report-print/${report.circle.id}?m=${m}`} className="inline-flex h-11 items-center rounded-xl bg-white px-4 text-sm font-bold text-navy hover:bg-navy-50 disabled:opacity-60" />
               <a href={`/reports/export/${report.circle.id}/excel?m=${m}`} className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
                 تصدير Excel
               </a>

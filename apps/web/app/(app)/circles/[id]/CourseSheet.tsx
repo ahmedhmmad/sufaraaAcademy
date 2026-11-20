@@ -1,5 +1,6 @@
 'use client';
 
+import { PdfDownload } from '@/components/PdfDownload';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Badge, btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
@@ -116,6 +117,7 @@ export function CourseSheet({ d, circleId, month, editable }: { d: CircleExport;
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm font-bold text-gold-700">الشهر : <input type="month" value={month} onChange={(e) => e.target.value && router.push(`?tab=sheet&m=${e.target.value}`)} className={`${inputCls} ms-1 w-44`} /></label>
         <a className={btnGhost} href={`/report-print/${circleId}?m=${month}`} target="_blank" rel="noreferrer">PDF</a>
+        <PdfDownload path={`/report-print/${circleId}?m=${month}`} className={btnGhost} />
         <a className={btnGhost} href={`/reports/export/${circleId}/excel?m=${month}`}>Excel</a>
       </div>
       <div className="rounded-2xl border border-line bg-white p-4 shadow-card">

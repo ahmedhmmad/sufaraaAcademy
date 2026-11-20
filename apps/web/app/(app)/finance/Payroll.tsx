@@ -1,5 +1,6 @@
 'use client';
 
+import { PdfDownload } from '@/components/PdfDownload';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -479,6 +480,7 @@ export function Payroll({ data, accounts }: { data: PayrollData; accounts: Accou
                   <span dir="ltr" className="font-bold">{fmt(r.total)} {r.currency}</span>
                   <Badge tone={st.tone}>{st.label}</Badge>
                   <a className={btnGhost} href={`/payroll-print?${q}`} target="_blank" rel="noreferrer">PDF</a>
+                  <PdfDownload path={`/payroll-print?${q}`} className={btnGhost} />
                   <a className={btnGhost} href={`/finance/payroll/excel?${q}`}>Excel</a>
                   {editable ? <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => window.confirm('حذف هذا الكشف (مسودة) لإعادة إعداده؟') && run(() => rpc('delete_payroll_run', { p_run: r.id }), { success: 'حُذف الكشف' })}>حذف المسودة</button> : null}
                   {r.status === 'draft' && data.can_approve ? <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('approve_payroll', { p_run: r.id }), { success: 'اعتُمد الكشف' })}>اعتماد الكشف</button> : null}

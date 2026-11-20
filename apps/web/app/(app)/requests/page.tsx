@@ -1,3 +1,4 @@
+import { PdfDownload } from '@/components/PdfDownload';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, Empty } from '@/components/ui';
@@ -171,7 +172,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
                         {box === 'inbox' ? (
                           <Link href={`/requests/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">مراجعة واعتماد</Link>
                         ) : (
-                          <Link href={`/request-print/${r.id}`} target="_blank" className="text-xs font-bold text-gold-700 hover:underline">PDF</Link>
+                          <span className="inline-flex items-start gap-2"><Link href={`/request-print/${r.id}`} target="_blank" className="text-xs font-bold text-gold-700 hover:underline">PDF</Link><PdfDownload path={`/request-print/${r.id}`} label="تنزيل" className="text-xs font-bold text-navy hover:underline disabled:opacity-60" /></span>
                         )}
                       </td>
                     </tr>

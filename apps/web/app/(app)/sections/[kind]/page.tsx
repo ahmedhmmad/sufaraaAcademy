@@ -1,3 +1,4 @@
+import { PdfDownload } from '@/components/PdfDownload';
 import Link from 'next/link';
 import { circleHref } from '@/lib/circle-href';
 import { notFound } from 'next/navigation';
@@ -42,6 +43,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
       <a href={`/circles-list-print?type=${listType}&auto=1`} target="_blank" rel="noopener" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-primary-container bg-white px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
         {kind === 'hifz' ? 'كشف الحلقات PDF' : 'كشف الدورات PDF'}
       </a>
+      <PdfDownload path={`/circles-list-print?type=${listType}`} label={kind === 'hifz' ? 'تنزيل كشف الحلقات PDF' : 'تنزيل كشف الدورات PDF'} />
       <a href={`/reports/circles-list/excel?type=${listType}`} className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
         {kind === 'hifz' ? 'كشف الحلقات Excel' : 'كشف الدورات Excel'}
       </a>

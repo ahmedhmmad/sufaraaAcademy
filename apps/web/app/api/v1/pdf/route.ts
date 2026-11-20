@@ -1,0 +1,46 @@
+// تنزيل تقرير PDF مُنشأ على الخادم (D139، spec/54).   GET /api/v1/pdf?path=/table-print/metrics?from=…
+// يفتح صفحة الطباعة نفسها بجلسة المستخدم (فالصلاحية كما في الشاشة) ويرجع الملف للتنزيل.
+import { cookies as nextCookies } from 'next/headers';
+import { NextResponse, type NextRequest } from 'next/server';
+import { REASON_AR } from '@/lib/errors';
+import { safePrintPath } from '@/lib/pdf-path';
+import { PdfBusyError, renderOrigin, renderPrintPdf, withSlot } from '@/lib/server/pdf-render';
+import { AUTH_COOKIE_NAME } from '@/lib/supabase/cookie';
+import { createSupabaseServer } from '@/lib/supabase/server';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+const fail = (status: number, code: string, reason?: string) =>
+  NextResponse.json({ code, message_ar: reason ? REASON_AR[reason] : undefined, details: reason ? { reason } : {} }, { status });
+
+export async function GET(request: NextRequest) {
+  const path = safePrintPath(request.nextUrl.searchParams.get('path'));
+  if (!path) return fail(400, 'validation_failed', 'pdf_bad_path');
+  const supabase = await createSupabaseServer();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return fail(401, 'unauthenticated');
+
+  // getUser يجدد الجلسة هنا إن انتهى توكنها ويكتب الكوكيز الجديدة في الرد للمستخدم، فنمرر الكوكيز الحالية بعد التجديد:
+  // المتصفح الخفي يصل بتوكن صالح فلا يجدد هو الجلسة (التجديد مرتين يُبطل توكن التجديد الذي في متصفح المستخدم).
+  // كوكي جلسة Supabase وحده (وأجزاؤه .0 .1…) ينتقل إلى المتصفح الخفي
+  const cookies = (await nextCookies()).getAll().filter((c) => c.name === AUTH_COOKIE_NAME || c.name.startsWith(`${AUTH_COOKIE_NAME}.`));
+  try {
+    const { pdf, name } = await withSlot(user.id, () => renderPrintPdf(renderOrigin(request.url), path, cookies));
+    return new NextResponse(Buffer.from(pdf), {
+      headers: {
+        'content-type': 'application/pdf',
+        'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.pdf`)}`,
+        'cache-control': 'private, no-store',
+      },
+    });
+  } catch (e) {
+    if (e instanceof PdfBusyError) return fail(429, 'rate_limited', 'pdf_busy');
+    const status = (e as { status?: number }).status;
+    if (status === 403 || status === 404) return fail(status, status === 404 ? 'not_found' : 'forbidden');
+    console.error('pdf render failed', path, e);
+    return fail(500, 'internal', 'pdf_render_failed');
+  }
+}

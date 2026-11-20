@@ -1,3 +1,4 @@
+import { PdfDownload } from '@/components/PdfDownload';
 import { enforceCircleRoute } from '@/lib/server/circle-route';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -60,6 +61,7 @@ export default async function CourseEvaluationPage({ params }: { params: Promise
             <Link href={`/course-results-print/${id}?auto=1`} target="_blank" className="text-sm font-bold text-gold-700 hover:underline">
               PDF
             </Link>
+            <PdfDownload path={`/course-results-print/${id}`} className="text-sm font-bold text-navy hover:underline disabled:opacity-60" />
             <Link href={`/courses/${id}`} className="text-sm font-bold text-primary-container hover:underline">
               رجوع إلى الدورة
             </Link>

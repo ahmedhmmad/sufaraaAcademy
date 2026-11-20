@@ -1,3 +1,4 @@
+import { PdfDownload } from '@/components/PdfDownload';
 import { notFound } from 'next/navigation';
 import { Badge, Empty } from '@/components/ui';
 import { Kpi, Section, TabBar } from '@/components/PageKit';
@@ -173,7 +174,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 <label className="text-sm font-bold text-gold-700">إلى : <input type="date" name="to" className={`${field} ms-1`} /></label>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="submit" className="inline-flex h-11 items-center rounded-xl bg-navy px-4 text-sm font-bold text-white">التقرير المالي PDF</button>
+                <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">التقرير المالي PDF</button>
+                <PdfDownload path="/finance-print" withForm label="تنزيل التقرير المالي PDF" />
                 <button type="submit" name="kind" value="report" formAction="/finance-excel" formTarget="_self" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">التقرير المالي Excel</button>
                 <button type="submit" name="kind" value="donors" formAction="/finance-excel" formTarget="_self" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">المتبرعون Excel</button>
               </div>

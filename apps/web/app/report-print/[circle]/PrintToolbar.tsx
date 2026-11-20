@@ -1,19 +1,36 @@
 'use client';
 
 import { useEffect } from 'react';
+import { fitTables } from '@/components/FitTables';
+
+/** كل الصور (ورقة الأكاديمية وغيرها) محمَّلة */
+function imagesLoaded(): Promise<void> {
+  const pending = [...document.images].filter((i) => !i.complete);
+  return Promise.all(pending.map((i) => new Promise<void>((r) => (i.addEventListener('load', () => r(), { once: true }), i.addEventListener('error', () => r(), { once: true }))))).then(() => undefined);
+}
 
 /**
  * شريط أعلى نسخة PDF (لا يُطبع): زر الحفظ، وفتح نافذة الطباعة تلقائياً عند ?auto=1
  * بعد تحميل ورقة الأكاديمية (حتى لا تُطبع الصفحة بلا خلفية). اسم المستند يصبح اسم ملف PDF المقترح.
+ * وعلامة الجاهزية data-pdf-ready (D139) بعد الصور والخطوط وضبط الجداول: ينتظرها الخادم قبل حفظ الملف.
  */
 export function PrintToolbar({ auto, fileName }: { auto: boolean; fileName: string }) {
   useEffect(() => {
     document.title = fileName;
-    if (!auto) return;
-    const img = document.querySelector<HTMLImageElement>('img.lh-bg');
-    const go = () => setTimeout(() => window.print(), 300);
-    if (!img || img.complete) go();
-    else img.addEventListener('load', go, { once: true });
+    let live = true;
+    void Promise.all([imagesLoaded(), document.fonts?.ready]).then(() => {
+      if (!live) return;
+      if (document.querySelector('table.rtable')) fitTables();
+      // setTimeout لا requestAnimationFrame: الأخير يتوقف في التبويب غير الظاهر
+      setTimeout(() => {
+        document.documentElement.dataset.pdfName = fileName;
+        document.documentElement.dataset.pdfReady = '1';
+        if (auto) setTimeout(() => window.print(), 300);
+      }, 0);
+    });
+    return () => {
+      live = false;
+    };
   }, [auto, fileName]);
 
   return (

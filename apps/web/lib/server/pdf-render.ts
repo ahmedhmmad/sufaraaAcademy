@@ -1,0 +1,81 @@
+// إنشاء PDF للتقارير على الخادم (D139، spec/54): Chromium خفي (playwright-core، المثبَّت للشهادات D91) يفتح صفحة الطباعة
+// نفسها بجلسة المستخدم نفسه — فالصلاحية من RLS كما في الشاشة ولا service_role — وينتظر علامة الجاهزية ثم يحفظها A4.
+// متصفح واحد مشترك يُعاد تشغيله إن انقطع، وصفحتان متزامنتان على الأكثر والباقي في طابور، وطلب واحد لكل مستخدم.
+import type { Browser } from 'playwright-core';
+
+export const MAX_PARALLEL = 2;
+const MAX_QUEUE = 20;
+const READY_TIMEOUT = 15_000;
+const TOTAL_TIMEOUT = 30_000;
+
+let browser: Promise<Browser> | null = null;
+function getBrowser(): Promise<Browser> {
+  if (!browser) {
+    browser = import('playwright-core')
+      .then(({ chromium }) => chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--font-render-hinting=none'] }))
+      .then((b) => {
+        b.on('disconnected', () => (browser = null));
+        return b;
+      })
+      .catch((e) => {
+        browser = null;
+        throw e;
+      });
+  }
+  return browser;
+}
+
+// ---- طابور بسيط بسعة ثابتة ----
+let running = 0;
+const waiting: (() => void)[] = [];
+const busyUsers = new Set<string>();
+
+export class PdfBusyError extends Error {}
+
+/** يشغّل fn حين يتسع المكان؛ يرفض فوراً إن امتلأ الطابور أو كان للمستخدم طلب قيد التنفيذ */
+export async function withSlot<T>(user: string, fn: () => Promise<T>): Promise<T> {
+  if (busyUsers.has(user) || waiting.length >= MAX_QUEUE) throw new PdfBusyError();
+  busyUsers.add(user);
+  try {
+    if (running >= MAX_PARALLEL) await new Promise<void>((r) => waiting.push(r));
+    running += 1;
+    try {
+      return await fn();
+    } finally {
+      running -= 1;
+      waiting.shift()?.();
+    }
+  } finally {
+    busyUsers.delete(user);
+  }
+}
+
+export const slotStats = () => ({ running, waiting: waiting.length });
+
+/** أصل التطبيق الذي يفتحه المتصفح الخفي: الخادم نفسه داخلياً */
+export function renderOrigin(requestUrl: string): string {
+  if (process.env.PDF_RENDER_ORIGIN) return process.env.PDF_RENDER_ORIGIN;
+  if (process.env.NODE_ENV !== 'production') return new URL(requestUrl).origin;
+  return `http://127.0.0.1:${process.env.PORT || '3000'}`;
+}
+
+/** يرسم مسار طباعة (مُتحقَّق منه بـ safePrintPath) إلى PDF بكوكيز جلسة المستخدم */
+export async function renderPrintPdf(origin: string, path: string, cookies: { name: string; value: string }[]): Promise<{ pdf: Uint8Array; name: string }> {
+  const b = await getBrowser();
+  const ctx = await b.newContext({ locale: 'ar', viewport: { width: 1000, height: 1400 }, deviceScaleFactor: 1 });
+  try {
+    await ctx.addCookies(cookies.map((c) => ({ name: c.name, value: c.value, url: origin, httpOnly: true, sameSite: 'Lax' as const })));
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(TOTAL_TIMEOUT);
+    const res = await page.goto(origin + path, { waitUntil: 'load', timeout: TOTAL_TIMEOUT });
+    const status = res?.status() ?? 500;
+    // لا يحق له الصفحة أو انتهت جلسته (حُوِّل إلى الدخول)
+    if (status >= 400 || !new URL(page.url()).pathname.startsWith(path.split('?')[0]!)) throw Object.assign(new Error('forbidden'), { status: status === 404 ? 404 : 403 });
+    await page.waitForSelector('html[data-pdf-ready="1"]', { state: 'attached', timeout: READY_TIMEOUT });
+    const name = (await page.evaluate(() => document.documentElement.dataset.pdfName || document.title)) || 'تقرير';
+    const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
+    return { pdf, name };
+  } finally {
+    await ctx.close();
+  }
+}

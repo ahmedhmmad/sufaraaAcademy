@@ -1,5 +1,6 @@
 'use client';
 
+import { PdfDownload } from '@/components/PdfDownload';
 import { useState } from 'react';
 import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -94,6 +95,7 @@ export function Donations({ donations, accounts, canRecord }: { donations: Donat
               <a href={`/donation-print/${d.id}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-gold-700 hover:underline">
                 الإيصال {d.receipt_no}
               </a>
+              <PdfDownload path={`/donation-print/${d.id}`} label="تنزيل" className="text-xs font-bold text-navy hover:underline disabled:opacity-60" />
             </li>
           ))}
         </ul>

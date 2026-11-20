@@ -1,3 +1,4 @@
+import { PdfDownload } from '@/components/PdfDownload';
 import { KindTag } from '@/components/CircleKind';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
@@ -68,6 +69,7 @@ export default async function ReportExportPage({ searchParams }: { searchParams:
                     <a href={`/report-print/${c.id}?m=${m}&auto=1`} target="_blank" rel="noopener" className={`${link} bg-[#b3261e] text-white`}>
                       PDF
                     </a>
+                    <PdfDownload path={`/report-print/${c.id}?m=${m}`} label="تنزيل PDF" className={`${link} bg-navy text-white disabled:opacity-60`} />
                   </div>
                 </td>
               </tr>

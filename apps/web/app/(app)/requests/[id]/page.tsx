@@ -1,3 +1,4 @@
+import { PdfDownload } from '@/components/PdfDownload';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, Card, Notice } from '@/components/ui';
@@ -70,9 +71,12 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </>
         }
         actions={
-          <Link href={`/request-print/${id}?auto=1`} target="_blank" className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
-            طباعة / PDF
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <PdfDownload path={`/request-print/${id}`} />
+            <Link href={`/request-print/${id}?auto=1`} target="_blank" className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
+              طباعة / PDF
+            </Link>
+          </div>
         }
       />
       <div className="mt-6 space-y-5">
