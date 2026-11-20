@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers.dart';
+import '../../core/sync.dart';
+import 'sync_screen.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
@@ -16,25 +18,24 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _checkIn();
+    WidgetsBinding.instance.addObserver(this);
+    // عند الفتح: تسجيل الجهاز ونبضته، ثم إرسال الطابور وتحديث اللقطة (F2). بلا اتصال: يعمل من آخر لقطة.
+    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(syncProvider.notifier).syncNow(force: true));
   }
 
-  Future<void> _checkIn() async {
-    final uid = ref.read(supabaseProvider).auth.currentUser?.id;
-    if (uid == null) return;
-    try {
-      final revoked = await ref.read(deviceProvider).checkIn(uid);
-      if (revoked && mounted) {
-        await ref.read(deviceProvider).wipe(uid);
-        await ref.read(supabaseProvider).auth.signOut();
-      }
-    } catch (_) {
-      // بلا اتصال: النبضة التالية عند الفتح القادم
-    }
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) ref.read(syncProvider.notifier).syncNow();
   }
 
   @override
@@ -49,7 +50,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     ];
     return Scaffold(
       body: shell,
-      bottomNavigationBar: DecoratedBox(
+      bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+        const SyncBanner(),
+        DecoratedBox(
         decoration: const BoxDecoration(color: Brand.white, border: Border(top: BorderSide(color: Brand.line))),
         child: SafeArea(
           top: false,
@@ -72,6 +75,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ),
         ),
       ),
+      ]),
     );
   }
 }

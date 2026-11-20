@@ -69,6 +69,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const tools: NavGroup['items'] = [];
   if (canImport) tools.push({ href: '/import', label: 'استيراد من Excel', icon: 'import', match: ['/import'] });
+  if (isStaffUser && can(me, 'sync.review')) tools.push({ href: '/sync-rejections', label: 'مرفوضات التطبيق', icon: 'alert', match: ['/sync-rejections'] });
   if (can(me, 'settings.manage')) tools.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
 
   const mine: NavGroup['items'] = [];

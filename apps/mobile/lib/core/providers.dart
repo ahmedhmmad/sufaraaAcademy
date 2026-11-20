@@ -2,7 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/api.dart';
+import '../data/local_views.dart';
+import '../data/outbox_op.dart';
 import 'device.dart';
+import 'errors.dart';
+import 'local_store.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
 
@@ -15,6 +19,10 @@ Future<void> signOut(WidgetRef ref) async {
   final db = ref.read(supabaseProvider);
   final uid = db.auth.currentUser?.id;
   if (uid != null) await ref.read(deviceProvider).beforeSignOut(uid);
+  // بيانات القراءة تُحذف (تُنزَّل من جديد)، والطابور يبقى مقفلاً في قاعدة المستخدم (07 §6)
+  try {
+    await (await ref.read(storeProvider.future))?.clearSnapshot();
+  } catch (_) {}
   await db.auth.signOut();
 }
 
@@ -36,14 +44,63 @@ class SelectedDate extends Notifier<DateTime?> {
 
 final selectedDateProvider = NotifierProvider<SelectedDate, DateTime?>(SelectedDate.new);
 
-final teacherDayProvider = FutureProvider<Map<String, dynamic>>((ref) {
-  final date = ref.watch(selectedDateProvider);
-  return ref.watch(apiProvider).teacherDay(date);
+/// المستخدم الداخل: لا يتغير بتجديد التوكن، فلا يُعاد فتح القاعدة.
+final currentUidProvider = Provider<String?>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(supabaseProvider).auth.currentUser?.id;
 });
 
-final circleDayProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, circleId) {
-  final date = ref.watch(selectedDateProvider);
-  return ref.watch(apiProvider).circleDay(circleId, date);
+/// قاعدة المستخدم الداخل المشفرة (F2). null قبل الدخول.
+final storeProvider = FutureProvider<LocalStore?>((ref) async {
+  final uid = ref.watch(currentUidProvider);
+  if (uid == null) return null;
+  final store = await LocalStore.open(uid);
+  ref.onDispose(store.close);
+  return store;
+});
+
+/// يرتفع عند كل تغيير محلي (حفظ، أو مزامنة) فتُعاد قراءة العرض.
+class DataVersion extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
+final dataVersionProvider = NotifierProvider<DataVersion, int>(DataVersion.new);
+
+/// آخر لقطة مع أثر الطابور فوقها (spec/53 §2.1). بلا لقطة بعد: يطلب الاتصال أول مرة.
+final localViewsProvider = FutureProvider<LocalViews>((ref) async {
+  ref.watch(dataVersionProvider);
+  final store = await ref.watch(storeProvider.future);
+  if (store == null) throw const NoSnapshot();
+  final snap = await store.snapshot();
+  if (snap == null) throw const NoSnapshot();
+  return LocalViews(snap, await store.ops());
+});
+
+/// اليوم المعروض بصيغة الخادم: المختار، أو اليوم على الجهاز.
+final selectedYmdProvider = Provider<String>((ref) => ymd(ref.watch(selectedDateProvider) ?? DateTime.now()));
+
+final teacherDayProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final views = await ref.watch(localViewsProvider.future);
+  return views.teacherDay(ref.watch(selectedYmdProvider), DateTime.now());
+});
+
+final circleDayProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, circleId) async {
+  final views = await ref.watch(localViewsProvider.future);
+  return views.circleDay(circleId, ref.watch(selectedYmdProvider), DateTime.now());
+});
+
+final examsToScoreProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final views = await ref.watch(localViewsProvider.future);
+  return views.examsToScore();
+});
+
+final examSheetProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, id) async {
+  final views = await ref.watch(localViewsProvider.future);
+  final sheet = views.examSheet(id);
+  if (sheet == null) throw ApiError('invalid_state', reason: 'exam_not_scoring');
+  return sheet;
 });
 
 final unreadNotificationsProvider = FutureProvider<int>((ref) async {

@@ -388,3 +388,19 @@ String hhmm(String? iso) {
 }
 
 DateTime? parseDate(Object? s) => s is String ? DateTime.tryParse(s) : null;
+
+/// «بانتظار الإرسال»: حُفظ على الجهاز ولم يطبّقه الخادم بعد (F2).
+class PendingTag extends StatelessWidget {
+  const PendingTag({super.key, this.label = 'بانتظار الإرسال'});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.cloud_upload_outlined, size: 14, color: StatusColors.warn.fg),
+          const SizedBox(width: 4),
+          Text(label, style: TextStyle(color: StatusColors.warn.fg, fontSize: 12, fontWeight: FontWeight.w700)),
+        ]),
+      );
+}

@@ -208,11 +208,18 @@
 ## 11. المزامنة
 | RPC أو endpoint | ملاحظات |
 |---|---|
-| `sync_push(p_device_id, p_schema_version, p_ops[{op_id, op_type, payload, base_version?, client_recorded_at, signature}])` | النتائج لكل عملية: `applied` / `duplicate` / `conflict` / `rejected_forbidden` / `rejected_invalid` / `retry_later`. انظر [07](07-offline-sync.md) |
-| `sync_pull(p_cursor, p_tables[], p_limit)` | `{rows_by_table, tombstones, revoked_scopes, next_cursor, has_more}` |
-| `list_sync_rejections(p_center?, p_status?)` | `sync.review` أو المرسل |
-| `resubmit_rejection(p_rejection, p_edits, p_client_op_id)` | انظر 06 §2.6 و 07 |
-| `POST /api/v1/sync/handover` | Admin API: رفع حزمة التسليم الآمن |
+**مبني (F2، D140، [07](07-offline-sync.md) v0.2)**:
+
+| RPC أو endpoint | ملاحظات |
+|---|---|
+| `POST /api/v1/sync/push` `{device_id, ops[{op_id, op_type, payload (نص JSON), signature}]}` (حتى 100) | Admin API بتوكن المعلم بلا `service_role`: يتحقق من الجهاز (غيره `not_found`، الملغى `device_revoked`) ومن توقيع Ed25519 على `op_id\nuser_id\nsha256(payload)` (الخاطئ `invalid` بسبب `bad_signature` ولا يصل للقاعدة)، ثم `apply_sync_ops`. الرد `{server_time, results[{op_id, status, row?, error?, rejection_id?}]}` |
+| `apply_sync_ops(p_device, p_ops jsonb)` | لكل عملية بالترتيب: `duplicate` بالمعرّف (`sync_ops`)، وإلا الدالة الحالية في savepoint. الحالات `applied` / `duplicate` / `conflict` (`stale_version`) / `invalid` (`validation_failed` غير التاريخ، حمولة تالفة، `op_id_taken`) / `rejected` (صلاحية، `invalid_state`، `not_found`، تاريخ خارج النافذة: يُحفظ في `sync_rejections`) / `retry_later` (يوقف الدفعة، والباقي `skipped`). الأنواع: `teacher_attendance.record`، `student_attendance.record`، `work.create`، `work.update`، `work.void`، `exam_scores.submit`، والحمولة بأسماء معاملات دوالها. النافذة تمتد بالأيام منذ مرساة الجهاز بحد 14 (ف-3) |
+| `teacher_offline_snapshot(p_device?)` | لقطة نطاق المعلم (07 §3)، وتضبط `devices.sync_anchor_at`. لمن له `teacher_attendance.record` لنفسه |
+| `list_sync_rejections(p_status = 'open')` | المرسل يرى مرفوضاته، ومن له `sync.review` يرى مرفوضات مركزه، و`can_review` لكل بند |
+| `resubmit_sync_rejection(p_id, p_expected_version, p_payload?)` | `sync.review` في مركز السجل: عمل جديد باسم المُعيد بصلاحياته (بلا نافذة إضافية)، بمعرّف جديد وبلا إصدارات الجهاز، مرة واحدة (`rejection_already_handled`)؛ وإقرار المعلم `not_resubmittable` |
+| `dismiss_sync_rejection(p_id, p_note, p_expected_version)` | `sync.review`، والسبب إلزامي |
+
+**مؤجَّل**: `POST /api/v1/sync/handover` (التسليم الآمن، ف-5). **أُلغي** (ف-2): `sync_pull` و`sync_seq` والـ tombstones.
 
 ## 12. Admin API
 التعريف الكامل في [openapi.yaml](openapi.yaml). كل endpoint يتطلب `Authorization` و `Idempotency-Key`، ويمر بمسار رموز التفويض (الخطة 3.4).

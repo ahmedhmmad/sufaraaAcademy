@@ -48,15 +48,20 @@ class ErrorDictionary {
   }
 }
 
+/// خطأ محلي برسالة عربية جاهزة (لا لقطة بعد، حلقة لم تعد له…).
+abstract class LocalMessage implements Exception {}
+
 /// خطأ موحَّد من الخادم `{code, message, details}`.
 class ApiError implements Exception {
-  ApiError(this.code, {this.reason, this.details});
+  ApiError(this.code, {this.reason, this.details, this.text});
 
   final String code;
   final String? reason;
   final Map<String, dynamic>? details;
+  final String? text;
 
   String get message {
+    if (text != null) return text!;
     if (code == 'network') return 'لا اتصال بالإنترنت، حاول مرة أخرى';
     if (code == 'invalid_credentials') return 'اسم المستخدم أو كلمة المرور غير صحيحة';
     return ErrorDictionary.instance
@@ -66,6 +71,7 @@ class ApiError implements Exception {
   /// كما mapPgError في apps/web/lib/errors.ts: أخطاؤنا ترفع P0001 ورسالتها رمز الخطأ، والتفاصيل JSON.
   factory ApiError.from(Object e) {
     if (e is ApiError) return e;
+    if (e is LocalMessage) return ApiError('local', text: e.toString());
     if (e is PostgrestException) {
       if (e.code == 'P0001' && ErrorDictionary.instance.codes.containsKey(e.message)) {
         Map<String, dynamic>? details;

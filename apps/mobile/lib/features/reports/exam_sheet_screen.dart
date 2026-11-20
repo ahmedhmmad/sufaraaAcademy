@@ -5,13 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
 import '../../core/providers.dart';
-import '../../data/api.dart';
+import '../../core/offline_actions.dart';
+import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
-
-final examSheetProvider = FutureProvider.family<Map<String, dynamic>, String>(
-  (ref, id) => ref.watch(apiProvider).examSheet(id),
-);
 
 /// معاينة المجموع في الشاشة بنفس صيغة compute_exam_result في الخادم (للعرض فقط؛ المعتمد ما يحسبه الخادم).
 ({double total, String? grade}) previewExamTotal(
@@ -53,7 +50,7 @@ class ExamSheetScreen extends ConsumerWidget {
               final scored = rows.where((r) => r['result'] != null).length;
               return RefreshIndicator(
                 color: Brand.gold,
-                onRefresh: () => ref.refresh(examSheetProvider(id).future),
+                onRefresh: () => ref.read(syncProvider.notifier).syncNow(force: true),
                 child: ListView(padding: const EdgeInsets.all(16), children: [
                   CardBox(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -115,6 +112,8 @@ class _CandidateRow extends StatelessWidget {
           Expanded(child: Text(row['name'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w700))),
           if (r == null)
             const Text('لم يُرصد', style: TextStyle(color: Brand.inkMuted))
+          else if (r['pending'] == true)
+            const PendingTag()
           else
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -150,7 +149,6 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
   final _notes = TextEditingController();
   bool _busy = false;
   String? _error;
-  final String _opId = TeacherApi.newOpId();
 
   Map<String, dynamic> get _snapshot => widget.exam['template_snapshot'] as Map<String, dynamic>? ?? const {};
 
@@ -193,19 +191,14 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
       _error = null;
     });
     try {
-      final r = widget.row['result'] as Map<String, dynamic>?;
-      await ref.read(apiProvider).submitExamScores(widget.examId, [
-        {
-          'student_id': widget.row['student_id'],
-          'scores': _values,
-          'mistakes': _mistakes,
-          'hesitations': _hesitations,
-          'notes': _notes.text,
-          'client_op_id': _opId,
-          'base_version': ?r?['version'],
-        },
-      ]);
-      ref.invalidate(examSheetProvider(widget.examId));
+      // يُحفظ على الجهاز ويُرسل عند الاتصال (D10، ف-6)؛ المجموع والتقدير يحسبهما الخادم
+      await ref.read(offlineActionsProvider).submitExamScore(widget.examId, {
+        'student_id': widget.row['student_id'],
+        'scores': _values,
+        'mistakes': _mistakes,
+        'hesitations': _hesitations,
+        'notes': _notes.text,
+      });
       if (mounted) {
         Navigator.pop(context);
         showToast(context, 'حُفظت درجات ${widget.row['name']}');

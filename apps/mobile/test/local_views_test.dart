@@ -1,0 +1,200 @@
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sufaraa_app/core/device.dart';
+import 'package:sufaraa_app/data/local_views.dart';
+import 'package:sufaraa_app/data/outbox_op.dart';
+
+// F2 (spec/53): العرض من اللقطة مع أثر الطابور، بنفس شكل دوال الخادم.
+const circle = 'c1000000-0000-0000-0000-00000000000a';
+const s1 = '51000000-0000-0000-0000-000000000001';
+const s2 = '51000000-0000-0000-0000-000000000002';
+
+Map<String, dynamic> snapshot(DateTime generated, {List<Map<String, dynamic>> teacherAttendance = const []}) {
+  final today = ymd(generated);
+  return {
+    'generated_at': generated.toUtc().toIso8601String(),
+    'today': today,
+    'backdate_days': 7,
+    'offline_max_days': 14,
+    'can_record_past_day': false,
+    'teacher_attendance': teacherAttendance,
+    'circles': [
+      {
+        'id': circle,
+        'name': 'حلقة أ1',
+        'type': 'hifz',
+        'center_id': 'c0',
+        'teaching': [
+          {'valid_from': '2026-01-01', 'valid_to': null},
+        ],
+        'slots': [
+          for (var d = 1; d <= 5; d++) {'weekday': d, 'valid_from': '2026-01-01', 'valid_to': null}, // الإثنين..الجمعة
+        ],
+        'cancellations': [
+          {'work_date': '2026-11-25', 'reason': 'عطلة'},
+        ],
+        'closed_days': ['2026-11-24'],
+        'students': [
+          {'student_id': s1, 'name': 'أحمد', 'start_date': '2026-01-01', 'end_date': null, 'open_assignments': []},
+          {'student_id': s2, 'name': 'بلال', 'start_date': '2026-11-21', 'end_date': null, 'open_assignments': []},
+        ],
+        'attendance': [
+          {'student_id': s1, 'work_date': '2026-11-20', 'status': 'present', 'note': 'ممتاز', 'version': 3},
+        ],
+        'work': [
+          {'id': 'w1', 'student_id': s1, 'work_date': '2026-11-20', 'kind': 'review', 'quarters': 8, 'version': 2},
+        ],
+      },
+    ],
+    'exams': [
+      {
+        'exam': {'id': 'e1', 'title': 'اختبار الشهر', 'status': 'scoring'},
+        'sheet': {
+          'exam': {'id': 'e1', 'status': 'scoring'},
+          'rows': [
+            {'student_id': s1, 'name': 'أحمد', 'result': null},
+          ],
+        },
+      },
+    ],
+  };
+}
+
+int _seq = 0;
+OutboxOp op(String type, Map<String, dynamic> payload, {String? circleId, String? date, String status = 'pending'}) => OutboxOp(
+      seq: ++_seq,
+      opId: 'op$_seq',
+      opType: type,
+      payload: payload,
+      status: status,
+      createdAt: DateTime.utc(2026, 11, 20, 9),
+      circleId: circleId,
+      workDate: date,
+    );
+
+void main() {
+  final gen = DateTime(2026, 11, 20, 8); // الجمعة
+  final now = DateTime(2026, 11, 20, 10);
+
+  test('يومي: الحلقة المستحقة، والإقرار المعلّق يفتح العمل', () {
+    final v = LocalViews(snapshot(gen), [op(OutboxOp.teacherAttendance, {'p_work_date': '2026-11-20'}, date: '2026-11-20')]);
+    final d = v.teacherDay('2026-11-20', now);
+    expect((d['circles'] as List).length, 1);
+    expect(d['work_enabled'], true);
+    expect((d['attendance'] as Map)['pending'], true);
+    expect(d['min_date'], '2026-11-13', reason: 'المرساة − 7 أيام (ف-3)');
+  });
+
+  test('يومي: السبت بلا موعد، والإلغاء يظهر في الملغاة', () {
+    final v = LocalViews(snapshot(gen), const []);
+    expect((v.teacherDay('2026-11-21', now)['circles'] as List), isEmpty);
+    final wed = v.teacherDay('2026-11-25', now);
+    expect((wed['circles'] as List), isEmpty);
+    expect((wed['cancelled_circles'] as List).single['reason'], 'عطلة');
+    expect(((v.teacherDay('2026-11-24', now)['circles'] as List).single as Map)['closed'], true);
+  });
+
+  test('الحلقة: لا أسماء قبل الإقرار (D54)', () {
+    final v = LocalViews(snapshot(gen), const []);
+    final d = v.circleDay(circle, '2026-11-20', now);
+    expect(d['attendance_required'], true);
+    expect(d['students'], isEmpty);
+  });
+
+  test('الحلقة: الحضور والأعمال المعلّقة فوق اللقطة، والملاحظة تبقى', () {
+    final ops = [
+      op(OutboxOp.teacherAttendance, {'p_work_date': '2026-11-23'}, date: '2026-11-23'),
+      op(OutboxOp.studentAttendance, {
+        'p_circle': circle,
+        'p_work_date': '2026-11-23',
+        'p_items': [
+          {'student_id': s1, 'status': 'late'},
+          {'student_id': s2, 'status': 'present', 'note': 'جديد'},
+        ],
+      }, circleId: circle, date: '2026-11-23'),
+      op(OutboxOp.workCreate, {'p_student': s2, 'p_circle': circle, 'p_kind': 'new_memorization', 'p_quarters': 4}, circleId: circle, date: '2026-11-23'),
+    ];
+    final d = LocalViews(snapshot(gen, teacherAttendance: []), ops).circleDay(circle, '2026-11-23', now);
+    final students = (d['students'] as List).cast<Map>();
+    expect(students.length, 2, reason: 'بلال مسجَّل من 21');
+    expect((students[0]['attendance'] as Map)['status'], 'late');
+    expect((students[0]['attendance'] as Map)['pending'], true);
+    expect((students[1]['attendance'] as Map)['note'], 'جديد');
+    expect(((students[1]['work'] as List).single as Map)['pending'], true);
+    expect(((students[1]['work'] as List).single as Map)['op_id'], isNotNull);
+  });
+
+  test('إلغاء عمل معلّق يخفيه، والعملية المطبَّقة تبقى في العرض حتى اللقطة التالية', () {
+    final snap = snapshot(gen, teacherAttendance: [
+      {'work_date': '2026-11-20', 'status': 'present'},
+    ]);
+    final d = LocalViews(snap, [
+      op(OutboxOp.workVoid, {'p_work': 'w1'}, circleId: circle, date: '2026-11-20'),
+      op(OutboxOp.studentAttendance, {
+        'p_items': [
+          {'student_id': s1, 'status': 'absent'},
+        ],
+      }, circleId: circle, date: '2026-11-20', status: 'applied'),
+      op(OutboxOp.studentAttendance, {
+        'p_items': [
+          {'student_id': s1, 'status': 'excused'},
+        ],
+      }, circleId: circle, date: '2026-11-20', status: 'rejected'),
+    ]).circleDay(circle, '2026-11-20', now);
+    final s = (d['students'] as List).cast<Map>().first;
+    expect(s['work'], isEmpty);
+    expect((s['attendance'] as Map)['status'], 'absent', reason: 'المرفوض لا يظهر أثره');
+    expect((s['attendance'] as Map)['note'], 'ممتاز', reason: 'الملاحظة من اللقطة تبقى');
+  });
+
+  test('بعد 14 يوماً دون اتصال: الإدخال مقفل والبيانات باقية (D25)', () {
+    final v = LocalViews(snapshot(gen), const []);
+    final later = gen.add(const Duration(days: 14, hours: 1));
+    expect(v.teacherDay(ymd(later), later)['locked'], true);
+    expect(v.teacherDay(ymd(later), later)['work_enabled'], false);
+    expect(v.locked(gen.add(const Duration(days: 3))), false);
+  });
+
+  test('الإصدارات المقروءة للتعارض (ف-4)', () {
+    final v = LocalViews(snapshot(gen), const []);
+    expect(v.attendanceVersion(circle, '2026-11-20', s1), 3);
+    expect(v.attendanceVersion(circle, '2026-11-20', s2), isNull);
+    expect(v.workVersion('w1'), 2);
+  });
+
+  test('ورقة الاختبار: الدرجة المعلّقة فوق اللقطة، والمرصود يشملها (ف-6)', () {
+    final v = LocalViews(snapshot(gen), [
+      op(OutboxOp.examScores, {
+        'p_exam': 'e1',
+        'p_items': [
+          {'student_id': s1, 'scores': {'all': 90}},
+        ],
+      }),
+    ]);
+    final r = ((v.examSheet('e1')!['rows'] as List).single as Map)['result'] as Map;
+    expect(r['pending'], true);
+    expect(v.examsToScore().single['scored'], 1);
+  });
+
+  test('حلقة سُحبت من المعلم: رسالة واضحة', () {
+    expect(() => LocalViews(snapshot(gen), const []).circleDay('x', '2026-11-20', now), throwsA(isA<MissingCircle>()));
+  });
+
+  test('مهلة إعادة المحاولة: تتضاعف بحد 10 دقائق (07 §2)', () {
+    expect(backoff(1).inSeconds, 2);
+    expect(backoff(5).inSeconds, 32);
+    expect(backoff(15).inSeconds, 600);
+  });
+
+  test('رسالة التوقيع كما في الخادم (sync-push.ts)، والتوقيع يُتحقق منه', () async {
+    final msg = utf8.decode(await signedMessage('a', 'b', '{}'));
+    expect(msg, 'a\nb\n44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a');
+    final algo = Ed25519();
+    final pair = await algo.newKeyPair();
+    final sig = await algo.sign(await signedMessage('a', 'b', '{}'), keyPair: pair);
+    expect(await algo.verify(await signedMessage('a', 'b', '{}'), signature: sig), true);
+    expect(await algo.verify(await signedMessage('a', 'b', '{"x":1}'), signature: sig), false);
+  });
+}

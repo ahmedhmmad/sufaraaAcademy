@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
-import '../../data/api.dart';
+import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
@@ -19,20 +20,11 @@ class TodayScreen extends ConsumerStatefulWidget {
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   bool _busy = false;
 
-  /// معرّف عملية الإقرار: ثابت لليوم المعروض حتى تنجح، فإعادة الضغط لا تكرر (M2).
-  String? _opId;
-  String? _opDate;
-
+  /// الإقرار يُحفظ على الجهاز ويُرسل عند الاتصال (F2)، بمعرّف عملية ثابت فلا يتكرر (M2).
   Future<void> _acknowledge(Map<String, dynamic> day) async {
-    final date = day['date'] as String;
-    if (_opDate != date) {
-      _opId = TeacherApi.newOpId();
-      _opDate = date;
-    }
     setState(() => _busy = true);
     try {
-      await ref.read(apiProvider).recordTeacherAttendance(_opId!, parseDate(date));
-      ref.invalidate(teacherDayProvider);
+      await ref.read(offlineActionsProvider).acknowledgeDay(day['date'] as String);
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     } finally {
@@ -68,7 +60,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         color: Brand.gold,
         onRefresh: () async {
           ref.invalidate(unreadNotificationsProvider);
-          return ref.refresh(teacherDayProvider.future);
+          await ref.read(syncProvider.notifier).syncNow(force: true);
         },
         child: CustomScrollView(slivers: [
           SliverToBoxAdapter(
@@ -87,7 +79,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ...day.when(
             loading: () => [const SliverFillRemaining(child: AsyncBody.loading())],
             error: (e, _) => [
-              SliverFillRemaining(child: AsyncBody.error(e, onRetry: () => ref.invalidate(teacherDayProvider))),
+              SliverFillRemaining(child: AsyncBody.error(e, onRetry: () => ref.read(syncProvider.notifier).syncNow(force: true))),
             ],
             data: (d) => _content(d),
           ),
@@ -102,15 +94,28 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final circles = (d['circles'] as List).cast<Map<String, dynamic>>();
     final cancelled = (d['cancelled_circles'] as List).cast<Map<String, dynamic>>();
     final isToday = d['date'] == d['today'];
+    final locked = d['locked'] == true;
 
     return [
+      if (locked)
+        const SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 18, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: _InfoStrip(
+              icon: Icons.cloud_off_outlined,
+              text: 'مضى 14 يوماً دون اتصال (D25): الإدخال متوقف حتى تتصل بالإنترنت وتتحدث البيانات. ما سجّلته محفوظ على الجهاز.',
+            ),
+          ),
+        ),
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
         sliver: SliverToBoxAdapter(
           child: attendance == null
               ? (circles.isEmpty
                   ? const _InfoStrip(icon: Icons.event_busy_outlined, text: 'لا حلقات لك في هذا اليوم')
-                  : _AcknowledgeCard(busy: _busy, isToday: isToday, onTap: () => _acknowledge(d)))
+                  : locked
+                      ? const SizedBox.shrink()
+                      : _AcknowledgeCard(busy: _busy, isToday: isToday, onTap: () => _acknowledge(d)))
               : _AttendanceStrip(attendance),
         ),
       ),
@@ -265,6 +270,7 @@ class _AttendanceStrip extends StatelessWidget {
         const SizedBox(width: 12),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: TextStyle(color: color.fg, fontWeight: FontWeight.w700)),
+          if (a['pending'] == true) Text('محفوظ على الجهاز، بانتظار الإرسال', style: TextStyle(color: color.fg, fontSize: 13)),
           if (hhmm(a['entered_at'] as String?).isNotEmpty)
             Text('الساعة ${hhmm(a['entered_at'] as String?)}', style: TextStyle(color: color.fg, fontSize: 13)),
         ]),

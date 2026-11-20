@@ -141,8 +141,13 @@
 | الدالة أو الـ endpoint | المرحلة | المرجع |
 |---|---|---|
 | مرسل FCM في Admin API | F1 | الفجوة د (ينتظر Firebase) |
-| `sync_push`، و `sync_pull`، و `list_sync_rejections`، و `resubmit_rejection` | F2 | 07 (بعد تحديثه) |
-| `POST /api/v1/sync/handover` | F2 | 07 §6.1 |
+| `POST /api/v1/sync/handover` (التسليم الآمن) | F2.5 | 07 §6.1 (ف-5، مؤجَّل) |
+
+### 4.8 دون اتصال (F2) ✅ (D140، [07](07-offline-sync.md) v0.2)
+- **القراءة**: `teacher_offline_snapshot(p_device)` بعد كل إرسال، ومنها تُبنى شاشات يومي والحلقة والرصد وورقة الاختبار على الجهاز.
+- **الكتابة**: «يومي» و«الحلقة اليوم» و«رصد الطالب» ورصد الاختبار تكتب في الطابور المحلي، ثم `POST /api/v1/sync/push` بالترتيب. لا تُستدعى `record_teacher_attendance` و`record_student_attendance` و`create_work` و`void_work` و`submit_exam_scores` مباشرة من التطبيق بعد 0.2.0.
+- **المرفوضات**: للمشرف `list_sync_rejections` و`resubmit_sync_rejection` و`dismiss_sync_rejection` (الويب `/sync-rejections`).
+- **غير مجمَّدة بعد** (D138): تُجمَّد قبل أول توزيع على المعلمين.
 
 ## 6. تدفق المعلم النموذجي (F1)
 1. `GET /config` ← الدخول ← `me()` ← `register_device` ← `device_heartbeat`.

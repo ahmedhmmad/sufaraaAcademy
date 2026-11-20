@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
+import '../../core/sync.dart';
 import '../../data/api.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
@@ -47,52 +49,27 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   String? _statusOf(Map<String, dynamic> s) =>
       _pending[s['student_id']] ?? (s['attendance'] as Map?)?['status'] as String?;
 
-  /// معرّف العملية للدفعة المعلّقة: يبقى عند إعادة المحاولة بعد انقطاع، ويتجدد إن تغيّرت الدفعة (M2، AC-T4).
-  String? _opId;
+  void _setPending(String studentId, String status) => setState(() => _pending[studentId] = status);
 
-  void _setPending(String studentId, String status) => setState(() {
-        _pending[studentId] = status;
-        _opId = null;
-      });
-
+  /// يُحفظ على الجهاز فوراً ويُرسل عند الاتصال (F2). الإصدار المقروء يُرسل معه، فتعديل غيرك بعده يعود تعارضاً
+  /// يُعرض عليك في «العمليات المعلّقة» (ف-4). والملاحظة المحفوظة تُرسل مع الحالة لأن الخادم يستبدلها معها.
   Future<bool> _save(List<Map<String, dynamic>> students) async {
     if (_pending.isEmpty) return true;
     setState(() => _saving = true);
-    _opId ??= TeacherApi.newOpId();
     try {
-      // الإصدار الذي قرأناه لكل طالب له حضور: إن غيّره غيرنا يرفض الخادم بدل الاستبدال الصامت
-      final versions = {
-        for (final s in students)
-          s['student_id'] as String: ((s['attendance'] as Map?)?['version'] as num?)?.toInt(),
-      };
-      // الخادم يستبدل الملاحظة مع الحالة: نرسل الملاحظة المحفوظة كي لا يمحوها تغيير الحالة
       final notes = {
         for (final s in students) s['student_id'] as String: (s['attendance'] as Map?)?['note'] as String?,
       };
       final items = [
-        for (final e in _pending.entries)
-          (studentId: e.key, status: e.value, baseVersion: versions[e.key], note: notes[e.key]),
+        for (final e in _pending.entries) (studentId: e.key, status: e.value, note: notes[e.key], withNote: true),
       ];
-      await ref
-          .read(apiProvider)
-          .recordStudentAttendance(widget.circleId, items, opId: _opId!, date: ref.read(selectedDateProvider));
+      await ref.read(offlineActionsProvider).saveAttendance(widget.circleId, ref.read(selectedYmdProvider), items);
       final n = items.length;
       _pending.clear();
-      _opId = null;
-      ref.invalidate(circleDayProvider(widget.circleId));
       if (mounted) showToast(context, 'حُفظ حضور $n ${n == 1 ? 'طالب' : 'طلاب'}');
       return true;
     } catch (e) {
-      final err = ApiError.from(e);
-      if (err.code == 'stale_version') {
-        // سجّل غيرك حالة طالب بعد قراءتك: نعرض الحالة الحالية ونبقي تعديلاتك على الباقين
-        _pending.remove(err.details?['student_id']);
-        _opId = null;
-        ref.invalidate(circleDayProvider(widget.circleId));
-        if (mounted) showToast(context, 'غيّر غيرك حضور أحد الطلاب بعد فتحك الشاشة؛ راجع حالته ثم احفظ من جديد', error: true);
-      } else if (mounted) {
-        showToast(context, err.message, error: true);
-      }
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
       return false;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -133,18 +110,14 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     );
     if (note == null || !mounted) return;
     try {
-      await ref.read(apiProvider).recordStudentAttendance(
+      await ref.read(offlineActionsProvider).saveAttendance(
         widget.circleId,
-        [(studentId: id, status: status, baseVersion: (att?['version'] as num?)?.toInt(), note: note)],
-        opId: TeacherApi.newOpId(),
-        date: ref.read(selectedDateProvider),
+        ref.read(selectedYmdProvider),
+        [(studentId: id, status: status, note: note, withNote: true)],
       );
-      ref.invalidate(circleDayProvider(widget.circleId));
       if (mounted) showToast(context, 'حُفظت ملاحظة ${student['name']}');
     } catch (e) {
-      final err = ApiError.from(e);
-      if (err.code == 'stale_version') ref.invalidate(circleDayProvider(widget.circleId));
-      if (mounted) showToast(context, err.message, error: true);
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
     }
   }
 
@@ -226,7 +199,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
 
     return RefreshIndicator(
       color: Brand.gold,
-      onRefresh: () => ref.refresh(circleDayProvider(widget.circleId).future),
+      onRefresh: () => ref.read(syncProvider.notifier).syncNow(force: true),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
@@ -283,7 +256,6 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                   for (final s in students) {
                     _pending[s['student_id'] as String] = 'present';
                   }
-                  _opId = null;
                 }),
               ),
           ]),
@@ -332,6 +304,8 @@ class _StudentRow extends StatelessWidget {
     final works = isCourse ? 0 : (student['work'] as List?)?.length ?? 0;
     final String? note = isCourse ? ((student['attendance'] as Map?)?['note'] as String?) : null;
     final canRecord = status == 'present' || status == 'late';
+    final pendingSync = (student['attendance'] as Map?)?['pending'] == true ||
+        ((student['work'] as List?) ?? const []).any((w) => (w as Map)['pending'] == true);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -352,6 +326,7 @@ class _StudentRow extends StatelessWidget {
               if (note != null && note.isNotEmpty)
                 Text('ملاحظة: $note',
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.navy, fontSize: 13)),
+              if (pendingSync) const PendingTag(),
             ]),
           ),
           if (works > 0)

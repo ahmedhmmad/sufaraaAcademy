@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
 import '../../core/providers.dart';
+import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
@@ -12,10 +13,6 @@ final _reportsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async 
   list.sort((a, b) => '${b['period']}'.compareTo('${a['period']}'));
   return list;
 });
-
-final _examsProvider = FutureProvider<List<Map<String, dynamic>>>(
-  (ref) async => ((await ref.watch(apiProvider).examsToScore())['items'] as List).cast<Map<String, dynamic>>(),
-);
 
 /// التقارير: اختبارات بانتظار رصدي (my_exams_to_score)، والتقارير الشهرية لحلقاتي، وإنشاء تقرير الشهر لحلقة لم يُنشأ لها.
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -45,7 +42,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final reports = ref.watch(_reportsProvider);
-    final exams = ref.watch(_examsProvider);
+    final exams = ref.watch(examsToScoreProvider);
     final circles = (ref.watch(teacherDayProvider).value?['circles'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final now = DateTime.now();
     final thisMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
@@ -57,14 +54,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           child: RefreshIndicator(
             color: Brand.gold,
             onRefresh: () async {
-              ref.invalidate(_examsProvider);
+              await ref.read(syncProvider.notifier).syncNow(force: true);
               return ref.refresh(_reportsProvider.future);
             },
             child: ListView(padding: const EdgeInsets.all(16), children: [
               // الاختبارات
               ...exams.when(
                 loading: () => const [SizedBox.shrink()],
-                error: (e, _) => [AsyncBody.error(e, onRetry: () => ref.invalidate(_examsProvider))],
+                error: (e, _) => [AsyncBody.error(e, onRetry: () => ref.invalidate(examsToScoreProvider))],
                 data: (list) => list.isEmpty
                     ? const <Widget>[]
                     : [

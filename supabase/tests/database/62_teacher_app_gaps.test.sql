@@ -146,6 +146,11 @@ select is(jsonb_array_length(public.my_exams_to_score() -> 'items'), 1, 'اخت�
 select is((public.my_exams_to_score() -> 'items' -> 0 ->> 'candidates')::int, 2, 'ومعه عدد المختبَرين');
 select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 4, null, null, null, null, null, null, gen_random_uuid());
 select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 8, null, null, null, null, null, null, gen_random_uuid());
+-- السجلان في معاملة واحدة بوقت إدخال واحد: نقدّم المراجعة ثانية ليكون الترتيب حتمياً
+reset role;
+update public.student_work set entered_at = entered_at + interval '1 second' where student_id = '51000000-0000-0000-0000-000000000001' and kind = 'review';
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
 select is(public.list_student_work('51000000-0000-0000-0000-000000000001', 1) -> 'items' -> 0 ->> 'kind', 'review', 'سجل الأعمال: الأحدث أولاً بصفحة من عنصر');
 select is(public.list_student_work('51000000-0000-0000-0000-000000000001', 1,
   public.list_student_work('51000000-0000-0000-0000-000000000001', 1) ->> 'next_cursor') -> 'items' -> 0 ->> 'kind', 'new_memorization', 'والمؤشر يجلب التالي');

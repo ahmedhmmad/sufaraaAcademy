@@ -7,6 +7,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../data/api.dart';
 import 'config.dart';
 
+/// الرسالة الموقَّعة لكل عملية: كما `signedMessage` في apps/web/lib/server/sync-push.ts.
+Future<List<int>> signedMessage(String opId, String userId, String payload) async {
+  final hash = await Sha256().hash(utf8.encode(payload));
+  final hex = hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return utf8.encode('$opId\n$userId\n$hex');
+}
+
 /// تسجيل الجهاز ونبضته (D135، 51 §4.7). لكل مستخدم على الجهاز مفتاح Ed25519 خاص به (07 §1)،
 /// بذرته في التخزين الآمن (Keychain / Keystore)، والعام يُسجَّل في الخادم. يُستعمل لاحقاً لتوقيع عمليات F2.
 class DeviceService {
@@ -31,20 +38,35 @@ class DeviceService {
     return base64Encode((await pair.extractPublicKey()).bytes);
   }
 
-  /// بعد الدخول وعند كل فتح: يسجّل الجهاز إن لزم ثم يرسل نبضة. يعيد true إن كان الجهاز ملغى.
-  Future<bool> checkIn(String userId) async {
-    var deviceId = await _storage.read(key: _idKey(userId));
-    if (deviceId == null) {
-      final res = await _api.registerDevice(
-        platform: Platform.isIOS ? 'ios' : 'android',
-        appVersion: appVersion,
-        publicKey: await _publicKey(userId),
-      );
-      deviceId = res['device_id'] as String;
-      await _storage.write(key: _idKey(userId), value: deviceId);
-    }
-    final beat = await _api.heartbeat(deviceId, appVersion: appVersion);
+  /// معرّف الجهاز المسجَّل لهذا المستخدم (يُسجَّل أول مرة عند الاتصال).
+  Future<String> ensureRegistered(String userId) async {
+    final saved = await _storage.read(key: _idKey(userId));
+    if (saved != null) return saved;
+    final res = await _api.registerDevice(
+      platform: Platform.isIOS ? 'ios' : 'android',
+      appVersion: appVersion,
+      publicKey: await _publicKey(userId),
+    );
+    final id = res['device_id'] as String;
+    await _storage.write(key: _idKey(userId), value: id);
+    return id;
+  }
+
+  /// بعد الدخول وعند كل مزامنة (كل 15 دقيقة على الأكثر): نبضة بعدد المعلّق وأقدمه (07 §7). يعيد true إن كان الجهاز ملغى.
+  Future<bool> checkIn(String userId, {int pendingOps = 0, DateTime? oldestPending}) async {
+    final deviceId = await ensureRegistered(userId);
+    final beat = await _api.heartbeat(deviceId, appVersion: appVersion, pendingOps: pendingOps, oldestPendingAt: oldestPending);
     return beat['revoked'] == true;
+  }
+
+  /// توقيع عملية بمفتاح الجهاز (07 §1): `op_id\nuser_id\nsha256(payload)`، كما يتحقق /api/v1/sync/push.
+  Future<String> signOp(String userId, String opId, String payload) async {
+    final saved = await _storage.read(key: _seedKey(userId));
+    if (saved == null) throw StateError('device key missing');
+    final pair = await Ed25519().newKeyPairFromSeed(base64Decode(saved));
+    final message = await signedMessage(opId, userId, payload);
+    final sig = await Ed25519().sign(message, keyPair: pair);
+    return base64Encode(sig.bytes);
   }
 
   /// عند الخروج: لا تصل إشعارات هذا المستخدم إلى الجهاز بعده.

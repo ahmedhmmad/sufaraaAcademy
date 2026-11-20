@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
+import '../../core/sync.dart';
 import '../../core/quran.dart';
 import '../../data/api.dart';
 import '../../theme/brand.dart';
@@ -34,9 +36,6 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   bool _fulfill = true;
   bool _busy = false;
   String? _error;
-
-  /// معرّف العملية الحالية: يبقى حتى تنجح، فإعادة الحفظ بعد انقطاع لا تكرر (AC-T4).
-  String _opId = TeacherApi.newOpId();
 
   @override
   void initState() {
@@ -73,10 +72,20 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   String _measure(Map<String, dynamic> s) => (s['program_info'] as Map?)?['measure'] as String? ?? 'quran';
 
+  /// سجل واحد لكل نوع (حفظ، مراجعة، قراءة، تثبيت) للطالب في اليوم (D69): نمنعه هنا بدل أن يُرفض عند الإرسال.
+  void _checkNotDuplicate(Map<String, dynamic> student, String kind) {
+    if (kind == 'new_assignment') return;
+    final works = (student['work'] as List?)?.cast<Map>() ?? const [];
+    if (works.any((w) => w['kind'] == kind)) {
+      throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'work_already_recorded_today'));
+    }
+  }
+
+  /// يُحفظ على الجهاز ويُرسل عند الاتصال (F2). إتمام الجزء يحسبه الخادم: التهنئة تظهر إن أُرسل الآن.
   Future<void> _save(Map<String, dynamic> student, List<Map<String, dynamic>> all, {required bool next}) async {
     final measure = _measure(student);
-    final api = ref.read(apiProvider);
-    final date = ref.read(selectedDateProvider);
+    final actions = ref.read(offlineActionsProvider);
+    final date = ref.read(selectedYmdProvider);
     setState(() {
       _error = null;
       _busy = true;
@@ -90,42 +99,46 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         if (a == null || b == null || a < 1 || b < a || b > max) {
           throw _FormError('اكتب صفحة البداية والنهاية بين 1 و$max، والنهاية لا تسبق البداية');
         }
-        await api.createWork(
-          studentId: widget.studentId, circleId: widget.circleId, kind: 'reading',
-          pages: (b - a + 1).toDouble(), opId: _opId, date: date, startIdx: a, endIdx: b, note: _note.text,
+        _checkNotDuplicate(student, 'reading');
+        await actions.createWork(
+          circleId: widget.circleId, date: date, studentId: widget.studentId, kind: 'reading',
+          quarters: (b - a + 1) * 4.0, startIdx: a, endIdx: b, note: _note.text,
         );
       } else {
         final hasPos = _surah != null || _from.text.isNotEmpty || _to.text.isNotEmpty;
         final r = _range();
         if (hasPos && r == null) throw _FormError('أكمل الموضع: السورة وآية البداية والنهاية، والنهاية لا تسبق البداية');
         if (_pages <= 0) throw _FormError('المقدار يجب أن يكون أكبر من صفر');
+        final kind = measure == 'pages' ? 'tathbeet' : _kind;
+        _checkNotDuplicate(student, kind);
         final open = (student['open_assignments'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-        await api.createWork(
-          studentId: widget.studentId,
+        await actions.createWork(
           circleId: widget.circleId,
-          kind: measure == 'pages' ? 'tathbeet' : _kind,
-          pages: _pages,
-          opId: _opId,
           date: date,
+          studentId: widget.studentId,
+          kind: kind,
+          quarters: _pages * 4,
           startIdx: r?.start,
           endIdx: r?.end,
           note: _note.text,
           fulfills: _kind == 'new_memorization' && _fulfill && open.isNotEmpty ? open.first['id'] as String : null,
         );
       }
-      _opId = TeacherApi.newOpId();
-      final fresh = await ref.refresh(circleDayProvider(widget.circleId).future);
-      final updated = (fresh['students'] as List).cast<Map<String, dynamic>>().firstWhere(
-            (s) => s['student_id'] == widget.studentId,
-            orElse: () => student,
-          );
-      final after = (updated['progress'] as Map?)?['current_juz'];
+      // إن وُجد اتصال: نرسل الآن لنعرض إتمام الجزء من الخادم
+      await ref.read(syncProvider.notifier).syncNow().timeout(const Duration(seconds: 8), onTimeout: () {});
+      Object? after;
+      try {
+        final fresh = await ref.read(circleDayProvider(widget.circleId).future);
+        after = ((fresh['students'] as List).cast<Map<String, dynamic>>().where((s) => s['student_id'] == widget.studentId).firstOrNull?['progress']
+            as Map?)?['current_juz'];
+      } catch (_) {}
       if (!mounted) return;
       if (before is num && after is num && after != before) {
         await _celebrate(before.toInt(), after.toInt());
       }
       if (!mounted) return;
-      showToast(context, 'تم حفظ رصد ${student['name']}');
+      final synced = ref.read(syncProvider).queued == 0;
+      showToast(context, synced ? 'تم حفظ رصد ${student['name']}' : 'حُفظ رصد ${student['name']} على الجهاز، ويُرسل عند الاتصال');
       _reset();
       if (next) {
         final nextId = _nextStudent(all);
@@ -199,9 +212,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     );
     if (ok != true) return;
     try {
-      await ref.read(apiProvider).voidWork(w['id'] as String, reason.text.trim(), (w['version'] as num).toInt());
-      ref.invalidate(circleDayProvider(widget.circleId));
-      if (mounted) showToast(context, 'أُلغي العمل');
+      final done = await ref.read(offlineActionsProvider).voidWork(w, reason.text.trim(), widget.circleId, ref.read(selectedYmdProvider));
+      if (mounted) showToast(context, done ? 'أُلغي العمل' : 'العمل يُرسل الآن؛ ألغِه بعد لحظات', error: !done);
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     }
@@ -209,8 +221,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   Future<void> _confirmJuz() async {
     try {
+      // تأكيد الختم يحتاج اتصالاً (ليس من عمليات D10)
       await ref.read(apiProvider).confirmJuzCompletion(widget.studentId);
-      ref.invalidate(circleDayProvider(widget.circleId));
+      await ref.read(syncProvider.notifier).syncNow(force: true);
       if (mounted) showToast(context, 'أُكّد إتمام الجزء');
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
@@ -381,6 +394,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                     ].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
                     style: const TextStyle(color: Brand.inkMuted, fontSize: 13),
                   ),
+                  if (w['pending'] == true) const PendingTag(),
                 ]),
               ),
               IconButton(

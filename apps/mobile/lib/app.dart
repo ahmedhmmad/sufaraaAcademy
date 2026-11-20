@@ -14,6 +14,7 @@ import 'features/reports/monthly_report_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/shell/account_screen.dart';
 import 'features/shell/shell.dart';
+import 'features/shell/sync_screen.dart';
 import 'features/students/student_progress_screen.dart';
 import 'features/students/students_screen.dart';
 import 'features/today/circle_screen.dart';
@@ -49,6 +50,7 @@ final _router = GoRouter(
     GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
     GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
     GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
+    GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
     GoRoute(
       path: '/student/:id',
       builder: (_, s) {

@@ -1,0 +1,176 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/local_views.dart';
+import '../data/outbox_op.dart';
+import 'local_store.dart';
+import 'providers.dart';
+import 'sync.dart';
+
+/// الحفظ دون اتصال (spec/53): كل حفظ يُكتب في الطابور أولاً فيظهر فوراً «بانتظار الإرسال»، ثم يُرسل عند الاتصال.
+/// الحمولة بأسماء معاملات الدوال الحالية نفسها (apply_sync_ops توزّعها عليها)، والتاريخ صريح دائماً لأن الإرسال قد يتأخر أياماً.
+/// معرّف العملية هو معرّف الإدخال نفسه (p_client_op_id) فلا يتكرر السجل (M2).
+class OfflineActions {
+  OfflineActions(this.ref);
+  final Ref ref;
+
+  Future<LocalStore> get _store async {
+    final s = await ref.read(storeProvider.future);
+    if (s == null) throw StateError('no store');
+    return s;
+  }
+
+  Future<LocalViews> get _views => ref.read(localViewsProvider.future);
+
+  Future<void> _done() => ref.read(syncProvider.notifier).afterLocalChange();
+
+  /// إقرار المعلم بحضوره لليوم (D54).
+  Future<void> acknowledgeDay(String date) async {
+    final store = await _store;
+    final exists = (await store.ops()).any((o) => o.opType == OutboxOp.teacherAttendance && o.workDate == date && o.affectsView);
+    if (!exists) {
+      final id = LocalStore.newOpId();
+      await store.enqueue(OutboxOp.teacherAttendance, {'p_client_op_id': id, 'p_work_date': date}, workDate: date, opId: id);
+    }
+    await _done();
+  }
+
+  /// حضور طلاب (والملاحظة في الدورة). الإصدار المقروء من اللقطة لكل طالب: تعديل غيرك بعده يعود تعارضاً (ف-4).
+  Future<void> saveAttendance(String circleId, String date, List<({String studentId, String status, String? note, bool withNote})> items) async {
+    final store = await _store;
+    final views = await _views;
+    await store.enqueueAttendance(circleId, date, [
+      for (final i in items)
+        {
+          'student_id': i.studentId,
+          'status': i.status,
+          if (i.withNote) 'note': i.note,
+          'base_version': ?views.attendanceVersion(circleId, date, i.studentId),
+        },
+    ]);
+    await _done();
+  }
+
+  Future<void> createWork({
+    required String circleId,
+    required String date,
+    required String studentId,
+    required String kind,
+    required double quarters,
+    int? startIdx,
+    int? endIdx,
+    String? note,
+    String? fulfills,
+  }) async {
+    final store = await _store;
+    final id = LocalStore.newOpId();
+    await store.enqueue(
+      OutboxOp.workCreate,
+      {
+        'p_student': studentId,
+        'p_circle': circleId,
+        'p_work_date': date,
+        'p_kind': kind,
+        'p_quarters': quarters,
+        'p_start_idx': startIdx,
+        'p_end_idx': endIdx,
+        'p_note': (note == null || note.trim().isEmpty) ? null : note.trim(),
+        'p_fulfills': fulfills,
+        'p_client_op_id': id,
+      },
+      circleId: circleId,
+      workDate: date,
+      opId: id,
+    );
+    await _done();
+  }
+
+  /// إلغاء عمل: ما زال على الجهاز ولم يُرسل يُحذف من الطابور، وإلا يُرسل الإلغاء بالإصدار المقروء.
+  /// يعيد false إن كان العمل قيد الإرسال الآن (يُعاد المحاولة بعد لحظة).
+  Future<bool> voidWork(Map<String, dynamic> w, String reason, String circleId, String date) async {
+    final store = await _store;
+    final pendingOp = w['op_id'] as String?;
+    if (pendingOp != null) {
+      final removed = await store.cancelUnsent(pendingOp);
+      if (removed) await _done();
+      return removed;
+    }
+    await store.enqueue(
+      OutboxOp.workVoid,
+      {'p_work': w['id'], 'p_reason': reason, 'p_expected_version': (w['version'] as num?)?.toInt()},
+      circleId: circleId,
+      workDate: date,
+    );
+    await _done();
+    return true;
+  }
+
+  /// درجات مختبَر واحد (D10، ف-6).
+  Future<void> submitExamScore(String examId, Map<String, dynamic> item) async {
+    final store = await _store;
+    final views = await _views;
+    final id = LocalStore.newOpId();
+    await store.enqueue(
+      OutboxOp.examScores,
+      {
+        'p_exam': examId,
+        'p_items': [
+          {
+            ...item,
+            'client_op_id': id,
+            'base_version': ?views.examResultVersion(examId, item['student_id'] as String),
+          },
+        ],
+      },
+      opId: id,
+    );
+    await _done();
+  }
+
+  /// تعارض (ف-4): «إبقاء ما في الخادم» يغلق العملية، و«إرسال قيمتي» ينشئ عملية جديدة بإصدار اللقطة الحالية.
+  Future<void> keepServer(OutboxOp op) => dismiss(op);
+
+  Future<void> resendMine(OutboxOp op) async {
+    final store = await _store;
+    final views = await _views;
+    final id = LocalStore.newOpId();
+    final p = Map<String, dynamic>.of(op.payload);
+    switch (op.opType) {
+      case OutboxOp.studentAttendance:
+        p['p_items'] = [
+          for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>())
+            {
+              ...(Map<String, dynamic>.of(it.cast<String, dynamic>())..remove('base_version')),
+              'base_version': ?views.attendanceVersion(op.circleId!, op.workDate!, it['student_id'] as String),
+            },
+        ];
+      case OutboxOp.workVoid:
+        p['p_expected_version'] = views.workVersion(p['p_work'] as String);
+      case OutboxOp.examScores:
+        p['p_items'] = [
+          for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>())
+            {
+              ...(Map<String, dynamic>.of(it.cast<String, dynamic>())..remove('base_version')),
+              'client_op_id': id,
+              'base_version': ?views.examResultVersion(p['p_exam'] as String, it['student_id'] as String),
+            },
+        ];
+    }
+    if (p.containsKey('p_client_op_id')) p['p_client_op_id'] = id;
+    await store.enqueue(op.opType, p, circleId: op.circleId, workDate: op.workDate, opId: id);
+    await store.dismiss(op.opId);
+    await _done();
+  }
+
+  /// المعلم اطّلع على المرفوض أو غير الصالح: يُخفى من الجهاز (نسخة المرفوض في الخادم يراها المشرف).
+  Future<void> dismiss(OutboxOp op) async {
+    await (await _store).dismiss(op.opId);
+    await _done();
+  }
+
+  Future<void> retry(OutboxOp op) async {
+    await (await _store).retryNow(op.opId);
+    await _done();
+  }
+}
+
+final offlineActionsProvider = Provider<OfflineActions>(OfflineActions.new);

@@ -28,7 +28,9 @@ erDiagram
 | `permissions` | `code text PK`، و `module`، و `description_ar`، و `sensitive bool` (تصنيف؛ لا يتطلب aal2 منذ D77) | كتالوج ثابت عبر migration |
 | `role_permissions` | `role text`، و `permission` FK، و `scope` CK(global, center, circle, self, children) | PK(role, permission). يعدَّل بـ migration فقط |
 | `user_permission_grants` | `user_id`، و `permission` FK، و `center_id` (NULL = الكل)، و `granted_by` NN، و `reason` NN، و `expires_at`، و `revoked_at` | IX(user_id) where revoked_at is null |
-| `devices` | `user_id`، و `platform`، و `app_version`، و `public_key bytea` (Ed25519)، و `fcm_token`، و `last_seen_at`، و `pending_ops_reported int`، و `revoked_at`، و `revoke_reason`، و `oldest_pending_at` | U(public_key). الكتابة عبر `register_device` و`device_heartbeat` فقط (D135)، ورمز FCM لسجل واحد في كل لحظة |
+| `devices` | `user_id`، و `platform`، و `app_version`، و `public_key bytea` (Ed25519)، و `fcm_token`، و `last_seen_at`، و `pending_ops_reported int`، و `revoked_at`، و `revoke_reason`، و `oldest_pending_at` | U(public_key). الكتابة عبر `register_device` و`device_heartbeat` فقط (D135)، ورمز FCM لسجل واحد في كل لحظة. و`sync_anchor_at` (F2، ف-3): وقت آخر لقطة، تضبطه `teacher_offline_snapshot` |
+| `private.sync_ops` (F2، D140) | `op_id` PK، و`user_id`، و`device_id`، و`op_type`، و`status` (applied/conflict/rejected/invalid)، و`result jsonb`، و`received_at` | نتيجة كل عملية مزامنة وصلت؛ الإعادة بالمعرّف ترجعها (07 §2) |
+| `sync_rejections` (F2، D140) | `op_id` U، و`user_id` (المرسل)، و`device_id`، و`center_id`، و`circle_id`، و`op_type`، و`payload`، و`work_date`، و`error_code`، و`error_details`، و`status` (open/resubmitted/dismissed)، و`handled_by/at/note`، و`resubmit_result`، و`version` | RLS مفعّل ومفروض بلا سياسات: الوصول عبر `list_sync_rejections` و`resubmit_sync_rejection` و`dismiss_sync_rejection` فقط |
 | `consents` | `subject_id` FK profiles، و `type` CK(data_processing, photos, messaging)، و `version`، و `given_by` FK profiles، و `given_at`، و `withdrawn_at` | — |
 
 ## 2. الهيكل الإداري

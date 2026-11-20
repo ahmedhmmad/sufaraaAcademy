@@ -1,0 +1,236 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/outbox_op.dart';
+import 'config.dart';
+import 'local_store.dart';
+import 'providers.dart';
+
+/// حالة المزامنة للعرض (شريط الحالة وشاشة العمليات المعلّقة).
+class SyncState {
+  const SyncState({
+    this.queued = 0,
+    this.review = 0,
+    this.syncing = false,
+    this.offline = false,
+    this.lastSyncAt,
+    this.snapshotAt,
+    this.lastError,
+    this.othersPending = 0,
+  });
+
+  final int queued;
+  final int review;
+  final bool syncing;
+  final bool offline;
+  final DateTime? lastSyncAt;
+  final DateTime? snapshotAt;
+  final String? lastError;
+  final int othersPending;
+
+  SyncState copyWith({
+    int? queued,
+    int? review,
+    bool? syncing,
+    bool? offline,
+    DateTime? lastSyncAt,
+    DateTime? snapshotAt,
+    String? lastError,
+    bool clearError = false,
+    int? othersPending,
+  }) =>
+      SyncState(
+        queued: queued ?? this.queued,
+        review: review ?? this.review,
+        syncing: syncing ?? this.syncing,
+        offline: offline ?? this.offline,
+        lastSyncAt: lastSyncAt ?? this.lastSyncAt,
+        snapshotAt: snapshotAt ?? this.snapshotAt,
+        lastError: clearError ? null : (lastError ?? this.lastError),
+        othersPending: othersPending ?? this.othersPending,
+      );
+}
+
+/// الجهاز أُلغي من الإدارة (07 §6): يُمحى ما يخص المستخدم ويخرج.
+class DeviceRevoked implements Exception {}
+
+/// محرك المزامنة (07 §2، spec/53 §2): يرسل الطابور بالترتيب إلى /api/v1/sync/push، ويسجّل نتيجة كل عملية،
+/// ثم ينزّل لقطة جديدة (بعد الإرسال، لأن اللقطة تحرّك مرساة النافذة). لا يحذف عملية دون إيصال.
+class SyncController extends Notifier<SyncState> {
+  Completer<void>? _running;
+  DateTime? _lastBeat;
+  Timer? _timer;
+
+  @override
+  SyncState build() {
+    ref.onDispose(() => _timer?.cancel());
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) => syncNow(quiet: true));
+    return const SyncState();
+  }
+
+  SupabaseClient get _db => ref.read(supabaseProvider);
+
+  Future<void> refreshCounts() async {
+    final store = await ref.read(storeProvider.future);
+    if (store == null) return;
+    final c = await store.counts();
+    final snap = await store.snapshot();
+    state = state.copyWith(
+      queued: c.queued,
+      review: c.review,
+      snapshotAt: snap == null ? null : DateTime.parse(snap['generated_at'] as String).toLocal(),
+      othersPending: await LocalStore.othersPending(store.userId),
+    );
+  }
+
+  /// يرسل ما في الطابور ثم يحدّث اللقطة. لا يرمي: الحالة تحمل النتيجة. [force] يحدّث اللقطة وإن لم يتغير شيء.
+  Future<void> syncNow({bool force = false, bool quiet = false}) async {
+    if (_running != null) return _running!.future;
+    final run = _running = Completer<void>();
+    var changed = false;
+    try {
+      final store = await ref.read(storeProvider.future);
+      final uid = _db.auth.currentUser?.id;
+      if (store == null || uid == null) return;
+      final before = await store.counts();
+      if (quiet && before.queued == 0 && !force) {
+        final snap = await store.snapshot();
+        final age = snap == null ? null : DateTime.now().difference(DateTime.parse(snap['generated_at'] as String));
+        if (age != null && age < const Duration(minutes: 10)) return;
+      }
+      state = state.copyWith(syncing: true);
+      final device = ref.read(deviceProvider);
+      final deviceId = await device.ensureRegistered(uid);
+
+      final now = DateTime.now();
+      if (_lastBeat == null || now.difference(_lastBeat!) > const Duration(minutes: 15)) {
+        if (await device.checkIn(uid, pendingOps: before.queued, oldestPending: before.oldest)) throw DeviceRevoked();
+        _lastBeat = now;
+      }
+
+      var allSent = true;
+      while (true) {
+        final batch = await store.nextBatch(DateTime.now());
+        if (batch.isEmpty) {
+          allSent = (await store.ops(statuses: ['pending'])).isEmpty;
+          break;
+        }
+        await store.markSending(batch);
+        changed = true;
+        final sent = await _push(store, uid, deviceId, batch);
+        if (!sent) {
+          allSent = false;
+          break;
+        }
+      }
+
+      // اللقطة بعد الإرسال فقط (ف-3): تحديثها قبل إرسال المعلّق يضيّق نافذته
+      if (allSent) {
+        final snap = await ref.read(apiProvider).offlineSnapshot(deviceId);
+        await store.saveSnapshot(snap);
+        changed = true;
+      }
+      state = state.copyWith(offline: false, lastSyncAt: DateTime.now(), clearError: true);
+    } on DeviceRevoked {
+      await _wipeAndSignOut();
+    } catch (e) {
+      final revoked = e is PostgrestException && e.message == 'device_revoked';
+      if (revoked) {
+        await _wipeAndSignOut();
+      } else {
+        state = state.copyWith(offline: true, lastError: '$e');
+      }
+    } finally {
+      state = state.copyWith(syncing: false);
+      await refreshCounts();
+      if (changed) ref.read(dataVersionProvider.notifier).bump();
+      _running = null;
+      run.complete();
+    }
+  }
+
+  /// يرسل دفعة. يعيد false إن توقفت الدفعة (شبكة، أو خادم، أو retry_later) فتنتظر مهلتها.
+  Future<bool> _push(LocalStore store, String uid, String deviceId, List<OutboxOp> batch) async {
+    final device = ref.read(deviceProvider);
+    final ops = <Map<String, dynamic>>[];
+    for (final o in batch) {
+      final payload = jsonEncode(o.payload);
+      ops.add({'op_id': o.opId, 'op_type': o.opType, 'payload': payload, 'signature': await device.signOp(uid, o.opId, payload)});
+    }
+    final session = _db.auth.currentSession;
+    if (session == null) throw StateError('no session');
+    if (session.isExpired) await _db.auth.refreshSession();
+    final http.Response res;
+    try {
+      res = await http
+          .post(
+            Uri.parse('$apiBase/api/v1/sync/push'),
+            headers: {
+              'content-type': 'application/json',
+              'authorization': 'Bearer ${_db.auth.currentSession!.accessToken}',
+            },
+            body: jsonEncode({'device_id': deviceId, 'ops': ops}),
+          )
+          .timeout(const Duration(seconds: 30));
+    } catch (e) {
+      await store.markRetry(batch, 'network', DateTime.now());
+      state = state.copyWith(offline: true, lastError: 'network');
+      return false;
+    }
+    if (res.statusCode != 200) {
+      String? code;
+      try {
+        code = (jsonDecode(res.body) as Map)['code'] as String?;
+      } catch (_) {}
+      if (code == 'device_revoked') throw DeviceRevoked();
+      await store.markRetry(batch, code ?? 'http_${res.statusCode}', DateTime.now());
+      state = state.copyWith(lastError: code ?? 'http_${res.statusCode}');
+      return false;
+    }
+    final body = (jsonDecode(res.body) as Map).cast<String, dynamic>();
+    final serverTime = DateTime.parse(body['server_time'] as String);
+    var stopped = false;
+    final retry = <OutboxOp>[];
+    for (final r in ((body['results'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
+      final opId = r['op_id'] as String;
+      final o = batch.firstWhere((b) => b.opId == opId);
+      switch (r['status']) {
+        case 'applied':
+        case 'duplicate':
+          await store.markResult(opId, 'applied', r, appliedAt: serverTime);
+        case 'conflict':
+        case 'rejected':
+        case 'invalid':
+          await store.markResult(opId, r['status'] as String, r);
+        default: // retry_later و skipped: تبقى بالترتيب وتنتظر المهلة
+          stopped = true;
+          retry.add(o);
+      }
+    }
+    if (retry.isNotEmpty) await store.markRetry(retry, 'retry_later', DateTime.now());
+    return !stopped;
+  }
+
+  Future<void> _wipeAndSignOut() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    final store = await ref.read(storeProvider.future);
+    await store?.close();
+    await LocalStore.destroy(uid);
+    await ref.read(deviceProvider).wipe(uid);
+    await ref.read(supabaseProvider).auth.signOut();
+  }
+
+  /// بعد كل حفظ: ترسل فوراً إن وُجد اتصال، والعرض يتحدث في الحالتين.
+  Future<void> afterLocalChange() async {
+    ref.read(dataVersionProvider.notifier).bump();
+    await refreshCounts();
+    unawaited(syncNow());
+  }
+}
+
+final syncProvider = NotifierProvider<SyncController, SyncState>(SyncController.new);

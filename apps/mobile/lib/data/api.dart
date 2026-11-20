@@ -111,12 +111,17 @@ class TeacherApi {
         'p_fcm_token': fcmToken,
       });
 
-  Future<Map<String, dynamic>> heartbeat(String deviceId, {required String appVersion, int pendingOps = 0}) =>
+  Future<Map<String, dynamic>> heartbeat(String deviceId, {required String appVersion, int pendingOps = 0, DateTime? oldestPendingAt}) =>
       _rpc<Map<String, dynamic>>('device_heartbeat', {
         'p_device': deviceId,
         'p_app_version': appVersion,
         'p_pending_ops': pendingOps,
+        'p_oldest_pending_at': oldestPendingAt?.toUtc().toIso8601String(),
       });
+
+  /// لقطة القراءة دون اتصال (F2، ف-2): تضبط مرساة الجهاز للنافذة (ف-3)، فتُطلب بعد إرسال الطابور.
+  Future<Map<String, dynamic>> offlineSnapshot(String? deviceId) =>
+      _rpc<Map<String, dynamic>>('teacher_offline_snapshot', {'p_device': deviceId});
 
   Future<void> unregisterPush(String deviceId) => _rpc<Object?>('unregister_push', {'p_device': deviceId});
 
