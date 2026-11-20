@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { FitTables } from '@/components/FitTables';
 
 export const metadata: Metadata = { title: 'التقرير المالي' };
 
@@ -39,6 +40,7 @@ export default async function FinancePrint({ searchParams }: { searchParams: Pro
         .page > .lh { position: absolute; inset: 0; width: 100%; height: 100%; }
         .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 15mm; left: 15mm; }
       `}</style>
+      <FitTables />
       <PrintToolbar auto={false} fileName={`التقرير المالي ${from}`} />
       {(currencies.length ? currencies : ['']).map((c) => {
         const list = rows.filter((r) => r.currency === c);
@@ -67,7 +69,7 @@ export default async function FinancePrint({ searchParams }: { searchParams: Pro
                 ))}
               </div>
               {list.length ? (
-                <table className="w-full border-collapse">
+                <table className="rtable w-full border-collapse">
                   <thead>
                     <tr>
                       <th className={th}>الرمز</th>

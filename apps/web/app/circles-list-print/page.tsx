@@ -5,6 +5,7 @@ import { paginate } from '@/lib/reports/circle-export';
 import { courseListCells, LIST_TEXT, listDate, type ListKind } from '@/lib/reports/courses-list-xlsx';
 import { loadCirclesList } from '@/lib/server/circles-list';
 import { requireSession } from '@/lib/server/session';
+import { FitTables } from '@/components/FitTables';
 
 export const metadata: Metadata = { title: 'كشف PDF' };
 
@@ -37,6 +38,7 @@ export default async function CirclesListPrint({ searchParams }: { searchParams:
         .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 12mm; left: 12mm; }
         .row { height: 8.6mm; }
       `}</style>
+      <FitTables />
       <PrintToolbar auto={sp.auto === '1'} fileName={`${t.file}-${today}`} />
       {(pages.length ? pages : [[]]).map((part, p) => {
         const offset = pages.slice(0, p).reduce((n, x) => n + x.length, 0);
@@ -56,7 +58,7 @@ export default async function CirclesListPrint({ searchParams }: { searchParams:
                   </p>
                 </>
               ) : null}
-              <table className="w-full border-collapse">
+              <table className="rtable w-full border-collapse">
                 <thead>
                   <tr>
                     {t.headers.map((h) => (

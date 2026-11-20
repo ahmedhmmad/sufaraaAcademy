@@ -12,6 +12,7 @@ import {
   type CircleExportRow,
 } from '@/lib/reports/circle-export';
 import { PrintToolbar } from './PrintToolbar';
+import { FitTables } from '@/components/FitTables';
 
 // ورقة التقرير على ورق الأكاديمية (عرض فقط؛ الصفحة تجلب البيانات).
 // الألوان رموز الهوية البصرية في Tailwind (gold و navy و ink)، كما في Excel (lib/brand.ts) و CLAUDE.md.
@@ -23,19 +24,7 @@ const tdc = 'border border-navy px-1 text-center';
 
 function HifzTable({ rows, offset, workingDays }: { rows: CircleExportRow[]; offset: number; workingDays: number }) {
   return (
-    <table className="data w-full table-fixed border-collapse">
-      <colgroup>
-        <col style={{ width: '6mm' }} />
-        <col style={{ width: '34mm' }} />
-        <col style={{ width: '15mm' }} />
-        <col style={{ width: '20mm' }} />
-        <col style={{ width: '20mm' }} />
-        <col style={{ width: '11mm' }} />
-        <col style={{ width: '13mm' }} />
-        <col style={{ width: '14mm' }} />
-        <col style={{ width: '11mm' }} />
-        <col />
-      </colgroup>
+    <table className="rtable data w-full table-fixed border-collapse">
       <thead>
         <tr>
           <th rowSpan={2} className={th}>م</th>
@@ -67,7 +56,7 @@ function HifzTable({ rows, offset, workingDays }: { rows: CircleExportRow[]; off
               <td className={`${tdc} tabular-nums`}>{c.review}</td>
               <td className={`${tdc} text-[10px]`}>{c.memorized}</td>
               <td className={`${tdc} tabular-nums`}>{c.attendance}</td>
-              <td className={`${tdc} text-right text-[9px]`}><span className="clamp">{c.notes}</span></td>
+              <td className={`${tdc} rt-wrap`}><span className="clamp">{c.notes}</span></td>
             </tr>
           );
         })}
@@ -78,15 +67,7 @@ function HifzTable({ rows, offset, workingDays }: { rows: CircleExportRow[]; off
 
 function CourseTable({ rows, offset }: { rows: CircleExportRow[]; offset: number }) {
   return (
-    <table className="data w-full table-fixed border-collapse">
-      <colgroup>
-        <col style={{ width: '9mm' }} />
-        <col />
-        <col style={{ width: '26mm' }} />
-        <col style={{ width: '22mm' }} />
-        <col style={{ width: '22mm' }} />
-        <col style={{ width: '30mm' }} />
-      </colgroup>
+    <table className="rtable data w-full table-fixed border-collapse">
       <thead>
         <tr>
           <th className={th}>م</th>
@@ -141,6 +122,7 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
         .data td { font-size: 10px; line-height: 1.25; overflow: hidden; }
         .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       `}</style>
+      <FitTables />
       <PrintToolbar auto={auto} fileName={exportFileBase(d)} />
       {pages.map((rows, p) => {
         const offset = pages.slice(0, p).reduce((n, x) => n + x.length, 0);

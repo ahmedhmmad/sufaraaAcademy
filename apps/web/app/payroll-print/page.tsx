@@ -5,6 +5,7 @@ import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
 import { paginate } from '@/lib/reports/circle-export';
 import { loadPaySheet, PAY_HEADERS } from '@/lib/reports/payroll-sheet';
 import { requireSession } from '@/lib/server/session';
+import { FitTables } from '@/components/FitTables';
 
 export const metadata: Metadata = { title: 'كشف رواتب PDF' };
 
@@ -36,6 +37,7 @@ export default async function PayrollPrint({ searchParams }: { searchParams: Pro
         .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 10mm; left: 10mm; }
         .row { height: 8.6mm; }
       `}</style>
+      <FitTables />
       <PrintToolbar auto={sp.auto === '1'} fileName={`كشف-رواتب-${sheet.period.replace('/', '-')}`} />
       {pages.map(({ g, part, first, last, offset }, p) => (
         <section key={p} className="page" dir="rtl">
@@ -53,7 +55,7 @@ export default async function PayrollPrint({ searchParams }: { searchParams: Pro
                 </p>
               </>
             ) : null}
-            <table className="w-full border-collapse">
+            <table className="rtable w-full border-collapse">
               <thead><tr>{PAY_HEADERS.map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {part.map((r, i) => (

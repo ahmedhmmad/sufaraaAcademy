@@ -5,6 +5,7 @@ import { loadCourseResults } from '@/app/(app)/circles/[id]/evaluation/load';
 import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
+import { FitTables } from '@/components/FitTables';
 
 export const metadata: Metadata = { title: 'نتائج الدورة PDF' };
 
@@ -38,6 +39,7 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
         .page > .lh { position: absolute; inset: 0; width: 100%; height: 100%; }
         .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 15mm; left: 15mm; }
       `}</style>
+      <FitTables />
       <PrintToolbar auto={sp.auto === '1'} fileName={`نتائج ${d.course.title}`} />
       {pages.map((rows, p) => {
         const offset = p === 0 ? 0 : FIRST + (p - 1) * REST;
@@ -69,7 +71,7 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
               ) : (
                 <p className="mb-2 text-center text-[12px] font-bold text-navy">تابع نتائج {d.course.title}</p>
               )}
-              <table className="w-full border-collapse">
+              <table className="rtable w-full border-collapse">
                 <thead>
                   <tr>
                     <th className={th}>م</th>
