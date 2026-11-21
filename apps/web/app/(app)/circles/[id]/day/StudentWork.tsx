@@ -130,7 +130,7 @@ export function StudentWork({
         <p className="mb-3 text-sm text-ink-muted">لا أعمال مسجَّلة لهذا الطالب في هذا اليوم.</p>
       )}
 
-      {!disabled ? (isProg ? <AddProgramWork circleId={circleId} date={date} student={student} /> : <AddWork circleId={circleId} date={date} student={student} />) : null}
+      {!disabled && isProg ? <AddProgramWork circleId={circleId} date={date} student={student} /> : null}
     </Card>
   );
 }
@@ -272,93 +272,6 @@ export function WorkRow({ w }: { w: WorkRecord }) {
   );
 }
 
-function AddWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
-  const { busy, error, done, ready, run } = useAction();
-  const [kind, setKind] = useState<WorkRecord['kind']>('new_memorization');
-  const [pages, setPages] = useState('');
-  const [localError, setLocalError] = useState<string | null>(null);
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const f = new FormData(form);
-    const q = pagesToQuarters(pages);
-    if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.25 أو 0.5 أو 1 أو 2.75)');
-    setLocalError(null);
-    const fulfills = String(f.get('fulfills') ?? '');
-    const ok = await run(() =>
-      rpc('create_work', {
-        p_student: student.student_id,
-        p_circle: circleId,
-        p_kind: kind,
-        p_quarters: q,
-        p_work_date: date,
-        p_note: String(f.get('note') ?? '') || null,
-        p_fulfills: kind === 'new_memorization' && fulfills ? fulfills : null,
-        p_client_op_id: crypto.randomUUID(),
-      }),
-      { success: `تم تسجيل ${KIND_AR[kind]} ✓` },
-    );
-    if (ok !== null) {
-      setPages('');
-      form.reset();
-    }
-  }
-
-  const sid = student.student_id;
-  return (
-    <form method="post" onSubmit={onSubmit} className="space-y-3 rounded-lg border border-line bg-navy-50/60 p-3" noValidate>
-      <div>
-        <div className="mb-1.5 text-sm font-bold text-ink-muted">ماذا تسجّل؟</div>
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="نوع العمل">
-          {(['new_memorization', 'review', 'new_assignment'] as const).map((k) => (
-            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`${chipCls} !h-11 !px-2 ${kind === k ? chipOn : chipOff}`}>
-              {KIND_AR[k]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div>
-        <div className="mb-1.5 text-sm font-bold text-ink-muted">كم صفحة؟ اختر، أو اكتب رقماً آخر</div>
-        <div className="flex flex-wrap items-center gap-2">
-          {QUICK.map((q) => (
-            <button key={q} type="button" aria-pressed={pages === String(q / 4)} className={`${chipCls} ${pages === String(q / 4) ? chipOn : chipOff}`} onClick={() => setPages(String(q / 4))}>
-              {formatQuarters(q)}
-            </button>
-          ))}
-          <label className="sr-only" htmlFor={`p-${sid}`}>
-            عدد الصفحات
-          </label>
-          <input id={`p-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={`${inputCls} !h-10 !w-28`} dir="ltr" placeholder="رقم آخر" />
-        </div>
-      </div>
-      {kind === 'new_memorization' && student.open_assignments.length ? (
-        <Field label="هذا إنجاز لواجب (اختياري)" htmlFor={`f-${sid}`}>
-          <select id={`f-${sid}`} name="fulfills" defaultValue="" className={inputCls}>
-            <option value="">ليس إنجازاً لواجب</option>
-            {student.open_assignments.map((a) => (
-              <option key={a.id} value={a.id}>
-                واجب {a.work_date}: {formatQuarters(a.quarters)}
-                {a.note ? ` (${a.note})` : ''}
-              </option>
-            ))}
-          </select>
-        </Field>
-      ) : null}
-      <Field label="ملاحظة (اختيارية)" htmlFor={`n-${sid}`}>
-        <input id={`n-${sid}`} name="note" maxLength={1000} className={inputCls} />
-      </Field>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={btnPrimary} disabled={busy || !ready}>
-          {busy ? 'جارٍ الحفظ…' : 'تسجيل'}
-        </button>
-        {localError ? <Notice kind="error">{localError}</Notice> : null}
-        {error ? <Notice kind="error">{error}</Notice> : null}
-        {!localError && !error && done ? <Notice kind="success">{done}</Notice> : null}
-      </div>
-    </form>
-  );
-}
 
 /** برنامج يُسجَّل بكتاب أو بصفحات حرة (لا بالقرآن) */
 export const isProgramWork = (s: Pick<DayStudent, 'program' | 'program_info'>) =>
