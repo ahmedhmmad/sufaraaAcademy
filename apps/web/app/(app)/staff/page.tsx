@@ -25,7 +25,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       .eq('active', true)
       .order('role'),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
-    supabase.from('user_global_roles').select('role, profiles(full_name, username, email)').order('role'),
+    supabase.from('user_global_roles').select('user_id, role, profiles(full_name, username, email)').order('role'),
   ]);
 
   const { data: staffAll } = await supabase.from('profiles').select('id, full_name, username, email, active').eq('account_kind', 'staff').limit(5000);
@@ -176,7 +176,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 return (
                   <tr key={`${g.role}-${i}`} className="hover:bg-paper">
                     <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{i + 1}</td>
-                    <td className={`${cell} font-bold text-navy`}>{gp?.full_name ?? '—'}</td>
+                    <td className={`${cell} font-bold text-navy`}><Link href={`/staff/${g.user_id}`} className="hover:underline">{gp?.full_name ?? '—'}</Link></td>
                     <td className={cell}><Badge tone="navy">{RT[g.role] ?? g.role}</Badge></td>
                     <td className={cell}><span dir="ltr" className="font-mono text-xs text-ink-muted">{gp?.username ?? gp?.email ?? '—'}</span></td>
                   </tr>
@@ -219,7 +219,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 const p = g.profiles as unknown as { full_name: string; username: string | null; email: string | null } | null;
                 return (
                   <tr key={`${p?.full_name}-${g.role}-${i}`}>
-                    <td className={td}>{p?.full_name ?? '—'}</td>
+                    <td className={td}><Link href={`/staff/${g.user_id}`} className="font-bold text-navy hover:underline">{p?.full_name ?? '—'}</Link></td>
                     <td className={td} dir="ltr"><span className="font-mono text-xs">{p?.username ?? p?.email ?? '—'}</span></td>
                     <td className={td}><Badge tone="navy">{RT[g.role] ?? g.role}</Badge></td>
                   </tr>
