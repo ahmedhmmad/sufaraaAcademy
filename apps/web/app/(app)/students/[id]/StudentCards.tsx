@@ -60,7 +60,6 @@ export function StudentCards({ tab, d }: { tab: string; d: StudentCardsData }) {
         <Row label="حاضر" value={d.attendance.present} tone="text-ok-fg" />
         <Row label="غائب" value={d.attendance.absent} tone={d.attendance.absent ? 'text-bad-fg' : 'text-navy'} />
         <Row label="معذور" value={d.attendance.excused} />
-        <span className="mt-auto text-[11px] text-ink-muted">آخر 30 يوماً</span>
       </Card>
     </div>
   );

@@ -82,7 +82,6 @@ export function TeacherStudentCards({ o }: { o: TeacherStudentsOverview }) {
         <Row label="حضور اليوم" value={o.present_today} tone="text-ok-fg" />
         <Row label="موقوفون أو مغادرون" value={o.stopped} tone={o.stopped ? 'text-bad-fg' : 'text-navy'} />
         <Row label="النشطون هذا الشهر" value={o.active_month} />
-        <p className="text-[11px] text-ink-muted">النشط: من سُجّل له حفظ هذا الشهر</p>
       </Tile>
       <Tile title="مقياس ومقارنة" icon="star" href="/reports/metrics">
         <TopRow label="الأكثر حفظاً" t={o.top.new} unit={(v) => formatQuarters(v)} />

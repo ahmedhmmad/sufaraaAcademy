@@ -1,12 +1,11 @@
-// الشاشة الرئيسية المختصرة للمعلم (D144، spec/57): ترويسة بالتاريخ والسلام واسم المعلم وزر إقرار الحضور والآية،
-// ثم ست بطاقات متساوية: ابدأ يومي، وطلابي، وإنجاز اليوم (مع إرسال الملخص إلى جروب المركز)، والتقارير الشهرية،
-// وبانتظار إجرائي، وحضوري هذا الشهر. الأرقام لحلقات المعلم وحدها (teacher_home).
+// الشاشة الرئيسية المختصرة للمعلم (D144، spec/57، وتصميم فيجما المعتمد 2026-11-21): ترويسة مضغوطة بالتاريخ والسلام واسم المعلم
+// وزر إقرار الحضور والآية، ثم ست بطاقات متساوية على سطرين. «ابدأ يومي» بطاقة واحدة تُدخل المعلم إلى حلقته.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { circleHref } from '@/lib/circle-href';
 import { formatQuarters } from '@/lib/quarters';
-import { CirclePick, HeaderAttendance, WhatsAppSummary } from './TeacherHomeParts';
+import { HeaderAttendance, WhatsAppSummary } from './TeacherHomeParts';
 
 export interface TeacherHomeData {
   date: string;
@@ -17,34 +16,44 @@ export interface TeacherHomeData {
   review_quarters: number;
 }
 
-function Tile({ title, icon, children, href }: { title: string; icon: keyof typeof Icon; children: ReactNode; href?: string }) {
+const cardCls = 'flex h-full min-h-[172px] flex-col justify-between rounded-[14px] border border-line bg-white p-4 shadow-card';
+
+function Head({ title, icon, extra }: { title: string; icon: keyof typeof Icon; extra?: ReactNode }) {
   return (
-    <section className="flex min-h-[200px] flex-col rounded-2xl border border-line bg-white p-5 shadow-card">
-      <header className="mb-3 flex items-center justify-between gap-2">
-        {href ? (
-          <Link href={href} className="text-lg font-extrabold text-navy hover:underline">
-            {title}
-          </Link>
-        ) : (
-          <h2 className="text-lg font-extrabold text-navy">{title}</h2>
-        )}
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-100 text-gold-700">{Icon[icon]('h-5 w-5')}</span>
-      </header>
-      <div className="flex flex-1 flex-col gap-2 text-sm">{children}</div>
-    </section>
+    <div className="flex items-center justify-between">
+      <div className="flex items-center gap-2">
+        <h2 className="text-[13px] font-bold leading-5 text-gold-700">{title}</h2>
+        {extra}
+      </div>
+      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-navy-50 text-navy">{Icon[icon]('h-3.5 w-3.5')}</span>
+    </div>
   );
 }
 
-function Num({ label, value, tone = 'text-navy' }: { label: string; value: ReactNode; tone?: string }) {
+function Line({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <p className="flex items-baseline justify-between gap-2 border-b border-line/60 pb-1.5 last:border-0">
-      <span className="text-ink-muted">{label}</span>
-      <b className={`text-xl tabular-nums ${tone}`}>{value}</b>
-    </p>
+    <div className="flex items-center justify-between">
+      <dt className="text-ink-muted">{label}</dt>
+      <dd className="font-bold tabular-nums text-ink">{value}</dd>
+    </div>
   );
 }
 
-const linkCls = 'flex items-center justify-between rounded-xl border border-line px-3 py-2.5 font-bold text-navy hover:border-gold hover:bg-gold-soft';
+function Box({ label, value, soft = false }: { label: string; value: ReactNode; soft?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between rounded-[10px] border px-3 py-2 ${soft ? 'border-navy/10 bg-navy-50/70' : 'border-line/80 bg-paper'}`}>
+      <span className={`text-[12.5px] ${soft ? 'font-bold text-navy' : 'font-medium text-ink'}`}>{label}</span>
+      <span className="text-[19px] font-extrabold leading-none tabular-nums text-navy">{value}</span>
+    </div>
+  );
+}
+
+const REPORTS: [string, string][] = [
+  ['تقرير حضور الطلاب', '/student-attendance'],
+  ['تقرير الحلقة الشهري', '/reports/monthly'],
+  ['متابعة الخطة', '/reports/plan'],
+  ['المقاييس والمقارنة', '/reports/metrics'],
+];
 
 export function TeacherHome({
   name,
@@ -64,10 +73,11 @@ export function TeacherHome({
   month: { present: number; absent: number; decided: number; label: string };
 }) {
   const today = data.circles.filter((c) => c.today);
-  const pick = today.length ? today : data.circles;
+  // حلقة واحدة اليوم: الدخول إليها مباشرة؛ وأكثر من حلقة: «اليوم» وفيه اختيارها
+  const entry = today.length === 1 ? circleHref(today[0]!, '/day') : '/today';
   const pct = month.decided ? Math.round((month.present / month.decided) * 100) : null;
   const summary = [
-    `${today.map((c) => c.name).join('، ') || data.circles.map((c) => c.name).join('، ')} — ${dateLine.split(' · ')[0]}`,
+    `${(today.length ? today : data.circles).map((c) => c.name).join('، ')} — ${dateLine.split(' · ')[0]}`,
     `المسجَّلون: ${data.enrolled}`,
     `النشطون اليوم: ${data.active_today}`,
     `الحفظ: ${formatQuarters(data.new_quarters)}`,
@@ -76,103 +86,135 @@ export function TeacherHome({
   ].join('\n');
 
   return (
-    <div className="space-y-5">
-      <section className="relative flex min-h-[220px] items-center justify-between gap-6 overflow-hidden rounded-[20px] bg-navy-gradient p-6 text-white shadow-lift sm:p-9">
-        <div className="pointer-events-none absolute inset-0 opacity-[.065] [background-image:repeating-linear-gradient(135deg,transparent_0_32px,#fff_33px,transparent_34px_66px)]" aria-hidden="true" />
-        <div className="relative space-y-1.5">
-          <p className="text-xs text-white/80">{dateLine}</p>
-          <p className="text-lg">السلام عليكم ورحمة الله وبركاته</p>
-          <h1 className="text-3xl font-extrabold text-gold-300 sm:text-4xl">{name}</h1>
-          <p className="text-sm text-white/80">نسأل الله لك يوماً مباركاً مع طلابك</p>
-          <div className="pt-3">
-            <HeaderAttendance {...attendance} />
+    <div className="w-full space-y-4">
+      <section aria-label="ترحيب المعلم وتسجيل الحضور" className="relative overflow-hidden rounded-[20px] border border-gold/25 bg-navy-gradient text-white shadow-card">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4">
+          <p className="text-[12px] font-medium leading-4 text-navy-50/75">{dateLine}</p>
+          <div className="mt-1 flex items-end justify-between gap-3 sm:items-center sm:gap-6">
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium leading-[18px] text-navy-50/95">السلام عليكم ورحمة الله وبركاته</p>
+              <h1 className="mt-0.5 text-[20px] font-extrabold leading-7 tracking-tight text-gold-300 sm:text-[22px]">{name}</h1>
+              <p className="mt-0.5 text-[12.5px] leading-[18px] text-navy-50/80">نسأل الله لك يوماً مباركاً مع طلابك</p>
+              <div className="mt-2.5">
+                <HeaderAttendance {...attendance} />
+              </div>
+            </div>
+            <div className="shrink-0 py-1 text-left sm:border-r sm:border-gold/20 sm:pr-6">
+              <p className="text-[15px] font-bold leading-6 text-gold-soft sm:text-[20px] sm:leading-8">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</p>
+              <p className="mt-0.5 text-[11.5px] font-medium leading-4 text-gold-300/85">سورة المزمل · 4</p>
+            </div>
           </div>
-        </div>
-        <div className="relative hidden min-w-[240px] text-center lg:block">
-          <p className="text-[1.6rem] font-bold leading-relaxed text-gold-200">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</p>
-          <small className="block text-[11px] text-white/60">سورة المزمل · 4</small>
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <Tile title="ابدأ يومي" icon="today">
-          <Link href="/today" className={linkCls}>
-            ابدأ يومي {Icon.arrow('h-4 w-4')}
-          </Link>
-          {pick.length > 1 ? (
-            <CirclePick circles={pick.map((c) => ({ id: c.id, name: c.name, day: circleHref(c, '/day'), sheet: `${circleHref(c)}?tab=sheet` }))} className={linkCls} />
-          ) : pick[0] ? (
-            <>
-              <Link href={circleHref(pick[0], '/day')} className={linkCls}>
-                الدخول للحلقة {Icon.arrow('h-4 w-4')}
-              </Link>
-              <Link href={`${circleHref(pick[0])}?tab=sheet`} className={linkCls}>
-                سجل الحلقة {Icon.arrow('h-4 w-4')}
-              </Link>
-            </>
-          ) : (
-            <p className="text-ink-muted">لا حلقات مسندة إليك.</p>
-          )}
-        </Tile>
+      <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Link
+          href={entry}
+          className="group relative flex h-full min-h-[172px] flex-col justify-between rounded-[14px] border border-line bg-gradient-to-bl from-white via-white to-gold-soft p-4 shadow-card transition hover:border-gold/70"
+        >
+          <span className="flex w-full items-center justify-between">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-gold/25 bg-gold-soft text-gold-700">{Icon.book('h-4 w-4')}</span>
+            <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-navy text-gold-soft transition group-hover:bg-gold group-hover:text-navy-900">
+              {Icon.arrow('h-4 w-4')}
+            </span>
+          </span>
+          <span className="mt-3 space-y-0.5">
+            <span className="block text-[12.5px] font-bold leading-5 text-gold-700">ابدأ يومي</span>
+            <span className="block text-[18px] font-extrabold leading-6 text-navy">الدخول للحلقة</span>
+            <span className="block text-[12.5px] font-medium leading-5 text-ink-muted">سجل الحلقة</span>
+          </span>
+        </Link>
 
-        <Tile title="طلابي" icon="students" href="/students">
-          <Num label="المسجَّلون" value={data.enrolled} />
-          <Num label="النشطون اليوم" value={data.active_today} tone="text-ok-fg" />
-          <p className="mt-auto text-xs text-ink-muted">النشط: من سُجّل له اليوم حفظ أو مراجعة أو قراءة أو تثبيت</p>
-        </Tile>
-
-        <Tile title="إنجاز اليوم" icon="chart">
-          <Num label="المسجَّلون" value={data.enrolled} />
-          <Num label="النشطون اليوم" value={data.active_today} tone="text-ok-fg" />
-          <Num label="صفحات الحفظ" value={formatQuarters(data.new_quarters)} tone="text-gold-700" />
-          <Num label="صفحات المراجعة" value={formatQuarters(data.review_quarters)} />
-          <div className="mt-auto pt-1">
-            <WhatsAppSummary text={summary} />
+        <article className={cardCls}>
+          <Head title="طلابي" icon="students" />
+          <div className="mt-2.5 flex flex-1 flex-col justify-between gap-2">
+            <Box label="الطلاب المسجلون" value={data.enrolled} />
+            <Box label="النشطون اليوم" value={data.active_today} soft />
           </div>
-        </Tile>
+        </article>
 
-        <Tile title="التقارير الشهرية" icon="clipboard">
-          <Link href="/student-attendance" className={linkCls}>
-            تقرير حضور الطلاب {Icon.arrow('h-4 w-4')}
-          </Link>
-          <Link href="/reports/monthly" className={linkCls}>
-            تقرير الحلقة الشهري {Icon.arrow('h-4 w-4')}
-          </Link>
-          <Link href="/reports/plan" className={linkCls}>
-            متابعة الخطة {Icon.arrow('h-4 w-4')}
-          </Link>
-          <Link href="/reports/metrics" className={linkCls}>
-            المقاييس والمقارنة {Icon.arrow('h-4 w-4')}
-          </Link>
-        </Tile>
+        <article className={cardCls}>
+          <Head title="إنجاز اليوم" icon="chart" />
+          <dl className="mt-2 space-y-1 text-[12px] leading-[18px]">
+            <Line label="الطلاب المسجلون" value={data.enrolled} />
+            <Line label="النشطون اليوم" value={data.active_today} />
+            <Line label="صفحات الحفظ اليوم" value={formatQuarters(data.new_quarters)} />
+            <Line label="صفحات المراجعة اليوم" value={formatQuarters(data.review_quarters)} />
+          </dl>
+          <WhatsAppSummary text={summary} />
+        </article>
 
-        <Tile title="بانتظار إجرائي" icon="alert" href="/pending">
+        <article className={cardCls}>
+          <Head title="التقارير الشهرية" icon="clipboard" />
+          <nav aria-label="التقارير الشهرية" className="mt-2 flex flex-1 flex-col justify-between">
+            {REPORTS.map(([label, href]) => (
+              <Link key={href} href={href} className="group -mx-2 flex items-center justify-between rounded-lg px-2 py-1 text-[12.5px] font-medium leading-5 text-ink transition hover:bg-navy-50 hover:text-navy">
+                <span>{label}</span>
+                <span className="text-ink-muted transition group-hover:text-navy">{Icon.arrow('h-3.5 w-3.5')}</span>
+              </Link>
+            ))}
+          </nav>
+        </article>
+
+        <article className={cardCls}>
+          <Head
+            title="بانتظار إجرائي"
+            icon="clock"
+            extra={
+              <span
+                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-bold tabular-nums ${pendingCount ? 'border border-gold/35 bg-gold-soft text-gold-700' : 'bg-navy-50 text-ink-muted'}`}
+              >
+                {pendingCount}
+              </span>
+            }
+          />
           {pending.length ? (
-            <ul className="space-y-1.5">
-              {pending.slice(0, 4).map((i, n) => (
+            <ul className="mt-2 flex flex-1 flex-col justify-center gap-2">
+              {pending.slice(0, 2).map((i, n) => (
                 <li key={`${i.link}-${n}`}>
-                  <Link href={i.link} className="block truncate rounded-lg px-2 py-1.5 font-bold text-navy hover:bg-gold-soft">
-                    {i.title}
+                  <Link href={i.link} className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-line bg-paper px-2.5 py-2 transition hover:border-gold/50 hover:bg-gold-soft/40">
+                    <span className="truncate text-[12px] font-medium text-ink">{i.title}</span>
                   </Link>
                 </li>
               ))}
+              {pendingCount > 2 ? (
+                <li>
+                  <Link href="/pending" className="text-[11.5px] font-bold text-gold-700 hover:underline">
+                    عرض الكل ({pendingCount})
+                  </Link>
+                </li>
+              ) : null}
             </ul>
           ) : (
-            <p className="rounded-xl bg-ok-bg px-3 py-3 text-ok-fg">لا شيء ينتظرك الآن.</p>
+            <div className="mt-2 flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-line bg-paper/70 px-3 py-3 text-center">
+              <span className="text-gold-700">{Icon.check('h-4 w-4')}</span>
+              <p className="mt-1 text-[12.5px] font-medium text-ink-muted">لا شيء ينتظرك الآن</p>
+            </div>
           )}
-          {pendingCount > 4 ? (
-            <Link href="/pending" className="mt-auto text-xs font-bold text-gold-700 hover:underline">
-              عرض الكل ({pendingCount})
-            </Link>
-          ) : null}
-        </Tile>
+        </article>
 
-        <Tile title="حضوري هذا الشهر" icon="check" href="/attendance">
-          <Num label="أيام الحضور" value={month.present} tone="text-ok-fg" />
-          <Num label="أيام الغياب" value={month.absent} tone={month.absent ? 'text-bad-fg' : 'text-navy'} />
-          <Num label="نسبة الحضور" value={pct === null ? '—' : `${pct}%`} />
-          <p className="mt-auto text-xs text-ink-muted">{month.label}</p>
-        </Tile>
+        <Link href="/attendance" className={`${cardCls} transition hover:border-gold/70`}>
+          <Head title="حضوري هذا الشهر" icon="today" />
+          <span className="mt-2.5 flex flex-1 flex-col justify-between gap-2">
+            <Box label="نسبة الحضور" value={pct === null ? '—' : `${pct}%`} soft />
+            <span className="grid grid-cols-2 gap-2">
+              <span className="flex items-center justify-between rounded-[10px] border border-line/90 bg-paper px-2.5 py-2">
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-ink">
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ok-fg" />
+                  أيام الحضور
+                </span>
+                <span className="text-[15px] font-extrabold leading-none tabular-nums text-ok-fg">{month.present}</span>
+              </span>
+              <span className="flex items-center justify-between rounded-[10px] border border-line/90 bg-paper px-2.5 py-2">
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-ink">
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-bad-fg" />
+                  أيام الغياب
+                </span>
+                <span className="text-[15px] font-extrabold leading-none tabular-nums text-bad-fg">{month.absent}</span>
+              </span>
+            </span>
+          </span>
+        </Link>
       </div>
     </div>
   );

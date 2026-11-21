@@ -84,7 +84,6 @@ export default async function PlanTrackingPage({ searchParams }: { searchParams:
         ) : (
           <Empty>لا طلاب تحفيظ في حلقاتك.</Empty>
         )}
-        <p className="mt-3 text-xs text-ink-muted">تُضبط خطة الشهر من ملف الطالب ← «الخطة الشهرية».</p>
       </Card>
     </>
   );
