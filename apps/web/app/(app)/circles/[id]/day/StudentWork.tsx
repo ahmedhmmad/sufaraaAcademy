@@ -165,7 +165,7 @@ function AttendanceButtons({ circleId, date, studentId, current, disabled }: { c
   );
 }
 
-function JuzConfirm({ studentId, excess }: { studentId: string; excess: number }) {
+export function JuzConfirm({ studentId, excess }: { studentId: string; excess: number }) {
   const { busy, error, done, ready, run } = useAction();
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

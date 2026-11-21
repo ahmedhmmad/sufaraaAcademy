@@ -14,7 +14,10 @@ import { AttendanceButton } from '../../../today/AttendanceButton';
 import { DayAdmin } from './DayAdmin';
 import { MarkAllPresent } from './MarkAllPresent';
 import { CourseAttendance } from './CourseStudent';
-import { StudentWork, type DayStudent } from './StudentWork';
+import { type DayStudent } from './StudentWork';
+import { TeacherBoard } from '../../../today/TeacherBoard';
+import { reportStarts } from '@/lib/server/report-starts';
+import { loadWorkHistory } from '@/lib/server/work-history';
 
 interface CircleDay {
   circle: { id: string; name: string; type: string; center_id: string };
@@ -75,6 +78,8 @@ export default async function CircleDayPage({
   ]);
   if (closuresRes.error) throw new Error(closuresRes.error.message);
   const closures = closuresRes.data ?? [];
+  // التحفيظ: لوحة التسجيل الكاملة نفسها التي في «اليوم» للمعلم (من سورة/آية إلى سورة/آية، والبداية المقترحة، والسجل)
+  const [history, starts] = day.circle.type === 'course' ? [{}, {}] : await Promise.all([loadWorkHistory(supabase, day.students.map((s) => s.student_id), day.date), reportStarts(supabase, id)]);
   const main = (teachers ?? []).find((t) => t.kind === 'main');
   const mainName = (main?.profiles as unknown as { full_name: string } | null)?.full_name;
 
@@ -146,7 +151,9 @@ export default async function CircleDayPage({
       {!open ? <Notice>{isCourse ? 'لا يُسجَّل حضور' : 'لا تُسجَّل أعمال'}: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
       {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
 
-      {day.students.length ? (
+      {day.students.length && !isCourse ? (
+        <TeacherBoard circleType={day.circle.type} circleId={id} date={day.date} disabled={!open} students={day.students} history={history} starts={starts} canConfirmJuz bulkAttendance={false} />
+      ) : day.students.length ? (
         <>
           <TabBar base={circleHref(day.circle, '/day')} tabs={FILTERS.map(([k, l]) => [`${k}&date=${day.date}`, l] as const)} current={`${filter}&date=${day.date}`} label="تصفية الطلاب" param="show" />
           <div className="space-y-4">
@@ -160,9 +167,7 @@ export default async function CircleDayPage({
                     </div>
                     <CourseAttendance circleId={id} date={day.date} student={s} disabled={!open} />
                   </Card>
-                ) : (
-                  <StudentWork key={s.student_id} circleId={id} date={day.date} student={s} canConfirmJuz disabled={!open} collapsible />
-                ),
+                ) : null,
               )
             ) : (
               <p className="flex items-center justify-center gap-1 rounded-2xl bg-ok-bg py-6 text-sm font-bold text-ok-fg">{Icon.check('h-4 w-4')} لا أحد في هذه القائمة.</p>

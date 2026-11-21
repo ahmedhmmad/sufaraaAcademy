@@ -10,7 +10,7 @@ import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
 import { EMPTY_POS, formatRange, isEmptyPos, nextPosition, parsePos, positionOf, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
-import { ATTENDANCE_AR, isProgramWork, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
+import { ATTENDANCE_AR, isProgramWork, JuzConfirm, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 
 export interface HistoryItem {
   date: string;
@@ -49,7 +49,7 @@ const doneRange = (s: DayStudent, kind: string) => {
 };
 const sum = (s: DayStudent, kind: string) => s.work.filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
 
-export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {} }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }> }) {
+export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {}, canConfirmJuz = false, bulkAttendance = true }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }>; /** صفحة الحلقة للإدارة: تأكيد إتمام الجزء */ canConfirmJuz?: boolean; /** زر «تحضير سريع» (صفحة الحلقة تعرضه في ترويستها) */ bulkAttendance?: boolean }) {
   const isCourse = circleType === 'course';
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -138,7 +138,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
         </div>
       </section>
 
-      {!disabled && students.some((s) => !s.attendance) ? (
+      {bulkAttendance && !disabled && students.some((s) => !s.attendance) ? (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-gold-soft p-3">
           <p className="text-sm font-bold text-navy">أسرع طريقة: سجّل الجميع حاضرين بضغطة واحدة، ثم غيّر حالة الغائب أو المتأخر فقط.</p>
           <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance).map((s) => s.student_id)} dark />
@@ -212,8 +212,12 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
               <CourseAttendance key={current.student_id} circleId={circleId} date={date} student={current} disabled={disabled} />
             </div>
           ) : current && isProgramWork(current) ? (
-            <StudentWork key={current.student_id} circleId={circleId} date={date} student={current} canConfirmJuz={false} disabled={disabled} />
+            <StudentWork key={current.student_id} circleId={circleId} date={date} student={current} canConfirmJuz={canConfirmJuz} disabled={disabled} />
           ) : current ? (
+            <>
+            {canConfirmJuz && current.progress?.juz_completion_pending ? (
+              <JuzConfirm studentId={current.student_id} excess={(current.progress.quarters_in_current_juz ?? 0) - (current.progress.juz_limit_quarters ?? 80)} />
+            ) : null}
             <Drawer
               key={current.student_id}
               circleId={circleId}
@@ -236,6 +240,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
                 if (n) setSelected(n);
               }}
             />
+            </>
           ) : (
             <p className="text-sm text-ink-muted">اختر طالباً لتسجيل أدائه.</p>
           )}

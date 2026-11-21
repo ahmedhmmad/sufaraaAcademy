@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { EntityHero, TabBar } from '@/components/PageKit';
 import { Badge, Card, Notice } from '@/components/ui';
 import { reportStarts } from '@/lib/server/report-starts';
+import { loadWorkHistory } from '@/lib/server/work-history';
 import { requireSession } from '@/lib/server/session';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { AttendanceButton } from './AttendanceButton';
@@ -42,30 +43,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const active = day.circles.find((c) => c.id === circle) ?? day.circles[0] ?? null;
 
   let board: CircleDay | null = null;
-  const history: Record<string, HistoryItem[]> = {};
+  let history: Record<string, HistoryItem[]> = {};
   let starts: Record<string, { surah: number; ayah: number; after: string; label: string }> = {};
   if (active && day.work_enabled) {
     if (active.type !== 'course') starts = await reportStarts(supabase, active.id);
     const res = await supabase.rpc('list_circle_day', { p_circle: active.id, p_work_date: day.date });
     if (res.error) throw new Error(res.error.message);
     board = res.data as CircleDay;
-    // السجل السابق لكل طالب (آخر 5 أيام عمل مسجَّلة، دون اليوم الحالي)
-    const ids = board.students.map((s) => s.student_id);
-    if (ids.length) {
-      const { data: rows, error: hErr } = await supabase
-        .from('student_work')
-        .select('student_id, work_date, kind, quarters, note, start_idx, end_idx')
-        .in('student_id', ids)
-        .is('voided_at', null)
-        .lt('work_date', day.date)
-        .order('work_date', { ascending: false })
-        .limit(ids.length * 12);
-      if (hErr) throw new Error(hErr.message);
-      for (const r of rows ?? []) {
-        const list = (history[r.student_id] ??= []);
-        if (list.length < 12) list.push({ date: r.work_date, kind: r.kind, quarters: r.quarters, note: r.note, start: r.start_idx, end: r.end_idx });
-      }
-    }
+    // السجل السابق لكل طالب (آخر الأعمال المسجَّلة قبل اليوم)
+    history = await loadWorkHistory(supabase, board.students.map((s) => s.student_id), day.date);
   }
 
   const isCourse = active?.type === 'course';
