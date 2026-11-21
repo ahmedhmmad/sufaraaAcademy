@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, Empty, Field, inputCls, Notice } from '@/components/ui';
 import { letterWhatsapp, rpc, type Result } from '@/lib/client-api';
 import { LETTER_DEFAULTS, letterBodyText, parseLetterBody, type LetterBlock } from '@/lib/letters';
+import { BodyEditor } from './BodyEditor';
 import { useAction } from '@/lib/use-action';
 import { withHonorific } from '@/lib/honorific';
 import { arabicIncludes } from '@/lib/arabic';
@@ -172,9 +173,14 @@ function Editor({ letter, group, options, onDone }: { letter: LetterFull | null;
         )}
       </div>
       {minutes ? <MinutesFields meta={meta} setMeta={setMeta} options={options} /> : null}
-      <Field label={minutes ? 'المناقشات' : `نص ${noun}`} htmlFor="lt-b" hint="سطر لكل فقرة. «أولًا: …» عنوان قسم، و«- » أو «1. » في أول السطر بند مرقّم، و«## » عنوان">
-        <textarea id="lt-b" rows={minutes ? 8 : 12} value={body} onChange={(e) => setBody(e.target.value)} className={`${inputCls} ${minutes ? 'min-h-40' : 'min-h-64'} leading-relaxed`} style={{ fontFamily: "'Times New Roman', Amiri, serif", fontSize: '15px' }} />
-      </Field>
+      <BodyEditor
+        value={body}
+        onChange={setBody}
+        letterId={letter?.id ?? null}
+        minutes={minutes}
+        label={minutes ? 'المناقشات' : `نص ${noun}`}
+        hint="سطر لكل فقرة. «أولًا: …» أو «## » عنوان، و«- » أو «1. » بند مرقّم، و«• » بند نقطي، و«>> » سطر في الوسط، و**عريض** و__تسطير__، و«[صورة 1]» مكان الصورة. استعمل الأزرار ولا تحتاج حفظ العلامات."
+      />
       <Field label="الختام" htmlFor="lt-c" hint={minutes ? 'مثل: وانتهى الاجتماع في تمام الساعة السادسة مساءً' : undefined}>
         <textarea id="lt-c" rows={2} value={closing} onChange={(e) => setClosing(e.target.value)} className={inputCls} />
       </Field>

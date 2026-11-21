@@ -234,3 +234,6 @@ erDiagram
 
 ## إضافة 2026-11-21 (D142): كتاب الدورة
 - `hifz_programs.course_program_id uuid unique` → `programs(id)`: برنامج «كتاب» يمثّل كتاب دورة الكتالوج (غير نشط في قوائم برامج التحفيظ). وتسجيلات طلاب الدورة (`enrollments.program`) تحمل رمزه، فتسجيلات القراءة (`student_work.kind = reading`) وتقدمها (`student_program_progress`) كما في برامج التحفيظ ذات الكتاب.
+
+## إضافة 2026-11-21 (D143): صور نص الكتاب
+- `letter_images` (letter_id، n رقم الصورة في النص، file_key، file_name، file_size، file_mime صور فقط، width full|half، caption ≤200؛ فريد على (letter_id, n)). وكتل `letters.body` الجديدة: `ul`، و`tbl` (rows)، و`img` (n)، و`align: center`.

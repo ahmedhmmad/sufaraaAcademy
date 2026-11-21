@@ -9,6 +9,8 @@ import { BRAND } from '@/lib/brand';
 import { footerItems, type AcademyContacts } from '@/lib/contacts';
 import { CONTACT_ICON_D } from '@/lib/contact-icons';
 import { readCertFile } from './cert-files';
+import { readArchiveFile } from './archive-files';
+import { letterBodyCss, letterBodyHtml, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
 
 export interface MinutesMeta {
   meeting_date?: string | null;
@@ -21,7 +23,7 @@ export interface MinutesMeta {
   decisions?: { x: string; owner?: string | null; due?: string | null }[];
 }
 
-export interface LetterBlock { t: 'h' | 'p' | 'li'; x: string }
+export type { LetterBlock };
 export interface LetterRenderData {
   id: string;
   kind: 'circular' | 'letter' | 'minutes';
@@ -32,6 +34,8 @@ export interface LetterRenderData {
   addressee: string | null;
   greeting: string | null;
   body: LetterBlock[];
+  /** صور النص (D143): رقمها في النص ← ملفها */
+  images?: { n: number; file_key: string; file_mime: string; width: 'full' | 'half'; caption: string | null }[];
   closing: string | null;
   issuer_line: string | null;
   ref_number: string;
@@ -96,20 +100,18 @@ function decisionsHtml(m: MinutesMeta): string {
     .join('')}</tbody></table>`;
 }
 
-function bodyHtml(blocks: LetterBlock[]): string {
-  let out = '';
-  let list: string[] = [];
-  const flush = () => {
-    if (list.length) out += `<ol>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>`;
-    list = [];
-  };
-  for (const b of blocks) {
-    if (b.t === 'li') { list.push(b.x); continue; }
-    flush();
-    out += b.t === 'h' ? `<h3>${esc(b.x)}</h3>` : `<p>${esc(b.x)}</p>`;
+/** صور النص مضمَّنة في الملف نفسه (data URI)، فتصير جزءاً من بصمة PDF المختوم */
+async function bodyImages(d: LetterRenderData): Promise<Map<number, LetterImageSrc>> {
+  const m = new Map<number, LetterImageSrc>();
+  for (const im of d.images ?? []) {
+    try {
+      const b = await readArchiveFile(im.file_key);
+      m.set(im.n, { src: `data:${im.file_mime};base64,${b.toString('base64')}`, width: im.width, caption: im.caption });
+    } catch {
+      // ملف مفقود: يظهر مكانه تنبيه في المعاينة، والإصدار يرفضه في القاعدة إن لم يكن له صف
+    }
   }
-  flush();
-  return out;
+  return m;
 }
 
 export interface LetterFont { regular: { data: Buffer; ext: string } | null; bold: { data: Buffer; ext: string } | null }
@@ -151,6 +153,7 @@ p { margin: 0 0 1.5mm; text-align: justify; }
 ol { margin: 0 0 1.5mm; padding-inline-start: 8mm; } li { margin-bottom: 1mm; text-align: justify; }
 .closing { margin-top: 3mm; white-space: pre-line; }
 .issuer { text-align: center; font-weight: 700; margin-top: 4mm; color: ${BRAND.navy}; }
+${letterBodyCss({ navy: BRAND.navy, gold: BRAND.gold, navyLight: BRAND.navyLight, inkMuted: BRAND.inkMuted })}
 table.minfo { width: 100%; border-collapse: collapse; margin: 0 0 2mm; font-size: 12.5pt; } table.minfo td { border: 0.3mm solid ${BRAND.navy}; padding: 1mm 2mm; text-align: center; color: ${BRAND.navy}; }
 table.minfo b, .lbl { color: ${BRAND.goldText}; }
 table.decisions { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; font-size: 12.5pt; }
@@ -182,7 +185,7 @@ table.sigs .sc { font-size: 6.5pt; color: ${BRAND.inkMuted}; line-height: 1.2; m
   ${d.addressee ? `<p class="to">${esc(d.addressee)}</p>` : ''}
   ${d.greeting ? `<p class="greet">${esc(d.greeting)}</p>` : ''}
   ${d.kind === 'minutes' && d.meta ? minutesTopHtml(d.meta) : ''}
-  ${d.kind === 'minutes' && d.body.length ? '<h3>المناقشات</h3>' : ''}${bodyHtml(d.body)}
+  ${d.kind === 'minutes' && d.body.length ? '<h3>المناقشات</h3>' : ''}${letterBodyHtml(d.body, await bodyImages(d))}
   ${d.kind === 'minutes' && d.meta ? decisionsHtml(d.meta) : ''}
   <div>
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
