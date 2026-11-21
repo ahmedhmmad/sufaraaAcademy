@@ -7,7 +7,8 @@ import { notFound } from 'next/navigation';
 import { EndEnrollment } from '@/app/(app)/circles/[id]/Ends';
 import { Badge, Card, Empty, Meter, Table, td } from '@/components/ui';
 import { AHKAM, CURRICULUM, DELIVERY, GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
-import { can } from '@/lib/me';
+import { can, isAttendanceManager } from '@/lib/me';
+import { StudentCards } from './StudentCards';
 import { formatQuarters } from '@/lib/quarters';
 import { formatRange } from '@/lib/quran';
 import { readNationalId } from '@/lib/server/national-id';
@@ -215,6 +216,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   // حفظ الشهر الجاري من سجل الأعمال نفسه (التقرير الشهري قد لا يكون أُنشئ بعد فيظهر صفراً)
   const { data: monthWork } = await supabase.from('student_work').select('quarters').eq('student_id', id).eq('kind', 'new_memorization').is('voided_at', null).gte('work_date', `${thisMonth}-01`).throwOnError();
   const monthNew = (monthWork ?? []).reduce((n, r) => n + r.quarters, 0);
+  // المعلم وحده (D145): بطاقات بدل المؤشرات والتبويبات
+  const teacherOnly = me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me);
+  const primaryGuardian = ((guardians ?? []) as unknown as { is_primary: boolean; profiles: { full_name: string } | null }[]).sort((a, b) => Number(b.is_primary) - Number(a.is_primary))[0]?.profiles?.full_name;
 
   return (
     <div className="space-y-6">
@@ -259,6 +263,17 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       ) : null}
 
       {/* أربعة مؤشرات بمعانٍ مختلفة */}
+      {teacherOnly ? (
+        <StudentCards
+          tab={tab}
+          d={{
+            progress: { juz: p?.current_juz ?? '—', total: p ? formatQuarters(p.total_new_quarters) : '—', month: formatQuarters(monthNew), att: attPct === null ? '—' : `${attPct}%` },
+            info: { circle: activeCircles.map((c) => c.name).join('، ') || '—', center: (student.centers as unknown as { name: string } | null)?.name ?? '—', guardian: primaryGuardian ?? '—', login: profile.username ?? '—' },
+            exams: { count: examResults.length, last: examResults[0] ? `${examResults[0].title}: ${examResults[0].grade ?? examResults[0].total}` : '—' },
+            attendance: { present: att ? att.present + att.late : 0, absent: att?.absent ?? 0, excused: att?.excused ?? 0 },
+          }}
+        />
+      ) : (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="الجزء الحالي" value={p?.current_juz ?? '—'} hint={p ? `${formatQuarters(p.quarters_in_current_juz)} من ${formatQuarters(p.juz_limit_quarters)}` : 'لم تبدأ خطة الحفظ'} icon="book" accent="gold">
           {p ? (
@@ -277,8 +292,10 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         />
         <Kpi label="الحضور (30 يوماً)" value={attPct === null ? '—' : `${attPct}%`} hint={att && attTotal ? `حاضر ${att.present} · متأخر ${att.late} · غائب ${att.absent} · معذور ${att.excused}` : 'لا حضور مسجَّل بعد'} icon="clock" accent="info" />
       </div>
+      )}
 
       {/* الحلقات والدورات الملتحق بها (بطلب المالك): ظاهرة دائماً تحت الترويسة، الحالية أولاً ثم السابقة */}
+      {teacherOnly ? null : (
       <Section title="الحلقات والدورات" subtitle="ما التحق به الطالب الآن، وما سبق">
         {enrollments?.length ? (
           <ul className="grid gap-3 md:grid-cols-2">
@@ -312,6 +329,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           <Empty>لم يُسجَّل في أي حلقة أو دورة بعد.</Empty>
         )}
       </Section>
+      )}
 
       {transfers.length ? (
         <Section title="طلبات النقل" subtitle={transfers.some((r) => r.status === 'pending') ? 'طلب ينتظر اعتماد مشرف المركز' : 'سجل طلبات نقل الطالب'}>
@@ -325,7 +343,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         </Section>
       ) : null}
 
-      <TabBar base={`/students/${id}`} tabs={TABS} current={tab} label="أقسام الطالب" />
+      {teacherOnly ? null : <TabBar base={`/students/${id}`} tabs={TABS} current={tab} label="أقسام الطالب" />}
 
       {tab === 'progress' ? (
         <div className="space-y-6">

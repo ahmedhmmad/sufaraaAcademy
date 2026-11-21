@@ -2,7 +2,8 @@ import { checkedAll } from '@/lib/server/query';
 import { normalizeArabic } from '@/lib/arabic';
 import Link from 'next/link';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
-import { can, centersWith } from '@/lib/me';
+import { can, centersWith, isAttendanceManager } from '@/lib/me';
+import { TeacherStudentCards, type TeacherStudentsOverview } from './TeacherStudentCards';
 import { requireSession } from '@/lib/server/session';
 import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
 import { StudentCreateForm } from './StudentCreateForm';
@@ -42,6 +43,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const creatable = centersWith(me, 'users.create_student');
   const createCenters = (centers ?? []).filter((c) => creatable === 'all' || creatable.includes(c.id));
   const canCreate = can(me, 'users.create_student') && createCenters.length > 0;
+  // «طلابي» للمعلم وحده (D145): ثلاث بطاقات بدل المؤشرات، والجدول كما هو
+  const teacherOnly = me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me);
+  const overview = teacherOnly ? ((await supabase.rpc('teacher_students_overview')).data as TeacherStudentsOverview | null) : null;
 
   // قائمة الطلاب (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تقود إلى إجراء، وتصفية، وجدول بتقدّم كل طالب
   if ((await getTemplate()) === 'figma') {
@@ -77,10 +81,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     return (
       <div className="space-y-6">
         <ListHeader
-          title="الطلاب"
-          subtitle="طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر"
+          title={teacherOnly ? 'طلابي' : 'الطلاب'}
+          subtitle={teacherOnly ? 'طلاب حلقاتك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر' : 'طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر'}
           action={canCreate ? <Link href="/students/new" className={primaryLink}>إضافة طالب</Link> : null}
         />
+        {overview ? <TeacherStudentCards o={overview} /> : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="الطلاب النشطون" value={active.length} unit="طالب" hint={`من ${all.length} في السجل`} icon="students" accent="navy" />
           <Link href={keep({ unassigned: '1' })} className="block h-full">
@@ -89,6 +94,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           <Kpi label="حفظوا هذا الشهر" value={workedThisMonth.length} unit={`من ${active.length}`} hint="طلاب سُجّل لهم حفظ جديد هذا الشهر" icon="book" accent="green" />
           <Kpi label="موقوفون أو غادروا" value={all.filter((s) => s.status === 'suspended' || s.status === 'left' || s.status === 'expelled').length} hint="قابلون لإعادة التفعيل من صفحاتهم" icon="clock" accent="info" />
         </div>
+        )}
         <FilterBar action="/students" clearHref="/students">
           <input name="q" defaultValue={search ?? ''} placeholder="بحث بالاسم" className={`${field} min-w-52`} />
           <select name="center" defaultValue={center ?? ''} className={`${field} min-w-40`}>
@@ -105,6 +111,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             تعرض الطلاب النشطين غير المسجَّلين في حلقة · <Link href={keep({})} className="underline">عرض الكل</Link>
           </p>
         ) : null}
+        <div id="students-table" className="scroll-mt-24" />
         {list.length ? (
           <DataTable head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
             {list.slice(offset, offset + PAGE).map((s, i) => {
@@ -141,10 +148,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
-        title="الطلاب"
-        subtitle="الطلاب في مراكزك. يدخل الطالب باسم المستخدم، وكلمته المؤقتة تُسلَّم يدوياً"
+        title={teacherOnly ? 'طلابي' : 'الطلاب'}
+        subtitle={teacherOnly ? 'طلاب حلقاتك: اضغط اسم الطالب لعرض إنجازه وبياناته واختباراته وحضوره' : 'الطلاب في مراكزك. يدخل الطالب باسم المستخدم، وكلمته المؤقتة تُسلَّم يدوياً'}
       />
       {can(me, 'users.create_student') && createCenters.length ? <div className="mb-5"><StudentCreateForm centers={createCenters} defaultCenterId={center} /></div> : null}
+      {overview ? <div className="mb-5"><TeacherStudentCards o={overview} /></div> : null}
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
