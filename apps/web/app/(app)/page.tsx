@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { Badge, btnGold, Card, Empty, Meter } from '@/components/ui';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
-import { can } from '@/lib/me';
+import { can, isAttendanceManager } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
@@ -12,6 +12,7 @@ import { getRoleTitles } from '@/lib/server/role-titles';
 import { AttendanceCard } from './AttendanceCard';
 import { CenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
+import { TeacherHome, type TeacherHomeData } from './TeacherHome';
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 type Supabase = Session['supabase'];
@@ -91,6 +92,35 @@ async function StaffDashboard({ session }: { session: Session }) {
   const dateIso = isoDate(now);
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r);
+
+  // المعلم وحده (لا مشرف ولا إدارة): الشاشة المختصرة (D144، spec/57)
+  if (isTeacher && !isAttendanceManager(me)) {
+    const monthFirst = `${dateIso.slice(0, 7)}-01`;
+    const [home, td, pend, att] = await Promise.all([
+      supabase.rpc('teacher_home'),
+      supabase.rpc('list_teacher_day'),
+      supabase.rpc('my_pending_actions'),
+      supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: monthFirst, p_to: dateIso }),
+    ]);
+    if (home.error) throw new Error(home.error.message);
+    const tday = (td.data ?? null) as TeacherDay | null;
+    const days = (att.data ?? []) as { status: string }[];
+    const present = days.filter((d) => d.status === 'present' || d.status === 'excused').length;
+    const absent = days.filter((d) => d.status === 'absent').length;
+    const decided = present + absent + days.filter((d) => d.status === 'unrecorded').length;
+    const pending = ((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link }));
+    return (
+      <TeacherHome
+        name={me.profile.full_name}
+        dateLine={`${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`}
+        data={home.data as TeacherHomeData}
+        attendance={{ recordedAt: tday?.attendance?.entered_at ?? null, excused: tday?.attendance?.status === 'excused', hasCircles: (tday?.circles.length ?? 0) > 0 }}
+        pending={pending}
+        pendingCount={pending.length}
+        month={{ present, absent, decided, label: now.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }) }}
+      />
+    );
+  }
 
   // إقرار الحضور وجدول الأسبوع للمعلم نفسه
   let day: TeacherDay | null = null;
