@@ -1,9 +1,10 @@
-// الشاشة الرئيسية المختصرة للمعلم (D144، spec/57، وتصميم فيجما المعتمد 2026-11-21): ترويسة مضغوطة بالتاريخ والسلام واسم المعلم
-// وزر إقرار الحضور والآية، ثم ست بطاقات متساوية على سطرين. «ابدأ يومي» بطاقة واحدة تُدخل المعلم إلى حلقته.
+// الشاشة الرئيسية للمعلم (D149، spec/62، تصميم المالك 2026-11-22): الترحيب بموعد الحلقة وإقرار الحضور، ثم الخطوة التالية،
+// ثم ثلاثة أرقام، ثم إنجاز الشهر وما ينتظره، ثم الإجراءات السريعة ومعها التقارير وواتساب.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { circleHref } from '@/lib/circle-href';
+import { nameParts } from '@/lib/honorific';
 import { formatQuarters } from '@/lib/quarters';
 import { HeaderAttendance, WhatsAppSummary } from './TeacherHomeParts';
 
@@ -16,37 +17,7 @@ export interface TeacherHomeData {
   review_quarters: number;
 }
 
-const cardCls = 'flex h-full min-h-[172px] flex-col justify-between rounded-[14px] border border-line bg-white p-4 shadow-card';
-
-function Head({ title, icon, extra }: { title: string; icon: keyof typeof Icon; extra?: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center gap-2">
-        <h2 className="text-[18px] font-extrabold leading-6 text-gold-700">{title}</h2>
-        {extra}
-      </div>
-      <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-navy-50 text-navy">{Icon[icon]('h-3.5 w-3.5')}</span>
-    </div>
-  );
-}
-
-function Line({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between">
-      <dt className="text-ink-muted">{label}</dt>
-      <dd className="font-bold tabular-nums text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function Box({ label, value, soft = false }: { label: string; value: ReactNode; soft?: boolean }) {
-  return (
-    <div className={`flex items-center justify-between rounded-[10px] border px-3 py-2 ${soft ? 'border-navy/10 bg-navy-50/70' : 'border-line/80 bg-paper'}`}>
-      <span className={`text-[12.5px] ${soft ? 'font-bold text-navy' : 'font-medium text-ink'}`}>{label}</span>
-      <span className="text-[19px] font-extrabold leading-none tabular-nums text-navy">{value}</span>
-    </div>
-  );
-}
+type IconKey = keyof typeof Icon;
 
 const REPORTS: [string, string][] = [
   ['تقرير حضور الطلاب', '/student-attendance'],
@@ -55,27 +26,92 @@ const REPORTS: [string, string][] = [
   ['المقاييس والمقارنة', '/reports/metrics'],
 ];
 
+const panel = 'min-w-0 rounded-[17px] border border-line bg-white p-5 shadow-card sm:p-6';
+const pages = (quarters: number) => String(Math.round((quarters / 4) * 100) / 100);
+
+function IconBox({ icon }: { icon: IconKey }) {
+  return <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[11px] bg-navy-50 text-navy">{Icon[icon]('h-5 w-5')}</span>;
+}
+
+function Heading({ eyebrow, title, extra }: { eyebrow: string; title: string; extra?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <span className="block text-xs font-bold text-gold-700">{eyebrow}</span>
+        <h2 className="mt-0.5 text-[19px] font-extrabold text-navy">{title}</h2>
+      </div>
+      {extra}
+    </div>
+  );
+}
+
+function Stat({ href, icon, value, label, note }: { href: string; icon: IconKey; value: ReactNode; label: string; note: string | null }) {
+  return (
+    <Link href={href} className="flex min-h-[112px] items-start gap-4 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold/70">
+      <IconBox icon={icon} />
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <b className="text-[26px] font-extrabold leading-none tabular-nums text-navy">{value}</b>
+          <span className="text-sm font-bold text-ink">{label}</span>
+        </span>
+        {note ? <span className="mt-2 block text-xs text-ink-muted">{note}</span> : null}
+      </span>
+    </Link>
+  );
+}
+
+function Ring({ percent }: { percent: number | null }) {
+  const r = 50;
+  const length = 2 * Math.PI * r;
+  const shown = Math.min(100, Math.max(0, percent ?? 0));
+  return (
+    <div className="relative h-[100px] w-[100px] shrink-0 sm:h-[112px] sm:w-[112px]">
+      <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle cx="56" cy="56" r={r} fill="none" strokeWidth="11" className="stroke-line-soft" />
+        {shown ? <circle cx="56" cy="56" r={r} fill="none" strokeWidth="11" strokeDasharray={`${(length * shown) / 100} ${length}`} className="stroke-gold" /> : null}
+      </svg>
+      <span className="absolute inset-0 grid place-content-center text-center">
+        <b className="text-[22px] font-extrabold leading-none tabular-nums text-navy">{percent === null ? '—' : `${percent}%`}</b>
+        <span className="mt-1 text-xs text-ink-muted">الإنجاز</span>
+      </span>
+    </div>
+  );
+}
+
 export function TeacherHome({
   name,
+  gender,
   dateLine,
   data,
+  nextSession,
+  activeMonth,
+  plan,
   attendance,
+  review,
   pending,
-  pendingCount,
   month,
 }: {
   name: string;
+  gender: string | null;
   dateLine: string;
   data: TeacherHomeData;
+  nextSession: string | null;
+  activeMonth: number;
+  plan: { done: number; target: number };
   attendance: { recordedAt: string | null; excused: boolean; hasCircles: boolean };
+  review: { id: string; name: string }[];
   pending: { title: string; link: string }[];
-  pendingCount: number;
-  month: { present: number; absent: number; decided: number; label: string };
+  month: { present: number; decided: number };
 }) {
   const today = data.circles.filter((c) => c.today);
-  // حلقة واحدة اليوم: الدخول إليها مباشرة؛ وأكثر من حلقة: «اليوم» وفيه اختيارها
+  // حلقة واحدة اليوم: الدخول إليها مباشرة؛ وأكثر من حلقة: «يومي» وفيه اختيارها
   const entry = today.length === 1 ? circleHref(today[0]!, '/day') : '/today';
-  const pct = month.decided ? Math.round((month.present / month.decided) * 100) : null;
+  const title = gender === 'f' ? 'أستاذة ' : gender === 'm' ? 'أستاذ ' : '';
+  const planPct = plan.target > 0 ? Math.round((plan.done / plan.target) * 100) : null;
+  const myPct = month.decided ? Math.round((month.present / month.decided) * 100) : null;
+  const shownReview = review.slice(0, 3);
+  const shownOther = pending.slice(0, 3 - shownReview.length);
+  const waiting = review.length + pending.length;
   const summary = [
     `${(today.length ? today : data.circles).map((c) => c.name).join('، ')} — ${dateLine.split(' · ')[0]}`,
     `المسجَّلون: ${data.enrolled}`,
@@ -84,138 +120,171 @@ export function TeacherHome({
     `المراجعة: ${formatQuarters(data.review_quarters)}`,
     `المعلم: ${name}`,
   ].join('\n');
+  const actions: [string, IconKey, string][] = [
+    ['تسجيل الحضور', 'check', entry],
+    ['قائمة الطلاب', 'students', '/students'],
+    ['التقارير', 'chart', '/reports/monthly'],
+  ];
 
   return (
-    <div className="w-full space-y-4">
-      <section aria-label="ترحيب المعلم وتسجيل الحضور" className="relative overflow-hidden rounded-[20px] border border-gold/25 bg-navy-gradient text-white shadow-card">
-        <div className="px-4 py-3.5 sm:px-6 sm:py-4">
-          <p className="text-[12px] font-medium leading-4 text-navy-50/75">{dateLine}</p>
-          <div className="mt-1 flex items-end justify-between gap-3 sm:items-center sm:gap-6">
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium leading-[18px] text-navy-50/95">السلام عليكم ورحمة الله وبركاته</p>
-              <h1 className="mt-0.5 text-[20px] font-extrabold leading-7 tracking-tight text-gold-300 sm:text-[22px]">{name}</h1>
-              <p className="mt-0.5 text-[12.5px] leading-[18px] text-navy-50/80">نسأل الله لك يوماً مباركاً مع طلابك</p>
-              <div className="mt-2.5">
-                <HeaderAttendance {...attendance} />
+    <div className="mx-auto w-full max-w-[1440px] space-y-[18px]">
+      <section aria-label="ترحيب المعلم وتسجيل الحضور" className="relative overflow-hidden rounded-[21px] bg-navy-gradient px-6 py-7 text-white shadow-card sm:px-10 sm:py-8">
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-8 whitespace-nowrap text-[24px] font-extrabold text-white/5 sm:text-[33px]">
+          وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا
+        </span>
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm text-white/80">السلام عليكم ورحمة الله وبركاته</p>
+            <h1 className="mt-1.5 text-[27px] font-extrabold leading-[1.35] text-gold-300 xl:text-[34px]">
+              أهلاً بك، {title}
+              {nameParts(name)[0] ?? name}
+            </h1>
+            <p className="mt-1 text-sm text-white/85">نسأل الله لك يوماً مباركاً مع طلابك</p>
+          </div>
+          <div className="shrink-0 space-y-3 border-t border-white/15 pt-4 md:min-w-[250px] md:border-r md:border-t-0 md:py-2 md:pr-6">
+            {nextSession ? (
+              <div>
+                <span className="block text-xs text-white/75">موعد الحلقة القادمة</span>
+                <strong className="mt-1.5 flex items-center gap-2 text-[17px] font-extrabold">
+                  {Icon.clock('h-5 w-5')}
+                  {nextSession}
+                </strong>
               </div>
-            </div>
-            <div className="shrink-0 py-1 text-left sm:border-r sm:border-gold/20 sm:pr-6">
-              <p className="text-[15px] font-bold leading-6 text-gold-soft sm:text-[20px] sm:leading-8">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</p>
-              <p className="mt-0.5 text-[11.5px] font-medium leading-4 text-gold-300/85">سورة المزمل · 4</p>
-            </div>
+            ) : null}
+            <HeaderAttendance {...attendance} />
           </div>
         </div>
       </section>
 
-      <div className="grid auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Link
-          href={entry}
-          className="group relative flex h-full min-h-[172px] flex-col justify-between rounded-[14px] border border-line bg-gradient-to-bl from-white via-white to-gold-soft p-4 shadow-card transition hover:border-gold/70"
-        >
-          <span className="flex w-full items-center justify-between">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] border border-gold/25 bg-gold-soft text-gold-700">{Icon.book('h-4 w-4')}</span>
-            <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-navy text-gold-soft transition group-hover:bg-gold group-hover:text-navy-900">
-              {Icon.arrow('h-4 w-4')}
-            </span>
-          </span>
-          <span className="mt-3 space-y-0.5">
-            <span className="block text-[18px] font-extrabold leading-6 text-gold-700">ابدأ يومي</span>
-            <span className="block text-[18px] font-extrabold leading-6 text-navy">الدخول للحلقة</span>
-            <span className="block text-[12.5px] font-medium leading-5 text-ink-muted">سجل الحلقة</span>
-          </span>
+      <section aria-label="الخطوة التالية" className="flex flex-wrap items-center gap-4 rounded-[18px] border border-gold-200 bg-gradient-to-l from-white to-gold-soft p-5 shadow-card sm:gap-5 sm:px-7 sm:py-6">
+        <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[17px] bg-gold-200 text-gold-700 sm:h-16 sm:w-16">{Icon.book('h-7 w-7')}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs font-bold text-gold-700">خطوتك التالية</span>
+          <h2 className="mt-0.5 text-xl font-extrabold text-navy sm:text-2xl">ابدأ حلقة اليوم</h2>
+        </span>
+        <Link href={entry} className="inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-navy px-6 text-sm font-bold text-white shadow-lift transition hover:bg-navy-700 sm:w-auto">
+          بدء الحلقة الآن
+          {Icon.arrow('h-5 w-5')}
         </Link>
+      </section>
 
-        <Link href="/students" className={`${cardCls} transition hover:border-gold/70`}>
-          <Head title="طلابي" icon="students" />
-          <span className="mt-2.5 flex flex-1 flex-col justify-between gap-2">
-            <Box label="الطلاب المسجلون" value={data.enrolled} />
-            <Box label="النشطون اليوم" value={data.active_today} soft />
-          </span>
-        </Link>
+      <section aria-label="ملخص الحلقة" className="grid gap-3 md:grid-cols-3 md:gap-4">
+        <Stat href="/students" icon="students" value={data.enrolled} label="الطلاب المسجلون" note={null} />
+        <Stat href="/students" icon="star" value={activeMonth} label="الطلاب النشطون" note="خلال هذا الشهر" />
+        <Stat
+          href="/attendance"
+          icon="today"
+          value={myPct === null ? '—' : `${myPct}%`}
+          label="نسبة حضوري"
+          note={month.decided ? (month.present === month.decided ? 'لا غياب هذا الشهر' : `حضرت ${month.present} من ${month.decided} هذا الشهر`) : null}
+        />
+      </section>
 
-        <article className={cardCls}>
-          <Head title="إنجاز اليوم" icon="chart" />
-          <dl className="mt-2 space-y-1 text-[12px] leading-[18px]">
-            <Line label="الطلاب المسجلون" value={data.enrolled} />
-            <Line label="النشطون اليوم" value={data.active_today} />
-            <Line label="صفحات الحفظ اليوم" value={formatQuarters(data.new_quarters)} />
-            <Line label="صفحات المراجعة اليوم" value={formatQuarters(data.review_quarters)} />
-          </dl>
-          <WhatsAppSummary text={summary} />
-        </article>
-
-        <article className={cardCls}>
-          <Head title="التقارير الشهرية" icon="clipboard" />
-          <nav aria-label="التقارير الشهرية" className="mt-2 flex flex-1 flex-col justify-between">
-            {REPORTS.map(([label, href]) => (
-              <Link key={href} href={href} className="group -mx-2 flex items-center justify-between rounded-lg px-2 py-1 text-[12.5px] font-medium leading-5 text-ink transition hover:bg-navy-50 hover:text-navy">
-                <span>{label}</span>
-                <span className="text-ink-muted transition group-hover:text-navy">{Icon.arrow('h-3.5 w-3.5')}</span>
-              </Link>
-            ))}
-          </nav>
-        </article>
-
-        <article className={cardCls}>
-          <Head
-            title="بانتظار إجرائي"
-            icon="clock"
+      <div className="grid gap-[18px] xl:grid-cols-[1.15fr_0.85fr]">
+        <section className={panel}>
+          <Heading
+            eyebrow="أداء الحلقة"
+            title="إنجاز هذا الشهر"
             extra={
-              <span
-                className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11.5px] font-bold tabular-nums ${pendingCount ? 'border border-gold/35 bg-gold-soft text-gold-700' : 'bg-navy-50 text-ink-muted'}`}
-              >
-                {pendingCount}
-              </span>
+              <Link href="/reports/plan" className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-gold-700 hover:underline">
+                عرض التقرير {Icon.arrow('h-4 w-4')}
+              </Link>
             }
           />
-          {pending.length ? (
-            <ul className="mt-2 flex flex-1 flex-col justify-center gap-2">
-              {pending.slice(0, 2).map((i, n) => (
-                <li key={`${i.link}-${n}`}>
-                  <Link href={i.link} className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-line bg-paper px-2.5 py-2 transition hover:border-gold/50 hover:bg-gold-soft/40">
-                    <span className="truncate text-[12px] font-medium text-ink">{i.title}</span>
+          <div className="mt-6 flex flex-col gap-5 min-[420px]:flex-row min-[420px]:items-center sm:gap-7">
+            <Ring percent={planPct} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2 text-[13px] text-ink">
+                <span>الصفحات المنجزة</span>
+                <b className="text-xl font-extrabold tabular-nums text-navy">
+                  {pages(plan.done)} <small className="text-xs font-medium text-ink-muted">صفحة</small>
+                </b>
+              </div>
+              <div className="my-3 h-2 overflow-hidden rounded-full bg-line-soft">
+                <span className="block h-full rounded-full bg-gold-gradient" style={{ width: `${Math.min(100, planPct ?? 0)}%` }} />
+              </div>
+              <p className="text-xs text-ink-muted">{plan.target > 0 ? `تم إنجاز ${pages(plan.done)} من ${pages(plan.target)} صفحة` : 'لا خطة مسجَّلة لهذا الشهر'}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className={panel}>
+          <Heading
+            eyebrow="بحاجة إلى انتباهك"
+            title="بانتظار إجراء"
+            extra={<b className={`grid h-7 min-w-7 place-items-center rounded-[9px] px-1.5 text-[13px] tabular-nums ${waiting ? 'bg-gold-soft text-gold-700' : 'bg-navy-50 text-ink-muted'}`}>{waiting}</b>}
+          />
+          {waiting ? (
+            <ul className="mt-5 space-y-2">
+              {shownReview.map((s) => (
+                <li key={s.id}>
+                  <Link href={`/students/${s.id}/edit`} className="flex w-full items-center gap-3 rounded-[13px] border border-line bg-paper p-3 transition hover:border-gold/60">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy-50 font-extrabold text-navy">{s.name.trim().charAt(0)}</span>
+                    <span className="min-w-0 flex-1">
+                      <b className="block truncate text-[13px] text-ink">{s.name}</b>
+                      <span className="mt-0.5 block text-xs text-ink-muted">خطته تحتاج إلى مراجعة</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-gold-700">
+                      <span className="hidden sm:inline">مراجعة الآن</span>
+                      {Icon.arrow('h-4 w-4')}
+                    </span>
                   </Link>
                 </li>
               ))}
-              {pendingCount > 2 ? (
-                <li>
-                  <Link href="/pending" className="text-[11.5px] font-bold text-gold-700 hover:underline">
-                    عرض الكل ({pendingCount})
+              {shownOther.map((p, i) => (
+                <li key={`${p.link}-${i}`}>
+                  <Link href={p.link} className="flex w-full items-center justify-between gap-3 rounded-[13px] border border-line bg-paper p-3 text-[13px] font-bold text-ink transition hover:border-gold/60">
+                    <span className="min-w-0 truncate">{p.title}</span>
+                    <span className="shrink-0 text-gold-700">{Icon.arrow('h-4 w-4')}</span>
                   </Link>
+                </li>
+              ))}
+              {review.length > shownReview.length || pending.length > shownOther.length ? (
+                <li className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs font-bold text-gold-700">
+                  {review.length > shownReview.length ? (
+                    <Link href="/students?plan=review" className="hover:underline">
+                      كل الخطط التي تحتاج مراجعة ({review.length})
+                    </Link>
+                  ) : null}
+                  {pending.length > shownOther.length ? (
+                    <Link href="/pending" className="hover:underline">
+                      بانتظار إجرائي ({pending.length})
+                    </Link>
+                  ) : null}
                 </li>
               ) : null}
             </ul>
           ) : (
-            <div className="mt-2 flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-line bg-paper/70 px-3 py-3 text-center">
+            <p className="mt-5 flex min-h-[82px] items-center justify-center gap-2 rounded-[13px] border border-dashed border-line bg-paper text-[13px] font-medium text-ink-muted">
               <span className="text-gold-700">{Icon.check('h-4 w-4')}</span>
-              <p className="mt-1 text-[12.5px] font-medium text-ink-muted">لا شيء ينتظرك الآن</p>
-            </div>
+              لا شيء ينتظرك الآن
+            </p>
           )}
-        </article>
-
-        <Link href="/attendance" className={`${cardCls} transition hover:border-gold/70`}>
-          <Head title="حضوري هذا الشهر" icon="today" />
-          <span className="mt-2.5 flex flex-1 flex-col justify-between gap-2">
-            <Box label="نسبة الحضور" value={pct === null ? '—' : `${pct}%`} soft />
-            <span className="grid grid-cols-2 gap-2">
-              <span className="flex items-center justify-between rounded-[10px] border border-line/90 bg-paper px-2.5 py-2">
-                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-ink">
-                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-ok-fg" />
-                  أيام الحضور
-                </span>
-                <span className="text-[15px] font-extrabold leading-none tabular-nums text-ok-fg">{month.present}</span>
-              </span>
-              <span className="flex items-center justify-between rounded-[10px] border border-line/90 bg-paper px-2.5 py-2">
-                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-ink">
-                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-bad-fg" />
-                  أيام الغياب
-                </span>
-                <span className="text-[15px] font-extrabold leading-none tabular-nums text-bad-fg">{month.absent}</span>
-              </span>
-            </span>
-          </span>
-        </Link>
+        </section>
       </div>
+
+      <section className={panel}>
+        <Heading eyebrow="اختصارات مفيدة" title="إجراءات سريعة" />
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          {actions.map(([label, icon, href]) => (
+            <Link key={label} href={href} className="flex min-h-[72px] items-center gap-3 rounded-[13px] border border-line bg-white p-3 text-ink transition hover:border-gold-400 hover:bg-gold-50">
+              <IconBox icon={icon} />
+              <b className="min-w-0 flex-1 text-[14px]">{label}</b>
+              <span className="text-ink-muted">{Icon.arrow('h-4 w-4')}</span>
+            </Link>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <nav aria-label="التقارير" className="flex min-w-0 flex-wrap gap-2">
+            {REPORTS.map(([label, href]) => (
+              <Link key={href} href={href} className="inline-flex h-9 items-center rounded-[10px] border border-line bg-paper px-3 text-[13px] font-bold text-navy transition hover:border-gold-400 hover:bg-gold-50">
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <WhatsAppSummary text={summary} />
+        </div>
+      </section>
     </div>
   );
 }

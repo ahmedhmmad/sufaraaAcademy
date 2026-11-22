@@ -1,6 +1,6 @@
 'use client';
 
-// أجزاء تفاعلية في شاشة المعلم الرئيسية (D144، تصميم فيجما 2026-11-21): زر إقرار الحضور في الترويسة، وإرسال ملخص اليوم بواتساب.
+// أجزاء تفاعلية في شاشة المعلم الرئيسية (D144، وبتصميم D149): زر إقرار الحضور في الترحيب، وإرسال ملخص اليوم بواتساب.
 import { Icon } from '@/components/icons';
 import { Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -24,7 +24,7 @@ export function HeaderAttendance({ recordedAt, excused, hasCircles }: { recorded
         type="button"
         disabled={busy || !ready}
         onClick={() => run(() => rpc('record_teacher_attendance', { p_client_op_id: crypto.randomUUID() }))}
-        className="inline-flex h-8 items-center justify-center rounded-[10px] bg-gold-gradient px-4 text-[12.5px] font-bold text-navy-900 shadow-sm transition active:scale-[0.99] disabled:opacity-60"
+        className="inline-flex h-10 items-center justify-center rounded-xl bg-gold-gradient px-4 text-[13px] font-bold text-navy-900 shadow-sm transition active:scale-[0.99] disabled:opacity-60"
       >
         {busy ? 'جارٍ التسجيل…' : 'تسجيل حضور المعلم'}
       </button>
@@ -40,7 +40,7 @@ export function WhatsAppSummary({ text }: { text: string }) {
       href={`https://wa.me/?text=${encodeURIComponent(text)}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="mt-2.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[9px] bg-gold-gradient px-3 text-[12px] font-bold text-navy-900 shadow-sm transition active:scale-[0.99]"
+      className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-gold-gradient px-4 text-[13px] sm:w-auto font-bold text-navy-900 shadow-sm transition active:scale-[0.99]"
     >
       {Icon.mail('h-3.5 w-3.5')}
       <span>إرسال واتساب إلى جروب المركز</span>

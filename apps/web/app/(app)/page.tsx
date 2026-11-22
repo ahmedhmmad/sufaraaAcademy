@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { Badge, btnGold, Card, Empty, Meter } from '@/components/ui';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { can, isAttendanceManager } from '@/lib/me';
+import { nextSession, sessionLabel, type SessionSlot } from '@/lib/next-session';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
@@ -93,37 +94,72 @@ async function StaffDashboard({ session }: { session: Session }) {
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r);
 
-  // المعلم وحده (لا مشرف ولا إدارة): الشاشة المختصرة (D144، spec/57)
+  // المعلم وحده (لا مشرف ولا إدارة): شاشته الرئيسية (D149، spec/62)
   if (isTeacher && !isAttendanceManager(me)) {
     const monthFirst = `${dateIso.slice(0, 7)}-01`;
-    const [home, td, pend, att, alerts] = await Promise.all([
+    const [home, td, pend, att, alerts, progress] = await Promise.all([
       supabase.rpc('teacher_home'),
       supabase.rpc('list_teacher_day'),
       supabase.rpc('my_pending_actions'),
       supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: monthFirst, p_to: dateIso }),
       supabase.rpc('teacher_plan_alerts'),
+      supabase.rpc('teacher_plan_progress'),
     ]);
-    if (home.error) throw new Error(home.error.message);
+    for (const r of [home, progress]) if (r.error) throw new Error(r.error.message);
+    const homeData = home.data as TeacherHomeData;
+    const circleIds = homeData.circles.map((c) => c.id);
+    // موعد الحلقة القادمة بتوقيت مركز كل حلقة
+    let next: string | null = null;
+    const active = new Set<string>();
+    if (circleIds.length) {
+      // النشط هذا الشهر: من له حفظ أو مراجعة أو قراءة أو تثبيت (تعريف D144). صفحات من 1000 لأن الواجهة تقصر الرد عليها
+      for (let from = 0; ; from += 1000) {
+        const { data: work } = await supabase
+          .from('student_work')
+          .select('id, student_id')
+          .in('circle_id', circleIds)
+          .in('kind', ['new_memorization', 'review', 'reading', 'tathbeet'])
+          .is('voided_at', null)
+          .gte('work_date', `${homeData.date.slice(0, 7)}-01`)
+          .lte('work_date', homeData.date)
+          .order('id')
+          .range(from, from + 999)
+          .throwOnError();
+        for (const w of work ?? []) active.add(w.student_id as string);
+        if ((work?.length ?? 0) < 1000) break;
+      }
+      const dayBefore = isoDate(new Date(now.getTime() - 86_400_000));
+      const [slots, off, zones] = await checkedAll([
+        supabase.from('circle_schedule_slots').select('circle_id, weekday, valid_from, valid_to, start_time, end_time').in('circle_id', circleIds).or(`valid_to.is.null,valid_to.gte.${dayBefore}`),
+        supabase.from('circle_cancellations').select('circle_id, work_date').in('circle_id', circleIds).gte('work_date', dayBefore),
+        supabase.from('circles').select('id, centers(timezone)').in('id', circleIds),
+      ]);
+      const tz = new Map((zones.data ?? []).map((c) => [c.id as string, (c.centers as unknown as { timezone: string } | null)?.timezone ?? 'UTC']));
+      const found = nextSession((slots.data ?? []) as SessionSlot[], (off.data ?? []) as { circle_id: string; work_date: string }[], tz, now);
+      next = found ? sessionLabel(found) : null;
+    }
+    const planned = ((progress.data as { students: { plan_quarters: number | null; done_quarters: number }[] }).students ?? []).filter((r) => Number(r.plan_quarters) > 0);
     const tday = (td.data ?? null) as TeacherDay | null;
     const days = (att.data ?? []) as { status: string }[];
     const present = days.filter((d) => d.status === 'present' || d.status === 'excused').length;
     const absent = days.filter((d) => d.status === 'absent').length;
     const decided = present + absent + days.filter((d) => d.status === 'unrecorded').length;
     // طلاب تحتاج خطتهم إلى مراجعة (D147): بند يفتح «طلابي» مفلترة
-    const review = ((alerts.data ?? []) as { alert: string | null }[]).filter((a) => a.alert).length;
-    const pending = [
-      ...(review ? [{ title: review === 1 ? 'طالب تحتاج خطته إلى مراجعة' : `${review} طلاب تحتاج خطتهم إلى مراجعة`, link: '/students?plan=review' }] : []),
-      ...((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link })),
-    ];
+    const review = ((alerts.data ?? []) as { alert: string | null; student_id: string; name: string }[]).filter((a) => a.alert).map((a) => ({ id: a.student_id, name: a.name }));
+    const pending = ((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link }));
     return (
       <TeacherHome
         name={me.profile.full_name}
+        gender={me.profile.gender}
         dateLine={`${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`}
-        data={home.data as TeacherHomeData}
+        data={homeData}
+        nextSession={next}
+        activeMonth={active.size}
+        plan={{ done: planned.reduce((n, r) => n + Number(r.done_quarters), 0), target: planned.reduce((n, r) => n + Number(r.plan_quarters), 0) }}
         attendance={{ recordedAt: tday?.attendance?.entered_at ?? null, excused: tday?.attendance?.status === 'excused', hasCircles: (tday?.circles.length ?? 0) > 0 }}
+        review={review}
         pending={pending}
-        pendingCount={pending.length}
-        month={{ present, absent, decided, label: now.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }) }}
+        month={{ present, decided }}
       />
     );
   }
