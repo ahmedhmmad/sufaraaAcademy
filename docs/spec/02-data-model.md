@@ -237,3 +237,7 @@ erDiagram
 
 ## إضافة 2026-11-21 (D143): صور نص الكتاب
 - `letter_images` (letter_id، n رقم الصورة في النص، file_key، file_name، file_size، file_mime صور فقط، width full|half، caption ≤200؛ فريد على (letter_id, n)). وكتل `letters.body` الجديدة: `ul`، و`tbl` (rows)، و`img` (n)، و`align: center`.
+
+## إضافة 2026-11-22 (D147): الخطة الشهرية ورقم ولي الأمر
+- `student_details.guardian_phone` (E.164، اختياري).
+- `student_month_plans` (student_id، month أول الشهر، quarters 0..2400، set_by، set_at؛ المفتاح (student_id، month)): صف مستقل لكل شهر، والخطة السارية لشهر = آخر صف شهره لا يتجاوزه (`private.student_plan_for`). القراءة لمن يقرأ الطالب، والكتابة عبر `teacher_save_student` و`set_student_details` وحدهما. نُقلت إليه خطط `student_details` كما هي، ويبقى الحقلان القديمان متزامنين.

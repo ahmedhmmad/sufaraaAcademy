@@ -1,65 +1,108 @@
-// صفحة الطالب للمعلم ببطاقات (D145، spec/58): أربع بطاقات تلخّص كل قسم، والضغط عليها يفتح القسم القائم نفسه تحتها.
+// ملف الطالب للمعلم (D147، spec/60): بطاقة عريضة بالاسم والبرنامج وزر «تعديل»، ثم أربع بطاقات متساوية
+// (بيانات وحساب، إنجاز الطالب، الاختبارات، ترتيبه في الحلقة). والضغط على البطاقة يفتح القسم القائم نفسه تحتها (D145).
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 
 export interface StudentCardsData {
-  progress: { juz: number | string; total: string; month: string; att: string };
-  info: { circle: string; center: string; guardian: string; login: string };
+  info: { circle: string; center: string; login: string; phone: string; guardianPhone: string };
+  progress: { juz: number | string; total: string; month: string; att: string; plan: string; doneText: string | null; percent: number | null };
   exams: { count: number; last: string };
-  attendance: { present: number; absent: number; excused: number };
+  rank: { rank: number; total: number } | null;
 }
 
-function Card({ id, tab, title, icon, children }: { id: string; tab: string; title: string; icon: keyof typeof Icon; children: ReactNode }) {
+export function TeacherStudentHero({ name, main, sub, editHref }: { name: string; main: string; sub: string; editHref: string }) {
+  return (
+    <section className="relative flex max-h-[20vh] min-h-[96px] items-center justify-between gap-4 overflow-hidden rounded-[20px] border border-gold/25 bg-navy-gradient px-5 py-4 text-white shadow-card sm:px-7">
+      <div className="min-w-0">
+        <h1 className="truncate text-[26px] font-extrabold leading-9 text-gold-300 sm:text-[30px]">{name}</h1>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[15px] font-bold text-navy-50">
+          <span>{main}</span>
+          <span aria-hidden="true" className="text-gold-300/70">·</span>
+          <span className="text-gold-soft">{sub}</span>
+        </p>
+      </div>
+      <Link href={editHref} className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-xl bg-gold-gradient px-4 text-sm font-extrabold text-navy-900 shadow-card transition hover:opacity-90">
+        تعديل
+      </Link>
+    </section>
+  );
+}
+
+function Card({ id, tab, title, icon, href, children, top }: { id: string; tab: string; title: string; icon: keyof typeof Icon; href?: string; children: ReactNode; top?: ReactNode }) {
   const on = tab === id;
   return (
     <Link
-      href={`?tab=${id}`}
+      href={href ?? `?tab=${id}`}
       scroll={false}
       aria-current={on ? 'page' : undefined}
-      className={`flex min-h-[170px] flex-col rounded-2xl border bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover ${on ? 'border-gold ring-2 ring-gold/40' : 'border-line'}`}
+      className={`flex h-full min-h-[190px] flex-col rounded-2xl border bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover ${on ? 'border-gold ring-2 ring-gold/40' : 'border-line'}`}
     >
-      <span className="mb-3 flex items-center justify-between gap-2">
+      <span className="mb-2 flex items-center justify-between gap-2">
         <span className="text-lg font-extrabold text-navy">{title}</span>
         <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${on ? 'bg-gold-gradient text-navy-900' : 'bg-gold-100 text-gold-700'}`}>{Icon[icon]('h-5 w-5')}</span>
       </span>
+      {top}
       <span className="flex flex-1 flex-col gap-1.5 text-sm">{children}</span>
     </Link>
   );
 }
 
-function Row({ label, value, tone = 'text-navy' }: { label: string; value: ReactNode; tone?: string }) {
+function Row({ label, value, tone = 'text-navy', ltr = false }: { label: string; value: ReactNode; tone?: string; ltr?: boolean }) {
   return (
     <span className="flex items-baseline justify-between gap-2 border-b border-line/60 pb-1 last:border-0">
-      <span className="text-ink-muted">{label}</span>
-      <b className={`min-w-0 truncate text-end tabular-nums ${tone}`}>{value}</b>
+      <span className="shrink-0 whitespace-nowrap text-ink-muted">{label}</span>
+      <b dir={ltr ? 'ltr' : undefined} className={`min-w-0 truncate text-end tabular-nums ${tone}`}>{value}</b>
     </span>
   );
 }
 
 export function StudentCards({ tab, d }: { tab: string; d: StudentCardsData }) {
+  const pct = d.progress.percent;
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Card id="progress" tab={tab} title="إنجاز الطالب" icon="book">
-        <Row label="الجزء الحالي" value={d.progress.juz} />
-        <Row label="الحفظ الكلي" value={d.progress.total} />
-        <Row label="حفظ هذا الشهر" value={d.progress.month} tone="text-gold-700" />
-        <Row label="الحضور (30 يوماً)" value={d.progress.att} />
-      </Card>
-      <Card id="info" tab={tab} title="البيانات والحساب" icon="user">
+    <div className="grid auto-rows-fr grid-cols-1 gap-4 lg:grid-cols-3">
+      <Card id="info" tab={tab} title="بيانات وحساب" icon="user">
         <Row label="الحلقة" value={d.info.circle} />
         <Row label="المركز" value={d.info.center} />
-        <Row label="ولي الأمر" value={d.info.guardian} />
-        <Row label="اسم الدخول" value={<span dir="ltr">{d.info.login}</span>} />
+        <Row label="اسم الدخول" value={d.info.login} ltr />
+        <Row label="رقم الطالب" value={d.info.phone} ltr />
+        <Row label="رقم ولي الأمر" value={d.info.guardianPhone} ltr />
+      </Card>
+      <Card
+        id="progress"
+        tab={tab}
+        title="إنجاز الطالب"
+        icon="book"
+        top={
+          d.progress.doneText ? (
+            <span className="mb-3 block">
+              <span className="block text-sm font-bold tabular-nums text-gold-700">{d.progress.doneText}</span>
+              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-navy-50">
+                <span className="block h-full rounded-full bg-gold-gradient" style={{ width: `${Math.min(100, pct ?? 0)}%` }} />
+              </span>
+            </span>
+          ) : null
+        }
+      >
+        <Row label="الجزء الحالي" value={d.progress.juz} />
+        <Row label="الحفظ الكلي" value={d.progress.total} />
+        <Row label="حفظ الشهر" value={d.progress.month} tone="text-gold-700" />
+        <Row label="الحضور" value={d.progress.att} />
+        <Row label="خطة الشهر" value={d.progress.plan} />
       </Card>
       <Card id="exams" tab={tab} title="الاختبارات" icon="exams">
         <Row label="المعتمدة" value={d.exams.count} />
         <Row label="آخر نتيجة" value={d.exams.last} />
       </Card>
-      <Card id="attendance" tab={tab} title="الحضور" icon="clock">
-        <Row label="حاضر" value={d.attendance.present} tone="text-ok-fg" />
-        <Row label="غائب" value={d.attendance.absent} tone={d.attendance.absent ? 'text-bad-fg' : 'text-navy'} />
-        <Row label="معذور" value={d.attendance.excused} />
+      <Card id="rank" tab={tab} href="/reports/leaderboard" title="ترتيبه في الحلقة" icon="star">
+        {d.rank ? (
+          <span className="flex flex-1 items-center justify-center gap-2">
+            <b className="text-5xl font-extrabold tabular-nums text-navy">{d.rank.rank}</b>
+            <span className="text-base font-bold text-ink-muted">من {d.rank.total}</span>
+          </span>
+        ) : (
+          <span className="flex flex-1 items-center justify-center text-ink-muted">—</span>
+        )}
       </Card>
     </div>
   );

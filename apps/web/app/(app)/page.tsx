@@ -96,11 +96,12 @@ async function StaffDashboard({ session }: { session: Session }) {
   // المعلم وحده (لا مشرف ولا إدارة): الشاشة المختصرة (D144، spec/57)
   if (isTeacher && !isAttendanceManager(me)) {
     const monthFirst = `${dateIso.slice(0, 7)}-01`;
-    const [home, td, pend, att] = await Promise.all([
+    const [home, td, pend, att, alerts] = await Promise.all([
       supabase.rpc('teacher_home'),
       supabase.rpc('list_teacher_day'),
       supabase.rpc('my_pending_actions'),
       supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: monthFirst, p_to: dateIso }),
+      supabase.rpc('teacher_plan_alerts'),
     ]);
     if (home.error) throw new Error(home.error.message);
     const tday = (td.data ?? null) as TeacherDay | null;
@@ -108,7 +109,12 @@ async function StaffDashboard({ session }: { session: Session }) {
     const present = days.filter((d) => d.status === 'present' || d.status === 'excused').length;
     const absent = days.filter((d) => d.status === 'absent').length;
     const decided = present + absent + days.filter((d) => d.status === 'unrecorded').length;
-    const pending = ((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link }));
+    // طلاب تحتاج خطتهم إلى مراجعة (D147): بند يفتح «طلابي» مفلترة
+    const review = ((alerts.data ?? []) as { alert: string | null }[]).filter((a) => a.alert).length;
+    const pending = [
+      ...(review ? [{ title: review === 1 ? 'طالب تحتاج خطته إلى مراجعة' : `${review} طلاب تحتاج خطتهم إلى مراجعة`, link: '/students?plan=review' }] : []),
+      ...((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link })),
+    ];
     return (
       <TeacherHome
         name={me.profile.full_name}

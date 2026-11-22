@@ -23,6 +23,7 @@ const OUT_BY_PHASE = {
   110: 'supabase/migrations/20261117000002_seed_permissions_d110.sql',
   116: 'supabase/migrations/20261117000020_seed_permissions_d116.sql',
   141: 'supabase/migrations/20261121000101_seed_permissions_d141.sql',
+  147: 'supabase/migrations/20261122000101_seed_permissions_d147.sql',
 };
 
 const ROLES = {

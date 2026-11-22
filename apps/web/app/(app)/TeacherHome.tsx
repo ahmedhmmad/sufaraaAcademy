@@ -22,7 +22,7 @@ function Head({ title, icon, extra }: { title: string; icon: keyof typeof Icon; 
   return (
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-2">
-        <h2 className="text-[13px] font-bold leading-5 text-gold-700">{title}</h2>
+        <h2 className="text-[18px] font-extrabold leading-6 text-gold-700">{title}</h2>
         {extra}
       </div>
       <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-navy-50 text-navy">{Icon[icon]('h-3.5 w-3.5')}</span>
@@ -119,19 +119,19 @@ export function TeacherHome({
             </span>
           </span>
           <span className="mt-3 space-y-0.5">
-            <span className="block text-[12.5px] font-bold leading-5 text-gold-700">ابدأ يومي</span>
+            <span className="block text-[18px] font-extrabold leading-6 text-gold-700">ابدأ يومي</span>
             <span className="block text-[18px] font-extrabold leading-6 text-navy">الدخول للحلقة</span>
             <span className="block text-[12.5px] font-medium leading-5 text-ink-muted">سجل الحلقة</span>
           </span>
         </Link>
 
-        <article className={cardCls}>
+        <Link href="/students" className={`${cardCls} transition hover:border-gold/70`}>
           <Head title="طلابي" icon="students" />
-          <div className="mt-2.5 flex flex-1 flex-col justify-between gap-2">
+          <span className="mt-2.5 flex flex-1 flex-col justify-between gap-2">
             <Box label="الطلاب المسجلون" value={data.enrolled} />
             <Box label="النشطون اليوم" value={data.active_today} soft />
-          </div>
-        </article>
+          </span>
+        </Link>
 
         <article className={cardCls}>
           <Head title="إنجاز اليوم" icon="chart" />

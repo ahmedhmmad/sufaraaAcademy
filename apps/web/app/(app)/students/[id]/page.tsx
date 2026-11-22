@@ -8,7 +8,7 @@ import { EndEnrollment } from '@/app/(app)/circles/[id]/Ends';
 import { Badge, Card, Empty, Meter, Table, td } from '@/components/ui';
 import { AHKAM, CURRICULUM, DELIVERY, GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
 import { can, isAttendanceManager } from '@/lib/me';
-import { StudentCards } from './StudentCards';
+import { StudentCards, TeacherStudentHero } from './StudentCards';
 import { formatQuarters } from '@/lib/quarters';
 import { formatRange } from '@/lib/quran';
 import { readNationalId } from '@/lib/server/national-id';
@@ -218,11 +218,26 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const monthNew = (monthWork ?? []).reduce((n, r) => n + r.quarters, 0);
   // المعلم وحده (D145): بطاقات بدل المؤشرات والتبويبات
   const teacherOnly = me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me);
-  const primaryGuardian = ((guardians ?? []) as unknown as { is_primary: boolean; profiles: { full_name: string } | null }[]).sort((a, b) => Number(b.is_primary) - Number(a.is_primary))[0]?.profiles?.full_name;
+  // ملف الطالب للمعلم (D147): البرنامج من تسجيله القائم، وترتيبه في حلقته، وتقدمه نسبةً إلى خطة الشهر
+  const mainEnroll = programs.enrollments.find((e) => e.status === 'active') ?? null;
+  const { data: rankRaw } = teacherOnly ? await supabase.rpc('student_circle_rank', { p_student: id }) : { data: null };
+  const rank = ((rankRaw ?? []) as { rank: number; total: number }[])[0] ?? null;
+  const planQ = details?.month_plan ?? null;
+  const pages = (q: number) => String(Math.round((q / 4) * 100) / 100);
+  const planPct = planQ ? Math.round((monthNew / planQ) * 100) : null;
+  const phoneShow = (full: string | null | undefined, last4: string | null | undefined) => (full ? full.replace(/^[+]/, '00') : last4 ? `••••${last4}` : '—');
 
   return (
     <div className="space-y-6">
       {/* الترويسة: من الطالب وأين يدرس ومع من */}
+      {teacherOnly ? (
+        <TeacherStudentHero
+          name={profile.full_name}
+          main={mainEnroll?.type === 'course' ? 'قسم الدورات' : 'قسم التحفيظ'}
+          sub={mainEnroll ? (mainEnroll.type === 'course' ? (mainEnroll.course_name ?? '—') : (mainEnroll.program_name ?? 'تحفيظ')) : '—'}
+          editHref={`/students/${id}/edit`}
+        />
+      ) : (
       <EntityHero
         back={{ href: '/students', label: 'كل الطلاب' }}
         title={profile.full_name}
@@ -247,6 +262,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           </>
         }
       />
+      )}
 
       {/* تنبيه استحقاق إتمام الجزء: إجراء ينتظر المعلم */}
       {p?.juz_completion_pending ? (
@@ -267,10 +283,24 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         <StudentCards
           tab={tab}
           d={{
-            progress: { juz: p?.current_juz ?? '—', total: p ? formatQuarters(p.total_new_quarters) : '—', month: formatQuarters(monthNew), att: attPct === null ? '—' : `${attPct}%` },
-            info: { circle: activeCircles.map((c) => c.name).join('، ') || '—', center: (student.centers as unknown as { name: string } | null)?.name ?? '—', guardian: primaryGuardian ?? '—', login: profile.username ?? '—' },
+            info: {
+              circle: activeCircles.map((c) => c.name).join('، ') || '—',
+              center: (student.centers as unknown as { name: string } | null)?.name ?? '—',
+              login: profile.username ?? '—',
+              phone: phoneShow(details?.whatsapp, details?.whatsapp_last4),
+              guardianPhone: phoneShow(details?.guardian_phone, details?.guardian_phone_last4),
+            },
+            progress: {
+              juz: p?.current_juz ?? '—',
+              total: p ? formatQuarters(p.total_new_quarters) : '—',
+              month: formatQuarters(monthNew),
+              att: attPct === null ? '—' : `${attPct}%`,
+              plan: planQ ? formatQuarters(planQ) : '—',
+              doneText: planQ ? `${pages(monthNew)} من ${pages(planQ)} صفحة · ${planPct}%` : null,
+              percent: planPct,
+            },
             exams: { count: examResults.length, last: examResults[0] ? `${examResults[0].title}: ${examResults[0].grade ?? examResults[0].total}` : '—' },
-            attendance: { present: att ? att.present + att.late : 0, absent: att?.absent ?? 0, excused: att?.excused ?? 0 },
+            rank: rank ? { rank: rank.rank, total: rank.total } : null,
           }}
         />
       ) : (

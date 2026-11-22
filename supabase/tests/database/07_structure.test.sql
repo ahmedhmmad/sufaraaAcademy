@@ -188,12 +188,12 @@ select is((public.enroll_student('51000000-0000-0000-0000-000000000001', 'c10000
 select is((select count(*)::int from public.enrollments where student_id = '51000000-0000-0000-0000-000000000001' and circle_id = 'c1000000-0000-0000-0000-00000000000b'),
   1, 'دون تكرار');
 
--- المعلم لا يسجّل
+-- المعلم لا يسجّل طالباً له تسجيل (D147: يسجّل في حلقته الطالبَ الجديد وحده)
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
-select matches(pg_temp.err($$select public.enroll_student('51000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-00000000000a')$$),
-  'forbidden', 'المعلم لا يسجّل طلاباً');
+select matches(pg_temp.err($$select public.enroll_student('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a')$$),
+  'forbidden', 'المعلم لا يسجّل طالباً له تسجيل قائم');
 
 -- ======================= المدير: تسجيل عبر المراكز (المصفوفة المعتمدة) =======================
 reset role;

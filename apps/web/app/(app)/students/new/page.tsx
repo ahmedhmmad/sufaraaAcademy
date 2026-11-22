@@ -1,6 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui';
-import { can, centersWith } from '@/lib/me';
+import { can, centersWith, isAttendanceManager } from '@/lib/me';
+import { loadTeacherFormOptions } from '@/lib/server/teacher-student-form';
+import { TeacherStudentForm } from '../TeacherStudentForm';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
@@ -9,6 +11,17 @@ import { FigmaStudentNew } from './FigmaStudentNew';
 /** إضافة طالب: صفحة كاملة بتصميم Figma (D76). في القالب الكلاسيكي تُستعمل النموذج داخل قائمة الطلاب. */
 export default async function NewStudentPage() {
   const { supabase, me } = await requireSession();
+  // المعلم وحده (D147): يضيف طالباً في حلقته بنموذجه
+  if (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) {
+    const opts = await loadTeacherFormOptions(supabase, me.profile.id);
+    if (!opts.circles.length) notFound();
+    return (
+      <>
+        <PageHeader title="إضافة طالب" />
+        <TeacherStudentForm {...opts} />
+      </>
+    );
+  }
   if (!can(me, 'users.create_student')) notFound();
   if ((await getTemplate()) !== 'figma') redirect('/students');
 

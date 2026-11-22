@@ -1,0 +1,202 @@
+'use client';
+
+// نموذج المعلم لإضافة طالب في حلقته أو تعديله (D147، spec/60): الاسم، والبرنامج الرئيسي (من نوع الحلقة) والفرعي،
+// وبيانات الحساب، ورقم الطالب ورقم ولي الأمر، وخطة الشهر بالصفحات.
+// الإضافة: إنشاء الحساب (Admin API بحلقة المعلم) ثم التسجيل في الحلقة ثم الحفظ؛ والتعديل: الحفظ وحده.
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { CredentialsBox } from '@/components/CredentialsBox';
+import { btnPrimary, inputCls } from '@/components/ui';
+import { adminApi, rpc } from '@/lib/client-api';
+import { normalizePhone, PHONE_HINT } from '@/lib/phone';
+import { pagesToQuarters } from '@/lib/quarters';
+import { useAction } from '@/lib/use-action';
+
+export interface TeacherFormCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[] }
+export interface TeacherFormStudent {
+  id: string;
+  full_name: string;
+  gender: string | null;
+  login: string | null;
+  circle: TeacherFormCircle | null;
+  program: string | null;
+  course_program: string | null;
+  whatsapp_hint: string | null;
+  guardian_hint: string | null;
+  plan_pages: string;
+}
+
+function F({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-bold text-gold-700">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function TeacherStudentForm({
+  circles,
+  hifzPrograms,
+  coursePrograms,
+  student,
+}: {
+  circles: TeacherFormCircle[];
+  hifzPrograms: { code: string; name: string }[];
+  coursePrograms: { id: string; name: string }[];
+  student?: TeacherFormStudent;
+}) {
+  const router = useRouter();
+  const { busy, error, ready, run, setError } = useAction();
+  const [circleId, setCircleId] = useState(student?.circle?.id ?? circles[0]?.id ?? '');
+  const [created, setCreated] = useState<{ login: string; password: string; studentId: string } | null>(null);
+  // حساب أُنشئ وتعذّر تسجيله أو حفظه (مثل حلقة لا تناسب جنس الطالب): الإعادة تكمل عليه ولا تنشئ حساباً ثانياً
+  const [pending, setPending] = useState<{ id: string; login: string; password: string } | null>(null);
+  const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const v = (k: string) => String(f.get(k) ?? '').trim();
+    const wa = normalizePhone(v('whatsapp'));
+    if (!wa.ok) return setError(`رقم الطالب غير صالح: ${PHONE_HINT}`);
+    const gp = normalizePhone(v('guardian_phone'));
+    if (!gp.ok) return setError(`رقم ولي الأمر غير صالح: ${PHONE_HINT}`);
+    const planRaw = v('plan_pages');
+    const planQ = planRaw ? pagesToQuarters(planRaw) : null;
+    if (planRaw && (planQ === null || !Number.isInteger(planQ))) return setError('خطة الشهر عدد صفحات بمضاعفات الربع (مثل 20 أو 12.5)');
+    if (!circle) return setError('اختر الحلقة');
+    const program = circle.type === 'hifz' ? v('program') || null : null;
+    const courseProgram = circle.type === 'course' ? v('course_program') || null : null;
+    const save = (id: string) =>
+      rpc('teacher_save_student', {
+        p_student: id,
+        p_full_name: v('full_name'),
+        p_gender: v('gender'),
+        p_program: program,
+        p_course_program: courseProgram,
+        p_whatsapp: wa.value,
+        p_guardian_phone: gp.value,
+        p_plan_quarters: planQ,
+      });
+
+    if (student) {
+      await run(() => save(student.id), { refresh: false, onOk: () => router.push(`/students/${student.id}`) });
+      return;
+    }
+    const login = v('username');
+    const password = { value: '' };
+    await run(
+      async () => {
+        let id = pending?.id;
+        if (pending) password.value = pending.password;
+        else {
+          const made = await adminApi<{ temporary_password: string; student_id?: string }>('/users', {
+            kind: 'student',
+            full_name: v('full_name'),
+            center_id: circle.center,
+            circle_id: circle.id,
+            username: login,
+            gender: v('gender'),
+          });
+          if (!made.ok) return made;
+          id = made.data.student_id;
+          password.value = made.data.temporary_password;
+          if (!id) return { ok: false as const, code: 'not_found', message: 'تعذّر إنشاء ملف الطالب' };
+          setPending({ id, login, password: password.value });
+        }
+        if (!id) return { ok: false as const, code: 'not_found', message: 'تعذّر إنشاء ملف الطالب' };
+        // برنامج لا تقدّمه الحلقة بعد يُضاف إليها عند الحفظ (teacher_save_student)، فالتسجيل بالافتراضي
+        const en = await rpc('enroll_student', { p_student: id, p_circle: circle.id, p_client_op_id: crypto.randomUUID(), p_program: program && circle.programs.includes(program) ? program : null });
+        if (!en.ok && en.code !== 'conflict') return en;
+        const sv = await save(id);
+        if (!sv.ok) return sv;
+        return { ok: true as const, data: { studentId: id } };
+      },
+      { refresh: false, onOk: (d) => { setPending(null); setCreated({ login: pending?.login ?? login, password: password.value, studentId: d.studentId }); } },
+    );
+  }
+
+  if (created)
+    return (
+      <div className="card space-y-4">
+        <CredentialsBox title="أُنشئ حساب الطالب" login={created.login} password={created.password} onClose={() => setCreated(null)} />
+        <Link className="gold-button inline-flex" href={`/students/${created.studentId}`}>
+          فتح ملف الطالب
+        </Link>
+      </div>
+    );
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-5 rounded-2xl border border-line bg-white p-5 shadow-card sm:p-6">
+      <div className="grid gap-4 md:grid-cols-2">
+        <F label="اسم الطالب :">
+          <input name="full_name" required minLength={2} defaultValue={student?.full_name ?? ''} className={inputCls} />
+        </F>
+        <F label="الجنس :">
+          <select name="gender" required defaultValue={student?.gender ?? ''} className={inputCls}>
+            <option value="" disabled>اختر</option>
+            <option value="m">ذكر</option>
+            <option value="f">أنثى</option>
+          </select>
+        </F>
+        {!student && circles.length > 1 ? (
+          <F label="الحلقة :">
+            <select value={circleId} onChange={(e) => setCircleId(e.target.value)} className={inputCls}>
+              {circles.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </F>
+        ) : null}
+        <F label="البرنامج الرئيسي :">
+          <input readOnly value={circle ? (circle.type === 'course' ? 'قسم الدورات' : 'قسم التحفيظ') : '—'} className={`${inputCls} bg-paper`} />
+        </F>
+        <F label="البرنامج الفرعي :">
+          {circle?.type === 'course' ? (
+            <select key="course" name="course_program" defaultValue={student?.course_program ?? ''} className={inputCls}>
+              <option value="">دورة الحلقة</option>
+              {coursePrograms.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          ) : (
+            <select key="hifz" name="program" defaultValue={student?.program ?? hifzPrograms[0]?.code ?? ''} className={inputCls}>
+              {hifzPrograms.map((p) => (
+                <option key={p.code} value={p.code}>{p.name}</option>
+              ))}
+            </select>
+          )}
+        </F>
+        {student || pending ? (
+          <F label="اسم الدخول :">
+            <input readOnly dir="ltr" value={student?.login ?? pending?.login ?? '—'} className={`${inputCls} bg-paper`} />
+          </F>
+        ) : (
+          <F label="اسم الدخول :">
+            <input name="username" required dir="ltr" pattern="[a-z0-9._]{4,30}" className={inputCls} />
+          </F>
+        )}
+        <F label="رقم الطالب :">
+          <input name="whatsapp" dir="ltr" inputMode="tel" placeholder={student?.whatsapp_hint ?? ''} className={inputCls} />
+        </F>
+        <F label="رقم ولي الأمر :">
+          <input name="guardian_phone" dir="ltr" inputMode="tel" placeholder={student?.guardian_hint ?? ''} className={inputCls} />
+        </F>
+        <F label="خطة الشهر (صفحات) :">
+          <input name="plan_pages" inputMode="decimal" defaultValue={student?.plan_pages ?? ''} className={inputCls} />
+        </F>
+      </div>
+      {error ? <p role="alert" className="rounded-xl border border-bad-bd bg-bad-bg px-4 py-2.5 text-sm font-bold text-bad-fg">{error}</p> : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={busy || !ready} className={btnPrimary}>
+          {busy ? 'جارٍ الحفظ…' : student ? 'حفظ' : 'إضافة الطالب'}
+        </button>
+        <Link href={student ? `/students/${student.id}` : '/students'} className="text-sm font-bold text-ink-muted hover:text-navy">
+          إلغاء
+        </Link>
+      </div>
+    </form>
+  );
+}

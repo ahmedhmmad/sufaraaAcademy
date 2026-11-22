@@ -1,7 +1,7 @@
 import { checkedAll } from '@/lib/server/query';
 import { normalizeArabic } from '@/lib/arabic';
 import Link from 'next/link';
-import { Badge, btnGhost, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
+import { Badge, btnGhost, btnPrimary, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
 import { can, centersWith, isAttendanceManager } from '@/lib/me';
 import { TeacherStudentCards, type TeacherStudentsOverview } from './TeacherStudentCards';
 import { requireSession } from '@/lib/server/session';
@@ -11,10 +11,11 @@ import { getTemplate } from '@/lib/server/template';
 import { Kpi } from '@/components/PageKit';
 import { cell, DataTable, field, FilterBar, ListHeader, Pager, primaryLink } from '@/components/ListKit';
 import { formatQuarters } from '@/lib/quarters';
+import { PlanAlertBadge, TeacherCircleBar, type PlanAlert } from './TeacherStudentsBar';
 
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string }> }) {
-  const { center, status, q: search, unassigned, page: pageParam } = await searchParams;
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string; circle?: string; plan?: string }> }) {
+  const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan } = await searchParams;
   const unassignedOnly = unassigned === '1';
   const { supabase, me } = await requireSession();
 
@@ -31,7 +32,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const [{ data: students }, { data: centers }, { data: enrollments }] = await checkedAll([
     q,
     supabase.from('centers').select('id, name').order('name'),
-    supabase.from('enrollments').select('student_id, circles(name)').eq('status', 'active'),
+    supabase.from('enrollments').select('student_id, circle_id, circles(name)').eq('status', 'active'),
   ]);
 
   const circlesOf = new Map<string, string[]>();
@@ -46,10 +47,39 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   // «طلابي» للمعلم وحده (D145): ثلاث بطاقات بدل المؤشرات، والجدول كما هو
   const teacherOnly = me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me);
   const overview = teacherOnly ? ((await supabase.rpc('teacher_students_overview')).data as TeacherStudentsOverview | null) : null;
+  // طلاب الحلقة للمعلم (D147): مبدّل حلقاته، وتنبيه الخطة وفلترها
+  const [{ data: myCircleRows }, { data: alertRows }] = teacherOnly
+    ? await checkedAll([
+        supabase.from('circle_teachers').select('circle_id, circles!inner(name, active)').eq('user_id', me.profile.id).is('valid_to', null).eq('circles.active', true),
+        supabase.rpc('teacher_plan_alerts'),
+      ])
+    : [{ data: [] as { circle_id: string; circles: unknown }[] }, { data: [] as unknown }];
+  const myCircles = [...new Map((myCircleRows ?? []).map((r) => [r.circle_id as string, (r.circles as unknown as { name: string }).name])).entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const alertOf = new Map(((alertRows ?? []) as { student_id: string; alert: PlanAlert | null }[]).filter((a) => a.alert).map((a) => [a.student_id, a.alert!]));
+  const circleSel = teacherOnly && circleParam && myCircles.some((c) => c.id === circleParam) ? circleParam : null;
+  const planOnly = teacherOnly && plan === 'review';
+  const inCircle = new Set((enrollments ?? []).filter((e) => e.circle_id === circleSel).map((e) => e.student_id));
+  const shown = (students ?? []).filter((s) => (!circleSel || inCircle.has(s.id)) && (!planOnly || alertOf.has(s.id)));
+  const reviewCount = (students ?? []).filter((s) => (!circleSel || inCircle.has(s.id)) && alertOf.has(s.id)).length;
+  const teacherKeep = { ...(circleSel ? { circle: circleSel } : {}), ...(planOnly ? { plan: 'review' } : {}) };
+  const planFilter = teacherOnly ? (
+    <div className="flex justify-end">
+      <Link
+        href={planOnly ? `/students?${new URLSearchParams(circleSel ? { circle: circleSel } : {}).toString()}#students-table` : `/students?${new URLSearchParams({ ...(circleSel ? { circle: circleSel } : {}), plan: 'review' }).toString()}#students-table`}
+        aria-pressed={planOnly}
+        className={`inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-bold transition ${planOnly ? 'border-gold bg-gold-soft text-gold-700' : 'border-line bg-white text-navy hover:border-gold/60'}`}
+      >
+        تحتاج خطتهم إلى مراجعة
+        <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-navy px-1.5 text-xs tabular-nums text-white">{reviewCount}</span>
+      </Link>
+    </div>
+  ) : null;
 
   // قائمة الطلاب (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تقود إلى إجراء، وتصفية، وجدول بتقدّم كل طالب
   if ((await getTemplate()) === 'figma') {
-    const ids = (students ?? []).map((s) => s.id);
+    const ids = shown.map((s) => s.id);
     const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
     const [{ data: prog }, { data: monthWork }] = ids.length
       ? await checkedAll([
@@ -64,27 +94,28 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     // الترتيب بالمركز ثم الاسم: الترقيم المسلسل يتبع ترتيباً مقروءاً
     const nm = (x: { profiles: unknown }) => (x.profiles as { full_name: string }).full_name;
     const cn = (x: { centers: unknown }) => (x.centers as { name: string } | null)?.name ?? '';
-    const all = [...(students ?? [])].sort((a, b) => cn(a).localeCompare(cn(b), 'ar') || nm(a).localeCompare(nm(b), 'ar'));
+    const all = [...shown].sort((a, b) => cn(a).localeCompare(cn(b), 'ar') || nm(a).localeCompare(nm(b), 'ar'));
     const active = all.filter((s) => s.status === 'active');
     const unassigned = active.filter((s) => !circlesOf.get(s.id)?.length);
     const workedThisMonth = active.filter((s) => monthOf.get(s.id));
     const list = unassignedOnly ? unassigned : all;
-    const keep = (extra: Record<string, string>) => `/students?${new URLSearchParams({ ...(center ? { center } : {}), ...extra }).toString()}`;
+    const keep = (extra: Record<string, string>) => `/students?${new URLSearchParams({ ...(center ? { center } : {}), ...teacherKeep, ...extra }).toString()}`;
     // صفحات من 100: جدول بألف صف يُتعب القراءة والمتصفح
     const PAGE = 100;
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1));
     const offset = (page - 1) * PAGE;
     const pageHref = (n: number) =>
-      `/students?${new URLSearchParams({ ...(search?.trim() ? { q: search.trim() } : {}), ...(center ? { center } : {}), ...(status ? { status } : {}), ...(unassignedOnly ? { unassigned: '1' } : {}), ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
+      `/students?${new URLSearchParams({ ...(search?.trim() ? { q: search.trim() } : {}), ...(center ? { center } : {}), ...(status ? { status } : {}), ...(unassignedOnly ? { unassigned: '1' } : {}), ...teacherKeep, ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
 
     return (
       <div className="space-y-6">
         <ListHeader
           title={teacherOnly ? 'طلابي' : 'الطلاب'}
           subtitle={teacherOnly ? 'طلاب حلقاتك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر' : 'طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر'}
-          action={canCreate ? <Link href="/students/new" className={primaryLink}>إضافة طالب</Link> : null}
+          action={canCreate || teacherOnly ? <Link href="/students/new" className={primaryLink}>إضافة طالب</Link> : null}
         />
+        {teacherOnly && myCircles.length > 1 ? <TeacherCircleBar circles={myCircles} current={circleSel} keep={planOnly ? { plan: 'review' } : {}} /> : null}
         {overview ? <TeacherStudentCards o={overview} /> : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="الطلاب النشطون" value={active.length} unit="طالب" hint={`من ${all.length} في السجل`} icon="students" accent="navy" />
@@ -96,6 +127,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         </div>
         )}
         <FilterBar action="/students" clearHref="/students">
+          {Object.entries(teacherKeep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <input name="q" defaultValue={search ?? ''} placeholder="بحث بالاسم" className={`${field} min-w-52`} />
           <select name="center" defaultValue={center ?? ''} className={`${field} min-w-40`}>
             <option value="">كل المراكز</option>
@@ -112,6 +144,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           </p>
         ) : null}
         <div id="students-table" className="scroll-mt-24" />
+        {planFilter}
         {list.length ? (
           <DataTable head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
             {list.slice(offset, offset + PAGE).map((s, i) => {
@@ -123,6 +156,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                   <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{offset + i + 1}</td>
                   <td className={cell}>
                     <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
+                    {alertOf.get(s.id) ? <PlanAlertBadge alert={alertOf.get(s.id)!} /> : null}
                     {p.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{p.username}</div> : null}
                   </td>
                   <td className={cell}>{(s.centers as unknown as { name: string } | null)?.name ?? '—'}</td>
@@ -150,11 +184,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title={teacherOnly ? 'طلابي' : 'الطلاب'}
         subtitle={teacherOnly ? 'طلاب حلقاتك: اضغط اسم الطالب لعرض إنجازه وبياناته واختباراته وحضوره' : 'الطلاب في مراكزك. يدخل الطالب باسم المستخدم، وكلمته المؤقتة تُسلَّم يدوياً'}
+        actions={teacherOnly ? <Link href="/students/new" className={btnPrimary}>إضافة طالب</Link> : undefined}
       />
       {can(me, 'users.create_student') && createCenters.length ? <div className="mb-5"><StudentCreateForm centers={createCenters} defaultCenterId={center} /></div> : null}
+      {teacherOnly && myCircles.length > 1 ? <div className="mb-5"><TeacherCircleBar circles={myCircles} current={circleSel} keep={planOnly ? { plan: 'review' } : {}} /></div> : null}
       {overview ? <div className="mb-5"><TeacherStudentCards o={overview} /></div> : null}
       <Card>
+        {planFilter ? <div className="mb-4">{planFilter}</div> : null}
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+          {Object.entries(teacherKeep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <label className="text-sm">
             <span className="mb-1 block text-ink-muted">بحث بالاسم</span>
             <input name="q" defaultValue={search ?? ''} className={`${inputCls} min-w-44`} placeholder="جزء من الاسم" />
@@ -186,9 +224,9 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           </button>
         </form>
 
-        {students?.length ? (
+        {shown.length ? (
           <Table head={['الطالب', 'اسم الدخول', 'المركز', 'الحلقات', 'الحالة']}>
-            {students.map((s) => {
+            {shown.map((s) => {
               const p = s.profiles as unknown as { full_name: string; username: string | null };
               const st = STATUS_AR[s.status]!;
               return (
@@ -197,6 +235,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                     <Link href={`/students/${s.id}`} className="font-medium text-navy underline-offset-2 hover:underline">
                       {p.full_name}
                     </Link>
+                    {alertOf.get(s.id) ? <PlanAlertBadge alert={alertOf.get(s.id)!} /> : null}
                   </td>
                   <td className={td} dir="ltr"><span className="font-mono text-xs">{p.username}</span></td>
                   <td className={td}>{(s.centers as unknown as { name: string } | null)?.name}</td>

@@ -145,6 +145,8 @@ permissions:
   - {code: activities.propose,        since: 141, CSup: C, T: O}
   - {code: activities.approve,        since: 141, CSup: C}
   - {code: activities.read,           since: 141, AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O}
+  # D147 (spec/60): المعلم يضيف طلاب حلقاته ويعدّلهم (الاسم والبرنامج الفرعي والرقمان وخطة الشهر)
+  - {code: students.teacher_edit,     since: 147, T: O}
   - {code: stats.read,                AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: "G finance", CSup: C, T: O, St: S, Gu: K}
 
 separation_of_duties: [SoD-1, SoD-2, SoD-3, SoD-4, SoD-5, SoD-6, SoD-7, SoD-8, SoD-9]

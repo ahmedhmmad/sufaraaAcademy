@@ -37,6 +37,8 @@ export const createUserBody = z
     global_roles: z.array(z.enum(GLOBAL_ROLES)).max(6).optional(),
     // ولي أمر: معرّفات الطلاب (جدول students) الذين يُربط بهم عند الإنشاء
     guardian_of: z.array(z.string().uuid()).max(10).optional(),
+    // D147: طالب يضيفه المعلم في حلقة يدرّسها (تتحقق منها قاعدة البيانات في التفويض)
+    circle_id: z.string().uuid().optional(),
   })
   .strict();
 export type CreateUserBody = z.infer<typeof createUserBody>;

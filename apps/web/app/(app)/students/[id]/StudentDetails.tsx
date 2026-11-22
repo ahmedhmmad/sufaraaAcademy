@@ -24,6 +24,11 @@ export interface StudentDetailsData {
   plan_quarters: number | null;
   plan_month: string | null;
   ahkam_courses: string[];
+  /** D147: رقم ولي الأمر (كاملاً لمن يقرأ البيانات الشخصية)، وآخر 4 أرقام من الرقمين، وخطة الشهر السارية بالأرباع */
+  guardian_phone?: string | null;
+  whatsapp_last4?: string | null;
+  guardian_phone_last4?: string | null;
+  month_plan?: number | null;
 }
 
 // التسميات في lib/labels لتُقرأ من مكوّنات الخادم أيضاً
