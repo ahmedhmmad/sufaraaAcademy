@@ -264,7 +264,10 @@
     "course_book_in_use": "لا يُزال كتاب الدورة بعد تسجيل صفحات منه؛ يمكن تعديل اسمه أو زيادة صفحاته",
     "program_not_course": "الكتاب المعتمد للدورات فقط",
     "letter_image_missing": "في النص «[صورة …]» بلا صورة مرفوعة: ارفعها أو احذف سطرها قبل الإصدار",
-    "too_many_letter_images": "الحد 5 صور للكتاب"
+    "too_many_letter_images": "الحد 5 صور للكتاب",
+    "guardian_wa_disabled": "ملخص ولي الأمر بواتساب موقوف من الإعدادات",
+    "guardian_wa_no_phone": "لا رقم واتساب لولي الأمر ولا للطالب",
+    "guardian_wa_opted_out": "سحب ولي الأمر موافقته على المراسلة"
   },
   "internal_reasons": [
     "already_",

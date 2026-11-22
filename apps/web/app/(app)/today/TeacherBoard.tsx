@@ -10,6 +10,7 @@ import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
 import { EMPTY_POS, formatRange, isEmptyPos, nextPosition, parsePos, positionOf, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
+import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
 import { ATTENDANCE_AR, isProgramWork, JuzConfirm, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 
 export interface HistoryItem {
@@ -57,6 +58,21 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [toast, setToast] = useState<string | null>(null);
   const drawerRef = useRef<HTMLElement>(null);
+  // ملخص ولي الأمر (D146): بعد كل حفظ أو تعديل لأداء طالب مختار يُدرج في الانتظار أو يتأجل موعده
+  const gw = useGuardianWa(circleId);
+  const sigs = useRef<Record<string, string>>({});
+  useEffect(() => {
+    for (const s of students) {
+      const sig = JSON.stringify([s.work.map((w) => [w.id, w.version, w.quarters]), s.attendance]);
+      const prev = sigs.current[s.student_id];
+      sigs.current[s.student_id] = sig;
+      if (prev === undefined || prev === sig || !gw.wanted(s.student_id)) continue;
+      if (s.attendance?.status === 'absent' || s.attendance?.status === 'excused') continue;
+      if (!s.work.some((w) => w.kind !== 'new_assignment') && !(isCourse && s.attendance)) continue;
+      void gw.queue(s.student_id, date);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [students]);
 
   // الغائب والمعذور لا يُرصد لهما شيء؛ تسجيل غيابهما هو إتمام أمرهما
   const isDone = (s: DayStudent) => (isCourse ? s.attendance != null : s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || s.attendance?.status === 'excused');
@@ -246,6 +262,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
           ) : (
             <p className="text-sm text-ink-muted">اختر طالباً لتسجيل أدائه.</p>
           )}
+          {current ? <GuardianSummaryBox studentId={current.student_id} date={date} gw={gw} disabled={disabled} /> : null}
         </aside>
       </div>
 

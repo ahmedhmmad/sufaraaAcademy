@@ -1,0 +1,10 @@
+# كل 5 دقائق (D146): يرسل ما حان موعده بحد أقصى للدورة (الإعداد في «الإعدادات»)
+[Unit]
+Description=Sufaraa guardian WhatsApp summaries every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

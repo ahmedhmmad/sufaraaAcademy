@@ -1,0 +1,10 @@
+# مرسِل ملخصات أولياء الأمور بواتساب (D146، spec/59): يستدعي مسار الويب الداخلي برمزه السري.
+# فشله يظهر في: systemctl status sufaraa-guardian-wa و journalctl -u sufaraa-guardian-wa
+[Unit]
+Description=Sufaraa guardian WhatsApp summaries
+After=network-online.target sufraa-web.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sufaraa/guardian-wa.env
+ExecStart=/usr/bin/curl -fsS --max-time 90 -X POST -H "x-cron-secret: ${GUARDIAN_WA_CRON_SECRET}" http://127.0.0.1:3000/api/v1/internal/guardian-wa
