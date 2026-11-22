@@ -65,16 +65,16 @@ select ok(public.authorize_national_id('a0000000-0000-0000-0000-000000000003', '
 -- ======================= الحفظ (service_role) =======================
 reset role;
 set local role service_role;
-select public.admin_store_national_id('a0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000003', 'v1:aaa:bbb:ccc', '9999');
+select public.admin_store_national_id('a0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000003', 'v1:aaa:bbb:ccc', '9999', repeat('1', 64));
 reset role;
 select is(pg_temp.enc('a0000000-0000-0000-0000-000000000003'), 'v1:aaa:bbb:ccc', 'يُحفظ النص المشفر كما هو');
 select is((select national_id_last4 from public.profiles where id = 'a0000000-0000-0000-0000-000000000003'), '9999', 'وآخر أربع للعرض المقنَّع');
 select hasnt_column('public', 'staff_details', 'national_id', 'D82 النشر الثاني: العمود النصي محذوف من الطاقم');
 select is((select count(*)::int from audit.audit_log where action = 'national_id_set' and entity_id = 'a0000000-0000-0000-0000-000000000003'), 1, 'وسطر تدقيق بلا القيمة');
 set local role service_role;
-select is(pg_temp.err($$select public.admin_store_national_id('a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000003', 'v1:x:y:z', '1111')$$),
+select is(pg_temp.err($$select public.admin_store_national_id('a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000003', 'v1:x:y:z', '1111', repeat('2', 64))$$),
   'forbidden', 'service_role يعيد فحص الفاعل: مشرف مركز آخر مرفوض');
-select is(pg_temp.err($$select public.admin_store_national_id('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000003', 'plain-number', '4567')$$),
+select is(pg_temp.err($$select public.admin_store_national_id('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000003', 'plain-number', '4567', repeat('3', 64))$$),
   'validation_failed', 'لا يُقبل نص غير مشفر (بلا v1:)');
 
 -- ======================= العرض المقنَّع والقراءة الكاملة =======================
@@ -101,7 +101,7 @@ select hasnt_column('public', 'student_details', 'national_id', 'والعمود 
 select hasnt_function('public', 'admin_legacy_national_ids', 'ودالة سرد القيم القديمة محذوفة');
 select hasnt_function('public', 'admin_migrate_national_id', 'ودالة التحويل محذوفة');
 set local role service_role;
-select public.admin_store_national_id('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000011', 'v1:s:t:u', '2223');
+select public.admin_store_national_id('a0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000011', 'v1:s:t:u', '2223', repeat('4', 64));
 reset role;
 select is((select national_id_last4 from public.profiles where id = 'a0000000-0000-0000-0000-000000000011'), '2223', 'هوية الطالب تُحفظ مشفرة');
 

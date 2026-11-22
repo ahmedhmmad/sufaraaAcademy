@@ -44,6 +44,7 @@ describe('PUT /api/v1/people/{id}/national-id', () => {
     expect(adminRpc.mock.calls[0]![0]).toBe('admin_store_national_id');
     expect(args.p_actor).toBe(ACTOR);
     expect(args.p_last4).toBe('4567');
+    expect(args.p_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(args.p_token).not.toContain('2900101');
     expect(decryptPii(args.p_token)).toBe('29001011234567');
   });

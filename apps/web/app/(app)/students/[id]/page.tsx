@@ -171,7 +171,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
     const from = details.plan_month;
     const d = new Date(`${from}T00:00:00Z`);
     const to = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
-    const { data: planRows } = await supabase.from('student_work').select('quarters').eq('student_id', id).eq('kind', 'new_memorization').is('voided_at', null).gte('work_date', from).lt('work_date', to);
+    const { data: planRows } = await supabase.from('student_work').select('quarters').eq('student_id', id).eq('kind', details.plan_kind ?? 'new_memorization').is('voided_at', null).gte('work_date', from).lt('work_date', to);
     planDone = (planRows ?? []).reduce((n, r) => n + r.quarters, 0);
   }
   const activeCircleIds = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string } | null)?.id).filter(Boolean) as string[];
@@ -224,7 +224,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const rank = ((rankRaw ?? []) as { rank: number; total: number }[])[0] ?? null;
   const planQ = details?.month_plan ?? null;
   const pages = (q: number) => String(Math.round((q / 4) * 100) / 100);
-  const planPct = planQ ? Math.round((monthNew / planQ) * 100) : null;
+  // المنجز من الخطة بنوع عمل برنامجه (D148): حفظ جديد، أو قراءة، أو تثبيت
+  const planWork = Number(details?.plan_done ?? monthNew);
+  const planPct = planQ ? Math.round((planWork / planQ) * 100) : null;
   const phoneShow = (full: string | null | undefined, last4: string | null | undefined) => (full ? full.replace(/^[+]/, '00') : last4 ? `••••${last4}` : '—');
 
   return (
@@ -283,6 +285,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         <StudentCards
           tab={tab}
           d={{
+            editHref: `/students/${id}/edit`,
             info: {
               circle: activeCircles.map((c) => c.name).join('، ') || '—',
               center: (student.centers as unknown as { name: string } | null)?.name ?? '—',
@@ -296,7 +299,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
               month: formatQuarters(monthNew),
               att: attPct === null ? '—' : `${attPct}%`,
               plan: planQ ? formatQuarters(planQ) : '—',
-              doneText: planQ ? `${pages(monthNew)} من ${pages(planQ)} صفحة · ${planPct}%` : null,
+              doneText: planQ ? `${pages(planWork)} من ${pages(planQ)} صفحة · ${planPct}%` : null,
               percent: planPct,
             },
             exams: { count: examResults.length, last: examResults[0] ? `${examResults[0].title}: ${examResults[0].grade ?? examResults[0].total}` : '—' },

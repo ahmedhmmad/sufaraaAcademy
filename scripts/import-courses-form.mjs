@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
 
 const require = createRequire(new URL('../apps/web/package.json', import.meta.url));
 const { createClient } = require('@supabase/supabase-js');
-import { encryptPii, lastFour, normalizeNationalId, toByteaHex } from './lib/pii.mjs';
+import { encryptPii, hashNationalId, lastFour, normalizeNationalId, toByteaHex } from './lib/pii.mjs';
 const ExcelJS = require('exceljs');
 
 const [file, outCsv] = process.argv.slice(2);
@@ -30,7 +30,7 @@ function nidColumns(raw) {
     return {};
   }
   if (!id) return {};
-  return { national_id_enc: toByteaHex(encryptPii(id)), national_id_last4: lastFour(id) };
+  return { national_id_enc: toByteaHex(encryptPii(id)), national_id_last4: lastFour(id), national_id_hash: hashNationalId(id) };
 }
 const must = (r, what) => {
   if (r.error) throw new Error(`${what}: ${r.error.message}`);

@@ -3,7 +3,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, mapPgError } from '@/lib/errors';
 import { createAdminClient, type AdminClient } from './admin-client';
-import { decryptPii, encryptPii, lastFour, normalizeNationalId } from './pii';
+import { decryptPii, encryptPii, hashNationalId, lastFour, normalizeNationalId } from './pii';
 
 /** المعرّف المرسَل قد يكون معرّف الطالب (نماذج الطالب) أو معرّف الحساب: يُعاد معرّف الحساب. */
 export async function resolvePerson(admin: AdminClient, id: string): Promise<string> {
@@ -33,6 +33,7 @@ export async function writeNationalId(user: SupabaseClient, actorId: string, id:
     p_person: person,
     p_token: token,
     p_last4: normalized ? lastFour(normalized) : null,
+    p_hash: normalized ? hashNationalId(normalized) : null,
   });
   if (error) throw mapPgError(error);
   return { person, last4: normalized ? lastFour(normalized) : null };

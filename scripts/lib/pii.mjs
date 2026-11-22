@@ -1,6 +1,6 @@
 // نسخة سكربتات Node من apps/web/lib/server/pii.ts (الصيغة نفسها: v1:<iv>:<tag>:<ct> بـ AES-256-GCM).
 // اختبار apps/web/lib/server/pii-mjs.test.ts يتحقق أن كلاً منهما يفك ما يشفّره الآخر.
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 
 function key(raw = process.env.PII_ENCRYPTION_KEY) {
   if (!raw) throw new Error('PII_ENCRYPTION_KEY مفقود');
@@ -15,6 +15,10 @@ export function normalizeNationalId(input) {
   return v;
 }
 export const lastFour = (id) => id.slice(-4);
+export function hashNationalId(id, rawKey) {
+  const sub = createHmac('sha256', key(rawKey)).update('national-id-index:v1').digest();
+  return createHmac('sha256', sub).update(id, 'utf8').digest('hex');
+}
 export function encryptPii(plain, rawKey) {
   const iv = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', key(rawKey), iv);

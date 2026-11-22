@@ -31,8 +31,10 @@ insert into public.enrollments (student_id, circle_id, start_date) values
   ('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', current_date - 400),
   ('51000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-00000000000b', current_date - 400);
 alter table public.student_work disable trigger user;
-insert into public.student_work (student_id, circle_id, center_id, teacher_id, entered_by, work_date, kind, quarters) values
-  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', date_trunc('month', current_date)::date, 'new_memorization', 8);
+insert into public.student_work (student_id, circle_id, center_id, teacher_id, entered_by, work_date, kind, quarters, start_idx, end_idx) values
+  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', date_trunc('month', current_date)::date, 'new_memorization', 8, null, null),
+  -- D148: الطالب يصير «قراءة عربية» أدناه، فخطته تُقاس بالقراءة
+  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', date_trunc('month', current_date)::date, 'reading', 8, 1, 2);
 alter table public.student_work enable trigger user;
 -- خطة الشهر الماضي للطالب الثاني (400 ربع)، ولا خطة له هذا الشهر
 insert into public.student_month_plans (student_id, month, quarters) values

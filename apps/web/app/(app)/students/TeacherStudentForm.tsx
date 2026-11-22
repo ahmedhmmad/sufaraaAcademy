@@ -1,14 +1,15 @@
 'use client';
 
 // نموذج المعلم لإضافة طالب في حلقته أو تعديله (D147، spec/60): الاسم، والبرنامج الرئيسي (من نوع الحلقة) والفرعي،
-// وبيانات الحساب، ورقم الطالب ورقم ولي الأمر، وخطة الشهر بالصفحات.
+// وبيانات الحساب، ورقم الطالب ورقم ولي الأمر، وخطة الشهر بالصفحات، وحقول نموذج الطلاب (D148، spec/61).
 // الإضافة: إنشاء الحساب (Admin API بحلقة المعلم) ثم التسجيل في الحلقة ثم الحفظ؛ والتعديل: الحفظ وحده.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { btnPrimary, inputCls } from '@/components/ui';
-import { adminApi, rpc } from '@/lib/client-api';
+import { adminApi, rpc, saveNationalIdChange } from '@/lib/client-api';
+import { AHKAM, DELIVERY } from '@/lib/labels';
 import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
@@ -25,6 +26,13 @@ export interface TeacherFormStudent {
   whatsapp_hint: string | null;
   guardian_hint: string | null;
   plan_pages: string;
+  national_id_hint: string | null;
+  birth_date: string | null;
+  birth_set: boolean;
+  delivery_mode: string | null;
+  memorized_juz: number | null;
+  ahkam_courses: string[];
+  start_date: string | null;
 }
 
 function F({ label, children }: { label: string; children: ReactNode }) {
@@ -53,6 +61,8 @@ export function TeacherStudentForm({
   const [created, setCreated] = useState<{ login: string; password: string; studentId: string } | null>(null);
   // حساب أُنشئ وتعذّر تسجيله أو حفظه (مثل حلقة لا تناسب جنس الطالب): الإعادة تكمل عليه ولا تنشئ حساباً ثانياً
   const [pending, setPending] = useState<{ id: string; login: string; password: string } | null>(null);
+  const [birthFocus, setBirthFocus] = useState(false);
+  const birthHidden = !!student?.birth_set && !student.birth_date && !birthFocus;
   const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -69,8 +79,14 @@ export function TeacherStudentForm({
     if (!circle) return setError('اختر الحلقة');
     const program = circle.type === 'hifz' ? v('program') || null : null;
     const courseProgram = circle.type === 'course' ? v('course_program') || null : null;
-    const save = (id: string) =>
-      rpc('teacher_save_student', {
+    const juzRaw = v('memorized_juz');
+    if (juzRaw && !/^([0-9]|[12][0-9]|30)$/.test(juzRaw)) return setError('عدد الأجزاء التي يحفظها من 0 إلى 30');
+    const nidRaw = v('national_id');
+    if (nidRaw && !/^[0-9A-Za-z\s\-_.]{4,30}$/.test(nidRaw)) return setError('رقم الهوية غير صالح: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)');
+    const birth = v('birth_date');
+    const start = v('start_date');
+    const save = async (id: string) => {
+      const saved = await rpc('teacher_save_student', {
         p_student: id,
         p_full_name: v('full_name'),
         p_gender: v('gender'),
@@ -79,7 +95,16 @@ export function TeacherStudentForm({
         p_whatsapp: wa.value,
         p_guardian_phone: gp.value,
         p_plan_quarters: planQ,
+        p_birth_date: /^\d{4}-\d{2}-\d{2}$/.test(birth) && birth !== student?.birth_date ? birth : null,
+        p_delivery_mode: v('delivery_mode') || null,
+        p_memorized_juz: juzRaw ? Number(juzRaw) : null,
+        p_ahkam: f.getAll('ahkam').map(String),
+        p_start_date: start && start !== student?.start_date ? start : null,
       });
+      if (!saved.ok) return saved;
+      const nid = await saveNationalIdChange(id, nidRaw, false, student?.national_id_hint ?? null);
+      return nid && !nid.ok ? nid : saved;
+    };
 
     if (student) {
       await run(() => save(student.id), { refresh: false, onOk: () => router.push(`/students/${student.id}`) });
@@ -178,16 +203,55 @@ export function TeacherStudentForm({
             <input name="username" required dir="ltr" pattern="[a-z0-9._]{4,30}" className={inputCls} />
           </F>
         )}
+        <F label="رقم الهوية :">
+          <input name="national_id" dir="ltr" maxLength={30} autoComplete="off" placeholder={student?.national_id_hint ?? ''} className={inputCls} />
+        </F>
+        <F label="تاريخ الميلاد :">
+          <input
+            name="birth_date"
+            type={birthHidden ? 'text' : 'date'}
+            dir="ltr"
+            placeholder={birthHidden ? '••••-••-••' : ''}
+            onFocus={() => setBirthFocus(true)}
+            defaultValue={student?.birth_date ?? ''}
+            className={inputCls}
+          />
+        </F>
         <F label="رقم الطالب :">
           <input name="whatsapp" dir="ltr" inputMode="tel" placeholder={student?.whatsapp_hint ?? ''} className={inputCls} />
         </F>
         <F label="رقم ولي الأمر :">
           <input name="guardian_phone" dir="ltr" inputMode="tel" placeholder={student?.guardian_hint ?? ''} className={inputCls} />
         </F>
+        <F label="نظام التسميع :">
+          <select name="delivery_mode" defaultValue={student?.delivery_mode ?? ''} className={inputCls}>
+            {student?.delivery_mode ? null : <option value="">اختر</option>}
+            {Object.entries(DELIVERY).map(([k, label]) => (
+              <option key={k} value={k}>{label}</option>
+            ))}
+          </select>
+        </F>
+        <F label="عدد الأجزاء التي يحفظها :">
+          <input name="memorized_juz" inputMode="numeric" defaultValue={student?.memorized_juz ?? ''} className={inputCls} />
+        </F>
+        <F label="تاريخ الالتحاق بالحلقة :">
+          <input name="start_date" type="date" dir="ltr" defaultValue={student?.start_date ?? ''} className={inputCls} />
+        </F>
         <F label="خطة الشهر (صفحات) :">
           <input name="plan_pages" inputMode="decimal" defaultValue={student?.plan_pages ?? ''} className={inputCls} />
         </F>
       </div>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-bold text-gold-700">الدورات الحاصل عليها :</legend>
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(AHKAM).map(([k, label]) => (
+            <label key={k} className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm text-navy has-[:checked]:border-gold has-[:checked]:bg-gold-50">
+              <input type="checkbox" name="ahkam" value={k} defaultChecked={student?.ahkam_courses.includes(k)} className="h-4 w-4 accent-gold" />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {error ? <p role="alert" className="rounded-xl border border-bad-bd bg-bad-bg px-4 py-2.5 text-sm font-bold text-bad-fg">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy || !ready} className={btnPrimary}>

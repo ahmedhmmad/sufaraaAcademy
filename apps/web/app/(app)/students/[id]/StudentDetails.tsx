@@ -29,6 +29,10 @@ export interface StudentDetailsData {
   whatsapp_last4?: string | null;
   guardian_phone_last4?: string | null;
   month_plan?: number | null;
+  /** D148: للميلاد قيمة محفوظة؟ ونوع عمل الخطة، والمنجز منها هذا الشهر بالأرباع */
+  birth_set?: boolean;
+  plan_kind?: string | null;
+  plan_done?: number;
 }
 
 // التسميات في lib/labels لتُقرأ من مكوّنات الخادم أيضاً

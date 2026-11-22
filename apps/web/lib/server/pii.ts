@@ -1,7 +1,7 @@
 // تشفير رقم الهوية (D29/D82): AES-256-GCM في خادم Next.js وحده؛ المفتاح PII_ENCRYPTION_KEY (32 بايت base64)
 // في /etc/sufaraa/pii.env على الخادم، ولا يدخل Postgres ولا النسخ الاحتياطية. خادم فقط (node:crypto).
 // الصيغة: "v1:<iv>:<tag>:<ciphertext>" (base64url). v1 = إصدار المفتاح، لتدويره لاحقاً دون كسر القديم.
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 
 const VERSION = 'v1';
 
@@ -22,6 +22,12 @@ export function normalizeNationalId(input: string): string | null {
 
 export function lastFour(id: string): string {
   return id.slice(-4);
+}
+
+/** بصمة الرقم المطبَّع لمنع التكرار (D148): حتمية، بمفتاح فرعي مشتق من مفتاح الهوية، فلا تُخمَّن من القاعدة وحدها. */
+export function hashNationalId(id: string, rawKey?: string): string {
+  const sub = createHmac('sha256', key(rawKey)).update('national-id-index:v1').digest();
+  return createHmac('sha256', sub).update(id, 'utf8').digest('hex');
 }
 
 export function encryptPii(plain: string, rawKey?: string): string {

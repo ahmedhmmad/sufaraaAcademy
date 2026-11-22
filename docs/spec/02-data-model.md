@@ -245,3 +245,6 @@ erDiagram
 ## إضافة 2026-11-22 (D146): ملخص ولي الأمر بواتساب
 - `guardian_wa_queue` (student_id، circle_id، center_id، work_date، due_at، status pending|sending|sent|failed|cancelled، requested_by، phone، batch، attempts، claimed_at، sent_at، error): فهرس فريد لطالب واحد في pending أو sending (الدمج). بلا قراءة أو كتابة مباشرة؛ عبر الدوال وحدها.
 - `app_settings` بمفتاح `guardian_wa`: `{enabled, delay_minutes, batch_max}`.
+
+## إضافة 2026-11-22 (D148): بصمة رقم الهوية
+- `profiles.national_id_hash` (64 خانة hex، HMAC-SHA256 بمفتاح فرعي من مفتاح الهوية، يُحسب في خادم التطبيق): فهرس فريد `(account_kind, national_id_hash)`. غير ممنوح لـ `authenticated`.

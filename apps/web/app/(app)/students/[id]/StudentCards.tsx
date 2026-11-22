@@ -1,10 +1,11 @@
 // ملف الطالب للمعلم (D147، spec/60): بطاقة عريضة بالاسم والبرنامج وزر «تعديل»، ثم أربع بطاقات متساوية
-// (بيانات وحساب، إنجاز الطالب، الاختبارات، ترتيبه في الحلقة). والضغط على البطاقة يفتح القسم القائم نفسه تحتها (D145).
+// (بيانات وحساب، إنجاز الطالب، الاختبارات، ترتيبه في الحلقة). «بيانات وحساب» تفتح شاشة التعديل (D148)، وغيرها يفتح قسمه تحتها (D145).
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 
 export interface StudentCardsData {
+  editHref: string;
   info: { circle: string; center: string; login: string; phone: string; guardianPhone: string };
   progress: { juz: number | string; total: string; month: string; att: string; plan: string; doneText: string | null; percent: number | null };
   exams: { count: number; last: string };
@@ -61,7 +62,7 @@ export function StudentCards({ tab, d }: { tab: string; d: StudentCardsData }) {
   const pct = d.progress.percent;
   return (
     <div className="grid auto-rows-fr grid-cols-1 gap-4 lg:grid-cols-3">
-      <Card id="info" tab={tab} title="بيانات وحساب" icon="user">
+      <Card id="info" tab={tab} href={d.editHref} title="بيانات وحساب" icon="user">
         <Row label="الحلقة" value={d.info.circle} />
         <Row label="المركز" value={d.info.center} />
         <Row label="اسم الدخول" value={d.info.login} ltr />

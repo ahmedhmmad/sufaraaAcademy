@@ -1,4 +1,4 @@
-// «متابعة الخطة» للمعلم (D144، spec/57): لكل طالب من طلاب حلقاته (التحفيظ) خطة الشهر بالصفحات والمنجز منها من الحفظ الجديد
+// «متابعة الخطة» للمعلم (D144، spec/57): لكل طالب من طلاب حلقاته خطة الشهر بالصفحات والمنجز منها بنوع عمل برنامجه (D148)
 // والنسبة. الخطة من ملف الطالب (خطة الشهر وشهرها)؛ ومن لا خطة له لهذا الشهر يظهر بلا نسبة.
 import Link from 'next/link';
 import { Badge, Card, Empty, PageHeader } from '@/components/ui';
@@ -32,7 +32,7 @@ export default async function PlanTrackingPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <PageHeader title="متابعة الخطة" subtitle={`خطة ${label} لكل طالب من طلابك، والمنجز منها من الحفظ الجديد`} />
+      <PageHeader title="متابعة الخطة" subtitle={`خطة ${label} لكل طالب من طلابك، والمنجز منها`} />
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm font-bold text-gold-700">
@@ -82,7 +82,7 @@ export default async function PlanTrackingPage({ searchParams }: { searchParams:
             </table>
           </div>
         ) : (
-          <Empty>لا طلاب تحفيظ في حلقاتك.</Empty>
+          <Empty>لا طلاب في حلقاتك.</Empty>
         )}
       </Card>
     </>
