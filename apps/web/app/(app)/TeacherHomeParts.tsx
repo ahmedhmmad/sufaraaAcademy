@@ -35,7 +35,7 @@ export function HeaderAttendance({ recordedAt, timeZone, excused, hasCircles }: 
 }
 
 /** يفتح واتساب برسالة الملخص جاهزة، ويختار المعلم جروب المركز ويرسل (spec/57 س2-أ) */
-export function WhatsAppSummary({ text }: { text: string }) {
+export function WhatsAppSummary({ text, label }: { text: string; label?: string }) {
   return (
     <a
       href={`https://wa.me/?text=${encodeURIComponent(text)}`}
@@ -44,7 +44,7 @@ export function WhatsAppSummary({ text }: { text: string }) {
       className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-gold-gradient px-4 text-[13px] sm:w-auto font-bold text-navy-900 shadow-sm transition active:scale-[0.99]"
     >
       {Icon.mail('h-3.5 w-3.5')}
-      <span>إرسال واتساب إلى جروب المركز</span>
+      <span>{label ?? 'إرسال واتساب إلى جروب المركز'}</span>
     </a>
   );
 }

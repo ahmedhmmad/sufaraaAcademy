@@ -15,11 +15,11 @@ export async function getAcademyContacts(): Promise<AcademyContacts | null> {
 }
 
 /** سطر الاتصال أسفل الصفحة (تحت الخط الذهبي في الورق)، مطلق داخل .page بعرض A4 */
-export function LetterheadFooter({ contacts }: { contacts: AcademyContacts | null }) {
+export function LetterheadFooter({ contacts, top = '280mm' }: { contacts: AcademyContacts | null; top?: string }) {
   const items = footerItems(contacts);
   if (!items.length) return null;
   return (
-    <div className="absolute inset-x-[10mm] flex items-center justify-center gap-2 text-navy" style={{ top: '280mm', height: '10mm' }} dir="rtl">
+    <div className="absolute inset-x-[10mm] flex items-center justify-center gap-2 text-navy" style={{ top, height: '10mm' }} dir="rtl">
       {items.map((it, i) => (
         <span key={it.key} className="flex items-center gap-1.5">
           {i > 0 ? <span className="mx-1.5 h-[5mm] w-px bg-navy" aria-hidden="true" /> : null}

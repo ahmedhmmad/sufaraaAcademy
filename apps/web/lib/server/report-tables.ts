@@ -16,12 +16,12 @@ const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const num = (n: number) => Math.round(Number(n) * 100) / 100;
 const period = (from: string, to: string): [string, string] => ['الفترة', `من ${slashDate(from)} إلى ${slashDate(to)}`];
 
-/** الحرف الأول لليوم في رأس عمود ضيق (ح ن ث ر خ ج س) */
-const DAY_LETTER = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
-const dayHead = (d: string) => `${Number(d.slice(8))}\n${DAY_LETTER[new Date(`${d}T00:00:00Z`).getUTCDay()]}`;
+/** رأس عمود اليوم: رقمه ثم اسمه كاملاً، ويُكتب عمودياً في الكشفين (D153) */
+const DAY_NAME = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const dayHead = (d: string) => `${Number(d.slice(8))}\n${DAY_NAME[new Date(`${d}T00:00:00Z`).getUTCDay()]}`;
+const dayCols = (n: number) => Array.from({ length: n }, (_, i) => i + 2);
 const SYMBOL: Record<string, string> = { present: '✓', late: 'م', absent: 'غ', excused: 'ع', unrecorded: '؟', pending: '…' };
 const sym = (s?: string) => (s && SYMBOL[s]) || '–';
-const DAYS_NOTE = 'الأيام: ح أحد، ن اثنين، ث ثلاثاء، ر أربعاء، خ خميس، ج جمعة، س سبت.';
 
 // ---- كشف حضور المعلمين ----
 const teacherAttendance: Loader = async (supabase, me, sp) => {
@@ -39,6 +39,7 @@ const teacherAttendance: Loader = async (supabase, me, sp) => {
       heading: reg.manager ? center || undefined : undefined,
       headers,
       textCols: [1],
+      verticalHeads: dayCols(days.length),
       rows: list.map((r, i) => [i + 1, r.name, ...days.map((d) => (r.cells[d] === 'not_due' ? '–' : sym(r.cells[d]))), r.present, r.absent, r.unrecorded, rate(r.present, r.decided)]),
       total: { label: reg.manager ? `المجموع: ${list.length} معلم/ـة` : 'المجموع', span: 2 + days.length, values: [s('present'), s('absent'), s('unrecorded'), rate(s('present'), s('decided'))] },
     };
@@ -48,7 +49,8 @@ const teacherAttendance: Loader = async (supabase, me, sp) => {
     title: reg.manager ? 'كشف حضور المعلمين' : 'سجل حضوري',
     file: `كشف-حضور-المعلمين-${reg.month.key}`,
     meta: [['الشهر', reg.month.label], ...(scope ? [['النطاق', scope] as [string, string]] : []), ...(reg.manager ? [['نسبة الحضور', reg.overall === null ? '—' : `${reg.overall}%`] as [string, string]] : [])],
-    note: `الرموز: ✓ حاضر، غ غائب، ع معذور، ؟ بلا إقرار (لم يُحسم)، – ليس يوم عمل.   ${DAYS_NOTE}`,
+    note: 'الرموز: ✓ حاضر، غ غائب، ع معذور، ؟ بلا إقرار (لم يُحسم)، – ليس يوم عمل.',
+    landscape: true,
     sections: sections.length ? sections : [{ headers, rows: [], empty: 'لا معلمين في هذا النطاق.' }],
   };
 };
@@ -82,11 +84,13 @@ const studentAttendance: Loader = async (supabase, me, sp) => {
       ['المركز', (circle.centers as unknown as { name: string } | null)?.name ?? '—'],
       ['الشهر', month.label],
     ],
-    note: `الرموز: ✓ حاضر، م متأخر، غ غائب، ع معذور، × لم تنعقد${cancelled.length ? ` (أيام ${cancelled.join('، ')})` : ''}.   ${DAYS_NOTE}`,
+    note: `الرموز: ✓ حاضر، م متأخر، غ غائب، ع معذور، × لم تنعقد${cancelled.length ? ` (أيام ${cancelled.join('، ')})` : ''}.`,
+    landscape: true,
     sections: [
       {
         headers,
         textCols: [1],
+        verticalHeads: dayCols(days.length),
         rows: rows.map((r, i) => [i + 1, r.name, ...days.map((d) => (d.cancelled ? '×' : sym(r.cells[d.date]))), r.present, r.absent, rate(r.present, r.total)]),
         total: rows.length
           ? { label: 'الحاضرون', span: 2, values: [...days.map((d) => rows.filter((r) => r.cells[d.date] === 'present' || r.cells[d.date] === 'late').length), sum('present'), sum('absent'), rate(sum('present'), sum('total'))] }

@@ -6,7 +6,7 @@ import type { TeacherFormCircle } from '@/app/(app)/students/TeacherStudentForm'
 export async function loadTeacherFormOptions(supabase: SupabaseClient, userId: string) {
   const [{ data: rows }, { data: hifz }, { data: courses }] = await checkedAll([
     supabase.from('circle_teachers').select('circle_id, circles!inner(id, name, type, center_id, programs, active)').eq('user_id', userId).is('valid_to', null).eq('circles.active', true),
-    supabase.from('hifz_programs').select('code, name').eq('active', true).is('course_program_id', null).order('position'),
+    supabase.from('hifz_programs').select('code, name, measure').eq('active', true).is('course_program_id', null).order('position'),
     supabase.from('programs').select('id, name').eq('type', 'course').eq('active', true).order('name'),
   ]);
   const circles = [
@@ -19,7 +19,7 @@ export async function loadTeacherFormOptions(supabase: SupabaseClient, userId: s
   ].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   return {
     circles,
-    hifzPrograms: (hifz ?? []) as { code: string; name: string }[],
+    hifzPrograms: (hifz ?? []) as { code: string; name: string; measure: string }[],
     coursePrograms: (courses ?? []) as { id: string; name: string }[],
   };
 }

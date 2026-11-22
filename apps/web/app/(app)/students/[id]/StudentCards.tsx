@@ -1,5 +1,6 @@
-// ملف الطالب للمعلم (D147، spec/60): بطاقة عريضة بالاسم والبرنامج وزر «تعديل»، ثم أربع بطاقات متساوية
-// (بيانات وحساب، إنجاز الطالب، الاختبارات، ترتيبه في الحلقة). «بيانات وحساب» تفتح شاشة التعديل (D148)، وغيرها يفتح قسمه تحتها (D145).
+// ملف الطالب للمعلم (D147، spec/60): بطاقة عريضة بالاسم والبرنامج وزر «تعديل»، ثم خمس بطاقات متساوية
+// (البيانات والحساب، إنجاز الطالب، الحضور، الاختبارات، ترتيبه في الحلقة). «البيانات والحساب» تفتح شاشة التعديل (D148)، وغيرها يفتح قسمه تحتها (D145).
+// الحضور بطاقة مستقلة ويبقى أيضاً في «إنجاز الطالب» (D153): زر «إرسال لولي الأمر» سيُضاف في آخرها بما فيها.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
@@ -8,6 +9,7 @@ export interface StudentCardsData {
   editHref: string;
   info: { circle: string; center: string; login: string; phone: string; guardianPhone: string };
   progress: { juz: number | string; total: string; month: string; att: string; plan: string; doneText: string | null; percent: number | null };
+  attendance: { present: number; late: number; absent: number; excused: number; pct: string } | null;
   exams: { count: number; last: string };
   rank: { rank: number; total: number } | null;
 }
@@ -62,7 +64,7 @@ export function StudentCards({ tab, d }: { tab: string; d: StudentCardsData }) {
   const pct = d.progress.percent;
   return (
     <div className="grid auto-rows-fr grid-cols-1 gap-4 lg:grid-cols-3">
-      <Card id="info" tab={tab} href={d.editHref} title="بيانات وحساب" icon="user">
+      <Card id="info" tab={tab} href={d.editHref} title="البيانات والحساب" icon="user">
         <Row label="الحلقة" value={d.info.circle} />
         <Row label="المركز" value={d.info.center} />
         <Row label="اسم الدخول" value={d.info.login} ltr />
@@ -90,6 +92,19 @@ export function StudentCards({ tab, d }: { tab: string; d: StudentCardsData }) {
         <Row label="حفظ الشهر" value={d.progress.month} tone="text-gold-700" />
         <Row label="الحضور" value={d.progress.att} />
         <Row label="خطة الشهر" value={d.progress.plan} />
+      </Card>
+      <Card id="attendance" tab={tab} title="الحضور" icon="clock">
+        {d.attendance ? (
+          <>
+            <Row label="حاضر" value={d.attendance.present} />
+            <Row label="متأخر" value={d.attendance.late} />
+            <Row label="غائب" value={d.attendance.absent} tone="text-bad-fg" />
+            <Row label="معذور" value={d.attendance.excused} />
+            <Row label="النسبة (30 يوماً)" value={d.attendance.pct} />
+          </>
+        ) : (
+          <span className="flex flex-1 items-center justify-center text-ink-muted">لا حضور مسجَّل بعد</span>
+        )}
       </Card>
       <Card id="exams" tab={tab} title="الاختبارات" icon="exams">
         <Row label="المعتمدة" value={d.exams.count} />

@@ -20,6 +20,8 @@ export interface ReportSection {
   textCols?: number[];
   /** نص يظهر بدل الجدول إن لم تكن صفوف */
   empty?: string;
+  /** أعمدة رأسها يُكتب عمودياً (أيام الشهر باسم اليوم كاملاً، D153)؛ رقم العمود من 0 */
+  verticalHeads?: number[];
 }
 
 export interface TableReport {
@@ -31,6 +33,8 @@ export interface TableReport {
   /** سطر توضيحي تحت الترويسة (مفتاح الرموز مثلاً) */
   note?: string;
   sections: ReportSection[];
+  /** الورقة بالعرض دائماً (كشفا الحضور، D153) */
+  landscape?: boolean;
 }
 
 /** 2026-10-05 ← 2026/10/05 (لا ينقلب في سطر عربي) */
@@ -48,7 +52,7 @@ export function buildTableWorkbook(report: TableReport): ExcelJS.Workbook {
   const fill = (hex: string): ExcelJS.Fill => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: argb(hex) } });
 
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet(report.title.slice(0, 31), { views: [{ rightToLeft: true }], pageSetup: { paperSize: 9, orientation: width > 9 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const ws = wb.addWorksheet(report.title.slice(0, 31), { views: [{ rightToLeft: true }], pageSetup: { paperSize: 9, orientation: report.landscape || width > 9 ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
   ws.columns = Array.from({ length: width }, () => ({ width: 8 }));
 
   let r = 1;
@@ -71,11 +75,12 @@ export function buildTableWorkbook(report: TableReport): ExcelJS.Workbook {
     r += 1;
     if (s.heading) banner(s.heading, { bold: true, size: 13, color: navy }, 22);
     const head = ws.getRow(r);
-    head.values = s.headers;
-    head.eachCell((c) => {
+    head.values = s.headers.map((h, k) => (s.verticalHeads?.includes(k) ? h.replace('\n', ' ') : h));
+    head.eachCell((c, k) => {
       c.font = { bold: true, color: navy };
       c.fill = fill(BRAND.gold);
-      c.alignment = center;
+      // اسم اليوم كاملاً عمودياً فلا يتسع العمود (D153)
+      c.alignment = s.verticalHeads?.includes(k - 1) ? { ...center, textRotation: 90 } : center;
       c.border = border;
     });
     r += 1;

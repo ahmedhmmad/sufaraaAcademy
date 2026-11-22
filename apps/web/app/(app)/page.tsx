@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { Badge, btnGold, Card, Empty, Meter } from '@/components/ui';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { can, isAttendanceManager } from '@/lib/me';
+import { dailySummaryText } from '@/lib/daily-summary';
 import { nextSession, sessionLabel, type SessionSlot } from '@/lib/next-session';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
@@ -98,12 +99,10 @@ async function StaffDashboard({ session }: { session: Session }) {
 
   // المعلم وحده (لا مشرف ولا إدارة): شاشته الرئيسية (D149، spec/62)
   if (isTeacher && !isAttendanceManager(me)) {
-    const monthFirst = `${dateIso.slice(0, 7)}-01`;
-    const [home, td, pend, att, alerts, progress, overview] = await Promise.all([
+    const [home, td, pend, alerts, progress, overview] = await Promise.all([
       supabase.rpc('teacher_home'),
       supabase.rpc('list_teacher_day'),
       supabase.rpc('my_pending_actions'),
-      supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: monthFirst, p_to: dateIso }),
       supabase.rpc('teacher_plan_alerts'),
       supabase.rpc('teacher_plan_progress'),
       // «النشطون هذا الشهر» من دالة «طلابي» نفسها (D150): رقم واحد في الشاشتين
@@ -133,10 +132,47 @@ async function StaffDashboard({ session }: { session: Session }) {
       const [center] = await checkedAll([supabase.from('centers').select('timezone').eq('id', tday.attendance.center_id).maybeSingle()]);
       timeZone = center.data?.timezone ?? timeZone;
     }
-    const days = (att.data ?? []) as { status: string }[];
-    const present = days.filter((d) => d.status === 'present' || d.status === 'excused').length;
-    const absent = days.filter((d) => d.status === 'absent').length;
-    const decided = present + absent + days.filter((d) => d.status === 'unrecorded').length;
+    // رسالة «الإنجاز اليومي» لكل حلقة اليوم (D153، spec/64 §3)؛ وإن لم تنعقد حلقة اليوم فلحلقاته كلها
+    const workDate = tday?.date ?? homeData.date;
+    const sumCircles = homeData.circles.some((c) => c.today) ? homeData.circles.filter((c) => c.today) : homeData.circles;
+    let summaries: { circle: string; text: string }[] = [];
+    if (sumCircles.length) {
+      const ids = sumCircles.map((c) => c.id);
+      const [info, enr, sa, sw, acts] = await checkedAll([
+        supabase.from('circles').select('id, name, type, gender, centers(name)').in('id', ids),
+        supabase.from('enrollments').select('circle_id, student_id').in('circle_id', ids).eq('status', 'active').limit(10000),
+        supabase.from('student_attendance').select('circle_id, status').in('circle_id', ids).eq('work_date', workDate).limit(10000),
+        supabase.from('student_work').select('circle_id, kind, quarters').in('circle_id', ids).eq('work_date', workDate).is('voided_at', null).limit(10000),
+        supabase.from('circle_activities').select('id, circle_id, kind, title').in('circle_id', ids).eq('date', workDate).in('status', ['approved', 'done_teacher', 'done']),
+      ]);
+      const actRows = (acts.data ?? []) as { id: string; circle_id: string; kind: string; title: string }[];
+      const honorRows = actRows.some((a) => a.kind === 'honor')
+        ? (((await supabase.from('activity_honorees').select('activity_id').in('activity_id', actRows.filter((a) => a.kind === 'honor').map((a) => a.id))).data ?? []) as { activity_id: string }[])
+        : [];
+      const sum = (cid: string, kind: string) =>
+        ((sw.data ?? []) as { circle_id: string; kind: string; quarters: number }[]).filter((w) => w.circle_id === cid && w.kind === kind).reduce((n, w) => n + Number(w.quarters), 0);
+      summaries = ((info.data ?? []) as unknown as { id: string; name: string; type: string; gender: 'm' | 'f' | 'mixed'; centers: { name: string } | null }[])
+        .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+        .map((c) => ({
+          circle: c.name,
+          text: dailySummaryText({
+            date: workDate,
+            type: c.type === 'course' ? 'course' : 'hifz',
+            circle: c.name,
+            circleGender: c.gender,
+            center: c.centers?.name ?? '',
+            teacher: me.profile.full_name,
+            teacherGender: me.profile.gender,
+            enrolled: new Set(((enr.data ?? []) as { circle_id: string; student_id: string }[]).filter((e) => e.circle_id === c.id).map((e) => e.student_id)).size,
+            present: ((sa.data ?? []) as { circle_id: string; status: string }[]).filter((a) => a.circle_id === c.id && (a.status === 'present' || a.status === 'late')).length,
+            newQuarters: sum(c.id, 'new_memorization'),
+            reviewQuarters: sum(c.id, 'review'),
+            readingQuarters: sum(c.id, 'reading'),
+            activities: actRows.filter((a) => a.circle_id === c.id && a.kind !== 'honor').map((a) => a.title),
+            honors: actRows.filter((a) => a.circle_id === c.id && a.kind === 'honor').map((a) => ({ title: a.title, count: honorRows.filter((h) => h.activity_id === a.id).length })),
+          }),
+        }));
+    }
     // طلاب تحتاج خطتهم إلى مراجعة (D147): بند يفتح «طلابي» مفلترة
     const review = ((alerts.data ?? []) as { alert: string | null; student_id: string; name: string }[]).filter((a) => a.alert).map((a) => ({ id: a.student_id, name: a.name }));
     const pending = ((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link }));
@@ -144,7 +180,7 @@ async function StaffDashboard({ session }: { session: Session }) {
       <TeacherHome
         name={me.profile.full_name}
         gender={me.profile.gender}
-        today={tday?.date ?? homeData.date}
+        today={workDate}
         data={homeData}
         nextSession={next}
         activeMonth={Number((overview.data as { active_month: number }).active_month)}
@@ -153,7 +189,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         canStart={!!tday?.work_enabled && tday.circles.length > 0}
         review={review}
         pending={pending}
-        month={{ present, decided }}
+        summaries={summaries}
       />
     );
   }

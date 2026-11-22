@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import './figma.css';
 import { BackButton } from '@/components/BackButton';
 import { LiveMessages } from '@/components/LiveMessages';
-import { AppShell, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
+import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { getRoleTitles } from '@/lib/server/role-titles';
 import { can, isAttendanceManager } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
@@ -25,6 +25,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canStudentAttendance = manager && can(me, 'attendance.read');
   const canTemplates = can(me, 'evaluation_templates.manage') || can(me, 'exams.create');
   const canImport = can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct');
+  // المعلم وحده (لا مشرف ولا إدارة): قائمته بترتيب D153
+  const teacherOnly = isTeacher && !manager;
+  const teacherCenters = [...new Set(me.memberships.filter((m) => m.role === 'teacher').map((m) => m.center_id))];
 
   // spec/32 (D98): القائمة بحسب العمل: المراكز والحلقات، ثم التقييم والإنجاز، ثم الإدارة، ثم الأدوات، ثم حسابي
   const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
@@ -34,11 +37,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canMetrics = can(me, 'stats.read') && isStaffUser;
 
   const structure: NavGroup['items'] = [];
-  if (canCenters || canCircles) structure.push({ href: canCenters ? '/centers' : '/circles', label: 'المراكز', icon: 'structure', match: ['/centers', '/circles', '/sections', '/programs'] });
-  if (canStudents || canStudentAttendance) structure.push({ href: canStudents ? '/students' : '/student-attendance', label: 'الطلاب', icon: 'students', match: ['/students', '/student-attendance'] });
-  else if (isTeacher) structure.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
-  if (canStaff || canAttendance) structure.push({ href: canStaff ? '/staff' : '/attendance', label: 'المعلمون والطاقم', icon: 'staff', match: ['/staff', '/attendance'] });
-  else if (isTeacher) structure.push({ href: '/attendance', label: 'سجل حضوري', icon: 'staff', match: ['/attendance'] });
+  if (teacherOnly) {
+    // D153: مركزي، والطلاب («طلابي» بدل «حضور طلابي»)، وسجل حضوري
+    structure.push({ href: teacherCenters.length === 1 ? `/centers/${teacherCenters[0]}` : '/centers', label: 'مركزي', icon: 'structure', match: ['/centers', '/circles', '/sections', '/programs'] });
+    structure.push({ href: '/students', label: 'الطلاب', icon: 'students', match: ['/students', '/student-attendance'] });
+    structure.push({ href: '/attendance', label: 'سجل حضوري', icon: 'staff', match: ['/attendance'] });
+  } else {
+    if (canCenters || canCircles) structure.push({ href: canCenters ? '/centers' : '/circles', label: 'المراكز', icon: 'structure', match: ['/centers', '/circles', '/sections', '/programs'] });
+    if (canStudents || canStudentAttendance) structure.push({ href: canStudents ? '/students' : '/student-attendance', label: 'الطلاب', icon: 'students', match: ['/students', '/student-attendance'] });
+    else if (isTeacher) structure.push({ href: '/student-attendance', label: 'حضور طلابي', icon: 'students', match: ['/student-attendance'] });
+    if (canStaff || canAttendance) structure.push({ href: canStaff ? '/staff' : '/attendance', label: 'المعلمون والطاقم', icon: 'staff', match: ['/staff', '/attendance'] });
+    else if (isTeacher) structure.push({ href: '/attendance', label: 'سجل حضوري', icon: 'staff', match: ['/attendance'] });
+  }
 
   const evaluation: NavGroup['items'] = [];
   if (isStaffUser) evaluation.push({ href: '/exams', label: 'الاختبارات', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
@@ -64,7 +74,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const admin: NavGroup['items'] = [];
   if (isStaffUser) admin.push({ href: '/requests', label: 'الطلبيات', icon: 'clipboard', match: ['/requests', '/settings/workflows'] });
   if (can(me, 'finance.read')) admin.push({ href: '/finance', label: 'المالية', icon: 'clipboard', match: ['/finance'] });
-  admin.push({ href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] });
+  const messagesItem: NavEntry = { href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] };
+  // D153: المراسلات تصعد إلى أعلى قائمة المعلم
+  if (!teacherOnly) admin.push(messagesItem);
   if (isStaffUser) admin.push({ href: '/correspondence/minutes', label: 'الأرشيف', icon: 'book', match: ['/correspondence/minutes', '/correspondence/circulars'] });
 
   const tools: NavGroup['items'] = [];
@@ -78,7 +90,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   mine.push({ href: '/security', label: 'أمان الحساب', icon: 'shield', match: ['/security'] });
 
   const top: NavGroup['items'] = [{ href: '/', label: 'الرئيسية', icon: 'home', match: ['/'] }];
-  if (isStaffUser) top.push({ href: '/pending', label: pendingCount ? `بانتظار إجرائي (${pendingCount})` : 'بانتظار إجرائي', icon: 'alert', match: ['/pending'] });
+  if (teacherOnly) top.push(messagesItem);
+  else if (isStaffUser) top.push({ href: '/pending', label: pendingCount ? `بانتظار إجرائي (${pendingCount})` : 'بانتظار إجرائي', icon: 'alert', match: ['/pending'] });
   if (isTeacher) top.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
 
   const groups: NavGroup[] = [

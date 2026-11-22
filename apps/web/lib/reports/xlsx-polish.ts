@@ -72,6 +72,7 @@ export function polishSheet(ws: ExcelJS.Worksheet) {
   const spanNeeds: { left: number; right: number; width: number }[] = [];
   const rowSize = new Map<number, number>();
   const rowLines = new Map<number, number>();
+  const rowTall = new Map<number, number>();
 
   ws.eachRow({ includeEmpty: false }, (row, r) => {
     row.eachCell({ includeEmpty: true }, (cell, c) => {
@@ -84,6 +85,12 @@ export function polishSheet(ws: ExcelJS.Worksheet) {
       const m = merges.find((x) => r >= x.top && r <= x.bottom && c >= x.left && c <= x.right);
       if (m && (m.top !== r || m.left !== c)) return; // خلية تابعة في دمج: قيمتها في خلية البداية
       const raw = text(cell.value);
+      // رأس عمودي (أيام الشهر، D153): لا يوسّع عموده، ويرفع ارتفاع الصف بطول نصه
+      if (head && cell.alignment?.textRotation) {
+        rowTall.set(r, Math.max(rowTall.get(r) ?? 0, Math.ceil([...raw].length * size * 0.62 + 12)));
+        need.set(c, Math.max(need.get(c) ?? 0, widthFor('00', size)));
+        return;
+      }
       const parts = head ? headerLines(raw) : [raw];
       if (!m || m.top === m.bottom) rowLines.set(r, Math.max(rowLines.get(r) ?? 1, parts.length));
       // الرأس يلتف داخل عموده (Excel)، والعرض لسطرين متوازنين مع هامش فلا ينزل لسطر ثالث
@@ -107,7 +114,7 @@ export function polishSheet(ws: ExcelJS.Worksheet) {
     }
   }
   // ارتفاع الصف لسطر واحد، أو لسطرين في الرأس (الرأس المكوَّن من صفين يبقى صفين)
-  for (const [r, size] of rowSize) ws.getRow(r).height = Math.round(size * (1.9 + ((rowLines.get(r) ?? 1) - 1) * 1.4) + 4);
+  for (const [r, size] of rowSize) ws.getRow(r).height = Math.max(rowTall.get(r) ?? 0, Math.round(size * (1.9 + ((rowLines.get(r) ?? 1) - 1) * 1.4) + 4));
 
   // الطباعة: الجدول كله بعرض الصفحة مهما اتسعت الأعمدة
   ws.pageSetup = { ...ws.pageSetup, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true };

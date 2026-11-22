@@ -3,6 +3,7 @@
 // نموذج المعلم لإضافة طالب في حلقته أو تعديله (D147، spec/60): الاسم، والبرنامج الرئيسي (من نوع الحلقة) والفرعي،
 // وبيانات الحساب، ورقم الطالب ورقم ولي الأمر، وخطة الشهر بالصفحات، وحقول نموذج الطلاب (D148، spec/61).
 // الإضافة: إنشاء الحساب (Admin API بحلقة المعلم) ثم التسجيل في الحلقة ثم الحفظ؛ والتعديل: الحفظ وحده.
+// وفي التعديل اتجاه الحفظ ونقطة بدايته (D78) لبرامج الحفظ بالمصحف، قبل أول إتمام جزء (D153).
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -33,6 +34,8 @@ export interface TeacherFormStudent {
   memorized_juz: number | null;
   ahkam_courses: string[];
   start_date: string | null;
+  /** اتجاه الحفظ ونقطة البداية (D78)؛ locked بعد أول إتمام جزء */
+  plan?: { start_juz: number; direction: 'asc' | 'desc'; locked: boolean };
 }
 
 function F({ label, children }: { label: string; children: ReactNode }) {
@@ -51,7 +54,7 @@ export function TeacherStudentForm({
   student,
 }: {
   circles: TeacherFormCircle[];
-  hifzPrograms: { code: string; name: string }[];
+  hifzPrograms: { code: string; name: string; measure?: string }[];
   coursePrograms: { id: string; name: string }[];
   student?: TeacherFormStudent;
 }) {
@@ -64,6 +67,9 @@ export function TeacherStudentForm({
   const [birthFocus, setBirthFocus] = useState(false);
   const birthHidden = !!student?.birth_set && !student.birth_date && !birthFocus;
   const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
+  const [programCode, setProgramCode] = useState(student?.program ?? hifzPrograms[0]?.code ?? '');
+  // برامج الحفظ بالمصحف (تحفيظ، تسميع، مراجعة، تثبيت) لا برامج الكتاب، ولا الدورات
+  const showDirection = !!student?.plan && circle?.type === 'hifz' && (hifzPrograms.find((p) => p.code === programCode)?.measure ?? 'quran') !== 'book';
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -103,7 +109,18 @@ export function TeacherStudentForm({
       });
       if (!saved.ok) return saved;
       const nid = await saveNationalIdChange(id, nidRaw, false, student?.national_id_hint ?? null);
-      return nid && !nid.ok ? nid : saved;
+      if (nid && !nid.ok) return nid;
+      // اتجاه الحفظ ونقطة البداية: يُرسلان إن تغيّرا وما زالا قابلين للتعديل
+      const plan = student?.plan;
+      if (plan && showDirection && !plan.locked) {
+        const juz = Number(v('start_juz'));
+        const dir = v('direction');
+        if (juz !== plan.start_juz || dir !== plan.direction) {
+          const set = await rpc('set_student_start_juz', { p_student: id, p_juz: juz, p_direction: dir });
+          if (!set.ok) return set;
+        }
+      }
+      return saved;
     };
 
     if (student) {
@@ -187,7 +204,7 @@ export function TeacherStudentForm({
               ))}
             </select>
           ) : (
-            <select key="hifz" name="program" defaultValue={student?.program ?? hifzPrograms[0]?.code ?? ''} className={inputCls}>
+            <select key="hifz" name="program" value={programCode} onChange={(e) => setProgramCode(e.target.value)} className={inputCls}>
               {hifzPrograms.map((p) => (
                 <option key={p.code} value={p.code}>{p.name}</option>
               ))}
@@ -237,6 +254,23 @@ export function TeacherStudentForm({
         <F label="تاريخ الالتحاق بالحلقة :">
           <input name="start_date" type="date" dir="ltr" defaultValue={student?.start_date ?? ''} className={inputCls} />
         </F>
+        {showDirection && student?.plan ? (
+          <>
+            <F label="اتجاه الحفظ :">
+              <select name="direction" defaultValue={student.plan.direction} disabled={student.plan.locked} className={inputCls}>
+                <option value="asc">تصاعدي (من الفاتحة نحو الناس)</option>
+                <option value="desc">تنازلي (من جزء عمّ نحو البقرة)</option>
+              </select>
+            </F>
+            <F label="جزء البداية :">
+              <select name="start_juz" defaultValue={student.plan.start_juz} disabled={student.plan.locked} className={inputCls}>
+                {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => (
+                  <option key={j} value={j}>الجزء {j}</option>
+                ))}
+              </select>
+            </F>
+          </>
+        ) : null}
         <F label="خطة الشهر (صفحات) :">
           <input name="plan_pages" inputMode="decimal" defaultValue={student?.plan_pages ?? ''} className={inputCls} />
         </F>

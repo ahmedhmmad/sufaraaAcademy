@@ -60,4 +60,23 @@ describe('تصدير شاشات التقارير (D137)', () => {
     expect(rate(3, 0)).toBe('—');
     expect(rate(9, 10)).toBe('90%');
   });
+
+  it('كشف الحضور (D153): بالعرض دائماً، واسم اليوم كاملاً عمودياً لا يوسّع عموده', () => {
+    const wb = buildTableWorkbook({
+      title: 'سجل حضوري',
+      file: 'x',
+      meta: [],
+      landscape: true,
+      sections: [{ headers: ['م', 'المعلم/ـة', '1\nالأحد', '2\nالاثنين', 'حاضر'], verticalHeads: [2, 3], rows: [[1, 'أحمد', '✓', 'غ', 1]] }],
+    });
+    const ws = wb.worksheets[0]!;
+    expect(ws.pageSetup.orientation).toBe('landscape');
+    const head = ws.getRow(3);
+    expect(head.getCell(3).value).toBe('1 الأحد');
+    expect(head.getCell(3).alignment?.textRotation).toBe(90);
+    expect(head.getCell(2).alignment?.textRotation).toBeUndefined();
+    // العمود العمودي أضيق من عمود الاسم، والصف أطول من رأس عادي
+    expect(ws.getColumn(4).width!).toBeLessThan(ws.getColumn(2).width!);
+    expect(head.height).toBeGreaterThan(60);
+  });
 });

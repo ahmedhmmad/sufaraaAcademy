@@ -302,6 +302,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
               doneText: planQ ? `${pages(planWork)} من ${pages(planQ)} صفحة · ${planPct}%` : null,
               percent: planPct,
             },
+            attendance: att && attTotal ? { present: att.present, late: att.late, absent: att.absent, excused: att.excused, pct: attPct === null ? '—' : `${attPct}%` } : null,
             exams: { count: examResults.length, last: examResults[0] ? `${examResults[0].title}: ${examResults[0].grade ?? examResults[0].total}` : '—' },
             rank: rank ? { rank: rank.rank, total: rank.total } : null,
           }}

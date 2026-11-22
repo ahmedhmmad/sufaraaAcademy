@@ -19,14 +19,16 @@ export default async function TablePrint({ params, searchParams }: { params: Pro
   const report = await load(supabase, me, sp);
   if (!report) notFound();
   const contacts = await getAcademyContacts();
-  const pages = paginateReport(report, { first: report.note ? 17 : 18, rest: 21 });
+  // كشفا الحضور بالعرض دائماً (D153): ورق الأكاديمية الرسمي عمودي فقط، فترويسة وتذييل مرسومان بالهوية حتى تصل نسخة عرضية
+  const wide = !!report.landscape;
+  const pages = paginateReport(report, wide ? { first: report.note ? 12 : 13, rest: 16 } : { first: report.note ? 17 : 18, rest: 21 });
   const th = 'border border-navy bg-gold px-1 py-1 text-center font-extrabold text-navy';
   const td = 'border border-navy px-1 text-center text-navy';
 
   return (
     <div className="report-print bg-navy-100 print:bg-white">
       <style>{`
-        @page { size: A4; margin: 0; }
+        @page { size: A4${wide ? ' landscape' : ''}; margin: 0; }
         @media print { html, body { background: #fff !important; margin: 0; } }
         .report-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .page { position: relative; width: 210mm; height: 297mm; overflow: hidden; background: #fff; break-after: page; page-break-after: always; }
@@ -34,15 +36,39 @@ export default async function TablePrint({ params, searchParams }: { params: Pro
         @media screen { .page { margin: 16px auto; box-shadow: 0 6px 24px rgba(15,35,82,.18); } }
         .page > .lh { position: absolute; inset: 0; width: 100%; height: 100%; }
         .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 12mm; left: 12mm; }
+        .page.wide { width: 297mm; height: 210mm; }
+        .page.wide > .safe { top: 31mm; bottom: 17mm; right: 10mm; left: 10mm; }
+        .rtable th.rt-vert { white-space: normal !important; padding: 2px 0 !important; }
+        .rt-vert .vday { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1.1; }
         .row { height: 8mm; }
       `}</style>
       <FitTables />
-      <PrintToolbar auto={sp.auto === '1'} fileName={report.file} />
+      <PrintToolbar auto={sp.auto === '1'} fileName={report.file} landscape={wide} />
       {pages.map((items, p) => (
-        <section key={p} className="page" dir="rtl">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={LETTERHEAD_SRC} alt="" className="lh lh-bg" />
-          <LetterheadFooter contacts={contacts} />
+        <section key={p} className={`page${wide ? ' wide' : ''}`} dir="rtl">
+          {wide ? (
+            <>
+              <header className="absolute inset-x-[10mm] top-[6mm] flex items-center justify-between border-b-[1.2mm] border-gold pb-[2mm]">
+                <span className="flex items-center gap-[3mm]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logo-224.webp" alt="" className="h-[17mm] w-[17mm] rounded-full object-contain" />
+                  <span>
+                    <b className="block text-[20px] font-extrabold leading-tight text-navy">أكاديمية سفراء القرآن</b>
+                    <span className="block text-[11px] font-bold text-gold-700">إدارة الحلقات والعلوم الشرعية</span>
+                  </span>
+                </span>
+                <span className="h-[2mm] w-[60mm] rounded-full bg-gold-gradient" aria-hidden="true" />
+              </header>
+              <span className="absolute inset-x-[10mm] top-[194mm] h-[0.6mm] bg-gold" aria-hidden="true" />
+              <LetterheadFooter contacts={contacts} top="196mm" />
+            </>
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={LETTERHEAD_SRC} alt="" className="lh lh-bg" />
+              <LetterheadFooter contacts={contacts} />
+            </>
+          )}
           <div className="safe flex flex-col text-ink">
             {p === 0 ? (
               <>
@@ -74,8 +100,15 @@ export default async function TablePrint({ params, searchParams }: { params: Pro
                   <thead>
                     <tr>
                       {s.headers.map((h, k) => (
-                        <th key={k} className={th}>
-                          {h}
+                        <th key={k} className={s.verticalHeads?.includes(k) ? `${th} rt-vert` : th}>
+                          {s.verticalHeads?.includes(k) ? (
+                            <>
+                              <span className="block">{h.split('\n')[0]}</span>
+                              <span className="vday">{h.split('\n')[1]}</span>
+                            </>
+                          ) : (
+                            h
+                          )}
                         </th>
                       ))}
                     </tr>

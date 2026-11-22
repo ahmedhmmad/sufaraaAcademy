@@ -17,7 +17,7 @@ export default async function TeacherStudentEditPage({ params }: { params: Promi
   const { supabase, me } = await requireSession();
 
   const opts = await loadTeacherFormOptions(supabase, me.profile.id);
-  const [{ data: student }, { data: details, error }, { data: enrollments }, { data: guardians }] = await Promise.all([
+  const [{ data: student }, { data: details, error }, { data: enrollments }, { data: guardians }, { data: prog }, { count: completions }] = await Promise.all([
     supabase.from('students').select('id, home_center_id, profiles!students_profile_id_fkey(id, full_name, username, gender, active)').eq('id', id).maybeSingle(),
     supabase.rpc('get_student_details', { p_student: id }),
     supabase
@@ -26,6 +26,8 @@ export default async function TeacherStudentEditPage({ params }: { params: Promi
       .eq('student_id', id)
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
+    supabase.from('student_progress').select('start_juz, direction').eq('student_id', id).maybeSingle(),
+    supabase.from('student_juz_completions').select('*', { count: 'exact', head: true }).eq('student_id', id),
   ]);
   if (!student || error) notFound();
   // تسجيله في حلقة من حلقات هذا المعلم؛ وإلا فليس من طلابه
@@ -57,6 +59,8 @@ export default async function TeacherStudentEditPage({ params }: { params: Promi
           memorized_juz: d.memorized_juz,
           ahkam_courses: d.ahkam_courses,
           start_date: en.start_date as string,
+          // اتجاه الحفظ (D78): يُضبط قبل أول إتمام جزء فقط
+          plan: { start_juz: (prog?.start_juz as number | undefined) ?? 1, direction: prog?.direction === 'desc' ? 'desc' : 'asc', locked: (completions ?? 0) > 0 },
         }}
       />
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">

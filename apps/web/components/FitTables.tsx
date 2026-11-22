@@ -33,7 +33,8 @@ function fits(): boolean {
   return [...document.querySelectorAll<HTMLTableElement>('table.rtable')].every((t) => {
     const box = t.parentElement;
     if (box && t.scrollWidth > box.clientWidth + 1) return false;
-    return [...t.querySelectorAll('th')].every((th) => lines(th) <= 2);
+    // الرأس العمودي (أيام الشهر، D153) يُرسم عمودياً فلا تُعدّ أسطره
+    return [...t.querySelectorAll('th:not(.rt-vert)')].every((th) => lines(th) <= 2);
   });
 }
 

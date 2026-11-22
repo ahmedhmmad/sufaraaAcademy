@@ -14,7 +14,7 @@ function imagesLoaded(): Promise<void> {
  * بعد تحميل ورقة الأكاديمية (حتى لا تُطبع الصفحة بلا خلفية). اسم المستند يصبح اسم ملف PDF المقترح.
  * وعلامة الجاهزية data-pdf-ready (D139) بعد الصور والخطوط وضبط الجداول: ينتظرها الخادم قبل حفظ الملف.
  */
-export function PrintToolbar({ auto, fileName }: { auto: boolean; fileName: string }) {
+export function PrintToolbar({ auto, fileName, landscape = false }: { auto: boolean; fileName: string; landscape?: boolean }) {
   useEffect(() => {
     document.title = fileName;
     let live = true;
@@ -35,7 +35,7 @@ export function PrintToolbar({ auto, fileName }: { auto: boolean; fileName: stri
 
   return (
     <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-navy px-4 py-2 text-sm text-white print:hidden">
-      <span>لحفظ الملف PDF: اضغط الزر ثم اختر «حفظ بتنسيق PDF» واتجاه الصفحة عمودي، وفعّل «رسومات الخلفية».</span>
+      <span>لحفظ الملف PDF: اضغط الزر ثم اختر «حفظ بتنسيق PDF» واتجاه الصفحة {landscape ? 'أفقي (بالعرض)' : 'عمودي'}، وفعّل «رسومات الخلفية».</span>
       <button type="button" onClick={() => window.print()} className="rounded-lg bg-gold px-4 py-1.5 font-bold text-navy">
         حفظ PDF / طباعة
       </button>
