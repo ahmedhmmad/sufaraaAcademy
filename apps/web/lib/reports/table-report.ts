@@ -37,6 +37,9 @@ export interface TableReport {
   landscape?: boolean;
 }
 
+/** أعمدة أيام الجمعة بين أعمدة الأيام العمودية (D153)؛ رقم العمود من 0 */
+export const fridayCols = (s: ReportSection) => (s.verticalHeads ?? []).filter((k) => s.headers[k]?.split('\n')[1] === 'الجمعة');
+
 /** 2026-10-05 ← 2026/10/05 (لا ينقلب في سطر عربي) */
 export const slashDate = (d: string | null | undefined) => (d ? d.slice(0, 10).replace(/-/g, '/') : '—');
 export const rate = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 100)}%` : '—');
@@ -74,16 +77,39 @@ export function buildTableWorkbook(report: TableReport): ExcelJS.Workbook {
   for (const s of report.sections) {
     r += 1;
     if (s.heading) banner(s.heading, { bold: true, size: 13, color: navy }, 22);
-    const head = ws.getRow(r);
-    head.values = s.headers.map((h, k) => (s.verticalHeads?.includes(k) ? h.replace('\n', ' ') : h));
-    head.eachCell((c, k) => {
+    const vert = s.verticalHeads ?? [];
+    const friday = fridayCols(s);
+    const headCell = (c: ExcelJS.Cell, rotate = false) => {
       c.font = { bold: true, color: navy };
       c.fill = fill(BRAND.gold);
-      // اسم اليوم كاملاً عمودياً فلا يتسع العمود (D153)
-      c.alignment = s.verticalHeads?.includes(k - 1) ? { ...center, textRotation: 90 } : center;
+      c.alignment = rotate ? { ...center, textRotation: 90 } : center;
       c.border = border;
-    });
-    r += 1;
+    };
+    if (vert.length) {
+      // أيام الشهر (D153): صف لأرقامها في مستوى واحد، وصف لأسمائها كاملة عمودياً في مستوى واحد؛ وبقية الرؤوس تمتد على الصفين
+      const nums = ws.getRow(r);
+      const names = ws.getRow(r + 1);
+      s.headers.forEach((h, k) => {
+        if (vert.includes(k)) {
+          const [n, d] = h.split('\n');
+          nums.getCell(k + 1).value = n ?? h;
+          names.getCell(k + 1).value = d ?? '';
+          headCell(nums.getCell(k + 1));
+          headCell(names.getCell(k + 1), true);
+        } else {
+          nums.getCell(k + 1).value = h;
+          headCell(nums.getCell(k + 1));
+          headCell(names.getCell(k + 1));
+          ws.mergeCells(r, k + 1, r + 1, k + 1);
+        }
+      });
+      r += 2;
+    } else {
+      const head = ws.getRow(r);
+      head.values = s.headers;
+      head.eachCell((c) => headCell(c));
+      r += 1;
+    }
     if (!s.rows.length && !s.total) {
       ws.mergeCells(r, 1, r, s.headers.length);
       const c = ws.getCell(r, 1);
@@ -101,7 +127,9 @@ export function buildTableWorkbook(report: TableReport): ExcelJS.Workbook {
         c.font = { color: navy };
         c.alignment = center;
         c.border = border;
-        if (i % 2 === 1) c.fill = fill(BRAND.navyLight);
+        // عمود الجمعة مظلَّل للتفرقة (D153)
+        if (friday.includes(k - 1)) c.fill = fill(BRAND.goldSoft);
+        else if (i % 2 === 1) c.fill = fill(BRAND.navyLight);
       }
       r += 1;
     });

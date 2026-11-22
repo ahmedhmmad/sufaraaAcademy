@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { getAcademyContacts, LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import { FitTables } from '@/components/FitTables';
 import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
-import { paginateReport } from '@/lib/reports/table-report';
+import { LandscapeLetterhead, LANDSCAPE_SAFE } from '@/components/LandscapeLetterhead';
+import { BRAND } from '@/lib/brand';
+import { fridayCols, paginateReport } from '@/lib/reports/table-report';
 import { REPORT_TABLES } from '@/lib/server/report-tables';
 import { requireSession } from '@/lib/server/session';
 
@@ -19,9 +21,9 @@ export default async function TablePrint({ params, searchParams }: { params: Pro
   const report = await load(supabase, me, sp);
   if (!report) notFound();
   const contacts = await getAcademyContacts();
-  // كشفا الحضور بالعرض دائماً (D153): ورق الأكاديمية الرسمي عمودي فقط، فترويسة وتذييل مرسومان بالهوية حتى تصل نسخة عرضية
+  // كشفا الحضور بالعرض دائماً (D153): أجزاء ورق الأكاديمية الرسمي نفسه مركَّبة على صفحة عرضية (LandscapeLetterhead)
   const wide = !!report.landscape;
-  const pages = paginateReport(report, wide ? { first: report.note ? 12 : 13, rest: 16 } : { first: report.note ? 17 : 18, rest: 21 });
+  const pages = paginateReport(report, wide ? { first: report.note ? 13 : 14, rest: 14 } : { first: report.note ? 17 : 18, rest: 21 });
   const th = 'border border-navy bg-gold px-1 py-1 text-center font-extrabold text-navy';
   const td = 'border border-navy px-1 text-center text-navy';
 
@@ -37,9 +39,12 @@ export default async function TablePrint({ params, searchParams }: { params: Pro
         .page > .lh { position: absolute; inset: 0; width: 100%; height: 100%; }
         .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 12mm; left: 12mm; }
         .page.wide { width: 297mm; height: 210mm; }
-        .page.wide > .safe { top: 31mm; bottom: 17mm; right: 10mm; left: 10mm; }
-        .rtable th.rt-vert { white-space: normal !important; padding: 2px 0 !important; }
-        .rt-vert .vday { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1.1; }
+        .page.wide > .safe { top: ${LANDSCAPE_SAFE.top}mm; bottom: ${LANDSCAPE_SAFE.bottom}mm; right: 10mm; left: 10mm; }
+        .rtable th.rt-vert { white-space: normal !important; padding: 3px 0 !important; vertical-align: bottom !important; }
+        .rt-vert .vday { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1.1; text-align: start; }
+        .rtable .rt-num { vertical-align: middle !important; }
+        .rtable td.rt-fri { background: ${BRAND.goldSoft}; }
+        .rtable th.rt-fri { background: ${BRAND.goldLight}; }
         .row { height: 8mm; }
       `}</style>
       <FitTables />
@@ -47,21 +52,7 @@ export default async function TablePrint({ params, searchParams }: { params: Pro
       {pages.map((items, p) => (
         <section key={p} className={`page${wide ? ' wide' : ''}`} dir="rtl">
           {wide ? (
-            <>
-              <header className="absolute inset-x-[10mm] top-[6mm] flex items-center justify-between border-b-[1.2mm] border-gold pb-[2mm]">
-                <span className="flex items-center gap-[3mm]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/logo-224.webp" alt="" className="h-[17mm] w-[17mm] rounded-full object-contain" />
-                  <span>
-                    <b className="block text-[20px] font-extrabold leading-tight text-navy">أكاديمية سفراء القرآن</b>
-                    <span className="block text-[11px] font-bold text-gold-700">إدارة الحلقات والعلوم الشرعية</span>
-                  </span>
-                </span>
-                <span className="h-[2mm] w-[60mm] rounded-full bg-gold-gradient" aria-hidden="true" />
-              </header>
-              <span className="absolute inset-x-[10mm] top-[194mm] h-[0.6mm] bg-gold" aria-hidden="true" />
-              <LetterheadFooter contacts={contacts} top="196mm" />
-            </>
+            <LandscapeLetterhead contacts={contacts} />
           ) : (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -95,29 +86,49 @@ export default async function TablePrint({ params, searchParams }: { params: Pro
                 );
               }
               const s = report.sections[it.section]!;
+              const fri = fridayCols(s);
               return (
                 <table key={i} className="rtable mb-2 w-full border-collapse">
                   <thead>
-                    <tr>
-                      {s.headers.map((h, k) => (
-                        <th key={k} className={s.verticalHeads?.includes(k) ? `${th} rt-vert` : th}>
-                          {s.verticalHeads?.includes(k) ? (
-                            <>
-                              <span className="block">{h.split('\n')[0]}</span>
-                              <span className="vday">{h.split('\n')[1]}</span>
-                            </>
-                          ) : (
-                            h
+                    {s.verticalHeads?.length ? (
+                      // أيام الشهر (D153): أرقامها في صف واحد، وأسماؤها كاملة عمودياً من مستوى واحد، والجمعة مظلَّلة
+                      <>
+                        <tr>
+                          {s.headers.map((h, k) =>
+                            s.verticalHeads!.includes(k) ? (
+                              <th key={k} className={`${th} rt-num ${fri.includes(k) ? 'rt-fri' : ''}`}>
+                                {h.split('\n')[0]}
+                              </th>
+                            ) : (
+                              <th key={k} rowSpan={2} className={th}>
+                                {h}
+                              </th>
+                            ),
                           )}
-                        </th>
-                      ))}
-                    </tr>
+                        </tr>
+                        <tr>
+                          {s.verticalHeads!.map((k) => (
+                            <th key={k} className={`${th} rt-vert ${fri.includes(k) ? 'rt-fri' : ''}`}>
+                              <span className="vday">{s.headers[k]!.split('\n')[1]}</span>
+                            </th>
+                          ))}
+                        </tr>
+                      </>
+                    ) : (
+                      <tr>
+                        {s.headers.map((h, k) => (
+                          <th key={k} className={th}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    )}
                   </thead>
                   <tbody>
                     {it.rows.map(({ cells, index }) => (
                       <tr key={index} className={`row ${index % 2 === 1 ? 'bg-navy-50' : ''}`}>
                         {cells.map((v, k) => (
-                          <td key={k} className={`${td} ${s.textCols?.includes(k) ? 'text-right' : ''}`}>
+                          <td key={k} className={`${td} ${s.textCols?.includes(k) ? 'text-right' : ''} ${fri.includes(k) ? 'rt-fri' : ''}`}>
                             {v}
                           </td>
                         ))}

@@ -61,22 +61,30 @@ describe('تصدير شاشات التقارير (D137)', () => {
     expect(rate(9, 10)).toBe('90%');
   });
 
-  it('كشف الحضور (D153): بالعرض دائماً، واسم اليوم كاملاً عمودياً لا يوسّع عموده', () => {
+  it('كشف الحضور (D153): بالعرض، وأرقام الأيام في صف وأسماؤها كاملة عمودياً في صف، والجمعة مظلَّلة', () => {
     const wb = buildTableWorkbook({
       title: 'سجل حضوري',
       file: 'x',
       meta: [],
       landscape: true,
-      sections: [{ headers: ['م', 'المعلم/ـة', '1\nالأحد', '2\nالاثنين', 'حاضر'], verticalHeads: [2, 3], rows: [[1, 'أحمد', '✓', 'غ', 1]] }],
+      sections: [{ headers: ['م', 'المعلم/ـة', '6\nالخميس', '7\nالجمعة', 'حاضر'], verticalHeads: [2, 3], rows: [[1, 'أحمد', '✓', '–', 1], [2, 'علي', '✓', '–', 1]] }],
     });
     const ws = wb.worksheets[0]!;
     expect(ws.pageSetup.orientation).toBe('landscape');
-    const head = ws.getRow(3);
-    expect(head.getCell(3).value).toBe('1 الأحد');
-    expect(head.getCell(3).alignment?.textRotation).toBe(90);
-    expect(head.getCell(2).alignment?.textRotation).toBeUndefined();
-    // العمود العمودي أضيق من عمود الاسم، والصف أطول من رأس عادي
+    const nums = ws.getRow(3);
+    const names = ws.getRow(4);
+    expect([nums.getCell(3).value, nums.getCell(4).value]).toEqual(['6', '7']);
+    expect([names.getCell(3).value, names.getCell(4).value]).toEqual(['الخميس', 'الجمعة']);
+    expect(names.getCell(3).alignment?.textRotation).toBe(90);
+    expect(nums.getCell(3).alignment?.textRotation).toBeUndefined();
+    // بقية الرؤوس تمتد على الصفين
+    expect(ws.getCell(4, 2).isMerged && ws.getCell(3, 2).value).toBe('المعلم/ـة');
+    // عمود اليوم أضيق من عمود الاسم، وصف الأسماء أطول من رأس عادي
     expect(ws.getColumn(4).width!).toBeLessThan(ws.getColumn(2).width!);
-    expect(head.height).toBeGreaterThan(60);
+    expect(names.height).toBeGreaterThan(50);
+    // الجمعة مظلَّلة في كل الصفوف، وغيرها بالتظليل المتناوب
+    const fillOf = (r: number, c: number) => ((ws.getCell(r, c).fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb ?? null);
+    expect([fillOf(5, 4), fillOf(6, 4)]).toEqual([argb(BRAND.goldSoft), argb(BRAND.goldSoft)]);
+    expect([fillOf(5, 3), fillOf(6, 3)]).toEqual([null, argb(BRAND.navyLight)]);
   });
 });

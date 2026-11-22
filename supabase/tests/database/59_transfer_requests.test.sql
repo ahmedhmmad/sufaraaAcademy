@@ -42,7 +42,7 @@ insert into public.enrollments (id, student_id, circle_id, program, start_date) 
 set local role authenticated;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 select is(pg_temp.err($$select public.transfer_student('51000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b')$$), 'forbidden', 'المعلم لا ينقل مباشرة');
-select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000c', null, 'انتقال سكن')$$), 'invalid_state|circle_not_in_center', 'ولا يطلب إلى مركز آخر');
+select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', null, 'إلى حلقته نفسها')$$), 'conflict|already_enrolled', 'ولا يطلب إلى الحلقة نفسها (وإلى مركز آخر صار جائزاً، D154)');
 select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', 'arabic_reading', 'يحتاج القراءة أولاً')$$), 'no_error', 'معلم الحلقة يطلب النقل');
 select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', null, 'مرة ثانية')$$), 'conflict|transfer_request_pending', 'طلب واحد قائم للطالب');
 create temp table tid as select id from public.transfer_requests;

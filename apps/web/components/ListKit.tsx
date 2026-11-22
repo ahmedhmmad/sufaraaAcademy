@@ -2,12 +2,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-export function ListHeader({ title, subtitle, action }: { title: string; subtitle: string; action?: ReactNode }) {
+export function ListHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-2xl font-extrabold text-navy">{title}</h1>
-        <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
+        {subtitle ? <p className="mt-1 text-sm text-ink-muted">{subtitle}</p> : null}
       </div>
       {action}
     </div>

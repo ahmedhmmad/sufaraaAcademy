@@ -1,6 +1,7 @@
 'use client';
 
-// طلب نقل طالب من المعلم (spec/49، D130): يعتمده مشرف المركز فيُنفَّذ النقل.
+// طلب نقل طالب من المعلم (spec/49، D130): يعتمده مشرف المركز فيُنفَّذ النقل. وبين المراكز يعتمده بعده مشرف المركز المستقبِل (D154).
+import Link from 'next/link';
 import { useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -48,11 +49,12 @@ export function TransferRequestButton({ enrollmentId, studentName, targets, pend
 }
 
 export interface TransferRequestRow {
-  id: string; status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'void'; from: string; to: string; program: string | null; reason: string;
+  id: string; status: 'pending' | 'pending_target' | 'approved' | 'rejected' | 'cancelled' | 'void'; from: string; to: string; program: string | null; reason: string;
   requested_by: string | null; requested_at: string; decided_by: string | null; decided_at: string | null; note: string | null; mine: boolean; can_decide: boolean;
+  student_id: string; student: string; from_center: string; to_center: string; cross_center: boolean; from_decided_by: string | null; from_decided_at: string | null;
 }
 const ST: Record<TransferRequestRow['status'], { label: string; tone: 'gold' | 'green' | 'red' | 'gray' }> = {
-  pending: { label: 'ينتظر المشرف', tone: 'gold' }, approved: { label: 'اعتُمد ونُقل', tone: 'green' }, rejected: { label: 'رُفض', tone: 'red' },
+  pending: { label: 'ينتظر مشرف المركز', tone: 'gold' }, pending_target: { label: 'ينتظر المركز المستقبِل', tone: 'gold' }, approved: { label: 'اعتُمد ونُقل', tone: 'green' }, rejected: { label: 'رُفض', tone: 'red' },
   cancelled: { label: 'ألغاه المعلم', tone: 'gray' }, void: { label: 'سقط', tone: 'gray' },
 };
 
@@ -63,16 +65,16 @@ function Decide({ r }: { r: TransferRequestRow }) {
       {r.can_decide ? (
         <>
           <button type="button" className={btnPrimary} disabled={busy || !ready}
-            onClick={() => window.confirm(`اعتماد نقل الطالب من «${r.from}» إلى «${r.to}»؟`) && run(() => rpc('decide_transfer_request', { p_id: r.id, p_approve: true }), { success: 'نُقل الطالب' })}>
+            onClick={() => window.confirm(`اعتماد نقل ${r.student} من «${r.from}» إلى «${r.to}»${r.cross_center ? ` في ${r.to_center}` : ''}؟`) && run(() => rpc('decide_transfer_request', { p_id: r.id, p_approve: true }), { success: r.cross_center && r.status === 'pending' ? 'أُرسل للمركز المستقبِل' : 'نُقل الطالب' })}>
             اعتماد النقل
           </button>
           <button type="button" className={btnDanger} disabled={busy || !ready}
-            onClick={() => { const n = window.prompt('سبب الرفض (يُبلَّغ به المعلم):'); if (n) void run(() => rpc('decide_transfer_request', { p_id: r.id, p_approve: false, p_note: n }), { success: 'رُفض الطلب' }); }}>
+            onClick={() => { const n = window.prompt('سبب الرفض (يُبلَّغ به مقدّم الطلب):'); if (n) void run(() => rpc('decide_transfer_request', { p_id: r.id, p_approve: false, p_note: n }), { success: 'رُفض الطلب' }); }}>
             رفض
           </button>
         </>
       ) : null}
-      {r.mine && r.status === 'pending' ? (
+      {r.mine && (r.status === 'pending' || r.status === 'pending_target') ? (
         <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => run(() => rpc('cancel_transfer_request', { p_id: r.id }), { success: 'أُلغي الطلب' })}>إلغاء طلبي</button>
       ) : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
@@ -80,24 +82,35 @@ function Decide({ r }: { r: TransferRequestRow }) {
   );
 }
 
-/** طلبات نقل الطالب في صفحته: المشرف يعتمد أو يرفض، والمعلم يلغي طلبه، والسجل للجميع */
-export function TransferRequests({ rows }: { rows: TransferRequestRow[] }) {
+/** طلبات النقل: في صفحة الطالب، وفي قسم «طلبات النقل» بشاشة الطلاب (withStudent). المشرف يعتمد أو يرفض، ومقدّم الطلب يلغيه، والسجل للجميع */
+export function TransferRequests({ rows, withStudent = false }: { rows: TransferRequestRow[]; withStudent?: boolean }) {
+  const open = (r: TransferRequestRow) => r.status === 'pending' || r.status === 'pending_target';
   return (
     <ul className="space-y-2">
       {rows.map((r) => (
-        <li key={r.id} className={`rounded-xl border p-3 text-sm ${r.status === 'pending' ? 'border-gold bg-gold-soft' : 'border-line bg-white'}`}>
+        <li key={r.id} className={`rounded-xl border p-3 text-sm ${open(r) ? 'border-gold bg-gold-soft' : 'border-line bg-white'}`}>
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={ST[r.status].tone}>{ST[r.status].label}</Badge>
+            {withStudent ? (
+              // المركز المستقبِل لا يرى الطالب قبل نقله، فاسمه بلا رابط
+              r.status === 'pending_target' && r.can_decide ? (
+                <b className="font-extrabold text-navy">{r.student}</b>
+              ) : (
+                <Link href={`/students/${r.student_id}`} className="font-extrabold text-navy hover:underline">{r.student}</Link>
+              )
+            ) : null}
             <b className="text-navy">{r.from} ← {r.to}</b>
+            {r.cross_center ? <span className="font-bold text-gold-700">({r.from_center} ← {r.to_center})</span> : null}
             {r.program ? <span className="text-ink-muted">· تحفيظ - {r.program}</span> : null}
           </div>
           <p className="mt-1 text-ink">السبب: {r.reason}</p>
           <p className="text-xs text-ink-muted">
             طلبه {r.requested_by ?? '—'} في {r.requested_at.slice(0, 10)}
-            {r.decided_at && r.status !== 'pending' ? ` · ${r.decided_by ? `${r.status === 'approved' ? 'اعتمده' : 'قرّره'} ${r.decided_by}` : ''} ${r.decided_at.slice(0, 10)}` : ''}
+            {r.from_decided_by && r.cross_center ? ` · وافق مركزه ${r.from_decided_by}` : ''}
+            {r.decided_at && !open(r) ? ` · ${r.decided_by ? `${r.status === 'approved' ? 'اعتمده' : 'قرّره'} ${r.decided_by}` : ''} ${r.decided_at.slice(0, 10)}` : ''}
             {r.note ? ` · ${r.note}` : ''}
           </p>
-          {r.status === 'pending' ? <div className="mt-2"><Decide r={r} /></div> : null}
+          {open(r) ? <div className="mt-2"><Decide r={r} /></div> : null}
         </li>
       ))}
     </ul>

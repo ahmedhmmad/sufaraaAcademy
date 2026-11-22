@@ -227,6 +227,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   // المنجز من الخطة بنوع عمل برنامجه (D148): حفظ جديد، أو قراءة، أو تثبيت
   const planWork = Number(details?.plan_done ?? monthNew);
   const planPct = planQ ? Math.round((planWork / planQ) * 100) : null;
+  // زر «نقل الطالب» بارزاً (D154): لمعلم حلقته ولمن يدير التسجيل في مركزه، وإن كان له طلب قائم يفتحه
+  const openTransfer = transfers.some((r) => r.status === 'pending' || r.status === 'pending_target');
+  const transferBtn = (teacherOnly || can(me, 'enrollments.manage', centerId)) && activeCircles.length ? { href: `/students/${id}/transfer`, label: openTransfer ? 'طلب نقل قائم' : 'نقل الطالب' } : undefined;
   const phoneShow = (full: string | null | undefined, last4: string | null | undefined) => (full ? full.replace(/^[+]/, '00') : last4 ? `••••${last4}` : '—');
 
   return (
@@ -238,11 +241,19 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           main={mainEnroll?.type === 'course' ? 'قسم الدورات' : 'قسم التحفيظ'}
           sub={mainEnroll ? (mainEnroll.type === 'course' ? (mainEnroll.course_name ?? '—') : (mainEnroll.program_name ?? 'تحفيظ')) : '—'}
           editHref={`/students/${id}/edit`}
+          transfer={transferBtn}
         />
       ) : (
       <EntityHero
         back={{ href: '/students', label: 'كل الطلاب' }}
         title={profile.full_name}
+        actions={
+          transferBtn ? (
+            <Link href={transferBtn.href} className="inline-flex h-10 items-center rounded-xl bg-gold-gradient px-4 text-sm font-extrabold text-navy-900 shadow-card transition hover:opacity-90">
+              {transferBtn.label}
+            </Link>
+          ) : undefined
+        }
         avatar={profile.full_name.trim().charAt(0)}
         meta={
           <>
@@ -366,7 +377,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       )}
 
       {transfers.length ? (
-        <Section title="طلبات النقل" subtitle={transfers.some((r) => r.status === 'pending') ? 'طلب ينتظر اعتماد مشرف المركز' : 'سجل طلبات نقل الطالب'}>
+        <Section title="طلبات النقل" subtitle={openTransfer ? 'طلب ينتظر الاعتماد' : 'سجل طلبات نقل الطالب'}>
           <TransferRequests rows={transfers} />
         </Section>
       ) : null}

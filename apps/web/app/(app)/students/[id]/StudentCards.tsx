@@ -14,7 +14,7 @@ export interface StudentCardsData {
   rank: { rank: number; total: number } | null;
 }
 
-export function TeacherStudentHero({ name, main, sub, editHref }: { name: string; main: string; sub: string; editHref: string }) {
+export function TeacherStudentHero({ name, main, sub, editHref, transfer }: { name: string; main: string; sub: string; editHref: string; transfer?: { href: string; label: string } }) {
   return (
     <section className="relative flex max-h-[20vh] min-h-[96px] items-center justify-between gap-4 overflow-hidden rounded-[20px] border border-gold/25 bg-navy-gradient px-5 py-4 text-white shadow-card sm:px-7">
       <div className="min-w-0">
@@ -25,9 +25,16 @@ export function TeacherStudentHero({ name, main, sub, editHref }: { name: string
           <span className="text-gold-soft">{sub}</span>
         </p>
       </div>
-      <Link href={editHref} className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-xl bg-gold-gradient px-4 text-sm font-extrabold text-navy-900 shadow-card transition hover:opacity-90">
-        تعديل
-      </Link>
+      <span className="flex shrink-0 flex-wrap items-center gap-2 self-start">
+        {transfer ? (
+          <Link href={transfer.href} className="inline-flex h-10 items-center gap-1.5 rounded-xl border-2 border-gold-300 px-4 text-sm font-extrabold text-gold-300 transition hover:bg-white/10">
+            {transfer.label}
+          </Link>
+        ) : null}
+        <Link href={editHref} className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gold-gradient px-4 text-sm font-extrabold text-navy-900 shadow-card transition hover:opacity-90">
+          تعديل
+        </Link>
+      </span>
     </section>
   );
 }

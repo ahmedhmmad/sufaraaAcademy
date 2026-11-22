@@ -12,12 +12,35 @@ import { Kpi } from '@/components/PageKit';
 import { cell, DataTable, field, FilterBar, ListHeader, Pager, primaryLink } from '@/components/ListKit';
 import { formatQuarters } from '@/lib/quarters';
 import { PlanAlertBadge, TeacherCircleBar, type PlanAlert } from './TeacherStudentsBar';
+import { TransferRequests, type TransferRequestRow } from '../circles/[id]/TransferRequest';
+
+/** قسم «طلبات النقل» (D154): ما ينتظر قراري وطلباتي القائمة أولاً، والسجل تحتها مطوياً */
+function TransfersSection({ rows }: { rows: TransferRequestRow[] }) {
+  if (!rows.length) return null;
+  const open = rows.filter((r) => r.status === 'pending' || r.status === 'pending_target');
+  const closed = rows.filter((r) => !open.includes(r));
+  return (
+    <section id="transfers" className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card">
+      <h2 className="flex items-center gap-2 text-lg font-extrabold text-navy">
+        طلبات النقل {open.length ? <Badge tone="gold">{open.length}</Badge> : null}
+      </h2>
+      {open.length ? <TransferRequests rows={open} withStudent /> : <p className="text-sm text-ink-muted">لا طلب قائم.</p>}
+      {closed.length ? (
+        <details>
+          <summary className="cursor-pointer text-sm font-bold text-gold-700">السجل ({closed.length})</summary>
+          <div className="mt-2"><TransferRequests rows={closed} withStudent /></div>
+        </details>
+      ) : null}
+    </section>
+  );
+}
 
 
 export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string; circle?: string; plan?: string }> }) {
   const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan } = await searchParams;
   const unassignedOnly = unassigned === '1';
   const { supabase, me } = await requireSession();
+  const transferRows = ((await supabase.rpc('my_transfer_requests')).data ?? []) as TransferRequestRow[];
 
   let q = supabase
     .from('students')
@@ -112,9 +135,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       <div className="space-y-6">
         <ListHeader
           title={teacherOnly ? 'طلابي' : 'الطلاب'}
-          subtitle={teacherOnly ? 'طلاب حلقاتك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر' : 'طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر'}
+          subtitle={teacherOnly ? undefined : 'طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر'}
           action={canCreate || teacherOnly ? <Link href="/students/new" className={primaryLink}>إضافة طالب</Link> : null}
         />
+        <TransfersSection rows={transferRows} />
         {teacherOnly && myCircles.length > 1 ? <TeacherCircleBar circles={myCircles} current={circleSel} keep={planOnly ? { plan: 'review' } : {}} /> : null}
         {overview ? <TeacherStudentCards o={overview} /> : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -186,6 +210,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         subtitle={teacherOnly ? 'طلاب حلقاتك: اضغط اسم الطالب لعرض إنجازه وبياناته واختباراته وحضوره' : 'الطلاب في مراكزك. يدخل الطالب باسم المستخدم، وكلمته المؤقتة تُسلَّم يدوياً'}
         actions={teacherOnly ? <Link href="/students/new" className={btnPrimary}>إضافة طالب</Link> : undefined}
       />
+      {transferRows.length ? <div className="mb-5"><TransfersSection rows={transferRows} /></div> : null}
       {can(me, 'users.create_student') && createCenters.length ? <div className="mb-5"><StudentCreateForm centers={createCenters} defaultCenterId={center} /></div> : null}
       {teacherOnly && myCircles.length > 1 ? <div className="mb-5"><TeacherCircleBar circles={myCircles} current={circleSel} keep={planOnly ? { plan: 'review' } : {}} /></div> : null}
       {overview ? <div className="mb-5"><TeacherStudentCards o={overview} /></div> : null}
