@@ -97,37 +97,22 @@ async function StaffDashboard({ session }: { session: Session }) {
   // المعلم وحده (لا مشرف ولا إدارة): شاشته الرئيسية (D149، spec/62)
   if (isTeacher && !isAttendanceManager(me)) {
     const monthFirst = `${dateIso.slice(0, 7)}-01`;
-    const [home, td, pend, att, alerts, progress] = await Promise.all([
+    const [home, td, pend, att, alerts, progress, overview] = await Promise.all([
       supabase.rpc('teacher_home'),
       supabase.rpc('list_teacher_day'),
       supabase.rpc('my_pending_actions'),
       supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: monthFirst, p_to: dateIso }),
       supabase.rpc('teacher_plan_alerts'),
       supabase.rpc('teacher_plan_progress'),
+      // «النشطون هذا الشهر» من دالة «طلابي» نفسها (D150): رقم واحد في الشاشتين
+      supabase.rpc('teacher_students_overview'),
     ]);
-    for (const r of [home, progress]) if (r.error) throw new Error(r.error.message);
+    for (const r of [home, progress, overview]) if (r.error) throw new Error(r.error.message);
     const homeData = home.data as TeacherHomeData;
     const circleIds = homeData.circles.map((c) => c.id);
     // موعد الحلقة القادمة بتوقيت مركز كل حلقة
     let next: string | null = null;
-    const active = new Set<string>();
     if (circleIds.length) {
-      // النشط هذا الشهر: من له حفظ أو مراجعة أو قراءة أو تثبيت (تعريف D144). صفحات من 1000 لأن الواجهة تقصر الرد عليها
-      for (let from = 0; ; from += 1000) {
-        const { data: work } = await supabase
-          .from('student_work')
-          .select('id, student_id')
-          .in('circle_id', circleIds)
-          .in('kind', ['new_memorization', 'review', 'reading', 'tathbeet'])
-          .is('voided_at', null)
-          .gte('work_date', `${homeData.date.slice(0, 7)}-01`)
-          .lte('work_date', homeData.date)
-          .order('id')
-          .range(from, from + 999)
-          .throwOnError();
-        for (const w of work ?? []) active.add(w.student_id as string);
-        if ((work?.length ?? 0) < 1000) break;
-      }
       const dayBefore = isoDate(new Date(now.getTime() - 86_400_000));
       const [slots, off, zones] = await checkedAll([
         supabase.from('circle_schedule_slots').select('circle_id, weekday, valid_from, valid_to, start_time, end_time').in('circle_id', circleIds).or(`valid_to.is.null,valid_to.gte.${dayBefore}`),
@@ -154,7 +139,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         dateLine={`${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`}
         data={homeData}
         nextSession={next}
-        activeMonth={active.size}
+        activeMonth={Number((overview.data as { active_month: number }).active_month)}
         plan={{ done: planned.reduce((n, r) => n + Number(r.done_quarters), 0), target: planned.reduce((n, r) => n + Number(r.plan_quarters), 0) }}
         attendance={{ recordedAt: tday?.attendance?.entered_at ?? null, excused: tday?.attendance?.status === 'excused', hasCircles: (tday?.circles.length ?? 0) > 0 }}
         review={review}

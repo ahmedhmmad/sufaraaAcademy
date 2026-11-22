@@ -1,6 +1,6 @@
 -- D145: بطاقات «طلابي» للمعلم: الأرقام والأوائل لطلاب حلقاته وحدهم.
 begin;
-select plan(6);
+select plan(7);
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
 $$;
@@ -35,7 +35,8 @@ alter table public.student_work disable trigger user;
 insert into public.student_work (student_id, circle_id, center_id, teacher_id, entered_by, work_date, kind, quarters) values
   ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', current_date, 'new_memorization', 8),
   ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', current_date, 'review', 20),
-  ('51000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-00000000000b', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000004', current_date, 'new_memorization', 40);
+  ('51000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-00000000000b', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000004', current_date, 'new_memorization', 40),
+  ('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', current_date, 'tathbeet', 4);
 alter table public.student_work enable trigger user;
 
 set local role authenticated;
@@ -43,7 +44,8 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 create temp table o as select public.teacher_students_overview(null) j;
 select is((select (j ->> 'total')::int from o), 2, 'العدد: طلاب حلقاته وحدهم');
 select is((select (j ->> 'enrolled')::int from o), 2, 'المسجَّلون');
-select is((select (j ->> 'active_month')::int from o), 1, 'النشط هذا الشهر من له حفظ في الشهر');
+select is((select (j ->> 'active_month')::int from o), 2, 'النشط هذا الشهر: من له حفظ أو مراجعة أو قراءة أو تثبيت (D150)، وطالب حلقة غيره لا يُعدّ');
+select is((select (j -> 'top' -> 'tathbeet' ->> 'value')::numeric from o), 4::numeric, 'وطالب التثبيت وحده نشط والأول في التثبيت');
 select is((select j -> 'top' -> 'new' ->> 'name' from o), 'طالب أول', 'الأكثر حفظاً من طلابه (لا الطالب الغريب صاحب 40 ربعاً)');
 select is((select (j -> 'top' -> 'new' ->> 'value')::numeric from o), 8::numeric, 'وقيمته');
 select is((select j -> 'top' -> 'review' ->> 'name' from o), 'طالب أول', 'الأكثر مراجعة');
