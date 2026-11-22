@@ -8,6 +8,7 @@ import { code128Svg } from '@/lib/barcode128';
 import { BRAND } from '@/lib/brand';
 import { footerItems, type AcademyContacts } from '@/lib/contacts';
 import { CONTACT_ICON_D } from '@/lib/contact-icons';
+import { hijriLine } from '@/lib/date-line';
 import { readCertFile } from './cert-files';
 import { readArchiveFile } from './archive-files';
 import { letterBodyCss, letterBodyHtml, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
@@ -54,13 +55,7 @@ export function gregorianLine(iso: string): string {
   const [y, m, d] = iso.slice(0, 10).split('-');
   return `${d}/${m}/${y}م`;
 }
-/** التاريخ الهجري (أم القرى): 28 جمادى الأولى 1448هـ */
-export function hijriLine(iso: string): string {
-  const dt = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  const parts = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).formatToParts(dt);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-  return `${get('day')} ${get('month')} ${get('year')}هـ`;
-}
+export { hijriLine };
 
 function footerHtml(contacts: AcademyContacts | null): string {
   const items = footerItems(contacts);

@@ -68,7 +68,9 @@ interface CircleToday {
   circle_teachers: { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[];
 }
 interface TeacherDay {
-  attendance: { status: string; entered_at: string } | null;
+  date: string;
+  work_enabled: boolean;
+  attendance: { status: string; entered_at: string; center_id: string } | null;
   circles: { id: string }[];
 }
 interface WeekRow {
@@ -125,6 +127,12 @@ async function StaffDashboard({ session }: { session: Session }) {
     }
     const planned = ((progress.data as { students: { plan_quarters: number | null; done_quarters: number }[] }).students ?? []).filter((r) => Number(r.plan_quarters) > 0);
     const tday = (td.data ?? null) as TeacherDay | null;
+    // وقت الحضور بمنطقة مركز سجله، لا الخادم ولا جهاز المعلم (D151)
+    let timeZone = 'UTC';
+    if (tday?.attendance) {
+      const [center] = await checkedAll([supabase.from('centers').select('timezone').eq('id', tday.attendance.center_id).maybeSingle()]);
+      timeZone = center.data?.timezone ?? timeZone;
+    }
     const days = (att.data ?? []) as { status: string }[];
     const present = days.filter((d) => d.status === 'present' || d.status === 'excused').length;
     const absent = days.filter((d) => d.status === 'absent').length;
@@ -136,12 +144,13 @@ async function StaffDashboard({ session }: { session: Session }) {
       <TeacherHome
         name={me.profile.full_name}
         gender={me.profile.gender}
-        dateLine={`${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`}
+        today={tday?.date ?? homeData.date}
         data={homeData}
         nextSession={next}
         activeMonth={Number((overview.data as { active_month: number }).active_month)}
         plan={{ done: planned.reduce((n, r) => n + Number(r.done_quarters), 0), target: planned.reduce((n, r) => n + Number(r.plan_quarters), 0) }}
-        attendance={{ recordedAt: tday?.attendance?.entered_at ?? null, excused: tday?.attendance?.status === 'excused', hasCircles: (tday?.circles.length ?? 0) > 0 }}
+        attendance={{ recordedAt: tday?.attendance?.entered_at ?? null, timeZone, excused: tday?.attendance?.status === 'excused', hasCircles: (tday?.circles.length ?? 0) > 0 }}
+        canStart={!!tday?.work_enabled && tday.circles.length > 0}
         review={review}
         pending={pending}
         month={{ present, decided }}

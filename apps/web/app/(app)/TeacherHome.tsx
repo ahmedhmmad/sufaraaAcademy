@@ -1,10 +1,11 @@
-// الشاشة الرئيسية للمعلم (D149، spec/62، تصميم المالك 2026-11-22): الترحيب بموعد الحلقة وإقرار الحضور، ثم الخطوة التالية،
+// الشاشة الرئيسية للمعلم (D149 وD151، spec/62): الترحيب بالتاريخين وإقرار الحضور والموعد والآية، ثم الخطوة التالية (بعد الإقرار)،
 // ثم ثلاثة أرقام، ثم إنجاز الشهر وما ينتظره، ثم الإجراءات السريعة ومعها التقارير وواتساب.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { circleHref } from '@/lib/circle-href';
-import { nameParts } from '@/lib/honorific';
+import { gregorianDayLine, hijriLine } from '@/lib/date-line';
+import { shortName } from '@/lib/honorific';
 import { formatQuarters } from '@/lib/quarters';
 import { HeaderAttendance, WhatsAppSummary } from './TeacherHomeParts';
 
@@ -81,24 +82,28 @@ function Ring({ percent }: { percent: number | null }) {
 export function TeacherHome({
   name,
   gender,
-  dateLine,
+  today: workDate,
   data,
   nextSession,
   activeMonth,
   plan,
   attendance,
+  canStart,
   review,
   pending,
   month,
 }: {
   name: string;
   gender: string | null;
-  dateLine: string;
+  /** يوم المركز YYYY-MM-DD */
+  today: string;
   data: TeacherHomeData;
   nextSession: string | null;
   activeMonth: number;
   plan: { done: number; target: number };
-  attendance: { recordedAt: string | null; excused: boolean; hasCircles: boolean };
+  attendance: { recordedAt: string | null; timeZone: string; excused: boolean; hasCircles: boolean };
+  /** من الخادم: أقرّ بحضوره وله حلقة منعقدة اليوم */
+  canStart: boolean;
   review: { id: string; name: string }[];
   pending: { title: string; link: string }[];
   month: { present: number; decided: number };
@@ -112,8 +117,9 @@ export function TeacherHome({
   const shownReview = review.slice(0, 3);
   const shownOther = pending.slice(0, 3 - shownReview.length);
   const waiting = review.length + pending.length;
+  const summaryDay = new Date(`${workDate}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const summary = [
-    `${(today.length ? today : data.circles).map((c) => c.name).join('، ')} — ${dateLine.split(' · ')[0]}`,
+    `${(today.length ? today : data.circles).map((c) => c.name).join('، ')} — ${summaryDay}`,
     `المسجَّلون: ${data.enrolled}`,
     `النشطون اليوم: ${data.active_today}`,
     `الحفظ: ${formatQuarters(data.new_quarters)}`,
@@ -129,30 +135,36 @@ export function TeacherHome({
   return (
     <div className="mx-auto w-full max-w-[1440px] space-y-[18px]">
       <section aria-label="ترحيب المعلم وتسجيل الحضور" className="relative overflow-hidden rounded-[21px] bg-navy-gradient px-6 py-7 text-white shadow-card sm:px-10 sm:py-8">
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-8 whitespace-nowrap text-[24px] font-extrabold text-white/5 sm:text-[33px]">
-          وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا
-        </span>
-        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
+        <div className="grid items-center gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1fr)] xl:gap-6 2xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="min-w-0 md:col-span-2 xl:col-span-1">
+            <p className="mb-3 flex flex-wrap gap-x-1.5 text-[13px] font-bold tabular-nums sm:text-sm">
+              <time dateTime={workDate}>{gregorianDayLine(workDate)}</time>
+              <span>
+                <span className="text-gold-300">الموافق</span> {hijriLine(workDate)}
+              </span>
+            </p>
             <p className="text-sm text-white/80">السلام عليكم ورحمة الله وبركاته</p>
-            <h1 className="mt-1.5 text-[27px] font-extrabold leading-[1.35] text-gold-300 xl:text-[34px]">
+            <h1 className="mt-1.5 text-[27px] font-extrabold leading-[1.35] text-gold-300 min-[1680px]:text-[34px]">
               أهلاً بك، {title}
-              {nameParts(name)[0] ?? name}
+              {shortName(name)}
             </h1>
             <p className="mt-1 text-sm text-white/85">نسأل الله لك يوماً مباركاً مع طلابك</p>
+            <div className="mt-4">
+              <HeaderAttendance {...attendance} />
+            </div>
           </div>
-          <div className="shrink-0 space-y-3 border-t border-white/15 pt-4 md:min-w-[250px] md:border-r md:border-t-0 md:py-2 md:pr-6">
-            {nextSession ? (
-              <div>
-                <span className="block text-xs text-white/75">موعد الحلقة القادمة</span>
-                <strong className="mt-1.5 flex items-center gap-2 text-[17px] font-extrabold">
-                  {Icon.clock('h-5 w-5')}
-                  {nextSession}
-                </strong>
-              </div>
-            ) : null}
-            <HeaderAttendance {...attendance} />
-          </div>
+          {nextSession ? (
+            <div className="border-t border-white/15 pt-4 text-center xl:border-x xl:border-t-0 xl:px-6 xl:py-3">
+              <span className="block text-xs text-white/75">موعد الحلقة القادمة</span>
+              <strong className="mt-1.5 flex items-center justify-center gap-2 whitespace-nowrap text-[17px] font-extrabold">
+                {Icon.clock('h-5 w-5')}
+                {nextSession}
+              </strong>
+            </div>
+          ) : null}
+          <p className={`whitespace-nowrap border-t border-white/15 pt-3 text-center text-[27px] font-extrabold leading-[2] text-gold-200 xl:col-span-1 xl:col-start-3 xl:justify-self-end xl:border-t-0 xl:pt-0 2xl:text-[34px] ${nextSession ? '' : 'md:col-span-2'}`}>
+            وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا
+          </p>
         </div>
       </section>
 
@@ -162,10 +174,18 @@ export function TeacherHome({
           <span className="block text-xs font-bold text-gold-700">خطوتك التالية</span>
           <h2 className="mt-0.5 text-xl font-extrabold text-navy sm:text-2xl">ابدأ حلقة اليوم</h2>
         </span>
-        <Link href={entry} className="inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-navy px-6 text-sm font-bold text-white shadow-lift transition hover:bg-navy-700 sm:w-auto">
-          بدء الحلقة الآن
-          {Icon.arrow('h-5 w-5')}
-        </Link>
+        {canStart ? (
+          <Link href={entry} className="inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-navy px-6 text-sm font-bold text-white shadow-lift transition hover:bg-navy-700 sm:w-auto">
+            بدء الحلقة الآن
+            {Icon.arrow('h-5 w-5')}
+          </Link>
+        ) : (
+          // لا رابط ولا معالج، فحذف disabled من HTML لا يفعل شيئاً؛ والمنع نفسه في الخادم (D54، D151)
+          <button type="button" disabled className="inline-flex h-[50px] w-full cursor-not-allowed items-center justify-center gap-2.5 rounded-xl border border-line bg-line-soft px-6 text-sm font-bold text-ink-muted sm:w-auto">
+            بدء الحلقة الآن
+            {Icon.shield('h-5 w-5')}
+          </button>
+        )}
       </section>
 
       <section aria-label="ملخص الحلقة" className="grid gap-3 md:grid-cols-3 md:gap-4">
