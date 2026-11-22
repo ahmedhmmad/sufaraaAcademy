@@ -106,6 +106,7 @@ export default async function CircleDayPage({
   return (
     <div className="space-y-5">
       <EntityHero
+        compact
         back={{ href: circleHref(day.circle), label: 'صفحة الحلقة' }}
         title={day.circle.name}
         meta={

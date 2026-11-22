@@ -232,7 +232,7 @@ class _AcknowledgeCard extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 10),
-          const Text('بعد تسجيل حضورك ستظهر أسماء الطلاب، ويمكنك تحضيرهم ورصد أعمالهم.',
+          const Text('بعد تسجيل حضورك ستظهر أسماء الطلاب، ويمكنك تسجيل حضورهم ورصد أعمالهم.',
               style: TextStyle(color: Brand.inkMuted, height: 1.6)),
           const SizedBox(height: 16),
           PrimaryButton(label: isToday ? 'أقرّ حضوري اليوم' : 'أقرّ حضوري لهذا اليوم', busy: busy, onPressed: onTap),
@@ -322,7 +322,7 @@ class _CircleCard extends StatelessWidget {
                 Expanded(child: Text('اليوم مغلق، التعديل للمشرف', style: TextStyle(color: Brand.inkMuted))),
               ])
             else
-              Text(type == 'course' ? 'اضغط لتحضير الطلاب وملاحظاتهم' : 'اضغط لتحضير الطلاب ورصد أعمالهم',
+              Text(type == 'course' ? 'اضغط لتسجيل حضور الطلاب وملاحظاتهم' : 'اضغط لتسجيل حضور الطلاب ورصد أعمالهم',
                   style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
           ]),
         ),

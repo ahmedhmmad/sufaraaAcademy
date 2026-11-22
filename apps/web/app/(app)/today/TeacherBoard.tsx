@@ -49,7 +49,7 @@ const doneRange = (s: DayStudent, kind: string) => {
 };
 const sum = (s: DayStudent, kind: string) => s.work.filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
 
-export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {}, canConfirmJuz = false, bulkAttendance = true }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }>; /** صفحة الحلقة للإدارة: تأكيد إتمام الجزء */ canConfirmJuz?: boolean; /** زر «تحضير سريع» (صفحة الحلقة تعرضه في ترويستها) */ bulkAttendance?: boolean }) {
+export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {}, canConfirmJuz = false, bulkAttendance = true }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }>; /** صفحة الحلقة للإدارة: تأكيد إتمام الجزء */ canConfirmJuz?: boolean; /** زر «تسجيل حضور الجميع» (صفحة الحلقة تعرضه في ترويستها) */ bulkAttendance?: boolean }) {
   const isCourse = circleType === 'course';
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -107,7 +107,9 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
   };
   const open = (id: string) => {
     setSelected(id);
+    // الجوال: النزول إلى لوحة التسجيل؛ والحاسوب: لوحة التسجيل تُمرَّر وحدها، فتبدأ من أعلاها لكل طالب
     if (window.innerWidth < 1024) drawerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else drawerRef.current?.scrollTo({ top: 0 });
   };
   const nextOf = (id: string) => {
     const i = visible.findIndex((s) => s.student_id === id);
@@ -200,7 +202,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
           </div>
         </section>
 
-        <aside ref={drawerRef} className="rounded-2xl border border-line bg-white p-5 shadow-card lg:sticky lg:top-20">
+        <aside ref={drawerRef} className="rounded-2xl border border-line bg-white p-5 shadow-card lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
           {current && isCourse ? (
             <div className="space-y-4">
               <div className="flex items-center gap-3 border-b border-line-soft pb-4">

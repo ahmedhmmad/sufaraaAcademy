@@ -65,9 +65,9 @@ export function TabBar({ base, tabs, current, label, param = 'tab' }: { base: st
 }
 
 /** ترويسة كحلية: رابط العودة، والاسم، وسطر التعريف، وشارات، وإجراءات */
-export function EntityHero({ back, title, avatar, meta, badges, actions }: { back: { href: string; label: string }; title: string; avatar?: string; meta: ReactNode; badges?: ReactNode; actions?: ReactNode }) {
+export function EntityHero({ back, title, avatar, meta, badges, actions, compact = false }: { back: { href: string; label: string }; title: string; avatar?: string; meta: ReactNode; badges?: ReactNode; actions?: ReactNode; /** ترويسة مضغوطة (شاشة الحلقة اليومية) */ compact?: boolean }) {
   return (
-    <section className="relative overflow-hidden rounded-[18px] bg-navy-gradient p-6 text-white shadow-lift md:p-8">
+    <section className={`relative overflow-hidden rounded-[18px] bg-navy-gradient text-white shadow-lift ${compact ? 'px-4 py-3 md:px-5 md:py-3.5' : 'p-6 md:p-8'}`}>
       <SetUp href={back.href} label={back.label} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-4">
@@ -76,9 +76,9 @@ export function EntityHero({ back, title, avatar, meta, badges, actions }: { bac
             <Link href={back.href} className="inline-flex items-center gap-1 text-xs font-bold text-gold-300 hover:underline">
               {back.label}
             </Link>
-            <h1 className="mt-1 text-2xl font-extrabold md:text-3xl">{title}</h1>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/75">{meta}</div>
-            {badges ? <div className="mt-3 flex flex-wrap gap-2">{badges}</div> : null}
+            <h1 className={compact ? 'mt-0.5 text-lg font-extrabold md:text-xl' : 'mt-1 text-2xl font-extrabold md:text-3xl'}>{title}</h1>
+            <div className={`flex flex-wrap gap-x-4 gap-y-1 text-white/75 ${compact ? 'mt-1 text-xs' : 'mt-2 text-sm'}`}>{meta}</div>
+            {badges ? <div className={`flex flex-wrap gap-2 ${compact ? 'mt-1.5' : 'mt-3'}`}>{badges}</div> : null}
           </div>
         </div>
         {actions}

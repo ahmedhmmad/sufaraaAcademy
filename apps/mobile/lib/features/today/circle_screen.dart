@@ -41,7 +41,7 @@ String programLine(Map<String, dynamic> s, {String? circleType}) {
   return 'تحفيظ${juz == null ? '' : ' · الجزء $juz'}';
 }
 
-/// «الحلقة اليوم»: تحضير الطلاب (الكل بضغطة) ثم الانتقال لرصد الحاضر والمتأخر فقط (D55).
+/// «الحلقة اليوم»: تسجيل حضور الطلاب (الجميع بضغطة) ثم الانتقال لرصد الحاضر والمتأخر فقط (D55).
 class CircleScreen extends ConsumerStatefulWidget {
   const CircleScreen({super.key, required this.circleId});
   final String circleId;
@@ -252,14 +252,14 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('تحضير الطلاب', style: Theme.of(context).textTheme.titleMedium),
+                Text('حضور الطلاب', style: Theme.of(context).textTheme.titleMedium),
                 Text('${students.length} ${students.length == 1 ? 'طالب' : 'طلاب'} في ${type == 'course' ? 'الدورة' : 'الحلقة'}',
                     style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
               ]),
             ),
             if (!closed && students.isNotEmpty)
               OutlineBtn(
-                label: 'تحضير الكل',
+                label: 'تسجيل حضور الجميع',
                 icon: Icons.done_all,
                 onPressed: () => setState(() {
                   for (final s in students) {
