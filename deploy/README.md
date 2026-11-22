@@ -14,17 +14,19 @@
 - **أصل واحد وشهادة واحدة**: واجهات Supabase تُخدَم من نطاق التطبيق نفسه (بلا CORS).
 - لا Realtime ولا Storage الآن (لا تستخدمهما المراحل المنجزة)؛ يُضافان إلى `docker-compose.yml` عند الحاجة.
 
-## بلا نطاق الآن: استخدم sslip.io
-النطاق `app.141.147.106.208.sslip.io` يُحَلّ إلى عنوان الخادم نفسه، ويصدر له Let's Encrypt شهادة حقيقية (يلزم أن يكون المنفذ 80 مفتوحاً للإنترنت). عند توفر نطاقك الحقيقي: أنشئ موقعاً جديداً به، ثم أعد `provision.sh` بعنوانه، ثم أعد النشر (انظر «تغيير النطاق»).
+## العنوان الحالي
+التطبيق على **`https://app.sufaraaalquran.com`** (D99)، وهو المحفوظ في `PUBLIC_URL` في `/opt/sufraa/stack/.env`.
+**لا تمرّر لـ`provision.sh` عنواناً غيره** (مثل `app.141.147.106.208.sslip.io` القديم): يغيّر عنوان التطبيق، ويُنهي جلسات الجميع، ويكسر الدخول حتى يُعاد النشر بالعنوان الصحيح.
+تغيير العنوان عمداً له قسمه («تغيير النطاق»).
 
-## الخطوات
-1. **على جهازك** (مرة): أنشئ أرشيف الكود من آخر commit: `git archive --format=tar.gz -o sufraa-source.tar.gz HEAD`.
-2. انسخ إلى الخادم: `scp sufraa-source.tar.gz deploy/* root@<IP>:/root/sufraa/` (أو `rsync`).
-3. **على الخادم** كـ root:
+## التثبيت الأول (خادم جديد)
+1. **على جهازك**: أنشئ أرشيف الكود من آخر commit: `git archive --format=tar.gz -o sufraa-source.tar.gz HEAD`.
+2. انسخ إلى الخادم: `scp sufraa-source.tar.gz deploy/* <المستخدم>@<IP>:` ثم انقلها بـ`sudo` إلى `/root/sufraa/` (أو `rsync`).
+3. **على الخادم** كـ root (`sudo -i`)، بعنوان نطاقك:
    ```bash
    mkdir -p /root/sufraa/src && tar -xzf /root/sufraa/sufraa-source.tar.gz -C /root/sufraa/src
    cd /root/sufraa/src/deploy
-   bash provision.sh https://app.141.147.106.208.sslip.io     # Docker و Node والقاعدة و Auth والـ migrations
+   bash provision.sh https://app.<نطاقك>                       # Docker و Node والقاعدة و Auth والـ migrations
    bash release.sh /root/sufraa/sufraa-source.tar.gz          # بناء الويب وتشغيله
    ```
 4. **CloudPanel** (واجهة `https://<IP>:8443`): أضف موقعاً من نوع **Reverse Proxy** للنطاق أعلاه بالعنوان `http://127.0.0.1:3000`، ثم أصدر شهادة Let's Encrypt من تبويب SSL/TLS.
@@ -35,8 +37,17 @@
    ```
 6. ادخل من المتصفح، غيّر كلمة المرور، وفعّل التحقق بخطوتين.
 
-## التحديث لاحقاً
-أعد الخطوات 1–2 ثم `bash release.sh <الأرشيف>`: يبني إصداراً جديداً ويبدّله، ويتراجع تلقائياً إن لم يقلع. وإن تغيّرت migrations فشغّل `provision.sh` أولاً (يطبّق الجديد فقط).
+## التحديث لاحقاً (كل نشر)
+الدخول بمستخدم `ubuntu` ثم `sudo` (دخول root مباشرة مرفوض). على الخادم كـ root:
+```bash
+pg() { docker compose -f /opt/sufraa/stack/docker-compose.yml exec -T db "$@"; }
+pg pg_dump -U postgres -Fc postgres > /root/before-dNNN.dump && pg pg_restore -f /dev/null < /root/before-dNNN.dump   # نسخة قبل النشر، وتُقرأ كاملة
+tar -xzf /root/sufraa/sufraa-source.tar.gz -C /root/sufraa/src && cd /root/sufraa/src/deploy
+bash provision.sh "$(sed -n 's/^PUBLIC_URL=//p' /opt/sufraa/stack/.env)"   # العنوان الحالي نفسه: يطبّق الـ migrations الجديدة فقط
+bash release.sh /root/sufraa/sufraa-source.tar.gz                         # يبني ويبدّل، ويتراجع تلقائياً إن لم يقلع
+```
+- `provision.sh` لازم فقط إن تغيّرت migrations، ويعيد تشغيل البوابة لثوانٍ.
+- `release.sh` يُبقي آخر ثلاثة إصدارات في `/opt/sufraa/releases`.
 
 ## تغيير النطاق
 1. أضف الموقع الجديد في CloudPanel وأصدر شهادته.
