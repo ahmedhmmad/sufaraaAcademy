@@ -1,6 +1,6 @@
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { TableExport } from '@/components/TableExport';
-import { can } from '@/lib/me';
+import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { WeightsForm } from './WeightsForm';
 
@@ -43,7 +43,7 @@ function Top({ title, rows, value, unit }: { title: string; rows: Row[]; value: 
 }
 
 /** لوحة الأوائل (D104): الأكثر اجتهاداً (بأوزان تضعها الإدارة)، وتسميعاً، وحفظاً... مع فلاتر الفترة والمركز والبرنامج. */
-export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; center?: string; program?: string }> }) {
+export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; center?: string; program?: string; circle?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   // برامج التحفيظ من القائمة (D128)
@@ -51,27 +51,43 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const programNames = new Map(((progRows ?? []) as { code: string; name: string }[]).map((p) => [p.code, p.name]));
   const program = sp.program && programNames.has(sp.program) ? sp.program : null;
   const center = sp.center && /^[0-9a-f-]{36}$/i.test(sp.center) ? sp.center : null;
+  const circleParam = sp.circle && /^[0-9a-f-]{36}$/i.test(sp.circle) ? sp.circle : null;
   const [{ data, error }, { data: centers }] = await Promise.all([
-    supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program }),
+    supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program, p_circle: circleParam }),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
   ]);
-  const res = (data ?? null) as { from: string; to: string; weights: Record<string, number>; rows: Row[] } | null;
+  const res = (data ?? null) as { from: string; to: string; weights: Record<string, number>; rows: Row[]; circles: { id: string; name: string }[] | null; circle: string | null } | null;
+  // D165: المعلم لوحته لحلقته (يختار من حلقاته)، والمشرف لمركزه، والإدارة للمراكز
+  const circles = res?.circles ?? null;
+  // المشرف يختار من مراكزه فقط، والإدارة من كل المراكز
+  const scope = centersWith(me, 'stats.read');
+  const myCenters = (centers ?? []).filter((c) => scope === 'all' || scope.includes(c.id));
+  const circle = res?.circle ?? null;
   const rows = res?.rows ?? [];
   const sel = 'h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm';
   return (
     <>
-      <PageHeader title="لوحة الأوائل" subtitle="الأكثر اجتهاداً وتسميعاً وحفظاً في الفترة، ويمكن تصفيتها بالمركز والبرنامج" />
+      <PageHeader title="لوحة الأوائل" subtitle={circles ? 'الأكثر اجتهاداً وتسميعاً وحفظاً في حلقتك خلال الفترة' : 'الأكثر اجتهاداً وتسميعاً وحفظاً في الفترة، ويمكن تصفيتها بالمركز والبرنامج'} />
       <Card>
         <form method="get" className="flex flex-wrap items-end gap-2">
           <label className="text-sm"><span className="mb-1 block font-bold text-gold-700">من :</span><input name="from" type="date" defaultValue={res?.from} className={sel} /></label>
           <label className="text-sm"><span className="mb-1 block font-bold text-gold-700">إلى :</span><input name="to" type="date" defaultValue={res?.to} className={sel} /></label>
-          <label className="text-sm">
-            <span className="mb-1 block font-bold text-gold-700">المركز :</span>
-            <select name="center" defaultValue={center ?? ''} className={sel}>
-              <option value="">كل المراكز</option>
-              {(centers ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
+          {circles ? (
+            <label className="text-sm">
+              <span className="mb-1 block font-bold text-gold-700">الحلقة :</span>
+              <select name="circle" defaultValue={circle ?? ''} className={sel}>
+                {circles.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          ) : (
+            <label className="text-sm">
+              <span className="mb-1 block font-bold text-gold-700">المركز :</span>
+              <select name="center" defaultValue={center ?? ''} className={sel}>
+                <option value="">{myCenters.length > 1 ? 'كل المراكز' : 'مركزي'}</option>
+                {myCenters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )}
           <label className="text-sm">
             <span className="mb-1 block font-bold text-gold-700">البرنامج :</span>
             <select name="program" defaultValue={program ?? ''} className={sel}>
@@ -80,7 +96,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             </select>
           </label>
           <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">عرض</button>
-          {res ? <div className="ms-auto"><TableExport report="leaderboard" params={{ from: res.from, to: res.to, center, program }} /></div> : null}
+          {res ? <div className="ms-auto"><TableExport report="leaderboard" params={{ from: res.from, to: res.to, center, program, circle }} /></div> : null}
         </form>
       </Card>
       {error ? (

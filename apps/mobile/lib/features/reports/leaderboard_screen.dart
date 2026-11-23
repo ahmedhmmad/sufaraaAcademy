@@ -7,10 +7,10 @@ import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
-/// الإحصائيات «لوحة الأوائل» كالويب (D163): بمفتاح نصي «من|إلى|البرنامج» (لا خريطة، تفادي إعادة الجلب)
+/// الإحصائيات «لوحة الأوائل» كالويب (D163): بمفتاح نصي «من|إلى|البرنامج|الحلقة» (لا خريطة، تفادي إعادة الجلب)
 final leaderboardProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, key) {
-  final [from, to, program] = key.split('|');
-  return ref.watch(apiProvider).leaderboard(from, to, program: program.isEmpty ? null : program);
+  final [from, to, program, circle] = key.split('|');
+  return ref.watch(apiProvider).leaderboard(from, to, program: program.isEmpty ? null : program, circle: circle.isEmpty ? null : circle);
 });
 final hifzProgramsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) => ref.watch(apiProvider).hifzPrograms());
 
@@ -23,6 +23,7 @@ class LeaderboardScreen extends ConsumerStatefulWidget {
 class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   String _program = '';
+  String _circle = '';
   bool _busy = false;
 
   static const _months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -35,7 +36,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     return _d(end.isAfter(now) ? DateTime(now.year, now.month, now.day) : end);
   }
 
-  Map<String, String> get _params => {'from': _from, 'to': _to, if (_program.isNotEmpty) 'program': _program};
+  Map<String, String> get _params => {'from': _from, 'to': _to, if (_program.isNotEmpty) 'program': _program, if (_circle.isNotEmpty) 'circle': _circle};
 
   Future<void> _file({required bool pdf, bool save = true}) async {
     setState(() => _busy = true);
@@ -95,7 +96,11 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     final now = DateTime.now();
     final isCurrent = _month.year == now.year && _month.month == now.month;
     final programs = ref.watch(hifzProgramsProvider).value ?? const [];
-    final data = ref.watch(leaderboardProvider('$_from|$_to|$_program'));
+    final data0 = ref.watch(leaderboardProvider('$_from|$_to|$_program|$_circle'));
+    final data = data0;
+    // D165: حلقات المعلم من الخادم؛ لكل حلقة لوحة
+    final circles = ((data.value?['circles'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final shownCircle = data.value?['circle'] as String?;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Brand.paper,
@@ -119,6 +124,18 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
             icon: Icon(Icons.chevron_left, color: isCurrent ? Brand.line : Brand.navy),
           ),
         ]),
+        if (circles.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey('circle-$shownCircle'),
+              initialValue: shownCircle,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'الحلقة'),
+              items: [for (final c in circles) DropdownMenuItem(value: c['id'] as String, child: Text('${c['name']}'))],
+              onChanged: (v) => setState(() => _circle = v ?? ''),
+            ),
+          ),
         DropdownButtonFormField<String>(
           initialValue: _program,
           isExpanded: true,

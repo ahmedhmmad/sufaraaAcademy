@@ -120,9 +120,11 @@ const leaderboard: Loader = async (supabase, _me, sp) => {
   const programs = new Map(((progRows ?? []) as { code: string; name: string }[]).map((p) => [p.code, p.name]));
   const program = sp.program && programs.has(sp.program) ? sp.program : null;
   const center = sp.center && UUID_RE.test(sp.center) ? sp.center : null;
-  const { data, error } = await supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program });
+  const { data, error } = await supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program, p_circle: sp.circle && UUID_RE.test(sp.circle) ? sp.circle : null });
   if (error) throw new Error(error.message);
-  const res = data as { from: string; to: string; rows: LeaderRow[] };
+  // D165: المعلم لوحته لحلقته
+  const res = data as { from: string; to: string; rows: LeaderRow[]; circles: { id: string; name: string }[] | null; circle: string | null };
+  const circleName = res.circles?.find((c) => c.id === res.circle)?.name ?? null;
   const rows = res.rows;
   const centerName = center ? (await supabase.from('centers').select('name').eq('id', center).maybeSingle()).data?.name : null;
   const top = (heading: string, value: (r: LeaderRow) => number, unit: string): ReportSection => ({
@@ -135,7 +137,7 @@ const leaderboard: Loader = async (supabase, _me, sp) => {
   return {
     title: 'لوحة الأوائل',
     file: `لوحة-الأوائل-${res.from}-${res.to}`,
-    meta: [period(res.from, res.to), ['المركز', centerName ?? 'كل المراكز'], ['البرنامج', program ? programs.get(program)! : 'كل البرامج']],
+    meta: [period(res.from, res.to), circleName ? ['الحلقة', circleName] : ['المركز', centerName ?? 'كل المراكز'], ['البرنامج', program ? programs.get(program)! : 'كل البرامج']],
     sections: [
       top('الأكثر اجتهاداً', (r) => r.score, 'النقاط'),
       top('الأكثر تسميعاً', (r) => r.sessions, 'التسميعات'),

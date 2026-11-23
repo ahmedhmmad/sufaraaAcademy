@@ -24,7 +24,6 @@ const REPORTS: [string, string][] = [
   ['تقرير حضور الطلاب', '/student-attendance'],
   ['تقرير الحلقة الشهري', '/reports/monthly'],
   ['متابعة الخطة', '/reports/plan'],
-  ['المقاييس والمقارنة', '/reports/metrics'],
 ];
 
 const panel = 'min-w-0 rounded-[17px] border border-line bg-white p-5 shadow-card sm:p-6';
@@ -125,7 +124,8 @@ export function TeacherHome({
   const actions: [string, IconKey, string][] = [
     ['تسجيل الحضور', 'check', entry],
     ['قائمة الطلاب', 'students', '/students'],
-    ['المقاييس والمقارنة', 'chart', '/reports/metrics'],
+    // D165: البطاقة تفتح لوحة الأوائل أولاً (حلقة المعلم)، والمقاييس في تبويبات التقارير
+    ['المقاييس والمقارنة', 'chart', '/reports/leaderboard'],
   ];
 
   return (

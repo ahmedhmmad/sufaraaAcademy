@@ -1,6 +1,6 @@
 -- D104: لوحة الأوائل بأوزان تضعها الإدارة
 begin;
-select plan(8);
+select plan(12);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -48,8 +48,12 @@ insert into public.circle_teachers (circle_id, user_id, kind) values ('c1000000-
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 select is(jsonb_array_length(public.get_leaderboard() -> 'rows'), 2, 'المعلم يرى طلاب حلقته في لوحة الأوائل (D164)');
 select is(jsonb_array_length(public.get_leaderboard(null, null, null, 'hifz') -> 'rows'), 1, 'وبتصفية البرنامج');
+select is(public.get_leaderboard() ->> 'circle', 'c1000000-0000-0000-0000-00000000000a', 'D165: لوحة المعلم لحلقته، وترجع حلقاته للاختيار');
+select is(public.get_leaderboard(p_circle => 'c1000000-0000-0000-0000-0000000000ff') ->> 'circle', 'c1000000-0000-0000-0000-00000000000a', 'وحلقة لا يدرّسها تُستبدل بحلقته');
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');
 select is(pg_temp.err($$select public.set_ranking_weights('{"new_pages": 9}')$$) like 'forbidden%', true, 'مشرف المركز لا يضبط الأوزان');
+select is(public.get_leaderboard() -> 'circles', 'null'::jsonb, 'D165: المشرف لوحته لمركزه بلا تقييد بحلقة');
+select is(jsonb_array_length(public.get_leaderboard() -> 'rows'), 2, 'ويرى طلاب مركزه');
 
 select * from finish();
 rollback;

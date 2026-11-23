@@ -377,8 +377,9 @@ class TeacherApi {
   }
 
   /// لوحة الأوائل (D104، D163): الأكثر اجتهاداً وتسميعاً وحفظاً كالويب، بصلاحية stats.read في الخادم
-  Future<Map<String, dynamic>> leaderboard(String from, String to, {String? program}) =>
-      _rpc<Map<String, dynamic>>('get_leaderboard', {'p_from': from, 'p_to': to, 'p_center': null, 'p_program': program});
+  /// D165: المعلم لوحته لحلقته (الخادم يرجع حلقاته في circles والمختارة في circle)
+  Future<Map<String, dynamic>> leaderboard(String from, String to, {String? program, String? circle}) =>
+      _rpc<Map<String, dynamic>>('get_leaderboard', {'p_from': from, 'p_to': to, 'p_center': null, 'p_program': program, 'p_circle': circle});
 
   Future<List<Map<String, dynamic>>> hifzPrograms() async {
     try {
