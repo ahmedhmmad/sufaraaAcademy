@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../../core/files.dart';
 import '../../core/providers.dart';
 import '../../core/quran.dart';
 import '../../theme/brand.dart';
@@ -12,6 +13,14 @@ import '../../widgets/common.dart';
 final monthlyReportProvider = FutureProvider.family<Map<String, dynamic>, String>(
   (ref, id) => ref.watch(apiProvider).monthlyReport(id),
 );
+
+/// أنشطة الشهر وإمكانية التصدير (D162)، بمفتاح نصي «الحلقة|الشهر» لا خريطة (تفادي إعادة الجلب)
+final monthlyExtrasProvider = FutureProvider.autoDispose.family<({List<Map<String, dynamic>> acts, bool canExport}), String>((ref, key) async {
+  final api = ref.watch(apiProvider);
+  final [circle, period] = key.split('|');
+  final res = await Future.wait([api.circleMonthActivities(circle, period), api.canExportCircle(circle)]);
+  return (acts: (res[0] as List).cast<Map<String, dynamic>>(), canExport: res[1] as bool);
+});
 
 /// «التقرير الشهري» (البرومبت 2-د، D108): الدروس المنجزة، وعدد اللقاءات بمقترح من الحضور، وملاحظة كل طالب.
 /// المسودة تُعدَّل، والمعتمد للقراءة فقط (الخادم يرفض التعديل بعد الاعتماد).
@@ -85,6 +94,114 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
     }
   }
 
+  bool _exporting = false;
+
+  /// تنزيل التقرير أو إرساله PDF على ورق الأكاديمية أو Excel، كالويب (D162)
+  Future<void> _export(Map<String, dynamic> d, {required bool pdf, bool save = true}) async {
+    final circle = d['circle'] as Map<String, dynamic>;
+    final p = parseDate((d['report'] as Map)['period'])!;
+    final m = '${p.year}-${p.month.toString().padLeft(2, '0')}';
+    setState(() => _exporting = true);
+    try {
+      final bytes = await ref.read(apiProvider).monthlyReportFile(circle['id'] as String, m, pdf: pdf);
+      final name = 'التقرير الشهري - ${circle['name']} - $m.${pdf ? 'pdf' : 'xlsx'}';
+      if (save) {
+        final path = await downloadFile(bytes, name);
+        if (path != null && mounted) showToast(context, 'حُفظ الملف');
+      } else {
+        await shareFile(bytes, name,
+            mime: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: 'التقرير الشهري');
+      }
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Widget _exportBar(Map<String, dynamic> d) {
+    final off = _exporting;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(child: OutlineBtn(label: 'تنزيل PDF', icon: Icons.download_outlined, onPressed: off ? null : () => _export(d, pdf: true))),
+        const SizedBox(width: 8),
+        Expanded(child: OutlineBtn(label: 'تنزيل Excel', icon: Icons.table_view_outlined, onPressed: off ? null : () => _export(d, pdf: false))),
+      ]),
+      const SizedBox(height: 6),
+      Row(children: [
+        Expanded(child: OutlineBtn(label: 'إرسال PDF', icon: Icons.share_outlined, onPressed: off ? null : () => _export(d, pdf: true, save: false))),
+        const SizedBox(width: 8),
+        Expanded(child: OutlineBtn(label: 'إرسال Excel', icon: Icons.share_outlined, onPressed: off ? null : () => _export(d, pdf: false, save: false))),
+      ]),
+      if (off) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(color: Brand.gold)),
+    ]);
+  }
+
+  Widget _kpi(String label, String value, String? hint) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Brand.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Brand.line)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(value, style: const TextStyle(color: Brand.navy, fontSize: 18, fontWeight: FontWeight.w800)),
+            if (hint != null) Text(hint, style: const TextStyle(color: Brand.inkMuted, fontSize: 11)),
+          ]),
+        ),
+      );
+
+  Widget _kpis(List<Map<String, dynamic>> rows) {
+    num sum(String k) => rows.fold<num>(0, (s, r) => s + ((r[k] as num?) ?? 0));
+    String pages(num q) => '${formatPages(q / 4)} ص';
+    final withNew = rows.where((r) => ((r['new_quarters'] as num?) ?? 0) > 0).length;
+    final noted = rows.where((r) => (r['teacher_notes'] as String?)?.trim().isNotEmpty ?? false).length;
+    return Column(children: [
+      Row(children: [
+        _kpi('الطلاب', '${rows.length}', '$withNew منهم حفظوا جديداً'),
+        const SizedBox(width: 8),
+        _kpi('مجموع الحفظ', pages(sum('new_quarters')), null),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        _kpi('مجموع المراجعة', pages(sum('review_quarters')), null),
+        const SizedBox(width: 8),
+        _kpi('ملاحظات المعلم', '$noted من ${rows.length}', noted < rows.length ? 'أضف ملاحظة لكل طالب قبل الاعتماد' : 'لكل طالب ملاحظة'),
+      ]),
+    ]);
+  }
+
+  Widget _activity(Map<String, dynamic> a) {
+    final done = a['status'] == 'done';
+    final st = done ? StatusColors.ok : StatusColors.bad;
+    final date = parseDate(a['date']);
+    final honorees = ((a['honorees'] as List?) ?? const []).cast<Map>();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Brand.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Brand.line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('${a['title'] ?? ''}', style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(99)),
+            child: Text(done ? 'منفَّذة' : 'لم تُنفَّذ', style: TextStyle(color: st.fg, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Text(
+          '${a['kind_ar'] ?? ''}${date == null ? '' : ' · ${date.year}/${date.month}/${date.day}'}${done && a['attendees'] != null ? ' · الحضور ${a['attendees']}' : ''}',
+          style: const TextStyle(color: Brand.inkMuted, fontSize: 13),
+        ),
+        if (done && (a['teacher_report'] as String?)?.isNotEmpty == true)
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text('${a['teacher_report']}', style: const TextStyle(color: Brand.navy))),
+        if (!done && a['reason'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${a['reason']}', style: TextStyle(color: st.fg))),
+        for (final h in honorees)
+          Text('• ${h['name'] ?? ''}${h['reason'] != null ? ' — ${h['reason']}' : ''}', style: const TextStyle(color: Brand.ink, fontSize: 13)),
+      ]),
+    );
+  }
+
   Future<void> _note(Map<String, dynamic> row) async {
     final c = TextEditingController(text: row['teacher_notes'] as String? ?? '');
     final saved = await showModalBottomSheet<String>(
@@ -140,6 +257,7 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
     final canEdit = d['can_edit'] == true;
     final approved = r['status'] == 'approved';
     final suggested = (d['suggested_meetings'] as num?)?.toInt();
+    final extras = ref.watch(monthlyExtrasProvider('${circle['id']}|${(r['period'] as String).substring(0, 10)}')).value;
 
     return RefreshIndicator(
       color: Brand.gold,
@@ -187,6 +305,9 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
             ],
           ]),
         ),
+        if (extras?.canExport == true) ...[const SizedBox(height: 12), _exportBar(d)],
+        const SizedBox(height: 12),
+        _kpis(rows),
         const SizedBox(height: 16),
         const Text('الدروس المنجزة :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
@@ -225,6 +346,11 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
         const SizedBox(height: 10),
         if (rows.isEmpty) const AsyncBody.empty('لا طلاب في التقرير؛ حدّث الأرقام'),
         for (var i = 0; i < rows.length; i++) _row(rows[i], i.isOdd, canEdit),
+        const SizedBox(height: 22),
+        SectionHeading(kicker: 'الشهر', title: 'الأنشطة والفعاليات', trailing: CountBadge('${extras?.acts.length ?? 0}')),
+        const SizedBox(height: 10),
+        if (extras != null && extras.acts.isEmpty) const AsyncBody.empty('لا أنشطة مسجلة في هذا الشهر'),
+        for (final a in extras?.acts ?? const <Map<String, dynamic>>[]) _activity(a),
       ]),
     );
   }

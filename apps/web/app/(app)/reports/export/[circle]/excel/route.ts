@@ -3,7 +3,7 @@
 import { NextResponse } from 'next/server';
 import { exportFileBase, monthParam, type CircleExport } from '@/lib/reports/circle-export';
 import { buildCircleWorkbook } from '@/lib/reports/excel';
-import { createSupabaseServer } from '@/lib/supabase/server';
+import { requestSession } from '@/lib/server/request-session';
 import { withMonthActivities } from '@/lib/server/month-activities';
 import { UUID_RE } from '@/lib/uuid';
 
@@ -11,10 +11,8 @@ export async function GET(request: Request, context: { params: Promise<{ circle:
   const { circle } = await context.params;
   const period = monthParam(new URL(request.url).searchParams.get('m'));
   if (!UUID_RE.test(circle) || !period) return NextResponse.json({ code: 'validation_failed' }, { status: 400 });
-  const supabase = await createSupabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // كوكي الويب أو توكن التطبيق (D162: التقرير الشهري في التطبيق عبر /api/v1/monthly-excel)
+  const { supabase, user } = await requestSession(request);
   if (!user) return NextResponse.json({ code: 'unauthenticated' }, { status: 401 });
   const { data, error } = await supabase.rpc('get_circle_month_export', { p_circle: circle, p_period: period });
   if (error || !data) {

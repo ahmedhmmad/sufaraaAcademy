@@ -357,6 +357,24 @@ class TeacherApi {
     return res.bodyBytes;
   }
 
+
+  // التقرير الشهري في التطبيق كالويب (D162): أنشطة الشهر، وهل للمستخدم تصدير الحلقة، وملف PDF أو Excel
+  Future<List<dynamic>> circleMonthActivities(String circleId, String period) async =>
+      (await _rpc<Object?>('circle_month_activities', {'p_circle': circleId, 'p_period': period})) as List? ?? const [];
+
+  Future<bool> canExportCircle(String circleId) async {
+    final res = await _rpc<Object?>('list_exportable_circles');
+    return ((res as List?) ?? const []).any((c) => (c as Map)['id'] == circleId);
+  }
+
+  Future<Uint8List> monthlyReportFile(String circleId, String month, {required bool pdf}) async {
+    final uri = pdf
+        ? Uri.parse('$apiBase/api/v1/pdf').replace(queryParameters: {'path': '/report-print/$circleId?m=$month'})
+        : Uri.parse('$apiBase/api/v1/monthly-excel/$circleId').replace(queryParameters: {'m': month});
+    final res = await _send(http.Request('GET', uri));
+    if (res.statusCode != 200) throw _routeError(res);
+    return res.bodyBytes;
+  }
   /// طلبياتي (RLS: صاحب الطلب يرى طلباته)
   Future<List<Map<String, dynamic>>> myRequests() async {
     final uid = _db.auth.currentUser?.id;
