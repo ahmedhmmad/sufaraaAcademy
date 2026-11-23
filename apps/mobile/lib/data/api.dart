@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -240,6 +242,88 @@ class TeacherApi {
 
   /// رقم الهوية يُشفَّر في خادم التطبيق (D82)؛ null يمسح
   Future<Map<String, dynamic>> saveNationalId(String id, String? value) => _http('PUT', '/people/$id/national-id', {'national_id': value});
+
+  // المراسلات والكتب والتوقيع (D158 م-ج): نفس دوال الويب
+  Future<List<dynamic>> messageRecipients(String q) async =>
+      (await _rpc<Object?>('list_message_recipients', {'p_q': q, 'p_limit': 20}) as List?) ?? const [];
+  Future<Map<String, dynamic>> startConversation(List<String> recipients, String? subject, String body) =>
+      _rpc<Map<String, dynamic>>('start_conversation', {'p_recipients': recipients, 'p_subject': subject, 'p_body': body});
+
+  Future<Map<String, dynamic>> lettersCounts() => _rpc<Map<String, dynamic>>('letters_counts', {'p_group': 'letters'});
+  Future<Map<String, dynamic>> lettersPage(String tab, {String? q, int offset = 0}) =>
+      _rpc<Map<String, dynamic>>('letters_page', {'p_group': 'letters', 'p_tab': tab, 'p_q': q, 'p_limit': 20, 'p_offset': offset});
+  Future<Map<String, dynamic>?> getLetter(String id) => _rpc<Map<String, dynamic>?>('get_letter', {'p_id': id});
+  Future<Object?> letterViewPing(String id, int seconds, bool reachedEnd) =>
+      _rpc<Object?>('letter_view_ping', {'p_id': id, 'p_seconds': seconds, 'p_reached_end': reachedEnd, 'p_pages': null});
+  Future<Map<String, dynamic>> acknowledgeLetter(String id) => _rpc<Map<String, dynamic>>('acknowledge_letter', {'p_id': id});
+  Future<List<dynamic>> letterSignerOptions() async => (await _rpc<Object?>('letter_signer_options') as List?) ?? const [];
+  Future<List<dynamic>> letterRecipientOptions() async => (await _rpc<Object?>('letter_recipient_options') as List?) ?? const [];
+  Future<Map<String, dynamic>> saveLetter(Map<String, dynamic> params) => _rpc<Map<String, dynamic>>('save_letter', params);
+  Future<Object?> signLetter(String id) => _rpc<Object?>('sign_letter', {'p_id': id});
+  Future<Object?> deleteLetter(String id) => _rpc<Object?>('delete_letter', {'p_id': id});
+  Future<Map<String, dynamic>> sendLetter(String id, List<String> users) =>
+      _rpc<Map<String, dynamic>>('send_letter', {'p_id': id, 'p_centers': <String>[], 'p_management': false, 'p_users': users});
+  Future<Map<String, dynamic>> mySignature() => _rpc<Map<String, dynamic>>('my_signature');
+
+  /// طلب بتوكن الجلسة إلى خادم التطبيق؛ يعيد الاستجابة كما هي (للملفات والنماذج متعددة الأجزاء)
+  Future<http.Response> _send(http.BaseRequest req) async {
+    final session = _db.auth.currentSession;
+    if (session == null) throw ApiError('unauthenticated');
+    if (session.isExpired) await _db.auth.refreshSession();
+    req.headers['authorization'] = 'Bearer ${_db.auth.currentSession!.accessToken}';
+    try {
+      return await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
+    } catch (_) {
+      throw ApiError('network');
+    }
+  }
+
+  /// رسالة الخطأ العربية من استجابة مسارات الكتب والتوقيع ({code, message_ar})
+  static ApiError _routeError(http.Response res) {
+    try {
+      final j = (jsonDecode(res.body) as Map).cast<String, dynamic>();
+      if (j['message_ar'] is String) return ApiError('${j['code'] ?? 'internal'}', text: j['message_ar'] as String);
+      final code = j['code'] as String? ?? 'internal';
+      return ApiError(ErrorDictionary.instance.codes.containsKey(code) ? code : 'internal');
+    } catch (_) {
+      return ApiError(res.statusCode == 401 ? 'unauthenticated' : 'internal');
+    }
+  }
+
+  /// إصدار الكتاب: الرقم والتاريخ والرسم والختم على الخادم (كزر «إصدار PDF مختوم» في الويب)
+  Future<void> issueLetter(String id) async {
+    final res = await _send(http.Request('POST', Uri.parse('$apiBase/api/v1/letters/$id/issue')));
+    if (res.statusCode != 200) throw _routeError(res);
+  }
+
+  /// ملف PDF الكتاب الصادر (ويُسجَّل اطلاع المستلم كما في الويب)
+  Future<Uint8List> letterPdf(String id) async {
+    final res = await _send(http.Request('GET', Uri.parse('$apiBase/api/v1/letters/$id/pdf')));
+    if (res.statusCode != 200) throw _routeError(res);
+    return res.bodyBytes;
+  }
+
+  /// «توقيعي» (D126، spec/44): صورة PNG بكلمة المرور، أو حذفه بكلمة المرور
+  Future<void> saveSignature(Uint8List png, String password) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$apiBase/api/v1/me/signature'))
+      ..fields['password'] = password
+      ..files.add(http.MultipartFile.fromBytes('file', png, filename: 'signature.png', contentType: MediaType('image', 'png')));
+    final res = await _send(req);
+    if (res.statusCode != 200) throw _routeError(res);
+  }
+
+  Future<void> deleteSignature(String password) async {
+    final req = http.Request('DELETE', Uri.parse('$apiBase/api/v1/me/signature'))
+      ..headers['content-type'] = 'application/json'
+      ..body = jsonEncode({'password': password});
+    final res = await _send(req);
+    if (res.statusCode != 200) throw _routeError(res);
+  }
+
+  Future<Uint8List?> mySignatureImage() async {
+    final res = await _send(http.Request('GET', Uri.parse('$apiBase/api/v1/me/signature')));
+    return res.statusCode == 200 ? res.bodyBytes : null;
+  }
 
   // الرسائل والإشعارات
   Future<List<dynamic>> conversations() async => (await _rpc<Object?>('list_conversations') as List?) ?? const [];

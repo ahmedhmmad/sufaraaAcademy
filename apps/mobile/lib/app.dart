@@ -7,6 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/letters/archive_screen.dart';
+import 'features/letters/letter_editor_screen.dart';
+import 'features/letters/letter_screen.dart';
+import 'features/messages/compose_screen.dart';
 import 'features/messages/conversation_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/messages/notifications_screen.dart';
@@ -15,6 +19,7 @@ import 'features/reports/monthly_report_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/shell/account_screen.dart';
 import 'features/shell/more_screen.dart';
+import 'features/shell/security_screen.dart';
 import 'features/shell/shell.dart';
 import 'features/shell/sync_screen.dart';
 import 'features/students/student_form_screen.dart';
@@ -26,6 +31,12 @@ import 'features/today/circle_screen.dart';
 import 'features/today/today_screen.dart';
 import 'features/today/work_screen.dart';
 import 'theme/theme.dart';
+
+/// للحساب عامل تحقق مؤكَّد والجلسة لم تدخل به بعد (aal1 والتالي aal2)
+bool mfaPending(GoTrueClient auth) {
+  final aal = auth.mfa.getAuthenticatorAssuranceLevel();
+  return aal.nextLevel == AuthenticatorAssuranceLevels.aal2 && aal.currentLevel != AuthenticatorAssuranceLevels.aal2;
+}
 
 /// يعيد تقييم التوجيه عند تغيّر الجلسة.
 class _AuthListenable extends ChangeNotifier {
@@ -45,9 +56,10 @@ final _router = GoRouter(
   initialLocation: '/home',
   refreshListenable: _AuthListenable(),
   redirect: (context, state) {
-    final signedIn = Supabase.instance.client.auth.currentSession != null;
+    final auth = Supabase.instance.client.auth;
     final atLogin = state.matchedLocation == '/login';
-    if (!signedIn) return atLogin ? null : '/login';
+    // جلسة تنتظر رمز التحقق بخطوتين (D158 م-ج) تبقى في شاشة الدخول حتى يُدخل الرمز
+    if (auth.currentSession == null || mfaPending(auth)) return atLogin ? null : '/login';
     if (atLogin) return '/home';
     return null;
   },
@@ -76,6 +88,16 @@ final _router = GoRouter(
         GoRoute(path: 'transfer', builder: (_, s) => TransferScreen(studentId: s.pathParameters['id']!)),
       ],
     ),
+    // المراسلات والأرشيف والأمان (D158 م-ج)
+    GoRoute(path: '/messages/new', builder: (_, _) => const ComposeScreen()),
+    GoRoute(path: '/letters', builder: (_, _) => const ArchiveScreen()),
+    GoRoute(path: '/letters/new', builder: (_, _) => const LetterEditorScreen()),
+    GoRoute(
+      path: '/letters/:id',
+      builder: (_, s) => LetterScreen(id: s.pathParameters['id']!),
+      routes: [GoRoute(path: 'edit', builder: (_, s) => LetterEditorScreen(id: s.pathParameters['id']!))],
+    ),
+    GoRoute(path: '/security', builder: (_, _) => const SecurityScreen()),
     GoRoute(path: '/conversation/:id', builder: (_, s) => ConversationScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/report/:id', builder: (_, s) => MonthlyReportScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/exam/:id', builder: (_, s) => ExamSheetScreen(id: s.pathParameters['id']!)),

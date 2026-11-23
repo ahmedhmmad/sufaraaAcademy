@@ -9,8 +9,8 @@ import '../home/home_screen.dart' show StudentAvatar;
 import 'account_screen.dart';
 import 'top_bar.dart';
 
-/// «المزيد» (D158): التقارير، والمزامنة، وحسابي، وبطاقة الملف، والخروج.
-/// الأرشيف والطلبات وأمان الحساب والتوقيع تُضاف في مراحلها (spec/65 م-ج وم-د).
+/// «المزيد» (D158): التقارير، ويومي، والمزامنة، وحسابي، وبطاقة الملف، والخروج؛
+/// والأرشيف وأمان الحساب والتوقيع (م-ج)؛ والطلبات تُضاف في م-د (spec/65).
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
@@ -24,6 +24,8 @@ class MoreScreen extends ConsumerWidget {
     final queued = ref.watch(syncProvider).queued;
     final links = <(IconData, String, String, String)>[
       (Icons.bar_chart_rounded, 'التقارير', 'التقرير الشهري ورصد الاختبارات', '/reports'),
+      (Icons.inventory_2_outlined, 'الأرشيف', 'التعاميم والكتب', '/letters'),
+      (Icons.shield_outlined, 'أمان الحساب والتوقيع', 'التحقق بخطوتين وإدارة توقيعك', '/security'),
       (Icons.event_note_outlined, 'يومي', 'حلقات اليوم واختيار يوم سابق', '/today'),
       (Icons.sync, 'المزامنة', queued == 0 ? 'كل ما سجّلته أُرسل' : '$queued عمليات بانتظار الإرسال', '/sync'),
       (Icons.person_outline, 'حسابي', 'الدور ونسخة التطبيق', '/account'),

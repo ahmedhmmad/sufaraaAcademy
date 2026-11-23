@@ -4,20 +4,19 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/server/admin-client';
 import { readCertFile, removeCertFile, saveCertFile } from '@/lib/server/cert-files';
 import { verifyOwnPassword } from '@/lib/server/reauth';
-import { createSupabaseServer } from '@/lib/supabase/server';
+import { requestSession } from '@/lib/server/request-session';
 
 export const runtime = 'nodejs';
 const TYPES: Record<string, string> = { 'image/png': 'png', 'image/webp': 'webp', 'image/jpeg': 'jpg' };
 const MIME: Record<string, string> = { png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
 const fail = (status: number, code: string, message_ar: string) => NextResponse.json({ code, message_ar }, { status, headers: { 'cache-control': 'no-store' } });
 
-async function me() {
-  const supabase = await createSupabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
+async function me(request: Request) {
+  // كوكي الويب أو توكن تطبيق المعلم (D158 م-ج)
+  const { user, mfaOk } = await requestSession(request);
   if (!user) return null;
   // من فعّل التحقق بخطوتين لا يغيّر توقيعه إلا من جلسة أدخل فيها الرمز (كتغيير كلمة المرور)
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  return { user, mfaOk: !aal || aal.nextLevel !== 'aal2' || aal.currentLevel === 'aal2' };
+  return { user, mfaOk };
 }
 
 async function checkPassword(user: Parameters<typeof verifyOwnPassword>[0], password: string) {
@@ -29,8 +28,8 @@ async function checkPassword(user: Parameters<typeof verifyOwnPassword>[0], pass
 }
 
 /** معاينة توقيعي: لصاحبه فقط */
-export async function GET() {
-  const s = await me();
+export async function GET(request: Request) {
+  const s = await me(request);
   if (!s) return fail(401, 'unauthenticated', 'سجّل الدخول أولاً');
   const { data: key } = await createAdminClient().rpc('admin_signature_key_for_owner', { p_user: s.user.id });
   if (!key) return fail(404, 'not_found', 'لا توقيع محفوظ');
@@ -44,7 +43,7 @@ export async function GET() {
 
 /** رفع أو رسم: صورة + كلمة المرور */
 export async function POST(request: Request) {
-  const s = await me();
+  const s = await me(request);
   if (!s) return fail(401, 'unauthenticated', 'سجّل الدخول أولاً');
   if (!s.mfaOk) return fail(403, 'mfa_required', 'أدخل رمز التحقق بخطوتين أولاً');
   const form = await request.formData().catch(() => null);
@@ -69,7 +68,7 @@ export async function POST(request: Request) {
 
 /** حذف توقيعي: بكلمة المرور */
 export async function DELETE(request: Request) {
-  const s = await me();
+  const s = await me(request);
   if (!s) return fail(401, 'unauthenticated', 'سجّل الدخول أولاً');
   if (!s.mfaOk) return fail(403, 'mfa_required', 'أدخل رمز التحقق بخطوتين أولاً');
   const body = (await request.json().catch(() => ({}))) as { password?: string };

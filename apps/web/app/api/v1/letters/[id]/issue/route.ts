@@ -1,20 +1,18 @@
 // إصدار الكتاب الرسمي (D124): الرقم والتاريخ من القاعدة بصلاحية المستخدم، ثم الرسم والختم على الخادم.
 import { NextResponse } from 'next/server';
 import { issueLetter } from '@/lib/server/letters';
-import { createSupabaseServer } from '@/lib/supabase/server';
+import { requestSession } from '@/lib/server/request-session';
 import type { AcademyContacts } from '@/lib/contacts';
 import { UUID_RE } from '@/lib/uuid';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
-export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   if (!UUID_RE.test(id)) return NextResponse.json({ code: 'not_found' }, { status: 404 });
-  const supabase = await createSupabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // كوكي الويب، أو توكن تطبيق المعلم (D158 م-ج)
+  const { supabase, user } = await requestSession(request);
   if (!user) return NextResponse.json({ code: 'unauthenticated', message_ar: 'سجّل الدخول أولاً' }, { status: 401 });
   const begin = await supabase.rpc('letter_begin_issue', { p_id: id });
   if (begin.error) return NextResponse.json({ code: begin.error.message, details: begin.error.details, message_ar: 'تعذّر إصدار الكتاب' }, { status: 409 });
