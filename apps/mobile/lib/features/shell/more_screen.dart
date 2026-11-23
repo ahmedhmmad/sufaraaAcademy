@@ -25,6 +25,7 @@ class MoreScreen extends ConsumerWidget {
     final links = <(IconData, String, String, String)>[
       (Icons.bar_chart_rounded, 'التقارير', 'التقرير الشهري ورصد الاختبارات', '/reports'),
       (Icons.event_available_outlined, 'سجل حضوري', 'حضورك هذا الشهر، وPDF على ورق الأكاديمية', '/my-attendance'),
+      (Icons.emoji_events_outlined, 'الإحصائيات', 'الأكثر اجتهاداً وتسميعاً وحفظاً، وPDF وExcel', '/leaderboard'),
       (Icons.fact_check_outlined, 'حضور الطلاب', 'كشف الشهر لحلقتك، وPDF وExcel', '/student-attendance'),
       (Icons.inventory_2_outlined, 'الأرشيف', 'التعاميم والكتب', '/letters'),
       (Icons.shopping_bag_outlined, 'الطلبات', 'الطلبات الإدارية واحتياجات الحلقة', '/requests'),

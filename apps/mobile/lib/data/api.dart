@@ -375,6 +375,19 @@ class TeacherApi {
     if (res.statusCode != 200) throw _routeError(res);
     return res.bodyBytes;
   }
+
+  /// لوحة الأوائل (D104، D163): الأكثر اجتهاداً وتسميعاً وحفظاً كالويب، بصلاحية stats.read في الخادم
+  Future<Map<String, dynamic>> leaderboard(String from, String to, {String? program}) =>
+      _rpc<Map<String, dynamic>>('get_leaderboard', {'p_from': from, 'p_to': to, 'p_center': null, 'p_program': program});
+
+  Future<List<Map<String, dynamic>>> hifzPrograms() async {
+    try {
+      final rows = await _db.from('hifz_programs').select('code, name').isFilter('course_program_id', null).order('position');
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
   /// طلبياتي (RLS: صاحب الطلب يرى طلباته)
   Future<List<Map<String, dynamic>>> myRequests() async {
     final uid = _db.auth.currentUser?.id;
