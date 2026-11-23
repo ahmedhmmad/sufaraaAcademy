@@ -81,10 +81,18 @@ class Quran {
   int? suggestQuarters(int start, int end) {
     final a = positionOf(start);
     final b = positionOf(end);
-    if (a == null || b == null || end < start) return null;
+    if (a == null || b == null) return null;
     double at(Surah s, int ayah) =>
         _bounds[s.number - 1] + (ayah / s.count) * (_bounds[s.number] - _bounds[s.number - 1]);
-    final q = _jsRound((at(b.surah, b.ayah) - at(a.surah, a.ayah - 1)) * 4);
+    final double pages;
+    if (end >= start) {
+      pages = at(b.surah, b.ayah) - at(a.surah, a.ayah - 1);
+    } else {
+      // «تصاعدي» العابر إلى سورة قبله (D161): باقي البداية، والسور بينهما، وأول النهاية
+      if (a.surah.number == b.surah.number) return null;
+      pages = at(a.surah, a.surah.count) - at(a.surah, a.ayah - 1) + (_bounds[a.surah.number - 1] - _bounds[b.surah.number]) + (at(b.surah, b.ayah) - at(b.surah, 0));
+    }
+    final q = _jsRound(pages * 4);
     return q < 1 ? 1 : q;
   }
 
@@ -116,19 +124,27 @@ class Quran {
     return j;
   }
 
-  /// الآية التالية في اتجاه الطالب (D161): داخل الجزء التالية دائماً، وبعد آخر الجزء أول الجزء التالي في اتجاهه
-  /// (asc من الفاتحة ← الأعلى، desc من الجزء 30 ← الأدنى؛ فبعد الناس 6 تأتي الملك 1)
+  /// الآية التالية في اتجاه الطالب (D161، كالخادم والويب): الآيات داخل السورة بترتيبها، وبعد آخر السورة
+  /// «تنازلي» (asc) أول التالية، و«تصاعدي» (desc) أول التي قبلها (النازعات 46 ← النبأ 1، والنبأ 40 ← المرسلات 1)
   int? nextAyahIdx(int end, String? direction) {
-    if (end < 1 || end > totalAyahs) return null;
-    final j = juzOf(end);
-    if (end < juzEnd(j)) return end + 1;
-    final next = direction == 'desc' ? (j == 1 ? 30 : j - 1) : (j == 30 ? 1 : j + 1);
-    return juzStart[next - 1];
+    final p = positionOf(end);
+    if (p == null) return null;
+    if (p.ayah < p.surah.count) return end + 1;
+    if (direction == 'desc') return surahs[(p.surah.number == 1 ? 114 : p.surah.number - 1) - 1].first;
+    return end == totalAyahs ? 1 : end + 1;
+  }
+
+  /// أول الجزء بلا سجل: من الفاتحة أوله، ومن الناس أول آخر سورة فيه
+  int juzEntryIdx(int juz, String? direction) {
+    final start = juzStart[juz - 1];
+    if (direction != 'desc') return start;
+    final f = positionOf(juzEnd(juz))!.surah.first;
+    return f > start ? f : start;
   }
 
   /// موضع البداية: بعد آخر آية في اتجاه الطالب، أو أول جزء البداية بلا سجل
   QuranPos? startAfter(int? lastEnd, String? direction, int? startJuz) {
-    final idx = lastEnd != null ? nextAyahIdx(lastEnd, direction) : (startJuz != null && startJuz >= 1 && startJuz <= 30 ? juzStart[startJuz - 1] : null);
+    final idx = lastEnd != null ? nextAyahIdx(lastEnd, direction) : (startJuz != null && startJuz >= 1 && startJuz <= 30 ? juzEntryIdx(startJuz, direction) : null);
     return idx == null ? null : positionOf(idx);
   }
 }

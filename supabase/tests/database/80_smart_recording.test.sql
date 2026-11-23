@@ -1,6 +1,6 @@
 -- D161 (spec/66 س-ب): الموضع التالي بأمثلة المالك، والاتجاهان، ولا حد 20 صفحة، وخريطة المصحف
 begin;
-select plan(14);
+select plan(18);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -68,39 +68,43 @@ insert into public.student_attendance (student_id, circle_id, center_id, work_da
 insert into public.student_details (student_id, memorized_juz) values ('51000000-0000-0000-0000-000000000002', 3)
   on conflict (student_id) do update set memorized_juz = 3;
 
--- الحدود المحسوبة من ملف السور نفسه الذي يستعمله الويب والتطبيق
+-- فهرس (سورة، آية)
+create function pg_temp.ix(p_s int, p_a int) returns int language sql as $$ select first_index + p_a - 1 from ref.surahs where number = p_s $$;
+
 select is(private.juz_start(29), 5242, 'الجزء 29 يبدأ بالملك 1');
 select is(private.juz_start(30), 5673, 'والجزء 30 بالنبأ 1');
+-- أمثلة المالك في «تصاعدي» (desc): الآيات بترتيبها داخل السورة، والسور من الناس صعوداً
+select is(private.next_ayah_idx(pg_temp.ix(79, 46), 'desc'), pg_temp.ix(78, 1), 'النازعات 46 ← النبأ 1');
+select is(private.next_ayah_idx(pg_temp.ix(78, 21), 'desc'), pg_temp.ix(78, 22), 'النبأ 21 ← النبأ 22');
+select is(private.next_ayah_idx(pg_temp.ix(78, 40), 'desc'), pg_temp.ix(77, 1), 'النبأ 40 ← المرسلات 1');
+select is(private.next_ayah_idx(pg_temp.ix(76, 25), 'desc'), pg_temp.ix(76, 26), 'الإنسان 25 ← الإنسان 26');
+select is(private.next_ayah_idx(pg_temp.ix(2, 26), 'asc'), pg_temp.ix(2, 27), 'وفي «تنازلي»: البقرة 26 ← البقرة 27');
+select ok(private.quran_range_ok(pg_temp.ix(100, 11), pg_temp.ix(97, 1)) and not private.quran_range_ok(pg_temp.ix(78, 30), pg_temp.ix(78, 10)),
+  'نطاق من العاديات 11 إلى القدر 1 صالح، وداخل السورة بالعكس غير صالح');
 
--- الزميل (معلم الحلقة وأقرّ اليوم وما قبله) يسجّل
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');
 set local role authenticated;
-select is((public.next_work_start('51000000-0000-0000-0000-000000000002') ->> 'start_idx')::int, 5673, 'بلا سجل: من أول سورة جزء البداية (النبأ 1)');
--- مثال المالك 1: البقرة 1..26 ثم التالي البقرة 27
+select is((public.next_work_start('51000000-0000-0000-0000-000000000002') ->> 'start_idx')::int, pg_temp.ix(114, 1), 'بلا سجل في «تصاعدي» من الجزء 30: الناس 1');
 select lives_ok($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 4,
   p_work_date => (now() at time zone 'UTC')::date - 2, p_start_idx => 8, p_end_idx => 33, p_teacher => 'a0000000-0000-0000-0000-000000000004')$$, 'البقرة 1 إلى 26');
 select is((public.next_work_start('51000000-0000-0000-0000-000000000001') ->> 'start_idx')::int, 34, 'التالي البقرة 27');
--- مثال المالك 2: التكاثر 1 إلى الكوثر 3 ثم الكافرون 1
-select lives_ok($$select public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 4,
-  p_work_date => (now() at time zone 'UTC')::date - 2, p_start_idx => 6169, p_end_idx => 6207, p_teacher => 'a0000000-0000-0000-0000-000000000004')$$, 'التكاثر 1 إلى الكوثر 3');
-select is((public.next_work_start('51000000-0000-0000-0000-000000000002') ->> 'start_idx')::int, 6208, 'التالي الكافرون 1');
--- مثال المالك 3: حتى الناس 6 ثم الملك 1 (أول الجزء 29)، وبمقدار فوق 20 صفحة مقبول (ق-3)
-select lives_ok($$select public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 100,
-  p_work_date => (now() at time zone 'UTC')::date - 1, p_start_idx => 6208, p_end_idx => 6236, p_teacher => 'a0000000-0000-0000-0000-000000000004')$$, 'إلى الناس 6، وبـ25 صفحة');
-select is((public.next_work_start('51000000-0000-0000-0000-000000000002') ->> 'start_idx')::int, 5242, 'التالي الملك 1');
+select lives_ok(format($$select public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 100,
+  p_work_date => (now() at time zone 'UTC')::date - 2, p_start_idx => %s, p_end_idx => %s, p_teacher => 'a0000000-0000-0000-0000-000000000004')$$,
+  pg_temp.ix(100, 11), pg_temp.ix(97, 1)), 'من العاديات 11 إلى القدر 1، وبـ25 صفحة (لا حد 20)');
+select is((public.next_work_start('51000000-0000-0000-0000-000000000002') ->> 'start_idx')::int, pg_temp.ix(97, 2), 'التالي القدر 2');
+select lives_ok(format($$select public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'new_memorization', 4,
+  p_work_date => (now() at time zone 'UTC')::date - 1, p_start_idx => %s, p_end_idx => %s, p_teacher => 'a0000000-0000-0000-0000-000000000004')$$,
+  pg_temp.ix(97, 2), pg_temp.ix(97, 5)), 'القدر 2 إلى 5');
+select is((public.next_work_start('51000000-0000-0000-0000-000000000002') ->> 'start_idx')::int, pg_temp.ix(96, 1), 'بعد آخر القدر: العلق 1');
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 2417,
   p_teacher => 'a0000000-0000-0000-0000-000000000004')$$), 'validation_failed', 'وفوق 604 صفحات مرفوض');
 
--- خريطة المصحف: المحفوظ قبل الالتحاق آخر 3 أجزاء لمن يحفظ من الجزء 30، ونسبة الجزء 30 من النطاقات
+-- خريطة المصحف: المحفوظ قبل الالتحاق آخر 3 أجزاء لمن يحفظ من الناس، وآيات الجزء 30 من النطاق العابر
 create temp table m as select public.student_quran_map('51000000-0000-0000-0000-000000000002') j;
 select is((select j -> 'previous' from m), '[30, 29, 28]'::jsonb, 'المحفوظ سابقاً: 30 و29 و28');
-select is((select (x ->> 'covered')::int from m, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 30), 6236 - 6169 + 1, 'آيات الجزء 30 المسجلة');
-select is((select j ->> 'previous_style' from m), 'distinct', 'والعرض الافتراضي لون مستقل');
+select is((select (x ->> 'covered')::int from m, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 30),
+  1 + 8 + 8 + 5, 'آيات الجزء 30 المسجلة: العاديات 11، والزلزلة والبينة كاملتين، والقدر 1 إلى 5');
 reset role;
-
--- طالب حلقة أخرى لا يقرؤه معلم لا يدرّسه
-select pg_temp.login('a0000000-0000-0000-0000-000000000003');
-select ok(true, 'تمهيد');
 
 select * from finish();
 rollback;

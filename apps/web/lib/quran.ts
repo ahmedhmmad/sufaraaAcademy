@@ -46,9 +46,13 @@ const BOUNDS: number[] = SURAHS.map((s, i) => (i > 0 && SURAHS[i - 1]!.endPage =
 export function suggestQuarters(start: number, end: number): number | null {
   const a = positionOf(start);
   const b = positionOf(end);
-  if (!a || !b || end < start) return null;
+  if (!a || !b) return null;
   const at = (s: Surah, ayah: number) => BOUNDS[s.number - 1]! + (ayah / s.count) * (BOUNDS[s.number]! - BOUNDS[s.number - 1]!);
-  return Math.max(1, Math.round((at(b.surah, b.ayah) - at(a.surah, a.ayah - 1)) * 4));
+  if (end >= start) return Math.max(1, Math.round((at(b.surah, b.ayah) - at(a.surah, a.ayah - 1)) * 4));
+  // «تصاعدي» العابر إلى سورة قبله (D161): باقي سورة البداية، والسور بينهما كاملة، وأول سورة النهاية
+  if (a.surah.number === b.surah.number) return null;
+  const pages = at(a.surah, a.surah.count) - at(a.surah, a.ayah - 1) + (BOUNDS[a.surah.number - 1]! - BOUNDS[b.surah.number]!) + (at(b.surah, b.ayah) - at(b.surah, 0));
+  return Math.max(1, Math.round(pages * 4));
 }
 
 /** نطاق للعرض: «الكهف 1–15» أو «الفاتحة 7 ← البقرة 5». */
@@ -71,21 +75,28 @@ export function juzOf(idx: number): number {
 }
 
 /**
- * الآية التالية في اتجاه حفظ الطالب (D161، مطابق لـ private.next_ayah_idx): داخل الجزء الآية التالية دائماً (من أول سوره)،
- * وبعد آخر آية في الجزء أول الجزء التالي في اتجاهه: asc (من الفاتحة) ← الجزء الأعلى، وdesc (من الجزء 30) ← الجزء الأدنى؛
- * فبعد الناس 6 لمن يحفظ من الجزء 30 تأتي الملك 1.
+ * الآية التالية في اتجاه حفظ الطالب (D161، مطابق لـ private.next_ayah_idx): الآيات داخل السورة بترتيبها دائماً،
+ * وبعد آخر السورة: «تنازلي» (asc، من الفاتحة) أول السورة التالية، و«تصاعدي» (desc، من الناس) أول السورة التي قبلها
+ * (النازعات 46 ← النبأ 1، والنبأ 40 ← المرسلات 1).
  */
 export function nextAyahIdx(end: number, direction: string | null | undefined): number | null {
-  if (!Number.isInteger(end) || end < 1 || end > TOTAL_AYAHS) return null;
-  const j = juzOf(end);
-  if (end < juzEnd(j)) return end + 1;
-  const next = direction === 'desc' ? (j === 1 ? 30 : j - 1) : j === 30 ? 1 : j + 1;
-  return JUZ_START[next - 1]!;
+  const p = positionOf(end);
+  if (!p) return null;
+  if (p.ayah < p.surah.count) return end + 1;
+  if (direction === 'desc') return SURAHS[(p.surah.number === 1 ? 114 : p.surah.number - 1) - 1]!.first;
+  return end === TOTAL_AYAHS ? 1 : end + 1;
+}
+
+/** أول الجزء لمن لا سجل له: من الفاتحة أوله، ومن الناس أول آخر سورة فيه (مطابق لـ private.juz_entry_idx) */
+export function juzEntryIdx(juz: number, direction: string | null | undefined): number {
+  const start = JUZ_START[juz - 1]!;
+  if (direction !== 'desc') return start;
+  return Math.max(start, positionOf(juzEnd(juz))!.surah.first);
 }
 
 /** موضع البداية بعد آخر آية في اتجاه الطالب، أو أول جزء البداية إن لم يكن له سجل */
 export function posAfterInDirection(lastEnd: number | null, direction: string | null | undefined, startJuz?: number | null): PosInput {
-  const idx = lastEnd != null ? nextAyahIdx(lastEnd, direction) : startJuz && startJuz >= 1 && startJuz <= 30 ? JUZ_START[startJuz - 1]! : null;
+  const idx = lastEnd != null ? nextAyahIdx(lastEnd, direction) : startJuz && startJuz >= 1 && startJuz <= 30 ? juzEntryIdx(startJuz, direction) : null;
   const p = idx != null ? positionOf(idx) : null;
   return p ? { surah: String(p.surah.number), from: String(p.ayah), to: '', endSurah: '' } : EMPTY_POS;
 }
@@ -111,14 +122,15 @@ export function parsePos(p: PosInput): { start: number; end: number } | { error:
   const sNo = Number(p.surah);
   if (!p.surah || !SURAHS[sNo - 1]) return { error: 'اختر السورة' };
   const eNo = p.endSurah ? Number(p.endSurah) : sNo;
-  if (!SURAHS[eNo - 1] || eNo < sNo) return { error: 'سورة النهاية لا تسبق سورة البداية' };
+  if (!SURAHS[eNo - 1]) return { error: 'اختر سورة النهاية' };
   const from = Number(p.from);
   const to = Number(p.to);
   const start = quranIndex(sNo, from);
   if (start === null) return { error: `آية البداية يجب أن تكون بين 1 و${SURAHS[sNo - 1]!.count} في سورة ${SURAHS[sNo - 1]!.name}` };
   const end = quranIndex(eNo, to);
   if (end === null) return { error: `آية النهاية يجب أن تكون بين 1 و${SURAHS[eNo - 1]!.count} في سورة ${SURAHS[eNo - 1]!.name}` };
-  if (end < start) return { error: 'آية النهاية لا تسبق آية البداية' };
+  // داخل السورة بترتيبها؛ والعبور إلى سورة قبلها «تصاعدي» (D161)
+  if (eNo === sNo && end < start) return { error: 'آية النهاية لا تسبق آية البداية' };
   return { start, end };
 }
 

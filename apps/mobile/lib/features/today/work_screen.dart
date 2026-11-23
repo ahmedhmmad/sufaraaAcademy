@@ -53,7 +53,8 @@ class _Section {
     if (s == null) return null;
     final a = q.index(s, int.tryParse(from.text) ?? 0);
     final b = q.index(extend ? (endSurah ?? s) : s, int.tryParse(to.text) ?? 0);
-    if (a == null || b == null || b < a) return null;
+    // داخل السورة بترتيبها، والعبور إلى سورة قبلها «تصاعدي» (D161)
+    if (a == null || b == null || (b < a && (!extend || endSurah == null || endSurah == s))) return null;
     return (start: a, end: b);
   }
 
@@ -559,7 +560,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           items: [for (final s in surahs) item(s)],
           onChanged: (v) => setState(() {
             sec.surah = v;
-            if (sec.endSurah != null && v != null && sec.endSurah! <= v) sec.endSurah = null;
+            if (sec.endSurah != null && v != null && sec.endSurah! == v) sec.endSurah = null;
           }),
         ),
         const SizedBox(height: 9),
@@ -585,7 +586,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             isExpanded: true,
             menuMaxHeight: 420,
             decoration: const InputDecoration(labelText: 'سورة النهاية'),
-            items: [for (final s in surahs.where((s) => s.number > sec.surah!)) item(s)],
+            items: [for (final s in surahs.where((s) => s.number != sec.surah)) item(s)],
             onChanged: (v) => setState(() => sec.endSurah = v),
           ),
         const SizedBox(height: 9),

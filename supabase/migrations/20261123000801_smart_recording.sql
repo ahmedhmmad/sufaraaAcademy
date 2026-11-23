@@ -1,8 +1,10 @@
 -- D161 (spec/66، المرحلة س-ب): تسجيل أذكى للحفظ. لا يغيّر الاتجاه المخزَّن لأي طالب (asc = من الفاتحة 1←30، desc = من الجزء 30 نزولاً)؛
 -- وتسميتهما المعروضة عُكست في الواجهتين بقرار المالك (ق-1).
 -- 1) حدود الأجزاء الثلاثين (مصحف المدينة برواية حفص) بفهرس الآية العام 1..6236.
--- 2) الموضع التالي للحفظ الجديد: بعد آخر آية مسجلة، وعند آخر آية في الجزء ينتقل إلى أول الجزء التالي في اتجاه الطالب
---    (الناس 6 ← الملك 1 لمن يحفظ من الجزء 30)، وداخل الجزء من أول سوره دائماً (ق-2).
+-- 2) الموضع التالي للحفظ الجديد (توضيح المالك): الآيات داخل السورة بترتيبها دائماً، والسور في اتجاه الطالب:
+--    asc «تنازلي» من الفاتحة: بعد آخر السورة أول التي تليها؛ desc «تصاعدي» من الناس: بعد آخر السورة أول التي قبلها
+--    (النازعات 46 ← النبأ 1، والنبأ 40 ← المرسلات 1، والإنسان 25 ← 26).
+--    والنطاق في «تصاعدي» قد يعبر إلى سورة قبله (من العاديات 11 إلى القدر 1): آياته باقي سورة البداية، والسور بينهما، وأول سورة النهاية.
 -- 3) لا حد 20 صفحة (ق-3): يبقى حد معقول 604 صفحات (2416 ربعاً)، والتنبيه عند 20 صفحة في الواجهة.
 -- 4) خريطة المصحف (ق-4): نسبة كل جزء من نطاقات الحفظ الجديد المسجلة، والمحفوظ قبل الالتحاق، وخيار عرضه.
 
@@ -21,15 +23,46 @@ language sql immutable set search_path = '' as $$
   select max(j) from generate_series(1, 30) j where private.juz_start(j) <= p_idx
 $$;
 
--- الآية التالية بعد p_end في اتجاه الطالب
+-- سورة الآية، ونطاق صالح (داخل سورة بترتيبها، أو عابر إلى سورة بعدها أو قبلها)
+create function private.surah_of_idx(p_idx integer) returns integer
+language sql stable set search_path = '' as $$
+  select r.number from ref.surahs r where p_idx between r.first_index and r.last_index
+$$;
+
+create function private.quran_range_ok(p_start integer, p_end integer) returns boolean
+language sql stable set search_path = '' as $$
+  select p_start between 1 and 6236 and p_end between 1 and 6236
+     and (private.surah_of_idx(p_start) <> private.surah_of_idx(p_end) or p_end >= p_start)
+$$;
+
+-- آيات النطاق: متصل إن كان بترتيب المصحف، وفي «تصاعدي» العابر إلى سورة قبله: باقي البداية والسور بينهما وأول النهاية
+create function private.range_ayahs(p_start integer, p_end integer) returns setof integer
+language sql stable set search_path = '' as $$
+  select a from generate_series(p_start, p_end) a where p_end >= p_start
+  union all
+  select a from ref.surahs r cross join lateral generate_series(r.first_index::int, r.last_index::int) a
+   where p_end < p_start and r.number between private.surah_of_idx(p_end) and private.surah_of_idx(p_start)
+     and not (r.number = private.surah_of_idx(p_start) and a < p_start)
+     and not (r.number = private.surah_of_idx(p_end) and a > p_end)
+$$;
+
+-- الآية التالية بعد p_end في اتجاه الطالب: داخل السورة التالية دائماً، وبعد آخرها أول السورة التالية (asc) أو السابقة (desc)
 create function private.next_ayah_idx(p_end integer, p_direction text) returns integer
-language sql immutable set search_path = '' as $$
+language sql stable set search_path = '' as $$
   select case
     when p_end is null or p_end < 1 or p_end > 6236 then null
-    when p_end < private.juz_end(private.juz_of_idx(p_end)) then p_end + 1
-    when p_direction = 'desc' then private.juz_start(case when private.juz_of_idx(p_end) = 1 then 30 else private.juz_of_idx(p_end) - 1 end)
-    else private.juz_start(case when private.juz_of_idx(p_end) = 30 then 1 else private.juz_of_idx(p_end) + 1 end)
+    when p_end < (select r.last_index from ref.surahs r where r.number = private.surah_of_idx(p_end)) then p_end + 1
+    when p_direction = 'desc' then (select r.first_index from ref.surahs r where r.number = case when private.surah_of_idx(p_end) = 1 then 114 else private.surah_of_idx(p_end) - 1 end)
+    else case when p_end = 6236 then 1 else p_end + 1 end
   end
+$$;
+
+-- بداية جزء لمن لا سجل له: من الفاتحة أول الجزء؛ ومن الناس أول آخر سورة فيه (الجزء 30 ← الناس 1، والجزء 29 ← المرسلات 1)
+create function private.juz_entry_idx(p_juz integer, p_direction text) returns integer
+language sql stable set search_path = '' as $$
+  select case when p_direction = 'desc'
+    then greatest(private.juz_start(p_juz), (select r.first_index from ref.surahs r where r.number = private.surah_of_idx(private.juz_end(p_juz))))
+    else private.juz_start(p_juz) end
 $$;
 
 -- بداية الحفظ الجديد التالي للطالب: بعد آخر نطاق حفظ جديد مسجَّل، وإلا أول جزء البداية
@@ -48,7 +81,7 @@ begin
   select w.end_idx into v_last from public.student_work w
    where w.student_id = p_student and w.kind = 'new_memorization' and w.voided_at is null and w.end_idx is not null
    order by w.work_date desc, w.created_at desc limit 1;
-  v_idx := coalesce(private.next_ayah_idx(v_last, coalesce(v_dir, 'asc')), private.juz_start(coalesce(v_start_juz, case when v_dir = 'desc' then 30 else 1 end)));
+  v_idx := coalesce(private.next_ayah_idx(v_last, coalesce(v_dir, 'asc')), private.juz_entry_idx(coalesce(v_start_juz, case when v_dir = 'desc' then 30 else 1 end), coalesce(v_dir, 'asc')));
   return jsonb_build_object('start_idx', v_idx, 'juz', private.juz_of_idx(v_idx), 'direction', coalesce(v_dir, 'asc'), 'last_end_idx', v_last);
 end
 $$;
@@ -78,16 +111,16 @@ begin
         cross join lateral (
           select count(distinct a)::int as covered
             from public.student_work w
-            cross join lateral generate_series(greatest(w.start_idx, private.juz_start(j)), least(w.end_idx, private.juz_end(j))) a
+            cross join lateral private.range_ayahs(w.start_idx, w.end_idx) a
            where w.student_id = p_student and w.kind = 'new_memorization' and w.voided_at is null
              and w.start_idx is not null and w.end_idx is not null
-             and w.start_idx <= private.juz_end(j) and w.end_idx >= private.juz_start(j)) x
+             and a between private.juz_start(j) and private.juz_end(j)) x
        where x.covered > 0), '[]'));
 end
 $$;
 
-revoke all on function private.juz_start(integer), private.juz_end(integer), private.juz_of_idx(integer), private.next_ayah_idx(integer, text) from public, anon;
-grant execute on function private.juz_start(integer), private.juz_end(integer), private.juz_of_idx(integer), private.next_ayah_idx(integer, text) to authenticated;
+revoke all on function private.juz_start(integer), private.juz_end(integer), private.juz_of_idx(integer), private.next_ayah_idx(integer, text), private.surah_of_idx(integer), private.quran_range_ok(integer, integer), private.range_ayahs(integer, integer), private.juz_entry_idx(integer, text) from public, anon;
+grant execute on function private.juz_start(integer), private.juz_end(integer), private.juz_of_idx(integer), private.next_ayah_idx(integer, text), private.surah_of_idx(integer), private.quran_range_ok(integer, integer), private.range_ayahs(integer, integer), private.juz_entry_idx(integer, text) to authenticated;
 revoke all on function private.next_work_start(uuid), private.student_quran_map(uuid) from public, anon;
 grant execute on function private.next_work_start(uuid), private.student_quran_map(uuid) to authenticated;
 create function public.next_work_start(p_student uuid) returns jsonb
@@ -150,7 +183,7 @@ begin
   if p_quarters is null or p_quarters <= 0 or (p_quarters > v_max and p_kind <> 'reading') then
     perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('quarters'), 'max', v_max));
   end if;
-  if (p_start_idx is null) <> (p_end_idx is null) or (p_start_idx is not null and (p_start_idx not between 1 and 6236 or p_end_idx not between p_start_idx and 6236)) then
+  if (p_start_idx is null) <> (p_end_idx is null) or (p_start_idx is not null and (not private.quran_range_ok(p_start_idx, p_end_idx))) then
     perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('start_idx', 'end_idx')));
   end if;
 
@@ -280,7 +313,7 @@ begin
   if coalesce(p_clear_position, false) then
     v_start := null; v_end := null;
   elsif p_start_idx is not null or p_end_idx is not null then
-    if p_start_idx is null or p_end_idx is null or p_start_idx not between 1 and 6236 or p_end_idx not between p_start_idx and 6236 then
+    if p_start_idx is null or p_end_idx is null or not private.quran_range_ok(p_start_idx, p_end_idx) then
       perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('start_idx', 'end_idx')));
     end if;
     v_start := p_start_idx; v_end := p_end_idx;
@@ -479,3 +512,9 @@ create function public.quran_map_settings() returns jsonb
 language sql stable security invoker set search_path = '' as $$ select private.quran_map_settings() $$;
 revoke all on function public.quran_map_settings() from public, anon;
 grant execute on function public.quran_map_settings() to authenticated;
+
+-- نطاق «تصاعدي» العابر إلى سورة قبله ينتهي قبل بدايته في المصحف: قيد الجدول للقراءة من كتاب (صفحات) وحدها،
+-- ونطاقات المصحف تتحقق منها الدالتان بـ private.quran_range_ok (داخل السورة بترتيبها)
+alter table public.student_work drop constraint student_work_check1;
+alter table public.student_work add constraint student_work_range_order_check
+  check (start_idx is null or kind <> 'reading' or start_idx <= end_idx);

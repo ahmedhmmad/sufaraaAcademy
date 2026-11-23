@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRange, JUZ_START, juzOf, nextAyahIdx, parsePos, positionOf, posAfter, posAfterInDirection, quranIndex, SURAHS, TOTAL_AYAHS } from './quran';
+import { formatRange, JUZ_START, juzOf, nextAyahIdx, parsePos, positionOf, posAfter, posAfterInDirection, quranIndex, suggestQuarters, SURAHS, TOTAL_AYAHS } from './quran';
 
 describe('المرجع القرآني', () => {
   it('114 سورة و6236 آية', () => {
@@ -41,10 +41,10 @@ describe('اقتراح المقدار من الآيات', () => {
     expect(suggestQuarters(quranIndex(1, 1)!, quranIndex(1, 7)!)).toBe(4);
     expect(suggestQuarters(quranIndex(2, 1)!, quranIndex(2, 286)!)).toBe(192);
   });
-  it('نطاق قصير ربع صفحة على الأقل، ونطاق مقلوب null', async () => {
+  it('نطاق قصير ربع صفحة على الأقل، ونطاق مقلوب داخل السورة null (والعابر إلى سورة قبله صالح، D161)', async () => {
     const { suggestQuarters } = await import('./quran');
     expect(suggestQuarters(quranIndex(2, 1)!, quranIndex(2, 1)!)).toBe(1);
-    expect(suggestQuarters(10, 5)).toBeNull();
+    expect(suggestQuarters(quranIndex(2, 10)!, quranIndex(2, 5)!)).toBeNull();
   });
   it('نطاق عابر للسور يُجمع بالتتابع', async () => {
     const { suggestQuarters } = await import('./quran');
@@ -56,14 +56,25 @@ describe('اقتراح المقدار من الآيات', () => {
 describe('الموضع التالي في اتجاه الطالب (D161، أمثلة المالك)', () => {
   const at = (s: number, a: number) => quranIndex(s, a)!;
   const pos = (idx: number | null) => (idx == null ? null : `${positionOf(idx)!.surah.name} ${positionOf(idx)!.ayah}`);
-  it('البقرة 26 ← البقرة 27', () => expect(pos(nextAyahIdx(at(2, 26), 'asc'))).toBe('البقرة 27'));
-  it('الكوثر 3 ← الكافرون 1', () => expect(pos(nextAyahIdx(at(108, 3), 'desc'))).toBe('الكافرون 1'));
-  it('الناس 6 ← الملك 1 لمن يحفظ من الجزء 30', () => expect(pos(nextAyahIdx(at(114, 6), 'desc'))).toBe('الملك 1'));
-  it('آخر الجزء الأول ← أول الثاني لمن يحفظ من الفاتحة', () => expect(pos(nextAyahIdx(at(2, 141), 'asc'))).toBe('البقرة 142'));
+  it('«تصاعدي»: الآيات بترتيبها والسور من الناس صعوداً', () => {
+    expect(pos(nextAyahIdx(at(79, 46), 'desc'))).toBe('النبأ 1');
+    expect(pos(nextAyahIdx(at(78, 21), 'desc'))).toBe('النبأ 22');
+    expect(pos(nextAyahIdx(at(78, 40), 'desc'))).toBe('المرسلات 1');
+    expect(pos(nextAyahIdx(at(76, 25), 'desc'))).toBe('الإنسان 26');
+  });
+  it('«تنازلي»: البقرة 26 ← البقرة 27', () => expect(pos(nextAyahIdx(at(2, 26), 'asc'))).toBe('البقرة 27'));
   it('حدود الأجزاء: 29 بالملك و30 بالنبأ', () => {
     expect(pos(JUZ_START[28])).toBe('الملك 1');
     expect(pos(JUZ_START[29])).toBe('النبأ 1');
     expect(juzOf(at(114, 6))).toBe(30);
   });
-  it('بلا سجل: أول جزء البداية', () => expect(posAfterInDirection(null, 'desc', 30)).toEqual({ surah: '78', from: '1', to: '', endSurah: '' }));
+  it('بلا سجل: «تصاعدي» من الجزء 30 يبدأ بالناس 1، و«تنازلي» من الجزء 1 بالفاتحة 1', () => {
+    expect(posAfterInDirection(null, 'desc', 30)).toEqual({ surah: '114', from: '1', to: '', endSurah: '' });
+    expect(posAfterInDirection(null, 'asc', 1)).toEqual({ surah: '1', from: '1', to: '', endSurah: '' });
+  });
+  it('نطاق «تصاعدي» العابر: من العاديات 11 إلى القدر 1 صالح ومقداره مقدَّر', () => {
+    expect(parsePos({ surah: '100', from: '11', to: '1', endSurah: '97' })).toEqual({ start: at(100, 11), end: at(97, 1) });
+    expect(suggestQuarters(at(100, 11), at(97, 1))).toBeGreaterThan(0);
+    expect(parsePos({ surah: '78', from: '30', to: '10', endSurah: '' })).toEqual({ error: 'آية النهاية لا تسبق آية البداية' });
+  });
 });

@@ -565,7 +565,7 @@ function PosFields({ idp, value, onChange, disabled }: { idp: string; value: Pos
           <label htmlFor={`${idp}-e`} className="mb-1 block text-xs font-bold text-ink-muted">سورة النهاية</label>
           <select id={`${idp}-e`} value={value.endSurah} disabled={disabled} onChange={(e) => set({ endSurah: e.target.value })} className={`${inputCls} w-full`}>
             <option value="">نفس السورة</option>
-            {SURAHS.filter((s) => s.number >= Number(value.surah || 1)).map((s) => (
+            {SURAHS.filter((s) => s.number !== Number(value.surah || 0)).map((s) => (
               <option key={s.number} value={s.number}>
                 {s.number}. {s.name} ({s.count})
               </option>

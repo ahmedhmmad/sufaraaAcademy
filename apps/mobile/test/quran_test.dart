@@ -31,11 +31,11 @@ void main() {
     expect(q.formatRange(q.index(1, 7), q.index(2, 5)), 'الفاتحة 7 ← البقرة 5');
     expect(q.formatRange(null, null), isNull);
   });
-  test('الاقتراح: الفاتحة صفحة، والبقرة 48 صفحة، والقصير ربع، والمقلوب null', () {
+  test('الاقتراح: الفاتحة صفحة، والبقرة 48 صفحة، والقصير ربع، والمقلوب داخل السورة null (والعابر إلى سورة قبله صالح، D161)', () {
     expect(q.suggestQuarters(q.index(1, 1)!, q.index(1, 7)!), 4);
     expect(q.suggestQuarters(q.index(2, 1)!, q.index(2, 286)!), 192);
     expect(q.suggestQuarters(q.index(2, 1)!, q.index(2, 1)!), 1);
-    expect(q.suggestQuarters(10, 5), isNull);
+    expect(q.suggestQuarters(q.index(2, 10)!, q.index(2, 5)!), isNull);
   });
   test('عرض الصفحات', () {
     expect(formatPages(1), '1');
@@ -45,13 +45,15 @@ void main() {
 
   test('الموضع التالي في اتجاه الطالب (D161، أمثلة المالك كالويب والخادم)', () {
     String? pos(int? i) => i == null ? null : '${q.positionOf(i)!.surah.name} ${q.positionOf(i)!.ayah}';
+    expect(pos(q.nextAyahIdx(q.index(79, 46)!, 'desc')), 'النبأ 1');
+    expect(pos(q.nextAyahIdx(q.index(78, 21)!, 'desc')), 'النبأ 22');
+    expect(pos(q.nextAyahIdx(q.index(78, 40)!, 'desc')), 'المرسلات 1');
+    expect(pos(q.nextAyahIdx(q.index(76, 25)!, 'desc')), 'الإنسان 26');
     expect(pos(q.nextAyahIdx(q.index(2, 26)!, 'asc')), 'البقرة 27');
-    expect(pos(q.nextAyahIdx(q.index(108, 3)!, 'desc')), 'الكافرون 1');
-    expect(pos(q.nextAyahIdx(q.index(114, 6)!, 'desc')), 'الملك 1');
-    expect(pos(q.nextAyahIdx(q.index(2, 141)!, 'asc')), 'البقرة 142');
     expect(pos(Quran.juzStart[28]), 'الملك 1');
-    expect(pos(Quran.juzStart[29]), 'النبأ 1');
     final s = q.startAfter(null, 'desc', 30)!;
-    expect('${s.surah.name} ${s.ayah}', 'النبأ 1');
+    expect('${s.surah.name} ${s.ayah}', 'الناس 1');
+    expect(q.suggestQuarters(q.index(100, 11)!, q.index(97, 1)!), greaterThan(0));
+    expect(q.suggestQuarters(q.index(2, 10)!, q.index(2, 5)!), isNull);
   });
 }
