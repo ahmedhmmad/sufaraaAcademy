@@ -1,6 +1,6 @@
 -- D161 (spec/66 س-ب): الموضع التالي بأمثلة المالك، والاتجاهان، ولا حد 20 صفحة، وخريطة المصحف
 begin;
-select plan(24);
+select plan(25);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -123,6 +123,7 @@ select is((select j -> 'previous' from m3), '[1, 2, 3, 4]'::jsonb, 'من وصل�
 select is((select (x ->> 'imported')::int from m3, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 5), 65 - 24 + 1, 'وآيات الجزء 5 من المستورد');
 select is((select (x ->> 'recorded')::int from m3, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 5), 0, 'ولا مسجَّل فيه بعد');
 select is((select (j ->> 'current')::int from m3), 5, 'والحالي جزء الموضع التالي (النساء 66) لا العدّاد القديم');
+select is((public.next_work_start('51000000-0000-0000-0000-000000000003') ->> 'start_idx')::int, pg_temp.ix(4, 66), 'وبلا عمل مسجَّل: البداية بعد نطاق التقرير المستورد (النساء 66)');
 reset role;
 
 -- ب-5: الإحصائيات تشمل شهراً ليس فيه إلا التقرير المستورد (28 ربعاً = 7 صفحات)

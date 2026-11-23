@@ -111,6 +111,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   /// يملأ بداية «الحفظ الجديد» بعد آخر آية مسجلة في اتجاه الطالب، أو بأول جزئه الحالي بلا سجل (D161 ب-1، ب-2)
   /// السجل السابق بعد وصوله (لحساب البداية)
   List<Map<String, dynamic>> _pastData = const [];
+  /// البداية من الخادم لمن لا نطاق مسجَّلاً له (نطاق تقرير مستورد)
+  int? _serverStart;
   /// آخر بداية مقترحة طُبّقت: لا تُعاد فوق تعديل المعلم إلا إن تغيّر مصدرها (وصول السجل السابق)
   int? _appliedStart;
   void _prefill(Map<String, dynamic> s, List<Map<String, dynamic>> past) {
@@ -123,7 +125,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         : hist.isNotEmpty
             ? (hist.first['end_idx'] as num).toInt()
             : null;
-    final start = _q.startAfter(lastEnd, p?['direction'] as String?, ((p?['current_juz'] ?? p?['start_juz']) as num?)?.toInt());
+    // بلا نطاق مسجَّل: بداية الخادم (بعد آخر تقرير مستورد)، وإلا أول الجزء الحالي
+    final start = lastEnd == null && _serverStart != null
+        ? _q.positionOf(_serverStart!)
+        : _q.startAfter(lastEnd, p?['direction'] as String?, ((p?['current_juz'] ?? p?['start_juz']) as num?)?.toInt());
     final key = start == null ? null : _q.index(start.surah.number, start.ayah);
     if (start == null || key == _appliedStart) return;
     _appliedStart = key;
@@ -142,7 +147,16 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     try {
       final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30);
       final items = (page['items'] as List).cast<Map<String, dynamic>>();
-      if (mounted) setState(() => _pastData = items);
+      int? server;
+      try {
+        server = ((await ref.read(apiProvider).nextWorkStart(widget.studentId))['start_idx'] as num?)?.toInt();
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _pastData = items;
+          _serverStart = server;
+        });
+      }
       return items;
     } catch (_) {
       return const [];
