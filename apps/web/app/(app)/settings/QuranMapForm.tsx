@@ -1,6 +1,6 @@
 'use client';
 
-// عرض «المحفوظ قبل الالتحاق» في خريطة المصحف (D161، spec/66 ق-4): بلون مستقل، أو كأنه مؤكَّد.
+// ألوان خريطة المصحف (D161، spec/66 ق-4): «المحفوظ سابقاً» و«من السجل السابق» (المستورد) بلون مستقل عمّا سُجّل في النظام، أو توحيدها.
 import { useState } from 'react';
 import { btnPrimary } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -19,8 +19,8 @@ export function QuranMapForm({ initial }: { initial: 'distinct' | 'confirmed' })
     >
       {(
         [
-          ['distinct', 'لون مستقل «محفوظ سابقاً»', 'يُميَّز عمّا أتمّه الطالب في الأكاديمية'],
-          ['confirmed', 'كأنه مؤكَّد', 'بلون الأجزاء المؤكَّد إتمامها نفسه'],
+          ['distinct', 'ألوان مميِّزة', '«محفوظ سابقاً» و«من السجل السابق» (المستورد من الإكسل) بلون، وما سُجّل في النظام بلون آخر'],
+          ['confirmed', 'توحيد الألوان', 'المحفوظ سابقاً كالمؤكَّد، والمستورد كالمسجَّل'],
         ] as const
       ).map(([k, label, hint]) => (
         <label key={k} className="flex items-start gap-2 text-sm">

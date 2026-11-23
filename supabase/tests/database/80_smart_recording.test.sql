@@ -1,6 +1,6 @@
 -- D161 (spec/66 س-ب): الموضع التالي بأمثلة المالك، والاتجاهان، ولا حد 20 صفحة، وخريطة المصحف
 begin;
-select plan(18);
+select plan(23);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -101,9 +101,28 @@ select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-00000
 
 -- خريطة المصحف: المحفوظ قبل الالتحاق آخر 3 أجزاء لمن يحفظ من الناس، وآيات الجزء 30 من النطاق العابر
 create temp table m as select public.student_quran_map('51000000-0000-0000-0000-000000000002') j;
-select is((select j -> 'previous' from m), '[30, 29, 28]'::jsonb, 'المحفوظ سابقاً: 30 و29 و28');
+select is((select j -> 'previous' from m), '[28, 29, 30]'::jsonb, 'المحفوظ سابقاً: 28 و29 و30');
 select is((select (x ->> 'covered')::int from m, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 30),
   1 + 8 + 8 + 5, 'آيات الجزء 30 المسجلة: العاديات 11، والزلزلة والبينة كاملتين، والقدر 1 إلى 5');
+reset role;
+
+-- طالبة «تنازلي» من تقرير مستورد: «من النساء 24 إلى النساء 65» (النساء 24 أول الجزء 5)
+insert into public.monthly_reports (id, circle_id, center_id, teacher_id, period, status) values
+  ('e9000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a',
+   'a0000000-0000-0000-0000-000000000004', date_trunc('month', current_date - 40)::date, 'draft');
+insert into public.monthly_report_rows (report_id, student_id, new_quarters, teacher_notes) values
+  ('e9000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000003', 28, 'من النساء24 إلى النساء 65 · الحفظ بالكامل: 30 · أيام الحضور: 3');
+insert into public.student_progress (student_id, center_id, start_juz, current_juz, direction) values
+  ('51000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-00000000000a', 1, 2, 'asc')
+  on conflict (student_id) do update set direction = 'asc', current_juz = 2;
+select is(private.notes_range('من النساء24 إلى النساء 65 · الحفظ بالكامل: 30'), array[pg_temp.ix(4, 24), pg_temp.ix(4, 65)], 'نطاق التقرير المستورد يُقرأ من الملاحظة');
+select pg_temp.login('a0000000-0000-0000-0000-000000000004');
+set local role authenticated;
+create temp table m3 as select public.student_quran_map('51000000-0000-0000-0000-000000000003') j;
+select is((select j -> 'previous' from m3), '[1, 2, 3, 4]'::jsonb, 'من وصلت إلى النساء 24 «تنازلي»: الأجزاء 1 إلى 4 محفوظة سابقاً');
+select is((select (x ->> 'imported')::int from m3, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 5), 65 - 24 + 1, 'وآيات الجزء 5 من المستورد');
+select is((select (x ->> 'recorded')::int from m3, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 5), 0, 'ولا مسجَّل فيه بعد');
+select is((select (j ->> 'current')::int from m3), 5, 'والحالي جزء الموضع التالي (النساء 66) لا العدّاد القديم');
 reset role;
 
 select * from finish();

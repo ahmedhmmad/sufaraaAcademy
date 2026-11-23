@@ -89,7 +89,7 @@ export default async function SettingsPage() {
         </div>
       </Section>
 
-      <Section title="خريطة المصحف" subtitle="عرض الأجزاء التي يحفظها الطالب قبل التحاقه بالأكاديمية">
+      <Section title="خريطة المصحف" subtitle="ألوان المحفوظ سابقاً والمستورد من التقارير مقابل ما سُجّل في النظام">
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
           <QuranMapForm initial={(((await supabase.rpc('quran_map_settings')).data as { previous_style?: string } | null)?.previous_style === 'confirmed' ? 'confirmed' : 'distinct')} />
         </div>

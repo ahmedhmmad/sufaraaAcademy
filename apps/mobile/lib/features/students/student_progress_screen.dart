@@ -229,6 +229,7 @@ class _JuzMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final asConfirmed = map?['previous_style'] == 'confirmed';
+    final byJuz = {for (final x in (map?['juz'] as List? ?? const []).cast<Map>()) (x['juz'] as num).toInt(): x};
     final previous = {for (final j in (map?['previous'] as List? ?? const [])) (j as num).toInt()};
     final percent = {
       for (final x in (map?['juz'] as List? ?? const []).cast<Map>()) (x['juz'] as num).toInt(): (x['percent'] as num).toInt(),
@@ -238,7 +239,9 @@ class _JuzMap extends StatelessWidget {
         if (c is Map && c['juz'] is num) (c['juz'] as num).toInt(),
       if (asConfirmed) ...previous,
     };
-    final current = (progress?['current_juz'] as num?)?.toInt();
+    // الحالي: جزء الموضع التالي من الخادم (D161)، وإلا عدّاد التقدم
+    final current = (map?['current'] as num?)?.toInt() ?? (progress?['current_juz'] as num?)?.toInt();
+    final anyImported = !asConfirmed && byJuz.values.any((x) => ((x['imported'] as num?) ?? 0) > 0);
     Widget legend(Color c, String t, {bool outlined = false}) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(
             width: 12,
@@ -256,6 +259,8 @@ class _JuzMap extends StatelessWidget {
           legend(Brand.navy, 'مؤكَّد'),
           if (previous.isNotEmpty && !asConfirmed) legend(Brand.navyLight, 'محفوظ سابقاً', outlined: true),
           legend(Brand.gold, 'قيد الحفظ'),
+          legend(Brand.goldLight, 'مسجَّل في النظام'),
+          if (anyImported) legend(Brand.navy, 'من السجل السابق'),
           legend(Brand.navyLight, 'متبقٍّ'),
         ]),
         const SizedBox(height: 10),
@@ -272,6 +277,9 @@ class _JuzMap extends StatelessWidget {
                 final isPrev = !isDone && previous.contains(j);
                 final isCurrent = j == current && !isDone && !isPrev;
                 final pct = percent[j] ?? 0;
+                final x = byJuz[j];
+                final recPct = asConfirmed ? pct : ((x?['recorded_percent'] as num?)?.toInt() ?? pct);
+                final impPct = asConfirmed ? 0 : (pct - recPct).clamp(0, 100);
                 return Container(
                   decoration: BoxDecoration(
                     color: isDone ? Brand.navy : (isCurrent ? Brand.gold : Brand.navyLight),
@@ -292,9 +300,17 @@ class _JuzMap extends StatelessWidget {
                         left: 4,
                         right: 4,
                         bottom: 4,
+                        // المسجَّل ذهبي، والمستورد كحلي بعده
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(2),
-                          child: LinearProgressIndicator(value: pct / 100, minHeight: 3, backgroundColor: Brand.white, color: isCurrent ? Brand.navy : Brand.gold),
+                          child: SizedBox(
+                            height: 3,
+                            child: Row(children: [
+                              Expanded(flex: recPct, child: Container(color: isCurrent ? Brand.navyDeep : Brand.gold)),
+                              Expanded(flex: impPct, child: Container(color: Brand.navy)),
+                              Expanded(flex: (100 - recPct - impPct).clamp(0, 100), child: Container(color: Brand.white)),
+                            ]),
+                          ),
                         ),
                       ),
                   ]),
