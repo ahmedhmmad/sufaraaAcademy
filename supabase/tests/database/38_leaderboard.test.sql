@@ -1,6 +1,6 @@
 -- D104: لوحة الأوائل بأوزان تضعها الإدارة
 begin;
-select plan(6);
+select plan(8);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -20,6 +20,7 @@ insert into public.centers (id, name, code, country_code, currency, timezone, ac
   ('c0000000-0000-0000-0000-00000000000a', 'مركز أ', 'CA', 'EG', 'EGP', 'UTC', true);
 insert into public.profiles (id, full_name, username, account_kind, active) values
   ('a0000000-0000-0000-0000-000000000001', 'مدير', 'admin.one', 'staff', true),
+  ('a0000000-0000-0000-0000-000000000003', 'معلم أ', 'teacher.a', 'staff', true),
   ('a0000000-0000-0000-0000-000000000004', 'مشرف أ', 'sup.a', 'staff', true),
   ('a0000000-0000-0000-0000-000000000007', 'طالب أول', 'student.one', 'student', true),
   ('a0000000-0000-0000-0000-000000000008', 'طالب ثان', 'student.two', 'student', true);
@@ -41,6 +42,12 @@ select lives_ok($$select public.create_work('51000000-0000-0000-0000-00000000000
 select is((public.get_leaderboard() -> 'rows' -> 0 ->> 'name'), 'طالب أول', 'الأول بالأوزان الافتراضية (حفظ 1 > تثبيت 0.5)');
 select is(pg_temp.err($$select public.set_ranking_weights('{"tathbeet_pages": 5}')$$), 'no_error', 'الإدارة تضبط الأوزان');
 select is((public.get_leaderboard() -> 'rows' -> 0 ->> 'name'), 'طالب ثان', 'والترتيب يتبع الأوزان الجديدة');
+-- D164: المعلم (stats.read بنطاق حلقاته) يرى طلاب حلقته، وكانت اللوحة فارغة له
+insert into public.center_memberships (user_id, center_id, role) values ('a0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-00000000000a', 'teacher');
+insert into public.circle_teachers (circle_id, user_id, kind) values ('c1000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'main');
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+select is(jsonb_array_length(public.get_leaderboard() -> 'rows'), 2, 'المعلم يرى طلاب حلقته في لوحة الأوائل (D164)');
+select is(jsonb_array_length(public.get_leaderboard(null, null, null, 'hifz') -> 'rows'), 1, 'وبتصفية البرنامج');
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');
 select is(pg_temp.err($$select public.set_ranking_weights('{"new_pages": 9}')$$) like 'forbidden%', true, 'مشرف المركز لا يضبط الأوزان');
 

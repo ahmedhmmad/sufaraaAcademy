@@ -39,7 +39,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canPrograms = me.effective_permissions.some((p) => p.permission === 'circles.manage' && p.center_id === null);
   const canExportReports = isTeacher || can(me, 'reports.export');
   const canMonthlyReports = isTeacher || can(me, 'recitation.write') || can(me, 'circles.manage');
-  const canMetrics = can(me, 'stats.read') && isStaffUser;
+  // D164: المعلم يملك stats.read بنطاق حلقاته فلا تظهر في can() بلا مركز؛ المقاييس ولوحة الأوائل تشمل حلقاته
+  const canMetrics = (can(me, 'stats.read') || isTeacher) && isStaffUser;
 
   const structure: NavGroup['items'] = [];
   if (teacherOnly) {

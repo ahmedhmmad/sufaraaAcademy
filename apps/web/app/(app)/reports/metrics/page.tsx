@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { TableExport } from '@/components/TableExport';
 import { formatQuarters } from '@/lib/quarters';

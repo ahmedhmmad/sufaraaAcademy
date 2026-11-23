@@ -125,7 +125,7 @@ export function TeacherHome({
   const actions: [string, IconKey, string][] = [
     ['تسجيل الحضور', 'check', entry],
     ['قائمة الطلاب', 'students', '/students'],
-    ['التقارير', 'chart', '/reports/monthly'],
+    ['المقاييس والمقارنة', 'chart', '/reports/metrics'],
   ];
 
   return (
