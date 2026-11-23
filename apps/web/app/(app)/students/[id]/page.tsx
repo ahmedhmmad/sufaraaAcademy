@@ -24,6 +24,7 @@ import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { FigmaStudentEdit } from '@/components/FigmaForms';
 import { programLabel, StudentPrograms, type ProgramsHistory } from './StudentPrograms';
 import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
+import type { GuardianMonthlyState } from './GuardianMonthly';
 import { EnrollInCircle, EnrollmentProgram, GuardianCreate, MemorizationPlanForm, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
@@ -221,6 +222,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   // ملف الطالب للمعلم (D147): البرنامج من تسجيله القائم، وترتيبه في حلقته، وتقدمه نسبةً إلى خطة الشهر
   const mainEnroll = programs.enrollments.find((e) => e.status === 'active') ?? null;
   const { data: rankRaw } = teacherOnly ? await supabase.rpc('student_circle_rank', { p_student: id }) : { data: null };
+  // زر «إرسال لولي الأمر» الشهري (D157): لمعلم الطالب أو من يرصد في حلقته
+  const { data: guardianRaw } = teacherOnly ? await supabase.rpc('guardian_monthly_status', { p_student: id }) : { data: null };
   const rank = ((rankRaw ?? []) as { rank: number; total: number }[])[0] ?? null;
   const planQ = details?.month_plan ?? null;
   const pages = (q: number) => String(Math.round((q / 4) * 100) / 100);
@@ -316,6 +319,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
             attendance: att && attTotal ? { present: att.present, late: att.late, absent: att.absent, excused: att.excused, pct: attPct === null ? '—' : `${attPct}%` } : null,
             exams: { count: examResults.length, last: examResults[0] ? `${examResults[0].title}: ${examResults[0].grade ?? examResults[0].total}` : '—' },
             rank: rank ? { rank: rank.rank, total: rank.total } : null,
+            guardian: guardianRaw ? { studentId: id, state: guardianRaw as GuardianMonthlyState } : null,
           }}
         />
       ) : (

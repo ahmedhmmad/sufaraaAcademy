@@ -3,7 +3,7 @@
 // للدورة، ويرسله دفعة واحدة عبر SendWhats، ويسجل النتيجة.
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { guardianMessage, type GuardianPayload } from '@/lib/guardian-message';
+import { guardianText, type GuardianPayload } from '@/lib/guardian-message';
 import { createAdminClient } from '@/lib/server/admin-client';
 import { sendBatch, sendWhatsConfig } from '@/lib/server/sendwhats';
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const items = (data ?? []) as (GuardianPayload & { id: string; phone: string })[];
   if (!items.length) return NextResponse.json({ batch: null, sent: 0 });
 
-  const res = await sendBatch(cfg, batch, items.map((i) => ({ externalId: i.id, phone: i.phone, text: guardianMessage(i) })));
+  const res = await sendBatch(cfg, batch, items.map((i) => ({ externalId: i.id, phone: i.phone, text: guardianText(i) })));
   const { error: rErr } = await admin.rpc('admin_guardian_wa_result', { p_batch: batch, p_rejected: res.ok ? res.rejected : [], p_error: res.ok ? null : res.error });
   if (rErr) return NextResponse.json({ code: 'internal', message: rErr.message }, { status: 500 });
   if (!res.ok) return NextResponse.json({ code: 'invalid_state', details: { reason: 'whatsapp_unavailable', error: res.error } }, { status: 502 });

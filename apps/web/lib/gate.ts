@@ -25,6 +25,7 @@ export function gateFor(me: MeSummary | null): GateTarget {
 
 export const ROLE_LABELS_AR: Record<string, string> = {
   admin: 'مدير النظام',
+  academy_director: 'مدير الأكاديمية',
   general_supervisor: 'المشرف العام',
   secretary: 'السكرتير العام',
   hifz_supervisor: 'مشرف التحفيظ',

@@ -123,7 +123,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       match: ['/requests', '/settings/workflows'],
       tabs: [
         { href: '/requests', label: 'الطلبيات' },
-        ...(me.global_roles.some((r) => r === 'admin' || r === 'secretary' || r === 'general_supervisor') ? [{ href: '/settings/workflows', label: 'مسارات الاعتماد والأنواع' }] : []),
+        ...(me.global_roles.some((r) => r === 'admin' || r === 'academy_director' || r === 'secretary' || r === 'general_supervisor') ? [{ href: '/settings/workflows', label: 'مسارات الاعتماد والأنواع' }] : []),
       ],
     },
     {

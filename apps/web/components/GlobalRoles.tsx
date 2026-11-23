@@ -8,6 +8,7 @@ import { useAction } from '@/lib/use-action';
 const ROLES: { code: string; label: string; hint: string }[] = [
   { code: 'hifz_supervisor', label: 'رئيس قسم التحفيظ', hint: 'كل حلقات التحفيظ في كل المراكز' },
   { code: 'courses_supervisor', label: 'مدير قسم الدورات', hint: 'كل الدورات في كل المراكز' },
+  { code: 'academy_director', label: 'مدير الأكاديمية', hint: 'الإدارة العليا: كل الأكاديمية (D155)' },
   { code: 'general_supervisor', label: 'المشرف العام', hint: 'كل الأكاديمية' },
   { code: 'secretary', label: 'السكرتير', hint: 'كل الأكاديمية' },
   { code: 'accountant', label: 'المحاسب', hint: 'المالية' },

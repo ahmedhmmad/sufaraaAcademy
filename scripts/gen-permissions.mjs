@@ -24,7 +24,12 @@ const OUT_BY_PHASE = {
   116: 'supabase/migrations/20261117000020_seed_permissions_d116.sql',
   141: 'supabase/migrations/20261121000101_seed_permissions_d141.sql',
   147: 'supabase/migrations/20261122000101_seed_permissions_d147.sql',
+  155: 'supabase/migrations/20261123000302_seed_permissions_d155.sql',
 };
+
+// أدوار ترث عمود دور آخر كاملاً (D155): «مدير الأكاديمية» صلاحياته صلاحيات المشرف العام نفسها،
+// فلا يُكرَّر عمود له في permissions.yaml. منحته في ملف D155، وما يُمنح للمشرف العام بعدها يلحقه في ملفه.
+const INHERITS = { academy_director: { from: 'general_supervisor', since: 155 } };
 
 const ROLES = {
   AD: 'admin', GS: 'general_supervisor', SE: 'secretary', HS: 'hifz_supervisor',
@@ -71,6 +76,9 @@ for (const p of doc.permissions) {
     const cell = parseCell(p[abbr]);
     if (cell) rows.push({ role, permission: p.code, since: p.grants_since?.[abbr] ?? since, ...cell });
   }
+}
+for (const [role, { from, since }] of Object.entries(INHERITS)) {
+  for (const r of rows.filter((x) => x.role === from)) rows.push({ ...r, role, since: Math.max(since, r.since) });
 }
 perms.sort((a, b) => a.code.localeCompare(b.code));
 rows.sort((a, b) => (a.permission + a.role).localeCompare(b.permission + b.role));

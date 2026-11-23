@@ -18,7 +18,8 @@ insert into public.center_memberships (user_id, center_id, role) values
   ('a0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-00000000000b', 'center_supervisor');
 
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
-select throws_ok($$ select public.save_letter(null, 'circular', 'تعميم', null, null, null, '[{"t":"p","x":"نص"}]', null, null, '[]', null) $$, 'P0001', null, 'مشرف المركز لا ينشئ كتباً');
+select lives_ok($$ select public.save_letter(null, 'circular', 'تعميم', null, null, null, '[{"t":"p","x":"نص"}]', null, null, '[]', null) $$, 'مشرف المركز يكتب كتاباً بالتسلسل (D155؛ كان لا ينشئ كتباً)');
+delete from public.letters where created_by = 'a0000000-0000-0000-0000-000000000003';
 
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 create temp table l as select (public.save_letter(null, 'circular', 'تعميم إداري', 'بشأن الاختبار', 'إلى المشرفين', null,

@@ -15,6 +15,7 @@ import type { RouteSpec } from './route-helpers';
 
 const GLOBAL_ROLES = [
   'admin',
+  'academy_director',
   'general_supervisor',
   'secretary',
   'hifz_supervisor',

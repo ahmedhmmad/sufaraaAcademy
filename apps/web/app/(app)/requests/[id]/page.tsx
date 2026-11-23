@@ -9,7 +9,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { Attachments, FulfillButton, RequestForm, ReviewPanel, type Attachment, type ReviewItem } from '../NeedsForms';
 
 // التنفيذ: الإدارة كما في D67، ومن يملك requests.execute (السكرتير والمحاسب)
-const EXEC = ['admin', 'secretary', 'general_supervisor', 'accountant'];
+const EXEC = ['admin', 'academy_director', 'secretary', 'general_supervisor', 'accountant'];
 const ACTION_AR: Record<string, string> = {
   created: 'أُنشئت الطلبية', submitted: 'أُرسلت للاعتماد', edited: 'عُدِّلت', step_approved: 'اعتُمدت خطوة', returned: 'أُعيدت لصاحب الطلب للتعديل', returned_to_step: 'أُعيدت للخطوة السابقة بالتعديلات',
   resubmitted: 'أُعيد تقديمها بعد التعديل', approved: 'اعتُمدت نهائياً', rejected: 'رُفضت', execution_started: 'بدأ التنفيذ', fulfilled: 'تم التنفيذ', cancelled: 'أُلغيت',

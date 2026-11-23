@@ -8,7 +8,7 @@ import { StaffTabs } from '../StaffTabs';
 import { CenterGroupsBoard, type CenterGroup } from './CenterGroupsBoard';
 import { RoleTitlesBoard, TitlesDelegates, type RoleRow } from './RoleTitlesBoard';
 
-const GLOBAL = ['admin', 'general_supervisor', 'secretary', 'hifz_supervisor', 'courses_supervisor', 'accountant'];
+const GLOBAL = ['admin', 'academy_director', 'general_supervisor', 'secretary', 'hifz_supervisor', 'courses_supervisor', 'accountant'];
 const CENTER = ['center_supervisor', 'teacher', 'staff'];
 
 /**

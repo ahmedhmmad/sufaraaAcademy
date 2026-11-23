@@ -223,6 +223,8 @@ function SendBox({ letter, centers, groups, amirCenters, isManager, waAuto }: { 
   const { busy, error, done, ready, run, setDone } = useAction();
   const [wa, setWa] = useState(waAuto); // واتساب آلي عبر SendWhats (D133، إجابة المالك 1-أ: مختار افتراضياً)
   const allowed = isManager ? centers : centers.filter((c) => amirCenters.includes(c.id));
+  // من يكتب بالتسلسل (D155): مستلموه بأسمائهم فقط من قائمة لا تضم غير من يحق له مخاطبته
+  const hierarchyOnly = !isManager && !amirCenters.length;
   const [sel, setSel] = useState<string[]>([]);
   const [mgmt, setMgmt] = useState(false);
   const [attendees, setAttendees] = useState<{ id: string; name: string }[] | null>(null);
@@ -249,6 +251,7 @@ function SendBox({ letter, centers, groups, amirCenters, isManager, waAuto }: { 
           {attendees?.length ? <span className="font-normal text-ink-muted">: {attendees.map((a) => a.name).join('، ')}</span> : null}
         </label>
       ) : null}
+      {hierarchyOnly ? <p className="text-xs text-ink-muted">المستلمون بالتسلسل الإداري: من يحق لك مخاطبته فقط.</p> : (<>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btnGhost} onClick={() => setSel(allowed.map((c) => c.id))}>مشرفو كل المراكز</button>
         {groups.filter((g) => isManager || g.centers.every((c) => amirCenters.includes(c))).map((g) => (
@@ -263,7 +266,8 @@ function SendBox({ letter, centers, groups, amirCenters, isManager, waAuto }: { 
           </label>
         ))}
       </div>
-      <label className="flex items-center gap-2 font-bold text-navy"><input type="checkbox" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} /> الإدارة (المدير، والمشرف العام، والسكرتير)</label>
+      <label className="flex items-center gap-2 font-bold text-navy"><input type="checkbox" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} /> الإدارة (مدير الأكاديمية، والمشرف العام، والسكرتير، والمدير)</label>
+      </>)}
       <div className="space-y-2 rounded-xl border border-line bg-white p-2">
         <p className="font-bold text-navy">أشخاص بأسمائهم {picked.length ? `(${picked.length})` : ''}</p>
         {picked.length ? (

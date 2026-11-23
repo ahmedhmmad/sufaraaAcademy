@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icons';
+import { GuardianMonthlyButton, type GuardianMonthlyState } from './GuardianMonthly';
 
 export interface StudentCardsData {
   editHref: string;
@@ -12,6 +13,8 @@ export interface StudentCardsData {
   attendance: { present: number; late: number; absent: number; excused: number; pct: string } | null;
   exams: { count: number; last: string };
   rank: { rank: number; total: number } | null;
+  /** زر «إرسال لولي الأمر» الشهري (D157)؛ null لمن لا يحق له */
+  guardian: { studentId: string; state: GuardianMonthlyState } | null;
 }
 
 export function TeacherStudentHero({ name, main, sub, editHref, transfer }: { name: string; main: string; sub: string; editHref: string; transfer?: { href: string; label: string } }) {
@@ -39,15 +42,12 @@ export function TeacherStudentHero({ name, main, sub, editHref, transfer }: { na
   );
 }
 
-function Card({ id, tab, title, icon, href, children, top }: { id: string; tab: string; title: string; icon: keyof typeof Icon; href?: string; children: ReactNode; top?: ReactNode }) {
+function Card({ id, tab, title, icon, href, children, top, footer }: { id: string; tab: string; title: string; icon: keyof typeof Icon; href?: string; children: ReactNode; top?: ReactNode; footer?: ReactNode }) {
   const on = tab === id;
+  // التذييل (زر) خارج الرابط: الضغط عليه لا يفتح التبويب
   return (
-    <Link
-      href={href ?? `?tab=${id}`}
-      scroll={false}
-      aria-current={on ? 'page' : undefined}
-      className={`flex h-full min-h-[190px] flex-col rounded-2xl border bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover ${on ? 'border-gold ring-2 ring-gold/40' : 'border-line'}`}
-    >
+    <div className={`flex h-full min-h-[190px] flex-col rounded-2xl border bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover ${on ? 'border-gold ring-2 ring-gold/40' : 'border-line'}`}>
+    <Link href={href ?? `?tab=${id}`} scroll={false} aria-current={on ? 'page' : undefined} className="flex flex-1 flex-col">
       <span className="mb-2 flex items-center justify-between gap-2">
         <span className="text-lg font-extrabold text-navy">{title}</span>
         <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${on ? 'bg-gold-gradient text-navy-900' : 'bg-gold-100 text-gold-700'}`}>{Icon[icon]('h-5 w-5')}</span>
@@ -55,6 +55,8 @@ function Card({ id, tab, title, icon, href, children, top }: { id: string; tab: 
       {top}
       <span className="flex flex-1 flex-col gap-1.5 text-sm">{children}</span>
     </Link>
+    {footer}
+    </div>
   );
 }
 
@@ -83,6 +85,7 @@ export function StudentCards({ tab, d }: { tab: string; d: StudentCardsData }) {
         tab={tab}
         title="إنجاز الطالب"
         icon="book"
+        footer={d.guardian ? <GuardianMonthlyButton studentId={d.guardian.studentId} initial={d.guardian.state} /> : undefined}
         top={
           d.progress.doneText ? (
             <span className="mb-3 block">

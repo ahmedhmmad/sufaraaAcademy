@@ -14,6 +14,19 @@ export interface GuardianPayload {
   /** ملاحظة الحضور (الدورات) */
   attendance_note?: string | null;
   work: { kind: string; quarters: number; start_idx: number | null; end_idx: number | null; note: string | null; book: string | null }[];
+  /** نوع الرسالة: يومية بعد الحفظ (D146)، أو شهرية من زر «إرسال لولي الأمر» (D157) */
+  kind?: 'daily' | 'monthly';
+  monthly?: GuardianMonthly;
+}
+
+export interface GuardianMonthly {
+  current_juz: number | null;
+  total_new_quarters: number;
+  month_new_quarters: number;
+  attendance: { present: number; late: number; absent: number; excused: number };
+  plan_kind: string | null;
+  plan_quarters: number | null;
+  plan_done: number | null;
 }
 
 const KIND: Record<string, string> = {
@@ -36,6 +49,38 @@ export function rangeText(start: number | null, end: number | null): string | nu
   }
   return `من سورة ${a.surah.name} آية ${a.ayah} إلى سورة ${b.surah.name} آية ${b.ayah}`;
 }
+
+const PLAN_KIND: Record<string, string> = { new_memorization: 'حفظ', reading: 'قراءة', tathbeet: 'تثبيت' };
+
+/** الرسالة الشهرية (D157): بيانات بطاقة «إنجاز الطالب» لشهر يوم الطلب. الحضور عدداً لا نسبة (معادلة النسبة تنتظر المالك، D153-ن). */
+export function guardianMonthlyMessage(p: GuardianPayload): string {
+  const m = p.monthly!;
+  const month = new Date(`${p.work_date}T00:00:00Z`).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const a = m.attendance;
+  const att = [a.present ? `حاضر ${a.present}` : null, a.late ? `متأخر ${a.late}` : null, a.absent ? `غائب ${a.absent}` : null, a.excused ? `معذور ${a.excused}` : null].filter(Boolean);
+  const lines = [
+    'السلام عليكم ورحمة الله وبركاته',
+    `ولي أمر ${p.gender === 'f' ? 'الطالبة' : 'الطالب'}: ${p.student}`,
+    `التقرير الشهري — ${p.circle} — ${month}:`,
+  ];
+  if (p.circle_type !== 'course') {
+    if (m.current_juz) lines.push(`• الجزء الحالي: ${m.current_juz}`);
+    lines.push(`• الحفظ الكلي: ${formatQuarters(m.total_new_quarters)}`);
+    lines.push(`• حفظ الشهر: ${formatQuarters(m.month_new_quarters)}`);
+  }
+  lines.push(`• الحضور: ${att.length ? att.join('، ') : 'لم يُسجَّل بعد'}`);
+  if (m.plan_quarters && m.plan_quarters > 0) {
+    const done = Number(m.plan_done ?? 0);
+    const pct = Math.round((done / m.plan_quarters) * 100);
+    const kind = PLAN_KIND[m.plan_kind ?? 'new_memorization'] ?? 'حفظ';
+    lines.push(`• خطة الشهر (${kind}): ${formatQuarters(m.plan_quarters)}، أُنجز منها ${formatQuarters(done)} (${pct}%)`);
+  }
+  lines.push(`${p.teacher ? `المعلم: ${p.teacher} — ` : ''}أكاديمية سفراء القرآن`);
+  return lines.join('\n');
+}
+
+/** نص الرسالة بحسب نوعها */
+export const guardianText = (p: GuardianPayload) => (p.kind === 'monthly' && p.monthly ? guardianMonthlyMessage(p) : guardianMessage(p));
 
 export function guardianMessage(p: GuardianPayload): string {
   const d = new Date(`${p.work_date}T00:00:00Z`);

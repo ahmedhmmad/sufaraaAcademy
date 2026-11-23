@@ -6,6 +6,7 @@
 # الأدوار: AD admin, GS general_supervisor, SE secretary, HS hifz_supervisor,
 #          CS courses_supervisor, AC accountant, CSup center_supervisor, T teacher,
 #          St student, Gu guardian
+# D155: academy_director (مدير الأكاديمية) يرث عمود GS كاملاً في scripts/gen-permissions.mjs (INHERITS)، فلا عمود له هنا
 version: 0.1
 # D77: المصادقة الثنائية اختيارية لكل مستخدم؛ لا أدوار مُلزمة بها (كانت: كل الأدوار العامة، D12)
 mfa_required_roles: []

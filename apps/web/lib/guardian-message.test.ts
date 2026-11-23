@@ -1,5 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { guardianMessage, rangeText } from './guardian-message';
+import { guardianMessage, guardianText, rangeText } from './guardian-message';
+
+describe('الرسالة الشهرية (D157)', () => {
+  const p = {
+    kind: 'monthly' as const,
+    student: 'زياد السقا',
+    gender: 'm',
+    circle: 'حلقة البقرة',
+    circle_type: 'hifz',
+    teacher: 'أحمد محمود',
+    work_date: '2026-11-23',
+    attendance: null,
+    work: [],
+    monthly: { current_juz: 3, total_new_quarters: 168, month_new_quarters: 48, attendance: { present: 18, late: 1, absent: 2, excused: 0 }, plan_kind: 'new_memorization', plan_quarters: 80, plan_done: 48 },
+  };
+  it('بيانات بطاقة الإنجاز للشهر، والحضور عدداً بلا معذور صفر', () =>
+    expect(guardianText(p)).toBe(
+      [
+        'السلام عليكم ورحمة الله وبركاته',
+        'ولي أمر الطالب: زياد السقا',
+        'التقرير الشهري — حلقة البقرة — نوفمبر 2026:',
+        '• الجزء الحالي: 3',
+        '• الحفظ الكلي: 42 صفحة',
+        '• حفظ الشهر: 12 صفحة',
+        '• الحضور: حاضر 18، متأخر 1، غائب 2',
+        '• خطة الشهر (حفظ): 20 صفحة، أُنجز منها 12 صفحة (60%)',
+        'المعلم: أحمد محمود — أكاديمية سفراء القرآن',
+      ].join('\n'),
+    ));
+  it('بلا خطة ولا حضور، والدورة بلا حفظ', () => {
+    const m = guardianText({ ...p, circle_type: 'course', monthly: { ...p.monthly, plan_quarters: null, attendance: { present: 0, late: 0, absent: 0, excused: 0 } } });
+    expect(m).toContain('• الحضور: لم يُسجَّل بعد');
+    expect(m).not.toContain('خطة الشهر');
+    expect(m).not.toContain('الحفظ الكلي');
+  });
+  it('اليومية كما هي', () => expect(guardianText({ ...p, kind: 'daily', work: [] })).toContain('تقرير حلقة البقرة ليوم'));
+});
 
 describe('guardianMessage (D146)', () => {
   const base = {

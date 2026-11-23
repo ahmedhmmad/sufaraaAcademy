@@ -36,7 +36,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     if (error) throw new Error(error.message);
     approval = data as { pending: Pending[]; signatories: Signer[] };
   }
-  const manage = me.global_roles.some((r) => r === 'admin' || r === 'general_supervisor' || r === 'secretary');
+  const manage = me.global_roles.some((r) => r === 'admin' || r === 'academy_director' || r === 'general_supervisor' || r === 'secretary');
   const canRequest = !!(tpls as unknown[] | null)?.length;
   const by = (s: string) => rows.filter((r) => r.status === s).length;
   const monthKey = new Date().toISOString().slice(0, 7);
