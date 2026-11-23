@@ -40,6 +40,20 @@ export function isAttendanceManager(me: Pick<MeFull, 'global_roles' | 'membershi
   return me.global_roles.some((r) => MANAGER_ROLES.includes(r)) || me.memberships.some((m) => m.role === 'center_supervisor');
 }
 
+/**
+ * D159: شاشات تُخفى بحسب الدور (العرض والتنقل فقط؛ الصلاحيات في القاعدة باقية كما هي حتى لا تنكسر
+ * الاختبارات والشهادات والحلقات التي تقرأ الطلاب). الشاشة تُخفى إن أخفاها **كل** دور يحمله المستخدم،
+ * فمن جمع السكرتير العام مع دور آخر يرى الطلاب يبقى يراها.
+ */
+export const ROLE_HIDDEN_SCREENS: Record<string, readonly string[]> = {
+  secretary: ['students'],
+};
+
+export function screenHidden(me: Pick<MeFull, 'global_roles' | 'memberships'>, screen: string): boolean {
+  const roles = [...me.global_roles, ...me.memberships.map((m) => m.role)];
+  return roles.length > 0 && roles.every((r) => ROLE_HIDDEN_SCREENS[r]?.includes(screen));
+}
+
 /** نوع الحلقات الذي تنحصر فيه تبعية القارئ: مشرف التحفيظ وحده يرى التحفيظ، ومشرف الدورات وحده يرى الدورات، والبقية كل شيء */
 export function sectionTypeOf(me: Pick<MeFull, 'global_roles' | 'memberships'>): 'hifz' | 'course' | null {
   const g = me.global_roles;

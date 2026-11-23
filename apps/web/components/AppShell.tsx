@@ -112,7 +112,7 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
 }
 
 /** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
-function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications }: { centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number }) {
+function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch }: { centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -149,6 +149,7 @@ function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notificatio
       <span className="hidden items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-xs font-bold text-ink-muted xl:inline-flex">
         {Icon.today('h-4 w-4 text-gold-600')} {dateLine}
       </span>
+      {studentSearch ? (
       <form onSubmit={onSearch} role="search" className="relative min-w-0 flex-1">
         <input
           value={q}
@@ -161,6 +162,7 @@ function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notificatio
           {Icon.search('h-4 w-4')}
         </button>
       </form>
+      ) : <div className="min-w-0 flex-1" />}
       {quick.length ? (
         <div className="relative" ref={menuRef}>
           <button
@@ -250,6 +252,7 @@ export function AppShell({
   dateLine,
   quick,
   notifications = 0,
+  studentSearch = true,
   children,
 }: {
   groups: NavGroup[];
@@ -260,6 +263,8 @@ export function AppShell({
   dateLine: string;
   quick: QuickAction[];
   notifications?: number;
+  /** D159: شريط البحث عن طالب يُخفى عمّن أُخفيت عنه شاشة الطلاب */
+  studentSearch?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -286,7 +291,7 @@ export function AppShell({
 
       <div className="relative min-w-0 flex-1">
         <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
-        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} />
+        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">

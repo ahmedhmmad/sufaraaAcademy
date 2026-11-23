@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/icons';
 import { Badge, btnGold, Card, Empty, Meter } from '@/components/ui';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
-import { can, isAttendanceManager } from '@/lib/me';
+import { can, isAttendanceManager, screenHidden } from '@/lib/me';
 import { dailySummaryText } from '@/lib/daily-summary';
 import { nextSession, sessionLabel, type SessionSlot } from '@/lib/next-session';
 import { formatQuarters } from '@/lib/quarters';
@@ -294,7 +294,7 @@ async function StaffDashboard({ session }: { session: Session }) {
       <FigmaHome
         name={me.profile.full_name}
         isTeacher={isTeacher}
-        canStudents={can(me, 'students.read')}
+        canStudents={can(me, 'students.read') && !screenHidden(me, 'students')}
         dateLine={`${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`}
         stats={{ circlesToday: scheduled, teachersAttended: attendedToday, students, attPct, hasAtt: att.length > 0, workToday, examsLive: scoringCount + scoredCount + scheduledExams, scoring: scoringCount, scored: scoredCount }}
         circles={circles.map((c) => ({
@@ -371,7 +371,7 @@ async function StaffDashboard({ session }: { session: Session }) {
       {/* مؤشرات اليوم */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Kpi label="حلقات اليوم" value={scheduled} unit="حلقة" hint={`${attendedToday} معلم أقرّ حضوره`} icon="book" tone="navy" href="/circles" />
-        <Kpi label="الطلاب النشطون" value={students} unit="طالب" hint={att.length ? `نسبة الحضور اليوم ${attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="gold" pct={att.length ? attPct : 100} href="/students" />
+        <Kpi label="الطلاب النشطون" value={students} unit="طالب" hint={att.length ? `نسبة الحضور اليوم ${attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="gold" pct={att.length ? attPct : 100} href={screenHidden(me, 'students') ? '/centers' : '/students'} />
         <Kpi label="أعمال سُجّلت اليوم" value={workToday} unit="سجل" hint="حفظ ومراجعة وواجبات" icon="chart" tone="green" href="/circles" />
         <Kpi label="اختبارات جارية" value={scoringCount + scoredCount + scheduledExams} unit="اختبار" hint={`${scoringCount} قيد الرصد · ${scoredCount} بانتظار الاعتماد`} icon="exams" tone="navy" href="/exams" />
       </div>
@@ -488,7 +488,7 @@ async function StaffDashboard({ session }: { session: Session }) {
             <div className="pointer-events-none absolute -bottom-10 -start-10 h-40 w-40 rounded-full bg-gold/15 blur-3xl" aria-hidden="true" />
             <h3 className="text-lg font-extrabold">روابط سريعة</h3>
             <ul className="mt-3 space-y-2 text-sm font-bold">
-              {can(me, 'users.create_student') ? (
+              {can(me, 'users.create_student') && !screenHidden(me, 'students') ? (
                 <li>
                   <Link href="/students" className="flex items-center justify-between rounded-xl bg-white/10 px-3 py-2.5 hover:bg-white/15">
                     إضافة طالب جديد {Icon.arrow('h-4 w-4')}

@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui';
-import { can, centersWith, isAttendanceManager } from '@/lib/me';
+import { can, centersWith, isAttendanceManager, screenHidden } from '@/lib/me';
 import { loadTeacherFormOptions } from '@/lib/server/teacher-student-form';
 import { TeacherStudentForm } from '../TeacherStudentForm';
 import { checkedAll } from '@/lib/server/query';
@@ -22,7 +22,7 @@ export default async function NewStudentPage() {
       </>
     );
   }
-  if (!can(me, 'users.create_student')) notFound();
+  if (!can(me, 'users.create_student') || screenHidden(me, 'students')) notFound(); // D159
   if ((await getTemplate()) !== 'figma') redirect('/students');
 
   const [{ data: centers }, { data: circles }] = await checkedAll([

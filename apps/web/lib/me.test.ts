@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { can, centersWith } from './me';
+import { can, centersWith, screenHidden } from './me';
 
 const A = 'c0000000-0000-4000-8000-00000000000a';
 const B = 'c0000000-0000-4000-8000-00000000000b';
@@ -40,5 +40,21 @@ describe('centersWith', () => {
   });
   it('لا مراكز', () => {
     expect(centersWith({ effective_permissions: [] }, 'p')).toEqual([]);
+  });
+});
+
+describe('screenHidden (D159)', () => {
+  const m = (role: string) => ({ center_id: A, role });
+  it('السكرتير العام وحده: شاشة الطلاب مخفية', () => {
+    expect(screenHidden({ global_roles: ['secretary'], memberships: [] }, 'students')).toBe(true);
+  });
+  it('السكرتير مع دور آخر يرى الطلاب: تبقى ظاهرة', () => {
+    expect(screenHidden({ global_roles: ['secretary', 'admin'], memberships: [] }, 'students')).toBe(false);
+    expect(screenHidden({ global_roles: ['secretary'], memberships: [m('teacher')] }, 'students')).toBe(false);
+  });
+  it('بقية الأدوار والشاشات الأخرى لا تتأثر', () => {
+    expect(screenHidden({ global_roles: ['academy_director'], memberships: [] }, 'students')).toBe(false);
+    expect(screenHidden({ global_roles: ['secretary'], memberships: [] }, 'staff')).toBe(false);
+    expect(screenHidden({ global_roles: [], memberships: [] }, 'students')).toBe(false);
   });
 });

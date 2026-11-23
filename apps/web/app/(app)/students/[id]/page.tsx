@@ -7,7 +7,7 @@ import { notFound } from 'next/navigation';
 import { EndEnrollment } from '@/app/(app)/circles/[id]/Ends';
 import { Badge, Card, Empty, Meter, Table, td } from '@/components/ui';
 import { AHKAM, CURRICULUM, DELIVERY, GENDER, GUARDIAN_RELATION, STUDENT_STATUS } from '@/lib/labels';
-import { can, isAttendanceManager } from '@/lib/me';
+import { can, isAttendanceManager, screenHidden } from '@/lib/me';
 import { StudentCards, TeacherStudentHero } from './StudentCards';
 import { formatQuarters } from '@/lib/quarters';
 import { formatRange } from '@/lib/quran';
@@ -248,7 +248,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         />
       ) : (
       <EntityHero
-        back={{ href: '/students', label: 'كل الطلاب' }}
+        back={screenHidden(me, 'students') ? { href: '/centers', label: 'المراكز' } : { href: '/students', label: 'كل الطلاب' }}
         title={profile.full_name}
         actions={
           transferBtn ? (

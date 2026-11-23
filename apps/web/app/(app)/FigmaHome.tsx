@@ -101,7 +101,7 @@ export function FigmaHome(p: FigmaHomeProps) {
 
       <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
         <Stat label="حلقات اليوم" value={s.circlesToday} note={`${s.teachersAttended} معلم أقرّ حضوره`} icon="book" tone="gold" href="/circles" />
-        <Stat label="الطلاب النشطون" value={s.students} note={s.hasAtt ? `نسبة الحضور اليوم ${s.attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="green" href="/students" />
+        <Stat label="الطلاب النشطون" value={s.students} note={s.hasAtt ? `نسبة الحضور اليوم ${s.attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="green" href={p.canStudents ? '/students' : '/centers'} />
         <Stat label="أعمال سُجّلت اليوم" value={s.workToday} note="حفظ ومراجعة وواجبات" icon="chart" tone="navy" href="/circles" />
         <Stat label="اختبارات جارية" value={s.examsLive} note={`${s.scoring} قيد الرصد · ${s.scored} بانتظار الاعتماد`} icon="exams" tone="amber" href="/exams" />
       </div>

@@ -2,7 +2,8 @@ import { checkedAll } from '@/lib/server/query';
 import { normalizeArabic } from '@/lib/arabic';
 import Link from 'next/link';
 import { Badge, btnGhost, btnPrimary, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
-import { can, centersWith, isAttendanceManager } from '@/lib/me';
+import { can, centersWith, isAttendanceManager, screenHidden } from '@/lib/me';
+import { notFound } from 'next/navigation';
 import { TeacherStudentCards, type TeacherStudentsOverview } from './TeacherStudentCards';
 import { requireSession } from '@/lib/server/session';
 import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
@@ -40,6 +41,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan } = await searchParams;
   const unassignedOnly = unassigned === '1';
   const { supabase, me } = await requireSession();
+  if (screenHidden(me, 'students')) notFound(); // D159
   const transferRows = ((await supabase.rpc('my_transfer_requests')).data ?? []) as TransferRequestRow[];
 
   let q = supabase

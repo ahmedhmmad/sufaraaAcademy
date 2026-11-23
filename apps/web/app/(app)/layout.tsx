@@ -4,7 +4,7 @@ import { BackButton } from '@/components/BackButton';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { getRoleTitles } from '@/lib/server/role-titles';
-import { can, isAttendanceManager } from '@/lib/me';
+import { can, isAttendanceManager, screenHidden } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 
@@ -18,11 +18,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
   const canCenters = can(me, 'centers.read');
   const canCircles = can(me, 'circles.read');
-  const canStudents = can(me, 'students.read');
+  // D159: شاشة الطلاب تُخفى عمّن أخفاها دوره (السكرتير العام)، والصلاحية في القاعدة باقية
+  const studentsHidden = screenHidden(me, 'students');
+  const canStudents = !studentsHidden && can(me, 'students.read');
   const canStaff = can(me, 'staff.read');
   const manager = isAttendanceManager(me);
   const canAttendance = manager && can(me, 'teacher_attendance.read');
-  const canStudentAttendance = manager && can(me, 'attendance.read');
+  const canStudentAttendance = !studentsHidden && manager && can(me, 'attendance.read');
   const canTemplates = can(me, 'evaluation_templates.manage') || can(me, 'exams.create');
   const canImport = can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct');
   // المعلم وحده (لا مشرف ولا إدارة): قائمته بترتيب D153
@@ -167,7 +169,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (pendingCount) quick.push({ href: '/pending', label: `بانتظار إجرائي (${pendingCount})` });
   if (me.memberships.some((m) => m.role === 'center_supervisor')) quick.push({ href: '/reports/monthly', label: 'التقارير الشهرية واعتمادها' });
   if (canCenters && me.global_roles.length) quick.push({ href: '/centers', label: 'إضافة مركز' });
-  if (can(me, 'users.create_student')) quick.push({ href: '/students', label: 'إضافة طالب' });
+  if (canStudents && can(me, 'users.create_student')) quick.push({ href: '/students', label: 'إضافة طالب' });
   if (can(me, 'exams.create')) quick.push({ href: '/exams', label: 'اختبار جديد' });
   if (canImport) quick.push({ href: '/import', label: 'استيراد من Excel' });
 
@@ -175,7 +177,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div data-theme={template} className="min-h-screen bg-paper">
-    <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick} notifications={notifications}>
+    <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick} notifications={notifications} studentSearch={!studentsHidden}>
       <BackButton />
       {children}
     </AppShell>
