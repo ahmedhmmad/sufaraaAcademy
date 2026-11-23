@@ -64,13 +64,19 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('المراسلات: الواردة ما آخره من غيرك، والمرسلة ما آخره منك', (t) async {
+  testWidgets('المراسلات: الواردة كل المحادثات وغير المقروء أولاً (لا تختفي بالرد)، والمرسلة ما آخره منك', (t) async {
     await pump(t, const MessagesScreen());
     expect(find.text('تحديث موعد الحلقة الأسبوعية'), findsOneWidget);
-    expect(find.text('جزاك الله خيراً'), findsNothing);
+    expect(find.text('جزاك الله خيراً'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text('تحديث موعد الحلقة الأسبوعية')).dy < t.getTopLeft(find.text('جزاك الله خيراً')).dy,
+      isTrue,
+      reason: 'غير المقروء أولاً',
+    );
     await t.tap(find.text('المرسلة'));
     await t.pumpAndSettle();
     expect(find.text('جزاك الله خيراً'), findsOneWidget);
+    expect(find.text('تحديث موعد الحلقة الأسبوعية'), findsNothing);
     expect(find.text('رسالة جديدة'), findsOneWidget);
   });
 

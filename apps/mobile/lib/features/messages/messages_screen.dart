@@ -11,8 +11,8 @@ final conversationsProvider = FutureProvider<List<Map<String, dynamic>>>(
   (ref) async => (await ref.watch(apiProvider).conversations()).cast<Map<String, dynamic>>(),
 );
 
-/// «المراسلات» بتصميم Figma الثاني (D158 م-ج، ت-5): المحادثات الداخلية بتبويبين؛ «الواردة» ما آخر رسالة فيه من غيرك،
-/// و«المرسلة» ما آخر رسالة فيه منك. و«رسالة جديدة» لمن يحق لك مراسلته (الخادم يحدده). والكتب الرسمية في «الأرشيف».
+/// «المراسلات» بتصميم Figma الثاني (D158 م-ج، ت-5): المحادثات الداخلية بتبويبين؛ «الواردة» كل المحادثات كما كانت
+/// (غير المقروء أولاً، فلا تختفي محادثة بردّك عليها)، و«المرسلة» ما آخر رسالة فيه منك. و«رسالة جديدة» لمن يحق لك مراسلته (الخادم يحدده). والكتب الرسمية في «الأرشيف».
 class MessagesScreen extends ConsumerStatefulWidget {
   const MessagesScreen({super.key});
 
@@ -49,7 +49,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(conversationsProvider)),
         data: (all) {
           bool mine(Map<String, dynamic> c) => me != null && (c['last_sender'] as String?)?.trim() == me;
-          final list = all.where((c) => _sent ? mine(c) : !mine(c)).toList();
+          // الواردة: الكل، وغير المقروء أولاً (والترتيب الزمني داخل كل منهما كما يرجعه الخادم)
+          final list = _sent
+              ? all.where(mine).toList()
+              : [...all.where((c) => ((c['unread'] as num?) ?? 0) > 0), ...all.where((c) => ((c['unread'] as num?) ?? 0) == 0)];
           return RefreshIndicator(
             color: Brand.gold,
             onRefresh: () async {
