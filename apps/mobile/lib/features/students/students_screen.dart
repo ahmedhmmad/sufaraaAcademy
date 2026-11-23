@@ -40,6 +40,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final data = ref.watch(appStudentsProvider);
     return Scaffold(
       appBar: const TopBar(subtitle: 'الطلاب'),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => context.push('/student/new'),
+        backgroundColor: Brand.gold,
+        foregroundColor: Brand.navy,
+        icon: const Icon(Icons.add),
+        label: const Text('إضافة طالب', style: TextStyle(fontWeight: FontWeight.w800)),
+      ),
       body: data.when(
         loading: () => const AsyncBody.loading(),
         error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(appStudentsProvider)),
@@ -57,7 +64,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           return RefreshIndicator(
             color: Brand.gold,
             onRefresh: () => ref.refresh(appStudentsProvider.future),
-            child: ListView(padding: const EdgeInsets.fromLTRB(17, 18, 17, 28), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(17, 18, 17, 96), children: [
               PageTitle(
                 kicker: circles.length == 1 ? circles.values.first : 'حلقاتي',
                 title: 'طلابي',

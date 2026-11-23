@@ -177,7 +177,13 @@ class PrimaryButton extends StatelessWidget {
                 else
                   Icon(icon, color: Brand.navy),
                 const SizedBox(width: 10),
-                Text(label, style: const TextStyle(color: Brand.navy, fontSize: 17, fontWeight: FontWeight.w700)),
+                // يصغر النص ولا يفيض على الشاشات الضيقة
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, style: const TextStyle(color: Brand.navy, fontSize: 17, fontWeight: FontWeight.w700)),
+                  ),
+                ),
               ]),
             ),
           ),

@@ -166,3 +166,54 @@ String dailySummaryText(DailySummary s) {
     '✨✨✨✨✨✨✨✨✨',
   ].join('\n');
 }
+
+// quarters.ts: المقدار بوحدة الربع يُعرض صفحاتٍ بالعربية
+const _rem = ['', 'ربع', 'نصف', 'ثلاثة أرباع'];
+
+String _pagesWord(int n) {
+  if (n == 1) return 'صفحة';
+  if (n == 2) return 'صفحتان';
+  if (n >= 3 && n <= 10) return '$n صفحات';
+  return '$n صفحة';
+}
+
+/// quarters.ts formatQuarters: «صفحتان وربع»، «نصف صفحة»، «0.3 صفحة»
+String formatQuarters(num q) {
+  if (!q.isFinite || q < 0) return '—';
+  if (q != q.truncate()) return '${pagesOf(q)} صفحة';
+  final i = q.toInt();
+  final whole = i ~/ 4;
+  final rem = i % 4;
+  if (whole == 0) return rem == 0 ? '0' : '${_rem[rem]} صفحة';
+  return rem == 0 ? _pagesWord(whole) : '${_pagesWord(whole)} و${_rem[rem]}';
+}
+
+/// quarters.ts pagesToQuarters: من حقل صفحات إلى وحدة الربع؛ null إن لم يكن صالحاً
+num? pagesToQuarters(String input) {
+  final n = double.tryParse(input.trim().replaceAll('٫', '.').replaceAll(',', '.'));
+  if (n == null || !n.isFinite || n <= 0) return null;
+  final q = (n * 4 * 1000).round() / 1000;
+  return q > 0 ? (q == q.truncate() ? q.toInt() : q) : null;
+}
+
+/// phone.ts normalizePhone: «0599123456» ← +970599123456؛ ok=false إن لم يكن صالحاً
+({bool ok, String? value}) normalizePhone(String? raw) {
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  var s = (raw ?? '').split('').map((c) => ar.contains(c) ? '${ar.indexOf(c)}' : c).join().replaceAll(RegExp(r'[\s\-().]'), '');
+  if (s.isEmpty) return (ok: true, value: null);
+  if (s.startsWith('00')) {
+    s = '+${s.substring(2)}';
+  } else if (RegExp(r'^05\d{8}$').hasMatch(s)) {
+    s = '+970${s.substring(1)}';
+  } else if (RegExp(r'^01\d{9}$').hasMatch(s)) {
+    s = '+20${s.substring(1)}';
+  } else if (RegExp(r'^(970|972|20)\d{8,10}$').hasMatch(s)) {
+    s = '+$s';
+  }
+  return RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(s) ? (ok: true, value: s) : (ok: false, value: null);
+}
+
+const phoneHint = 'اكتبه مثل 0599123456 أو 00970599123456';
+
+/// في سطر عربي الجوال بصيغة 00… لا +… (CLAUDE.md)
+String phoneShow(String? full, String? last4) => full != null && full.isNotEmpty ? full.replaceFirst(RegExp(r'^\+'), '00') : last4 != null ? '••••$last4' : '—';

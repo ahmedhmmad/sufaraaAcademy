@@ -109,4 +109,31 @@ void main() {
     expect(pagesOf(0), '0');
     expect(pagesOf(276), '69');
   });
+
+  test('formatQuarters كالويب', () {
+    const cases = {1: 'ربع صفحة', 2: 'نصف صفحة', 3: 'ثلاثة أرباع صفحة', 4: 'صفحة', 5: 'صفحة وربع', 6: 'صفحة ونصف', 8: 'صفحتان', 10: 'صفحتان ونصف', 12: '3 صفحات', 40: '10 صفحات', 44: '11 صفحة', 80: '20 صفحة'};
+    cases.forEach((q, t) => expect(formatQuarters(q), t));
+    expect(formatQuarters(1.2), '0.3 صفحة');
+    expect(formatQuarters(6.5), '1.63 صفحة');
+  });
+
+  test('pagesToQuarters كالويب', () {
+    expect(pagesToQuarters('0.25'), 1);
+    expect(pagesToQuarters('1.5'), 6);
+    expect(pagesToQuarters('0,75'), 3);
+    expect(pagesToQuarters('0.3'), 1.2);
+    for (final bad in ['', '0', '-1', 'abc']) {
+      expect(pagesToQuarters(bad), isNull);
+    }
+  });
+
+  test('normalizePhone كالويب', () {
+    expect(normalizePhone('0599123456').value, '+970599123456');
+    expect(normalizePhone('00970599123456').value, '+970599123456');
+    expect(normalizePhone('٠٥٩٩١٢٣٤٥٦').value, '+970599123456');
+    expect(normalizePhone('').ok, true);
+    expect(normalizePhone('12ab').ok, false);
+    expect(phoneShow('+970599123456', null), '00970599123456');
+    expect(phoneShow(null, '3456'), '••••3456');
+  });
 }

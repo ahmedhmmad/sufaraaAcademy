@@ -1,6 +1,10 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/config.dart';
 import '../core/errors.dart';
 
 /// استدعاءات RPC الخاصة بالمعلم (مرجعها spec/51). كل خطأ يصل كـ [ApiError] برسالة من القاموس المشترك.
@@ -179,6 +183,63 @@ class TeacherApi {
       _rpc<Map<String, dynamic>?>('guardian_monthly_status', {'p_student': studentId});
   Future<Map<String, dynamic>> queueGuardianMonthly(String studentId) =>
       _rpc<Map<String, dynamic>>('queue_guardian_monthly', {'p_student': studentId});
+
+  // صفحة الطالب ونموذجه ونقله (D158 م-ب): نفس دوال الويب
+  Future<Map<String, dynamic>> teacherAppStudent(String studentId) =>
+      _rpc<Map<String, dynamic>>('teacher_app_student', {'p_student': studentId});
+  Future<Map<String, dynamic>> formOptions() => _rpc<Map<String, dynamic>>('teacher_app_form_options');
+
+  Future<Object?> teacherSaveStudent(Map<String, dynamic> params) => _rpc<Object?>('teacher_save_student', params);
+  Future<Object?> setStudentStartJuz(String studentId, int juz, String direction) =>
+      _rpc<Object?>('set_student_start_juz', {'p_student': studentId, 'p_juz': juz, 'p_direction': direction});
+  Future<Object?> enrollStudent(String studentId, String circleId, String? program) =>
+      _rpc<Object?>('enroll_student', {'p_student': studentId, 'p_circle': circleId, 'p_client_op_id': newOpId(), 'p_program': program});
+
+  Future<List<dynamic>> transferDestinations(String enrollmentId) async =>
+      (await _rpc<Object?>('transfer_destinations', {'p_enrollment': enrollmentId}) as List?) ?? const [];
+  Future<Map<String, dynamic>> requestTransfer(String enrollmentId, String toCircle, String? program, String reason) =>
+      _rpc<Map<String, dynamic>>('request_student_transfer', {'p_enrollment': enrollmentId, 'p_to_circle': toCircle, 'p_program': program, 'p_reason': reason});
+  Future<Object?> cancelTransfer(String id) => _rpc<Object?>('cancel_transfer_request', {'p_id': id});
+
+  /// مسارات خادم التطبيق نفسها التي يستعملها الويب (Admin API وتشفير رقم الهوية)، بتوكن الجلسة
+  Future<Map<String, dynamic>> _http(String method, String path, Map<String, dynamic> body) async {
+    final session = _db.auth.currentSession;
+    if (session == null) throw ApiError('unauthenticated');
+    if (session.isExpired) await _db.auth.refreshSession();
+    final http.Response res;
+    try {
+      final req = http.Request(method, Uri.parse('$apiBase/api/v1$path'))
+        ..headers.addAll({
+          'content-type': 'application/json',
+          'authorization': 'Bearer ${_db.auth.currentSession!.accessToken}',
+          'idempotency-key': newOpId(),
+        })
+        ..body = jsonEncode(body);
+      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 30)));
+    } catch (_) {
+      throw ApiError('network');
+    }
+    Map<String, dynamic> json = const {};
+    try {
+      json = (jsonDecode(res.body) as Map).cast<String, dynamic>();
+    } catch (_) {}
+    if (res.statusCode >= 200 && res.statusCode < 300) return json;
+    final details = (json['details'] as Map?)?.cast<String, dynamic>();
+    final code = json['code'] as String? ?? 'internal';
+    // Admin API: details.reason = "forbidden:<صلاحية>"
+    final reason = details?['reason'] as String?;
+    if (code == 'forbidden' && reason != null && reason.startsWith('forbidden:')) {
+      throw ApiError(code, details: {...details!, 'permission': reason.substring(10)});
+    }
+    throw ApiError(ErrorDictionary.instance.codes.containsKey(code) ? code : 'internal', reason: reason, details: details);
+  }
+
+  /// إنشاء حساب طالب في حلقة المعلم (كـ adminApi('/users') في الويب)؛ يعيد student_id وكلمة المرور المؤقتة
+  Future<Map<String, dynamic>> createStudentAccount({required String fullName, required String centerId, required String circleId, required String username, required String gender}) =>
+      _http('POST', '/users', {'kind': 'student', 'full_name': fullName, 'center_id': centerId, 'circle_id': circleId, 'username': username, 'gender': gender});
+
+  /// رقم الهوية يُشفَّر في خادم التطبيق (D82)؛ null يمسح
+  Future<Map<String, dynamic>> saveNationalId(String id, String? value) => _http('PUT', '/people/$id/national-id', {'national_id': value});
 
   // الرسائل والإشعارات
   Future<List<dynamic>> conversations() async => (await _rpc<Object?>('list_conversations') as List?) ?? const [];

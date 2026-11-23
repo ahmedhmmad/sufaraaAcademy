@@ -6,16 +6,18 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors.dart';
 import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
-import '../../core/sync.dart';
 import '../../core/quran.dart';
+import '../../core/sync.dart';
 import '../../data/api.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../home/home_screen.dart' show StudentAvatar;
 import 'circle_screen.dart';
 
-/// «رصد الطالب» (51 §4.3). القواعد كلها في الخادم (D53، D54، D55، D104، D128)؛ الشاشة تعرض وترسل.
-/// - برنامج القرآن: حفظ جديد، مراجعة، واجب؛ والموضع اختياري، والصفحات مقترحة من الآيات وقابلة للتعديل.
-/// - برنامج الكتاب: قراءة من صفحة إلى صفحة.  - برنامج الصفحات: تثبيت بعدد الصفحات.
+/// «تسجيل الحفظ» بتصميم Figma الثاني (D158، spec/65 ت-8). القواعد كلها في الخادم (D53، D54، D55، D104، D128)؛ الشاشة تعرض وترسل.
+/// - حضور اليوم بأربعة أزرار، ثم «الحفظ الجديد» و«المراجعة» يُحفظان معاً بضغطة واحدة.
+/// - الواجب قسم مطوي؛ وبرنامج الكتاب قراءة من صفحة إلى صفحة، وبرنامج الصفحات تثبيت.
+/// - «السجل السابق» من الخادم (يحتاج اتصالاً)، ومنه «آخر ما سُجّل» و«الحفظ التالي يبدأ من».
 class WorkScreen extends ConsumerStatefulWidget {
   const WorkScreen({super.key, required this.circleId, required this.studentId});
   final String circleId;
@@ -25,71 +27,154 @@ class WorkScreen extends ConsumerStatefulWidget {
   ConsumerState<WorkScreen> createState() => _WorkScreenState();
 }
 
+/// قسم رصد: الموضع (اختياري) والمقدار
+class _Section {
+  _Section(this.kind, this.onChange) {
+    from.addListener(onChange);
+    to.addListener(onChange);
+    pages.addListener(onChange);
+  }
+  final String kind;
+  final VoidCallback onChange;
+  int? surah;
+  int? endSurah;
+  bool extend = false;
+  final from = TextEditingController();
+  final to = TextEditingController();
+  final pages = TextEditingController();
+
+  double? get amount => double.tryParse(pages.text.trim().replaceAll('٫', '.').replaceAll(',', '.'));
+  bool get touched => surah != null || from.text.isNotEmpty || to.text.isNotEmpty || pages.text.trim().isNotEmpty;
+
+  ({int start, int end})? range(Quran q) {
+    final s = surah;
+    if (s == null) return null;
+    final a = q.index(s, int.tryParse(from.text) ?? 0);
+    final b = q.index(extend ? (endSurah ?? s) : s, int.tryParse(to.text) ?? 0);
+    if (a == null || b == null || b < a) return null;
+    return (start: a, end: b);
+  }
+
+  void clear() {
+    surah = null;
+    endSurah = null;
+    extend = false;
+    from.clear();
+    to.clear();
+    pages.clear();
+  }
+
+  void dispose() {
+    from.dispose();
+    to.dispose();
+    pages.dispose();
+  }
+}
+
 class _WorkScreenState extends ConsumerState<WorkScreen> {
-  String _kind = 'new_memorization';
-  double _pages = 1;
-  int? _surah;
-  int? _endSurah;
-  final _from = TextEditingController();
-  final _to = TextEditingController();
+  late final _new = _Section('new_memorization', _changed);
+  late final _review = _Section('review', _changed);
+  late final _assignment = _Section('new_assignment', _changed);
+  late final _single = _Section('reading', _changed); // الكتاب (من صفحة إلى صفحة) أو التثبيت (عدد الصفحات)
   final _note = TextEditingController();
+  String? _att; // الحضور المختار في هذه الشاشة (null = كما هو مسجّل)
   bool _fulfill = true;
   bool _busy = false;
+  bool _history = false;
   String? _error;
+  Future<List<Map<String, dynamic>>>? _past;
+
+  void _changed() => setState(() {});
 
   @override
   void initState() {
     super.initState();
-    _from.addListener(_suggest);
-    _to.addListener(_suggest);
+    _past = _loadPast();
   }
 
   @override
   void dispose() {
-    _from.dispose();
-    _to.dispose();
+    for (final s in [_new, _review, _assignment, _single]) {
+      s.dispose();
+    }
     _note.dispose();
     super.dispose();
   }
 
   Quran get _q => Quran.instance;
 
-  ({int start, int end})? _range() {
-    final s = _surah;
-    if (s == null) return null;
-    final a = _q.index(s, int.tryParse(_from.text) ?? 0);
-    final b = _q.index(_endSurah ?? s, int.tryParse(_to.text) ?? 0);
-    if (a == null || b == null || b < a) return null;
-    return (start: a, end: b);
-  }
-
-  int? _suggestedQuarters;
-
-  void _suggest() {
-    final r = _range();
-    setState(() => _suggestedQuarters = r == null ? null : _q.suggestQuarters(r.start, r.end));
+  /// آخر ما رُصد للطالب (لا يُرصد اليوم بلا اتصال، فيبقى فارغاً)
+  Future<List<Map<String, dynamic>>> _loadPast() async {
+    try {
+      final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30);
+      return (page['items'] as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
   }
 
   String _measure(Map<String, dynamic> s) => (s['program_info'] as Map?)?['measure'] as String? ?? 'quran';
 
-  /// طالب هذه الشاشة في دورة لها كتاب معتمد (D142)
-  bool _courseBook(Map<String, dynamic> d) {
-    final s = (d['students'] as List).cast<Map<String, dynamic>>().where((x) => x['student_id'] == widget.studentId).firstOrNull;
-    return s != null && _measure(s) == 'book';
-  }
+  String? _status(Map<String, dynamic> s) => _att ?? (s['attendance'] as Map?)?['status'] as String?;
 
   /// سجل واحد لكل نوع (حفظ، مراجعة، قراءة، تثبيت) للطالب في اليوم (D69): نمنعه هنا بدل أن يُرفض عند الإرسال.
   void _checkNotDuplicate(Map<String, dynamic> student, String kind) {
     if (kind == 'new_assignment') return;
     final works = (student['work'] as List?)?.cast<Map>() ?? const [];
     if (works.any((w) => w['kind'] == kind)) {
-      throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'work_already_recorded_today'));
+      throw _FormError('${workKinds[kind]}: ${ErrorDictionary.instance.messageFor('invalid_state', reason: 'work_already_recorded_today')}');
     }
   }
 
-  /// يُحفظ على الجهاز ويُرسل عند الاتصال (F2). إتمام الجزء يحسبه الخادم: التهنئة تظهر إن أُرسل الآن.
-  Future<void> _save(Map<String, dynamic> student, List<Map<String, dynamic>> all, {required bool next}) async {
-    final measure = _measure(student);
+  /// الأقسام المعبّأة بحسب البرنامج، مع التحقق من كل منها
+  List<({String kind, double quarters, int? start, int? end, String? fulfills})> _works(Map<String, dynamic> s, bool course) {
+    final out = <({String kind, double quarters, int? start, int? end, String? fulfills})>[];
+    final measure = _measure(s);
+    if (measure == 'book') {
+      if (!_single.touched) return out;
+      final max = ((s['program_info'] as Map?)?['book_pages'] as num?)?.toInt() ?? 9999;
+      final a = int.tryParse(_single.from.text);
+      final b = int.tryParse(_single.to.text);
+      if (a == null || b == null || a < 1 || b < a || b > max) {
+        throw _FormError('اكتب صفحة البداية والنهاية بين 1 و$max، والنهاية لا تسبق البداية');
+      }
+      _checkNotDuplicate(s, 'reading');
+      out.add((kind: 'reading', quarters: (b - a + 1) * 4.0, start: a, end: b, fulfills: null));
+      return out;
+    }
+    if (measure == 'pages') {
+      if (!_single.touched) return out;
+      final p = _single.amount;
+      if (p == null || p <= 0) throw _FormError('التثبيت: اكتب عدد الصفحات أكبر من صفر');
+      _checkNotDuplicate(s, 'tathbeet');
+      out.add((kind: 'tathbeet', quarters: p * 4, start: null, end: null, fulfills: null));
+      return out;
+    }
+    if (course) return out;
+    final open = (s['open_assignments'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+    for (final sec in [_new, _review, _assignment]) {
+      if (!sec.touched) continue;
+      final label = workKinds[sec.kind]!;
+      final hasPos = sec.surah != null || sec.from.text.isNotEmpty || sec.to.text.isNotEmpty;
+      final r = sec.range(_q);
+      if (hasPos && r == null) throw _FormError('$label: أكمل الموضع (السورة وآية البداية والنهاية)، والنهاية لا تسبق البداية');
+      final p = sec.amount;
+      if (p == null || p <= 0) throw _FormError('$label: اختر عدد الصفحات');
+      _checkNotDuplicate(s, sec.kind);
+      out.add((
+        kind: sec.kind,
+        quarters: p * 4,
+        start: r?.start,
+        end: r?.end,
+        fulfills: sec.kind == 'new_memorization' && _fulfill && open.isNotEmpty ? open.first['id'] as String : null,
+      ));
+    }
+    return out;
+  }
+
+  /// يُحفظ على الجهاز ويُرسل عند الاتصال (F2): الحضور أولاً ثم الأعمال، بترتيب الطابور.
+  /// إتمام الجزء يحسبه الخادم: التهنئة تظهر إن أُرسل الآن.
+  Future<void> _save(Map<String, dynamic> student, List<Map<String, dynamic>> all, bool course, {required bool next}) async {
     final actions = ref.read(offlineActionsProvider);
     final date = ref.read(selectedYmdProvider);
     setState(() {
@@ -97,37 +182,29 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       _busy = true;
     });
     try {
+      final recorded = (student['attendance'] as Map?)?['status'] as String?;
+      final status = _status(student) ?? 'present';
+      final works = _works(student, course);
+      if (works.isNotEmpty && !const ['present', 'late'].contains(status)) {
+        throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'student_absent_or_excused'));
+      }
+      final attChanged = status != recorded;
+      if (!attChanged && works.isEmpty) throw _FormError('اختر حضور اليوم أو مقدار الحفظ أو المراجعة');
       final before = (student['progress'] as Map?)?['current_juz'];
-      if (measure == 'book') {
-        final max = ((student['program_info'] as Map?)?['book_pages'] as num?)?.toInt() ?? 9999;
-        final a = int.tryParse(_from.text);
-        final b = int.tryParse(_to.text);
-        if (a == null || b == null || a < 1 || b < a || b > max) {
-          throw _FormError('اكتب صفحة البداية والنهاية بين 1 و$max، والنهاية لا تسبق البداية');
-        }
-        _checkNotDuplicate(student, 'reading');
-        await actions.createWork(
-          circleId: widget.circleId, date: date, studentId: widget.studentId, kind: 'reading',
-          quarters: (b - a + 1) * 4.0, startIdx: a, endIdx: b, note: _note.text,
-        );
-      } else {
-        final hasPos = _surah != null || _from.text.isNotEmpty || _to.text.isNotEmpty;
-        final r = _range();
-        if (hasPos && r == null) throw _FormError('أكمل الموضع: السورة وآية البداية والنهاية، والنهاية لا تسبق البداية');
-        if (_pages <= 0) throw _FormError('المقدار يجب أن يكون أكبر من صفر');
-        final kind = measure == 'pages' ? 'tathbeet' : _kind;
-        _checkNotDuplicate(student, kind);
-        final open = (student['open_assignments'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+      if (attChanged) {
+        await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)]);
+      }
+      for (final w in works) {
         await actions.createWork(
           circleId: widget.circleId,
           date: date,
           studentId: widget.studentId,
-          kind: kind,
-          quarters: _pages * 4,
-          startIdx: r?.start,
-          endIdx: r?.end,
+          kind: w.kind,
+          quarters: w.quarters,
+          startIdx: w.start,
+          endIdx: w.end,
           note: _note.text,
-          fulfills: _kind == 'new_memorization' && _fulfill && open.isNotEmpty ? open.first['id'] as String : null,
+          fulfills: w.fulfills,
         );
       }
       // إن وُجد اتصال: نرسل الآن لنعرض إتمام الجزء من الخادم
@@ -139,12 +216,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             as Map?)?['current_juz'];
       } catch (_) {}
       if (!mounted) return;
-      if (before is num && after is num && after != before) {
-        await _celebrate(before.toInt(), after.toInt());
-      }
+      if (before is num && after is num && after != before) await _celebrate(before.toInt(), after.toInt());
       if (!mounted) return;
       final synced = ref.read(syncProvider).queued == 0;
-      showToast(context, synced ? 'تم حفظ رصد ${student['name']}' : 'حُفظ رصد ${student['name']} على الجهاز، ويُرسل عند الاتصال');
+      showToast(context, synced ? 'تم حفظ سجل ${student['name']} بنجاح' : 'حُفظ سجل ${student['name']} على الجهاز، ويُرسل عند الاتصال');
       _reset();
       if (next) {
         final nextId = _nextStudent(all);
@@ -163,24 +238,24 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     }
   }
 
+  /// التالي في القائمة ممن لم يُسجَّل غائباً أو معذوراً
   String? _nextStudent(List<Map<String, dynamic>> all) {
     final i = all.indexWhere((s) => s['student_id'] == widget.studentId);
     for (var j = i + 1; j < all.length; j++) {
       final st = (all[j]['attendance'] as Map?)?['status'];
-      if (st == 'present' || st == 'late') return all[j]['student_id'] as String;
+      if (st == null || st == 'present' || st == 'late') return all[j]['student_id'] as String;
     }
     return null;
   }
 
   void _reset() {
-    _from.clear();
-    _to.clear();
+    for (final s in [_new, _review, _assignment, _single]) {
+      s.clear();
+    }
     _note.clear();
     setState(() {
-      _surah = null;
-      _endSurah = null;
-      _pages = 1;
-      _suggestedQuarters = null;
+      _att = null;
+      _past = _loadPast();
     });
   }
 
@@ -205,11 +280,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('إلغاء العمل المرصود'),
-        content: TextField(
-          controller: reason,
-          maxLength: 500,
-          decoration: const InputDecoration(labelText: 'سبب الإلغاء'),
-        ),
+        content: TextField(controller: reason, maxLength: 500, decoration: const InputDecoration(labelText: 'سبب الإلغاء')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('تراجع')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('إلغاء العمل')),
@@ -239,61 +310,68 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   @override
   Widget build(BuildContext context) {
     final day = ref.watch(circleDayProvider(widget.circleId));
+    final d = day.value;
+    final all = d == null ? const <Map<String, dynamic>>[] : (d['students'] as List).cast<Map<String, dynamic>>();
+    final s = all.where((x) => x['student_id'] == widget.studentId).firstOrNull;
+    final course = (d?['circle'] as Map?)?['type'] == 'course';
+    final canRecord = s != null && !(course && _measure(s) != 'book');
     return Scaffold(
-      body: Column(children: [
-        AppHeader(title: 'رصد الطالب', onBack: () => context.pop()),
-        Expanded(
-          child: day.when(
-            loading: () => const AsyncBody.loading(),
-            error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(circleDayProvider(widget.circleId))),
-            data: (d) {
-              final all = (d['students'] as List).cast<Map<String, dynamic>>();
-              final s = all.where((x) => x['student_id'] == widget.studentId).firstOrNull;
-              if (s == null) return const AsyncBody.empty('الطالب غير موجود في الحلقة لهذا اليوم');
-              // الدورة: القراءة من كتابها المعتمد فقط (D142)، ولا حفظ ولا مراجعة
-              if ((d['circle'] as Map?)?['type'] == 'course' && _measure(s) != 'book') {
-                return const AsyncBody.empty('لم يُحدَّد كتاب لهذه الدورة؛ سجّل الحضور وملاحظة المعلم من شاشة الدورة');
-              }
-              return _form(s, all);
-            },
-          ),
+      appBar: AppBar(
+        backgroundColor: Brand.paper,
+        surfaceTintColor: Brand.paper,
+        automaticallyImplyLeading: false,
+        titleSpacing: 8,
+        title: TextButton.icon(
+          onPressed: () => context.pop(),
+          icon: const Icon(Icons.arrow_forward, size: 18, color: Brand.navy),
+          label: const Text('العودة للطلاب', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w700)),
         ),
-      ]),
-      bottomNavigationBar: day.value == null || ((day.value!['circle'] as Map?)?['type'] == 'course' && !_courseBook(day.value!))
+      ),
+      body: day.when(
+        loading: () => const AsyncBody.loading(),
+        error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(circleDayProvider(widget.circleId))),
+        data: (_) {
+          if (s == null) return const AsyncBody.empty('الطالب غير موجود في الحلقة لهذا اليوم');
+          // الدورة: القراءة من كتابها المعتمد فقط (D142)، ولا حفظ ولا مراجعة
+          if (!canRecord) return const AsyncBody.empty('لم يُحدَّد كتاب لهذه الدورة؛ سجّل الحضور وملاحظة المعلم من شاشة الدورة');
+          return ListView(padding: const EdgeInsets.fromLTRB(17, 4, 17, 24), children: [
+            _Head(student: s),
+            const SizedBox(height: 14),
+            _Tabs(history: _history, past: _past, onChange: (h) => setState(() => _history = h)),
+            const SizedBox(height: 14),
+            if (_history) _historyList() else ..._today(s, course),
+          ]);
+        },
+      ),
+      bottomNavigationBar: !canRecord || _history
           ? null
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: Builder(builder: (_) {
-                  final all = (day.value!['students'] as List).cast<Map<String, dynamic>>();
-                  final s = all.where((x) => x['student_id'] == widget.studentId).firstOrNull;
-                  if (s == null) return const SizedBox.shrink();
-                  return Row(children: [
-                    Expanded(
-                      flex: 2,
-                      child: OutlineBtn(label: 'حفظ فقط', height: 56, onPressed: _busy ? null : () => _save(s, all, next: false)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 3,
-                      child: PrimaryButton(label: 'حفظ والانتقال للتالي', busy: _busy, onPressed: () => _save(s, all, next: true)),
-                    ),
-                  ]);
-                }),
+                child: Row(children: [
+                  Expanded(
+                    flex: 2,
+                    child: OutlineBtn(label: 'حفظ فقط', height: 56, onPressed: _busy ? null : () => _save(s, all, course, next: false)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 3,
+                    child: PrimaryButton(label: 'حفظ والانتقال للتالي', busy: _busy, onPressed: () => _save(s, all, course, next: true)),
+                  ),
+                ]),
               ),
             ),
     );
   }
 
-  Widget _form(Map<String, dynamic> s, List<Map<String, dynamic>> all) {
+  List<Widget> _today(Map<String, dynamic> s, bool course) {
     final measure = _measure(s);
     final progress = s['progress'] as Map<String, dynamic>?;
     final works = (s['work'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final open = (s['open_assignments'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-    final absent = !const ['present', 'late'].contains((s['attendance'] as Map?)?['status']);
-
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
-      _ProgressCard(student: s),
+    final status = _status(s);
+    return [
+      _LastRecord(past: _past, today: works),
       if (progress?['juz_completion_pending'] == true) ...[
         const SizedBox(height: 12),
         CardBox(
@@ -306,119 +384,207 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           ]),
         ),
       ],
-      if (absent) ...[
-        const SizedBox(height: 12),
-        _ErrorBox(ErrorDictionary.instance.messageFor('invalid_state', reason: 'student_absent_or_excused')),
-      ],
-      const SizedBox(height: 18),
-      if (measure == 'quran') ...[
-        const _Label('نوع العمل'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final k in const ['new_memorization', 'review', 'new_assignment'])
-            ChoiceChip(
-              label: Text(workKinds[k]!),
-              selected: _kind == k,
-              onSelected: (_) => setState(() => _kind = k),
-              selectedColor: Brand.navy,
-              labelStyle: TextStyle(color: _kind == k ? Brand.white : Brand.navy, fontWeight: FontWeight.w700),
-              backgroundColor: Brand.white,
-              side: const BorderSide(color: Brand.line),
-              showCheckmark: false,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      const SizedBox(height: 16),
+      if (!course) ...[
+        const _Label('حضور اليوم'),
+        Row(children: [
+          for (final k in const ['present', 'late', 'absent', 'excused'])
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: _AttBtn(status: k, active: (status ?? 'present') == k, onTap: () => setState(() => _att = k)),
+              ),
             ),
         ]),
-        const SizedBox(height: 18),
-        _positionInputs(),
-        const SizedBox(height: 18),
-        _pagesInput(),
-        if (_kind == 'new_memorization' && open.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          CardBox(
-            child: Row(children: [
-              const Icon(Icons.assignment_outlined, color: Brand.goldText),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('واجب مفتوح', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Text(
-                    'من ${arabicDay(parseDate(open.first['work_date'])!)} · ${formatPages(((open.first['quarters'] as num?) ?? 0) / 4)} صفحة',
-                    style: const TextStyle(color: Brand.inkMuted, fontSize: 13),
-                  ),
-                  const Text('هذا الحفظ يُنجز الواجب', style: TextStyle(color: Brand.inkMuted, fontSize: 13)),
-                ]),
-              ),
-              Switch(value: _fulfill, activeThumbColor: Brand.gold, onChanged: (v) => setState(() => _fulfill = v)),
-            ]),
-          ),
-        ],
-      ] else if (measure == 'book') ...[
-        _Label('القراءة من كتاب «${(s['program_info'] as Map?)?['book_title'] ?? ''}»'),
-        Row(children: [
-          Expanded(child: _numField(_from, 'من صفحة')),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_to, 'إلى صفحة')),
-        ]),
-      ] else ...[
-        const _Label('التثبيت'),
-        _pagesInput(),
+        if ((s['attendance'] as Map?)?['pending'] == true) const PendingTag(),
+        const SizedBox(height: 16),
       ],
-      const SizedBox(height: 18),
-      const _Label('ملاحظة (اختياري)'),
+      if (measure == 'quran' && !course) ...[
+        _section(_new, 'الحفظ الجديد', Icons.menu_book_outlined, optionalPos: false),
+        if (open.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: CardBox(
+              child: Row(children: [
+                const Icon(Icons.assignment_outlined, color: Brand.goldText),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'واجب مفتوح من ${arabicDay(parseDate(open.first['work_date'])!)} (${formatPages(((open.first['quarters'] as num?) ?? 0) / 4)} صفحة): هذا الحفظ يُنجزه',
+                    style: const TextStyle(color: Brand.ink, fontSize: 13),
+                  ),
+                ),
+                Switch(value: _fulfill, activeThumbColor: Brand.gold, onChanged: (v) => setState(() => _fulfill = v)),
+              ]),
+            ),
+          ),
+        const SizedBox(height: 12),
+        _section(_review, 'المراجعة', Icons.replay_outlined, optionalPos: true),
+        const SizedBox(height: 12),
+        _Collapsible(
+          title: 'الواجب',
+          subtitle: 'ما يحفظه الطالب للقاء القادم',
+          open: _assignment.touched,
+          child: _section(_assignment, null, Icons.assignment_outlined, optionalPos: true),
+        ),
+      ] else if (measure == 'book')
+        _box(
+          title: 'القراءة من كتاب «${(s['program_info'] as Map?)?['book_title'] ?? ''}»',
+          icon: Icons.chrome_reader_mode_outlined,
+          child: Row(children: [
+            Expanded(child: _numField(_single.from, 'من صفحة')),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_single.to, 'إلى صفحة')),
+          ]),
+        )
+      else if (measure == 'pages')
+        _box(title: 'التثبيت', icon: Icons.verified_outlined, child: _amount(_single)),
+      const SizedBox(height: 16),
+      const _Label('ملاحظة المعلم (اختيارية)'),
       TextField(
         controller: _note,
         maxLines: 3,
         maxLength: 500,
-        decoration: const InputDecoration(hintText: 'اكتب ملاحظة قصيرة عن أداء الطالب...'),
+        decoration: const InputDecoration(hintText: 'تنبيه على التجويد أو الوقف...'),
       ),
       if (_error != null) ...[const SizedBox(height: 8), _ErrorBox(_error!)],
-      const SizedBox(height: 18),
-      SectionHeading(
-        kicker: 'سجل اليوم',
-        title: 'الأعمال المرصودة',
-        trailing: CountBadge(works.isEmpty ? 'لا شيء' : '${works.length}'),
-      ),
-      const SizedBox(height: 10),
-      for (final w in works)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: CardBox(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(color: StatusColors.ok.bg, shape: BoxShape.circle),
-                child: Icon(Icons.check, size: 16, color: StatusColors.ok.fg),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_workTitle(w), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(
-                    [
-                      if (w['kind'] != 'reading') _q.formatRange((w['start_idx'] as num?)?.toInt(), (w['end_idx'] as num?)?.toInt()),
-                      hhmm(w['entered_at'] as String?),
-                    ].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
-                    style: const TextStyle(color: Brand.inkMuted, fontSize: 13),
-                  ),
-                  if (w['pending'] == true) const PendingTag(),
-                ]),
-              ),
-              IconButton(
-                tooltip: 'إلغاء العمل',
-                onPressed: () => _void(w),
-                icon: Icon(Icons.delete_outline, color: StatusColors.bad.fg),
-              ),
-            ]),
-          ),
-        ),
-    ]);
+      if (works.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        SectionHeading(kicker: 'سجل اليوم', title: 'ما رُصد اليوم', trailing: CountBadge('${works.length}')),
+        const SizedBox(height: 10),
+        for (final w in works) _WorkRow(w: w, onVoid: () => _void(w)),
+      ],
+    ];
   }
 
-  String _workTitle(Map<String, dynamic> w) {
-    final kind = workKinds[w['kind']] ?? '';
-    if (w['kind'] == 'reading') return '$kind · من صفحة ${w['start_idx']} إلى ${w['end_idx']}';
-    return '$kind · ${formatPages(((w['quarters'] as num?) ?? 0) / 4)} صفحة';
+  Widget _historyList() => FutureBuilder<List<Map<String, dynamic>>>(
+        future: _past,
+        builder: (_, snap) {
+          if (!snap.hasData) return const SizedBox(height: 160, child: AsyncBody.loading());
+          final items = snap.data!;
+          if (items.isEmpty) return const AsyncBody.empty('لا سجل سابق، أو لا اتصال بالإنترنت');
+          return Column(children: [for (final w in items) _WorkRow(w: w, showDate: true)]);
+        },
+      );
+
+  Widget _box({required String? title, required IconData icon, required Widget child, String? hint}) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Brand.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: Brand.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (title != null) ...[
+            Row(children: [
+              Icon(icon, size: 18, color: Brand.goldText),
+              const SizedBox(width: 6),
+              Text(title, style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: 15)),
+              if (hint != null) ...[
+                const SizedBox(width: 6),
+                Flexible(child: Text(hint, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.inkMuted, fontSize: 12))),
+              ],
+            ]),
+            const SizedBox(height: 10),
+          ],
+          child,
+        ]),
+      );
+
+  Widget _section(_Section sec, String? title, IconData icon, {required bool optionalPos}) {
+    final surahs = _q.surahs;
+    DropdownMenuItem<int> item(Surah s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'));
+    final r = sec.range(_q);
+    final suggested = r == null ? null : (_q.suggestQuarters(r.start, r.end) ?? 0) / 4;
+    return _box(
+      title: title,
+      icon: icon,
+      hint: optionalPos ? '(السورة والآيات اختيارية)' : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        DropdownButtonFormField<int>(
+          key: ValueKey('${sec.kind}-${sec.surah}'),
+          initialValue: sec.surah,
+          isExpanded: true,
+          menuMaxHeight: 420,
+          decoration: const InputDecoration(labelText: 'السورة'),
+          items: [for (final s in surahs) item(s)],
+          onChanged: (v) => setState(() {
+            sec.surah = v;
+            if (sec.endSurah != null && v != null && sec.endSurah! <= v) sec.endSurah = null;
+          }),
+        ),
+        const SizedBox(height: 9),
+        Row(children: [
+          Expanded(child: _numField(sec.from, 'من الآية')),
+          const SizedBox(width: 8),
+          Expanded(child: _numField(sec.to, 'إلى الآية')),
+        ]),
+        if (sec.surah != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => setState(() {
+                sec.extend = !sec.extend;
+                if (!sec.extend) sec.endSurah = null;
+              }),
+              child: Text(sec.extend ? 'في السورة نفسها' : 'يمتد إلى سورة أخرى', style: const TextStyle(color: Brand.goldText, fontSize: 13)),
+            ),
+          ),
+        if (sec.extend && sec.surah != null)
+          DropdownButtonFormField<int>(
+            initialValue: sec.endSurah,
+            isExpanded: true,
+            menuMaxHeight: 420,
+            decoration: const InputDecoration(labelText: 'سورة النهاية'),
+            items: [for (final s in surahs.where((s) => s.number > sec.surah!)) item(s)],
+            onChanged: (v) => setState(() => sec.endSurah = v),
+          ),
+        const SizedBox(height: 9),
+        _amount(sec),
+        if (suggested != null && suggested > 0 && sec.amount != suggested)
+          Row(children: [
+            Expanded(
+              child: Text('المقترح من الآيات: ${formatPages(suggested)} صفحة',
+                  style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w500)),
+            ),
+            TextButton(onPressed: () => sec.pages.text = formatPages(suggested), child: const Text('استخدام المقترح')),
+          ]),
+      ]),
+    );
+  }
+
+  Widget _amount(_Section sec) {
+    const chips = [(0.25, 'ربع صفحة'), (0.5, 'نصف صفحة'), (1.0, 'صفحة'), (1.5, 'صفحة ونصف'), (2.0, 'صفحتان'), (3.0, '3 صفحات')];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        controller: sec.pages,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,٫]'))],
+        decoration: const InputDecoration(labelText: 'عدد الصفحات (مثل 0.5 أو 1)'),
+      ),
+      const SizedBox(height: 9),
+      GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: 2.6,
+        children: [
+          for (final (v, label) in chips)
+            InkWell(
+              onTap: () => sec.pages.text = formatPages(v),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: sec.amount == v ? Brand.goldSoft : Brand.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: sec.amount == v ? Brand.gold : Brand.line),
+                ),
+                child: Text(label,
+                    style: TextStyle(color: sec.amount == v ? Brand.goldText : Brand.navy, fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+            ),
+        ],
+      ),
+    ]);
   }
 
   Widget _numField(TextEditingController c, String label) => TextField(
@@ -427,100 +593,231 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: InputDecoration(labelText: label),
       );
-
-  Widget _positionInputs() {
-    final surahs = _q.surahs;
-    DropdownMenuItem<int> item(Surah s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name}'));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const _Label('الموضع القرآني (اختياري)'),
-      DropdownButtonFormField<int>(
-        initialValue: _surah,
-        isExpanded: true,
-        menuMaxHeight: 420,
-        decoration: const InputDecoration(labelText: 'السورة'),
-        items: [for (final s in surahs) item(s)],
-        onChanged: (v) {
-          setState(() {
-            _surah = v;
-            if (_endSurah != null && v != null && _endSurah! < v) _endSurah = null;
-          });
-          _suggest();
-        },
-      ),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: _numField(_from, 'من آية')),
-        const SizedBox(width: 10),
-        Expanded(child: _numField(_to, 'إلى آية')),
-      ]),
-      if (_surah != null) ...[
-        const SizedBox(height: 10),
-        DropdownButtonFormField<int>(
-          initialValue: _endSurah,
-          isExpanded: true,
-          menuMaxHeight: 420,
-          decoration: const InputDecoration(labelText: 'سورة النهاية (إن امتد النطاق)'),
-          items: [
-            const DropdownMenuItem<int>(value: null, child: Text('نفس السورة')),
-            for (final s in surahs.where((s) => s.number > _surah!)) item(s),
-          ],
-          onChanged: (v) {
-            setState(() => _endSurah = v);
-            _suggest();
-          },
-        ),
-      ],
-    ]);
-  }
-
-  Widget _pagesInput() {
-    final suggested = _suggestedQuarters == null ? null : _suggestedQuarters! / 4;
-    return CardBox(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          _StepBtn(icon: Icons.remove, onTap: () => setState(() => _pages = (_pages - 0.25).clamp(0.25, 100))),
-          Expanded(
-            child: Column(children: [
-              Text(formatPages(_pages), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: Brand.navy)),
-              const Text('صفحة', style: TextStyle(color: Brand.inkMuted)),
-            ]),
-          ),
-          _StepBtn(icon: Icons.add, onTap: () => setState(() => _pages = (_pages + 0.25).clamp(0.25, 100))),
-        ]),
-        const SizedBox(height: 12),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-          for (final n in const [0.25, 0.5, 0.75, 1.0, 1.5, 2.0])
-            ChoiceChip(
-              label: Text(formatPages(n)),
-              selected: _pages == n,
-              onSelected: (_) => setState(() => _pages = n),
-              selectedColor: Brand.goldSoft,
-              backgroundColor: Brand.white,
-              side: BorderSide(color: _pages == n ? Brand.gold : Brand.line),
-              showCheckmark: false,
-              labelStyle: TextStyle(color: _pages == n ? Brand.goldText : Brand.navy, fontWeight: FontWeight.w700),
-            ),
-        ]),
-        if (suggested != null) ...[
-          const SizedBox(height: 12),
-          Row(children: [
-            const Icon(Icons.menu_book_outlined, size: 17, color: Brand.goldText),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text('المقترح من الآيات: ${formatPages(suggested)} صفحة',
-                  style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w500)),
-            ),
-            TextButton(onPressed: () => setState(() => _pages = suggested), child: const Text('استخدام المقترح')),
-          ]),
-        ],
-      ]),
-    );
-  }
 }
 
 class _FormError implements Exception {
   _FormError(this.message);
   final String message;
+}
+
+/// رأس الطالب: الحرف والاسم والجزء ونسبة خطته
+class _Head extends StatelessWidget {
+  const _Head({required this.student});
+  final Map<String, dynamic> student;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = student['name'] as String? ?? '';
+    final p = student['progress'] as Map<String, dynamic>?;
+    final pp = student['program_progress'] as Map<String, dynamic>?;
+    final measure = (student['program_info'] as Map?)?['measure'] as String? ?? 'quran';
+    String sub = programLine(student);
+    int? pct;
+    if (measure == 'quran' && p?['current_juz'] != null) {
+      final q = (p!['quarters_in_current_juz'] as num?) ?? 0;
+      final limit = (p['juz_limit_quarters'] as num?) ?? 80;
+      pct = limit == 0 ? 0 : (q / limit * 100).round();
+      sub = 'الجزء ${p['current_juz']} · ${formatPages(q / 4)} من ${formatPages(limit / 4)} صفحة';
+    } else if (pp?['percent'] != null) {
+      pct = (pp!['percent'] as num).round();
+    }
+    return Row(children: [
+      StudentAvatar(name),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: const TextStyle(color: Brand.navy, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text.rich(TextSpan(children: [
+            TextSpan(text: sub),
+            if (pct != null) ...[
+              const TextSpan(text: ' · تقدم الجزء '),
+              TextSpan(text: '$pct%', style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w800)),
+            ],
+          ]), style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _Tabs extends StatelessWidget {
+  const _Tabs({required this.history, required this.past, required this.onChange});
+  final bool history;
+  final Future<List<Map<String, dynamic>>>? past;
+  final ValueChanged<bool> onChange;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: past,
+        builder: (_, snap) => Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: Brand.navyLight, borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            for (final (h, label) in [(false, 'تسجيل اليوم'), (true, 'السجل السابق${snap.hasData && snap.data!.isNotEmpty ? ' (${snap.data!.length})' : ''}')])
+              Expanded(
+                child: InkWell(
+                  onTap: () => onChange(h),
+                  borderRadius: BorderRadius.circular(11),
+                  child: Container(
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: history == h ? Brand.white : null, borderRadius: BorderRadius.circular(11)),
+                    child: Text(label, style: TextStyle(color: history == h ? Brand.navy : Brand.inkMuted, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+/// «آخر ما سُجّل للطالب» و«الحفظ التالي يبدأ من»: من رصد اليوم إن وُجد، وإلا من السجل السابق
+class _LastRecord extends StatelessWidget {
+  const _LastRecord({required this.past, required this.today});
+  final Future<List<Map<String, dynamic>>>? past;
+  final List<Map<String, dynamic>> today;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+        future: past,
+        builder: (_, snap) {
+          final all = [...today.reversed, ...?snap.data];
+          if (all.isEmpty) return const SizedBox.shrink();
+          final last = all.first;
+          final lastNew = all.where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null).firstOrNull;
+          final q = Quran.instance;
+          final next = lastNew == null ? null : q.nextPosition((lastNew['end_idx'] as num).toInt());
+          final range = last['kind'] == 'reading' ? 'من صفحة ${last['start_idx']} إلى ${last['end_idx']}' : q.formatRange((last['start_idx'] as num?)?.toInt(), (last['end_idx'] as num?)?.toInt());
+          return Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(color: Brand.goldSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: Brand.goldLight)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('آخر ما سُجّل للطالب', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(
+                [workKinds[last['kind']] ?? '', ?range, '${formatPages(((last['quarters'] as num?) ?? 0) / 4)} صفحة'].join(' · '),
+                style: const TextStyle(color: Brand.ink, fontSize: 13),
+              ),
+              if (next != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('الحفظ التالي يبدأ من: ${next.surah.name} ${next.ayah}',
+                      style: TextStyle(color: StatusColors.ok.fg, fontSize: 13, fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          );
+        },
+      );
+}
+
+class _AttBtn extends StatelessWidget {
+  const _AttBtn({required this.status, required this.active, required this.onTap});
+  final String status;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = statusColor(status);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? c.bg : Brand.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: active ? c.bd : Brand.line, width: active ? 1.5 : 1),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 7, height: 7, decoration: BoxDecoration(color: active ? c.fg : Brand.line, shape: BoxShape.circle)),
+          const SizedBox(width: 5),
+          Text(attendanceLabels[status]!, style: TextStyle(color: active ? c.fg : Brand.inkMuted, fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Collapsible extends StatefulWidget {
+  const _Collapsible({required this.title, required this.subtitle, required this.open, required this.child});
+  final String title;
+  final String subtitle;
+  final bool open;
+  final Widget child;
+
+  @override
+  State<_Collapsible> createState() => _CollapsibleState();
+}
+
+class _CollapsibleState extends State<_Collapsible> {
+  late bool _open = widget.open;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: Brand.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Brand.line)),
+            child: Row(children: [
+              const Icon(Icons.assignment_outlined, size: 18, color: Brand.goldText),
+              const SizedBox(width: 6),
+              Text(widget.title, style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
+              const SizedBox(width: 6),
+              Expanded(child: Text(widget.subtitle, style: const TextStyle(color: Brand.inkMuted, fontSize: 12))),
+              Icon(_open ? Icons.expand_less : Icons.expand_more, color: Brand.inkMuted),
+            ]),
+          ),
+        ),
+        if (_open) ...[const SizedBox(height: 8), widget.child],
+      ]);
+}
+
+class _WorkRow extends StatelessWidget {
+  const _WorkRow({required this.w, this.onVoid, this.showDate = false});
+  final Map<String, dynamic> w;
+  final VoidCallback? onVoid;
+  final bool showDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = w['kind'] as String? ?? '';
+    final range = kind == 'reading'
+        ? 'من صفحة ${w['start_idx']} إلى ${w['end_idx']}'
+        : Quran.instance.formatRange((w['start_idx'] as num?)?.toInt(), (w['end_idx'] as num?)?.toInt());
+    final date = parseDate(w['work_date']);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: CardBox(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: StatusColors.ok.bg, shape: BoxShape.circle),
+            child: Icon(Icons.check, size: 16, color: StatusColors.ok.fg),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${workKinds[kind] ?? kind} · ${formatPages(((w['quarters'] as num?) ?? 0) / 4)} صفحة', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                [?range, if (showDate && date != null) arabicDay(date) else hhmm(w['entered_at'] as String?)].where((x) => x.isNotEmpty).join(' · '),
+                style: const TextStyle(color: Brand.inkMuted, fontSize: 13),
+              ),
+              if (w['note'] is String && (w['note'] as String).isNotEmpty) Text('ملاحظة: ${w['note']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
+              if (w['pending'] == true) const PendingTag(),
+            ]),
+          ),
+          if (onVoid != null)
+            IconButton(tooltip: 'إلغاء العمل', onPressed: onVoid, icon: Icon(Icons.delete_outline, color: StatusColors.bad.fg)),
+        ]),
+      ),
+    );
+  }
 }
 
 class _Label extends StatelessWidget {
@@ -541,70 +838,7 @@ class _ErrorBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: StatusColors.bad.bg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: StatusColors.bad.bd),
-        ),
+        decoration: BoxDecoration(color: StatusColors.bad.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: StatusColors.bad.bd)),
         child: Text(text, style: TextStyle(color: StatusColors.bad.fg)),
       );
-}
-
-class _StepBtn extends StatelessWidget {
-  const _StepBtn({required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(color: Brand.navyLight, borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: Brand.navy),
-        ),
-      );
-}
-
-class _ProgressCard extends StatelessWidget {
-  const _ProgressCard({required this.student});
-  final Map<String, dynamic> student;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = student['name'] as String? ?? '';
-    final p = student['progress'] as Map<String, dynamic>?;
-    final pp = student['program_progress'] as Map<String, dynamic>?;
-    final measure = (student['program_info'] as Map?)?['measure'] as String? ?? 'quran';
-    double? ratio;
-    String sub = programLine(student);
-    if (measure == 'quran' && p?['current_juz'] != null) {
-      final q = (p!['quarters_in_current_juz'] as num?) ?? 0;
-      final limit = (p['juz_limit_quarters'] as num?) ?? 80;
-      ratio = limit == 0 ? 0 : q / limit;
-      sub = 'الجزء ${p['current_juz']} · ${formatPages(q / 4)} من ${formatPages(limit / 4)} صفحة';
-    } else if (pp?['percent'] != null) {
-      ratio = ((pp!['percent'] as num) / 100).toDouble();
-      sub = '${programLine(student)} · ${pp['pages_done'] ?? 0} من ${pp['total_pages'] ?? '-'} صفحة';
-    }
-    return CardBox(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Initials(name, size: 52, gold: true),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: Theme.of(context).textTheme.titleMedium),
-              Text(sub, style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
-            ]),
-          ),
-          if (ratio != null)
-            Text('${(ratio * 100).round()}%', style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700, fontSize: 18)),
-        ]),
-        if (ratio != null) ...[const SizedBox(height: 12), GoldProgress(ratio)],
-      ]),
-    );
-  }
 }

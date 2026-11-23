@@ -118,7 +118,7 @@ void showQuickSheet(BuildContext context) {
 
       final items = <(IconData, String, VoidCallback)>[
         (Icons.menu_book_outlined, 'تسجيل حفظ طالب', () => go('/students')),
-        (Icons.people_outline, 'طلابي', () => go('/students')),
+        (Icons.person_add_alt_outlined, 'إضافة طالب', () => go('/student/new', push: true)),
         (Icons.chat_outlined, 'إرسال رسالة', () => go('/messages')),
         (Icons.bar_chart_rounded, 'عرض تقرير', () => go('/reports', push: true)),
       ];

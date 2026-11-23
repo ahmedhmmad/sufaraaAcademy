@@ -17,8 +17,11 @@ import 'features/shell/account_screen.dart';
 import 'features/shell/more_screen.dart';
 import 'features/shell/shell.dart';
 import 'features/shell/sync_screen.dart';
+import 'features/students/student_form_screen.dart';
 import 'features/students/student_progress_screen.dart';
+import 'features/students/student_screen.dart';
 import 'features/students/students_screen.dart';
+import 'features/students/transfer_screen.dart';
 import 'features/today/circle_screen.dart';
 import 'features/today/today_screen.dart';
 import 'features/today/work_screen.dart';
@@ -56,12 +59,22 @@ final _router = GoRouter(
     // «يومي» والتقارير صارا من الرئيسية و«المزيد» (D158)
     GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
     GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
+    // الطالب (D158 م-ب): الإضافة، والصفحة ببطاقاتها، وسجل التقدم، والتعديل، والنقل
+    GoRoute(path: '/student/new', builder: (_, _) => const StudentFormScreen()),
     GoRoute(
       path: '/student/:id',
-      builder: (_, s) {
-        final extra = s.extra as Map<String, String?>?;
-        return StudentProgressScreen(studentId: s.pathParameters['id']!, name: extra?['name'], subtitle: extra?['subtitle']);
-      },
+      builder: (_, s) => StudentScreen(studentId: s.pathParameters['id']!, name: (s.extra as Map<String, String?>?)?['name']),
+      routes: [
+        GoRoute(
+          path: 'progress',
+          builder: (_, s) {
+            final extra = s.extra as Map<String, String?>?;
+            return StudentProgressScreen(studentId: s.pathParameters['id']!, name: extra?['name'], subtitle: extra?['subtitle']);
+          },
+        ),
+        GoRoute(path: 'edit', builder: (_, s) => StudentFormScreen(studentId: s.pathParameters['id']!)),
+        GoRoute(path: 'transfer', builder: (_, s) => TransferScreen(studentId: s.pathParameters['id']!)),
+      ],
     ),
     GoRoute(path: '/conversation/:id', builder: (_, s) => ConversationScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/report/:id', builder: (_, s) => MonthlyReportScreen(id: s.pathParameters['id']!)),
