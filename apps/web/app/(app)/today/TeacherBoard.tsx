@@ -529,61 +529,83 @@ function Drawer({
   );
 }
 
+// الموضع: سطر البداية (السورة ومن الآية)، وسطر النهاية (سورة النهاية وإلى الآية) حين يمتد إلى سورة أخرى (D161)
 function PosFields({ idp, value, onChange, disabled }: { idp: string; value: PosInput; onChange: (v: PosInput) => void; disabled: boolean }) {
   const [multi, setMulti] = useState(!!value.endSurah);
   const set = (patch: Partial<PosInput>) => onChange({ ...value, ...patch });
   const cur = SURAHS[Number(value.surah) - 1];
   const endCur = SURAHS[Number(value.endSurah || value.surah) - 1];
+  const surahOptions = (exclude?: number) =>
+    SURAHS.filter((s) => s.number !== exclude).map((s) => (
+      <option key={s.number} value={s.number}>
+        {s.number}. {s.name} ({s.count})
+      </option>
+    ));
+  const label = 'mb-1 block text-xs font-bold text-ink-muted';
+  const toField = (
+    <div>
+      <label htmlFor={`${idp}-t`} className={label}>
+        إلى الآية{multi && endCur ? ` (${endCur.name})` : ''}
+        {endCur ? <span className="font-normal"> · آخرها {endCur.count}</span> : null}
+      </label>
+      <input id={`${idp}-t`} value={value.to} disabled={disabled} onChange={(e) => set({ to: e.target.value })} inputMode="numeric" dir="ltr" className={`${inputCls} w-full`} />
+    </div>
+  );
   return (
     <div className="mt-2 space-y-2">
-      <div>
-        <label htmlFor={`${idp}-s`} className="mb-1 block text-xs font-bold text-ink-muted">السورة</label>
-        <select id={`${idp}-s`} value={value.surah} disabled={disabled} onChange={(e) => set({ surah: e.target.value })} className={`${inputCls} w-full`}>
-          <option value="">اختر السورة</option>
-          {SURAHS.map((s) => (
-            <option key={s.number} value={s.number}>
-              {s.number}. {s.name} ({s.count})
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className={multi ? 'grid grid-cols-[1fr_7rem] gap-2' : ''}>
         <div>
-          <label htmlFor={`${idp}-f`} className="mb-1 block text-xs font-bold text-ink-muted">من الآية</label>
-          <input id={`${idp}-f`} value={value.from} disabled={disabled} onChange={(e) => set({ from: e.target.value })} inputMode="numeric" dir="ltr" className={`${inputCls} w-full`} />
-        </div>
-        <div>
-          <label htmlFor={`${idp}-t`} className="mb-1 block text-xs font-bold text-ink-muted">
-            إلى الآية{endCur && multi ? ` (${endCur.name})` : ''}
-            {(multi ? endCur : cur) ? <span className="font-normal"> · آخر آية في السورة {(multi ? endCur : cur)!.count}</span> : null}
-          </label>
-          <input id={`${idp}-t`} value={value.to} disabled={disabled} onChange={(e) => set({ to: e.target.value })} inputMode="numeric" dir="ltr" className={`${inputCls} w-full`} />
-        </div>
-      </div>
-      {multi ? (
-        <div>
-          <label htmlFor={`${idp}-e`} className="mb-1 block text-xs font-bold text-ink-muted">سورة النهاية</label>
-          <select id={`${idp}-e`} value={value.endSurah} disabled={disabled} onChange={(e) => set({ endSurah: e.target.value })} className={`${inputCls} w-full`}>
-            <option value="">نفس السورة</option>
-            {SURAHS.filter((s) => s.number !== Number(value.surah || 0)).map((s) => (
-              <option key={s.number} value={s.number}>
-                {s.number}. {s.name} ({s.count})
-              </option>
-            ))}
+          <label htmlFor={`${idp}-s`} className={label}>{multi ? 'سورة البداية' : 'السورة'}</label>
+          <select id={`${idp}-s`} value={value.surah} disabled={disabled} onChange={(e) => set({ surah: e.target.value })} className={`${inputCls} w-full`}>
+            <option value="">اختر السورة</option>
+            {surahOptions()}
           </select>
         </div>
+        {multi ? (
+          <div>
+            <label htmlFor={`${idp}-f`} className={label}>من الآية</label>
+            <input id={`${idp}-f`} value={value.from} disabled={disabled} onChange={(e) => set({ from: e.target.value })} inputMode="numeric" dir="ltr" className={`${inputCls} w-full`} />
+          </div>
+        ) : null}
+      </div>
+      {multi ? (
+        <div className="grid grid-cols-[1fr_7rem] gap-2">
+          <div>
+            <label htmlFor={`${idp}-e`} className={label}>سورة النهاية</label>
+            <select id={`${idp}-e`} value={value.endSurah} disabled={disabled} onChange={(e) => set({ endSurah: e.target.value })} className={`${inputCls} w-full`}>
+              <option value="">اختر سورة النهاية</option>
+              {surahOptions(Number(value.surah || 0))}
+            </select>
+          </div>
+          {toField}
+        </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          {cur ? (
-            <button type="button" disabled={disabled} onClick={() => set({ to: String(cur.count) })} className="font-bold text-primary-container hover:underline">
-              حتى نهاية السورة ({cur.count})
-            </button>
-          ) : null}
-          <button type="button" disabled={disabled} onClick={() => setMulti(true)} className="text-ink-muted hover:underline">
-            يمتد إلى سورة أخرى
-          </button>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor={`${idp}-f`} className={label}>من الآية</label>
+            <input id={`${idp}-f`} value={value.from} disabled={disabled} onChange={(e) => set({ from: e.target.value })} inputMode="numeric" dir="ltr" className={`${inputCls} w-full`} />
+          </div>
+          {toField}
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        {!multi && cur ? (
+          <button type="button" disabled={disabled} onClick={() => set({ to: String(cur.count) })} className="font-bold text-primary-container hover:underline">
+            حتى نهاية السورة ({cur.count})
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            if (multi) set({ endSurah: '' });
+            setMulti(!multi);
+          }}
+          className="text-ink-muted hover:underline"
+        >
+          {multi ? 'في السورة نفسها' : 'يمتد إلى سورة أخرى'}
+        </button>
+      </div>
     </div>
   );
 }

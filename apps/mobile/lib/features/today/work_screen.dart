@@ -565,24 +565,32 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       icon: icon,
       hint: optionalPos ? '(السورة والآيات اختيارية)' : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        DropdownButtonFormField<int>(
-          key: ValueKey('${sec.kind}-${sec.surah}'),
-          initialValue: sec.surah,
-          isExpanded: true,
-          menuMaxHeight: 420,
-          decoration: const InputDecoration(labelText: 'السورة'),
-          items: [for (final s in surahs) item(s)],
-          onChanged: (v) => setState(() {
-            sec.surah = v;
-            if (sec.endSurah != null && v != null && sec.endSurah! == v) sec.endSurah = null;
-          }),
-        ),
-        const SizedBox(height: 9),
-        Row(children: [
-          Expanded(child: _numField(sec.from, 'من الآية')),
-          const SizedBox(width: 8),
-          Expanded(child: _numField(sec.to, 'إلى الآية')),
+        // D161: سطر البداية (السورة ومن الآية)، وسطر النهاية (سورة النهاية وإلى الآية) حين يمتد إلى سورة أخرى
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            flex: 3,
+            child: DropdownButtonFormField<int>(
+              key: ValueKey('${sec.kind}-${sec.surah}'),
+              initialValue: sec.surah,
+              isExpanded: true,
+              menuMaxHeight: 420,
+              decoration: InputDecoration(labelText: sec.extend ? 'سورة البداية' : 'السورة'),
+              items: [for (final s in surahs) item(s)],
+              onChanged: (v) => setState(() {
+                sec.surah = v;
+                if (sec.endSurah != null && v != null && sec.endSurah! == v) sec.endSurah = null;
+              }),
+            ),
+          ),
+          if (sec.extend) ...[const SizedBox(width: 8), Expanded(flex: 2, child: _numField(sec.from, 'من الآية'))],
         ]),
+        const SizedBox(height: 9),
+        if (!sec.extend)
+          Row(children: [
+            Expanded(child: _numField(sec.from, 'من الآية')),
+            const SizedBox(width: 8),
+            Expanded(child: _numField(sec.to, 'إلى الآية')),
+          ]),
         if (sec.surah != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -595,14 +603,21 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             ),
           ),
         if (sec.extend && sec.surah != null)
-          DropdownButtonFormField<int>(
-            initialValue: sec.endSurah,
-            isExpanded: true,
-            menuMaxHeight: 420,
-            decoration: const InputDecoration(labelText: 'سورة النهاية'),
-            items: [for (final s in surahs.where((s) => s.number != sec.surah)) item(s)],
-            onChanged: (v) => setState(() => sec.endSurah = v),
-          ),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              flex: 3,
+              child: DropdownButtonFormField<int>(
+                initialValue: sec.endSurah,
+                isExpanded: true,
+                menuMaxHeight: 420,
+                decoration: const InputDecoration(labelText: 'سورة النهاية'),
+                items: [for (final s in surahs.where((s) => s.number != sec.surah)) item(s)],
+                onChanged: (v) => setState(() => sec.endSurah = v),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: _numField(sec.to, 'إلى الآية')),
+          ]),
         const SizedBox(height: 9),
         _amount(sec),
         if (suggested != null && suggested > 0 && sec.amount != suggested)
