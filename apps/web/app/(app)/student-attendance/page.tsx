@@ -3,7 +3,7 @@ import { TableExport } from '@/components/TableExport';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, btnGhost, Card, Empty, inputCls, PageHeader } from '@/components/ui';
-import { can, isAttendanceManager, screenHidden, sectionTypeOf } from '@/lib/me';
+import { can, isAttendanceManager, sectionTypeOf, studentsView } from '@/lib/me';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
@@ -23,7 +23,7 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
   // المعلم يرى حلقاته عبر RLS (صلاحيته نطاق حلقة فلا تظهر في قائمة الصلاحيات المركزية)؛ الإدارة تحتاج attendance.read
   if (!isAttendanceManager(me) ? !isTeacher : !can(me, 'attendance.read')) notFound();
-  if (screenHidden(me, 'students')) notFound(); // D159
+  if (studentsView(me) !== 'full') notFound(); // D159
 
   const locked = sectionTypeOf(me);
   const type = locked ?? (sp.type === 'hifz' || sp.type === 'course' ? sp.type : null);

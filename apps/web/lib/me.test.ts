@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { can, centersWith, screenHidden } from './me';
+import { can, centersWith, screenHidden, studentsView } from './me';
 
 const A = 'c0000000-0000-4000-8000-00000000000a';
 const B = 'c0000000-0000-4000-8000-00000000000b';
@@ -56,5 +56,20 @@ describe('screenHidden (D159)', () => {
     expect(screenHidden({ global_roles: ['academy_director'], memberships: [] }, 'students')).toBe(false);
     expect(screenHidden({ global_roles: ['secretary'], memberships: [] }, 'staff')).toBe(false);
     expect(screenHidden({ global_roles: [], memberships: [] }, 'students')).toBe(false);
+  });
+});
+
+describe('studentsView (D159)', () => {
+  const m = (role: string) => ({ center_id: A, role });
+  it('السكرتير العام وحده لا يرى الطلاب', () => {
+    expect(studentsView({ global_roles: ['secretary'], memberships: [] })).toBe('none');
+  });
+  it('السكرتير العام المعلم يرى طلاب حلقاته فقط', () => {
+    expect(studentsView({ global_roles: ['secretary'], memberships: [m('teacher')] })).toBe('own');
+  });
+  it('السكرتير مع دور إداري آخر، وبقية الأدوار: الشاشة كاملة', () => {
+    expect(studentsView({ global_roles: ['secretary'], memberships: [m('center_supervisor')] })).toBe('full');
+    expect(studentsView({ global_roles: ['admin'], memberships: [] })).toBe('full');
+    expect(studentsView({ global_roles: [], memberships: [m('teacher')] })).toBe('full');
   });
 });

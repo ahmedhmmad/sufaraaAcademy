@@ -4,7 +4,7 @@ import { BackButton } from '@/components/BackButton';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { getRoleTitles } from '@/lib/server/role-titles';
-import { can, isAttendanceManager, screenHidden } from '@/lib/me';
+import { can, isAttendanceManager, studentsView } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 
@@ -19,12 +19,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canCenters = can(me, 'centers.read');
   const canCircles = can(me, 'circles.read');
   // D159: شاشة الطلاب تُخفى عمّن أخفاها دوره (السكرتير العام)، والصلاحية في القاعدة باقية
-  const studentsHidden = screenHidden(me, 'students');
+  // ومن جمعه مع دور المعلم يرى طلاب حلقاته فقط ('own') بلا سجل حضور الطلاب العام
+  const students = studentsView(me);
+  const studentsHidden = students === 'none';
   const canStudents = !studentsHidden && can(me, 'students.read');
   const canStaff = can(me, 'staff.read');
   const manager = isAttendanceManager(me);
   const canAttendance = manager && can(me, 'teacher_attendance.read');
-  const canStudentAttendance = !studentsHidden && manager && can(me, 'attendance.read');
+  const canStudentAttendance = students === 'full' && manager && can(me, 'attendance.read');
   const canTemplates = can(me, 'evaluation_templates.manage') || can(me, 'exams.create');
   const canImport = can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct');
   // المعلم وحده (لا مشرف ولا إدارة): قائمته بترتيب D153

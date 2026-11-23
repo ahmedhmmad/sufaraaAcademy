@@ -42,12 +42,24 @@ export function isAttendanceManager(me: Pick<MeFull, 'global_roles' | 'membershi
 
 /**
  * D159: شاشات تُخفى بحسب الدور (العرض والتنقل فقط؛ الصلاحيات في القاعدة باقية كما هي حتى لا تنكسر
- * الاختبارات والشهادات والحلقات التي تقرأ الطلاب). الشاشة تُخفى إن أخفاها **كل** دور يحمله المستخدم،
- * فمن جمع السكرتير العام مع دور آخر يرى الطلاب يبقى يراها.
+ * الاختبارات والشهادات والحلقات التي تقرأ الطلاب). screenHidden: تُخفى إن أخفاها **كل** دور يحمله المستخدم؛
+ * وشاشة الطلاب بالتفصيل في studentsView.
  */
 export const ROLE_HIDDEN_SCREENS: Record<string, readonly string[]> = {
   secretary: ['students'],
 };
+
+/**
+ * D159 (إجابة المالك 2026-11-23): شاشة الطلاب لمن أُخفيت عن أحد أدواره: إن لم يبقَ له إلا دور «المعلم»
+ * رأى طلاب حلقاته فقط كأي معلم ('own')، وإن لم يبقَ له دور رآها كاملة أو لم يرها.
+ */
+export function studentsView(me: Pick<MeFull, 'global_roles' | 'memberships'>): 'full' | 'own' | 'none' {
+  const roles = [...me.global_roles, ...me.memberships.map((m) => m.role)];
+  const rest = roles.filter((r) => !ROLE_HIDDEN_SCREENS[r]?.includes('students'));
+  if (rest.length === roles.length) return 'full';
+  if (!rest.length) return 'none';
+  return rest.every((r) => r === 'teacher') ? 'own' : 'full';
+}
 
 export function screenHidden(me: Pick<MeFull, 'global_roles' | 'memberships'>, screen: string): boolean {
   const roles = [...me.global_roles, ...me.memberships.map((m) => m.role)];

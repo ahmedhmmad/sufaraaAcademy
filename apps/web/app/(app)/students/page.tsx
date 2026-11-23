@@ -2,7 +2,7 @@ import { checkedAll } from '@/lib/server/query';
 import { normalizeArabic } from '@/lib/arabic';
 import Link from 'next/link';
 import { Badge, btnGhost, btnPrimary, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
-import { can, centersWith, isAttendanceManager, screenHidden } from '@/lib/me';
+import { can, centersWith, isAttendanceManager, studentsView } from '@/lib/me';
 import { notFound } from 'next/navigation';
 import { TeacherStudentCards, type TeacherStudentsOverview } from './TeacherStudentCards';
 import { requireSession } from '@/lib/server/session';
@@ -41,7 +41,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan } = await searchParams;
   const unassignedOnly = unassigned === '1';
   const { supabase, me } = await requireSession();
-  if (screenHidden(me, 'students')) notFound(); // D159
+  const view = studentsView(me);
+  if (view === 'none') notFound(); // D159
   const transferRows = ((await supabase.rpc('my_transfer_requests')).data ?? []) as TransferRequestRow[];
 
   let q = supabase
@@ -70,7 +71,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const createCenters = (centers ?? []).filter((c) => creatable === 'all' || creatable.includes(c.id));
   const canCreate = can(me, 'users.create_student') && createCenters.length > 0;
   // «طلابي» للمعلم وحده (D145): ثلاث بطاقات بدل المؤشرات، والجدول كما هو
-  const teacherOnly = me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me);
+  // D159: السكرتير العام المعلم يرى «طلابي» كالمعلم، محصورة في حلقاته
+  const teacherOnly = (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || view === 'own';
   const overview = teacherOnly ? ((await supabase.rpc('teacher_students_overview')).data as TeacherStudentsOverview | null) : null;
   // طلاب الحلقة للمعلم (D147): مبدّل حلقاته، وتنبيه الخطة وفلترها
   const [{ data: myCircleRows }, { data: alertRows }] = teacherOnly
@@ -86,8 +88,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const circleSel = teacherOnly && circleParam && myCircles.some((c) => c.id === circleParam) ? circleParam : null;
   const planOnly = teacherOnly && plan === 'review';
   const inCircle = new Set((enrollments ?? []).filter((e) => e.circle_id === circleSel).map((e) => e.student_id));
-  const shown = (students ?? []).filter((s) => (!circleSel || inCircle.has(s.id)) && (!planOnly || alertOf.has(s.id)));
-  const reviewCount = (students ?? []).filter((s) => (!circleSel || inCircle.has(s.id)) && alertOf.has(s.id)).length;
+  const myIds = new Set(myCircles.map((c) => c.id));
+  const mine = new Set((enrollments ?? []).filter((e) => myIds.has(e.circle_id)).map((e) => e.student_id));
+  const scoped = view === 'own' ? (students ?? []).filter((s) => mine.has(s.id)) : (students ?? []);
+  const shown = scoped.filter((s) => (!circleSel || inCircle.has(s.id)) && (!planOnly || alertOf.has(s.id)));
+  const reviewCount = scoped.filter((s) => (!circleSel || inCircle.has(s.id)) && alertOf.has(s.id)).length;
   const teacherKeep = { ...(circleSel ? { circle: circleSel } : {}), ...(planOnly ? { plan: 'review' } : {}) };
   const planFilter = teacherOnly ? (
     <div className="flex justify-end">

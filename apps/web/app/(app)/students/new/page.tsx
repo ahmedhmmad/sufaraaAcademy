@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { PageHeader } from '@/components/ui';
-import { can, centersWith, isAttendanceManager, screenHidden } from '@/lib/me';
+import { can, centersWith, isAttendanceManager, screenHidden, studentsView } from '@/lib/me';
 import { loadTeacherFormOptions } from '@/lib/server/teacher-student-form';
 import { TeacherStudentForm } from '../TeacherStudentForm';
 import { checkedAll } from '@/lib/server/query';
@@ -12,7 +12,7 @@ import { FigmaStudentNew } from './FigmaStudentNew';
 export default async function NewStudentPage() {
   const { supabase, me } = await requireSession();
   // المعلم وحده (D147): يضيف طالباً في حلقته بنموذجه
-  if (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) {
+  if ((me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || studentsView(me) === 'own') {
     const opts = await loadTeacherFormOptions(supabase, me.profile.id);
     if (!opts.circles.length) notFound();
     return (
