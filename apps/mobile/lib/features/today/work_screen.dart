@@ -431,7 +431,11 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     );
   }
 
+  /// اتجاه الطالب لاختيار سورة الامتداد تلقائياً
+  String? _dir;
+
   List<Widget> _today(Map<String, dynamic> s, bool course) {
+    _dir = (s['progress'] as Map?)?['direction'] as String?;
     if (_measure(s) == 'quran' && !course) _prefill(s, _pastData);
     final measure = _measure(s);
     final progress = s['progress'] as Map<String, dynamic>?;
@@ -565,59 +569,79 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       icon: icon,
       hint: optionalPos ? '(السورة والآيات اختيارية)' : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        // D161: سطر البداية (السورة ومن الآية)، وسطر النهاية (سورة النهاية وإلى الآية) حين يمتد إلى سورة أخرى
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            flex: 3,
-            child: DropdownButtonFormField<int>(
-              key: ValueKey('${sec.kind}-${sec.surah}'),
-              initialValue: sec.surah,
-              isExpanded: true,
-              menuMaxHeight: 420,
-              decoration: InputDecoration(labelText: sec.extend ? 'سورة البداية' : 'السورة'),
-              items: [for (final s in surahs) item(s)],
-              onChanged: (v) => setState(() {
-                sec.surah = v;
-                if (sec.endSurah != null && v != null && sec.endSurah! == v) sec.endSurah = null;
-              }),
-            ),
-          ),
-          if (sec.extend) ...[const SizedBox(width: 8), Expanded(flex: 2, child: _numField(sec.from, 'من الآية'))],
-        ]),
+        // D161 (بطلب المالك): «السورة · من الآية · إلى الآية»؛ وحين يمتد إلى سورة أخرى تُعطَّل «إلى الآية» الأولى (حتى آخر سورتها)،
+        // وتظهر سورة النهاية تلقائياً بحسب اتجاه الطالب مع آية النهاية، و«×» يلغي الامتداد ويعيد تفعيل الأولى
+        DropdownButtonFormField<int>(
+          key: ValueKey('${sec.kind}-${sec.surah}'),
+          initialValue: sec.surah,
+          isExpanded: true,
+          menuMaxHeight: 420,
+          decoration: const InputDecoration(labelText: 'السورة'),
+          items: [for (final s in surahs) item(s)],
+          onChanged: (v) => setState(() {
+            sec.surah = v;
+            sec.extend = false;
+            sec.endSurah = null;
+          }),
+        ),
         const SizedBox(height: 9),
-        if (!sec.extend)
-          Row(children: [
-            Expanded(child: _numField(sec.from, 'من الآية')),
-            const SizedBox(width: 8),
-            Expanded(child: _numField(sec.to, 'إلى الآية')),
-          ]),
-        if (sec.surah != null)
+        Row(children: [
+          Expanded(child: _numField(sec.from, 'من الآية')),
+          const SizedBox(width: 8),
+          Expanded(
+            child: sec.extend && sec.surah != null
+                ? TextField(
+                    enabled: false,
+                    controller: TextEditingController(text: '${surahs[sec.surah! - 1].count}'),
+                    decoration: const InputDecoration(labelText: 'إلى الآية (آخر السورة)'),
+                  )
+                : _numField(sec.to, 'إلى الآية'),
+          ),
+        ]),
+        if (sec.extend && sec.surah != null)
+          Container(
+            margin: const EdgeInsets.only(top: 9),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: Brand.goldSoft, borderRadius: BorderRadius.circular(12), border: Border.all(color: Brand.goldLight)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                flex: 3,
+                child: DropdownButtonFormField<int>(
+                  key: ValueKey('${sec.kind}-end-${sec.endSurah}'),
+                  initialValue: sec.endSurah,
+                  isExpanded: true,
+                  menuMaxHeight: 420,
+                  decoration: const InputDecoration(labelText: 'تمتد إلى سورة'),
+                  items: [for (final s in surahs.where((s) => s.number != sec.surah)) item(s)],
+                  onChanged: (v) => setState(() => sec.endSurah = v),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(flex: 2, child: _numField(sec.to, 'آية النهاية')),
+              IconButton(
+                tooltip: 'إلغاء الامتداد',
+                onPressed: () => setState(() {
+                  sec.extend = false;
+                  sec.endSurah = null;
+                  sec.to.clear();
+                }),
+                icon: Icon(Icons.close, color: StatusColors.bad.fg),
+              ),
+            ]),
+          )
+        else if (sec.surah != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               onPressed: () => setState(() {
-                sec.extend = !sec.extend;
-                if (!sec.extend) sec.endSurah = null;
+                final n = sec.surah!;
+                sec.extend = true;
+                sec.endSurah = _dir == 'desc' ? (n == 1 ? 114 : n - 1) : (n == 114 ? 1 : n + 1);
+                sec.to.clear();
               }),
-              child: Text(sec.extend ? 'في السورة نفسها' : 'يمتد إلى سورة أخرى', style: const TextStyle(color: Brand.goldText, fontSize: 13)),
+              child: const Text('يمتد إلى سورة أخرى', style: TextStyle(color: Brand.goldText, fontSize: 13)),
             ),
           ),
-        if (sec.extend && sec.surah != null)
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(
-              flex: 3,
-              child: DropdownButtonFormField<int>(
-                initialValue: sec.endSurah,
-                isExpanded: true,
-                menuMaxHeight: 420,
-                decoration: const InputDecoration(labelText: 'سورة النهاية'),
-                items: [for (final s in surahs.where((s) => s.number != sec.surah)) item(s)],
-                onChanged: (v) => setState(() => sec.endSurah = v),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(flex: 2, child: _numField(sec.to, 'إلى الآية')),
-          ]),
         const SizedBox(height: 9),
         _amount(sec),
         if (suggested != null && suggested > 0 && sec.amount != suggested)
