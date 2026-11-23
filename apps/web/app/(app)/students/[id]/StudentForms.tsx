@@ -202,7 +202,7 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
 }
 
 /**
- * نقطة البداية واتجاه الحفظ (D78): تصاعدي (1 ← 30) أو تنازلي (30 ← 1)، والتسلسل يدور على الأجزاء الثلاثين.
+ * نقطة البداية واتجاه الحفظ (D78، وتسميتهما بـD161): تنازلي (1 ← 30، من الفاتحة) أو تصاعدي (30 ← 1، من جزء عمّ)، والتسلسل يدور على الأجزاء الثلاثين.
  * يُضبط قبل أول إتمام جزء فقط (الخادم يرفض بعده).
  */
 export function MemorizationPlanForm({ studentId, startJuz, direction }: { studentId: string; startJuz: number; direction: 'asc' | 'desc' }) {
@@ -229,8 +229,8 @@ export function MemorizationPlanForm({ studentId, startJuz, direction }: { stude
         </Field>
         <Field label="اتجاه الحفظ" htmlFor="mp-dir">
           <select id="mp-dir" name="direction" defaultValue={direction} className={inputCls}>
-            <option value="asc">تصاعدي (من الفاتحة نحو الناس)</option>
-            <option value="desc">تنازلي (من جزء عمّ نحو البقرة)</option>
+            <option value="asc">تنازلي (من الفاتحة نحو الناس)</option>
+            <option value="desc">تصاعدي (من جزء عمّ نحو البقرة)</option>
           </select>
         </Field>
       </div>

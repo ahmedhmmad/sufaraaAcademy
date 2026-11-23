@@ -42,4 +42,16 @@ void main() {
     expect(formatPages(0.25), '0.25');
     expect(formatPages(1.5), '1.5');
   });
+
+  test('الموضع التالي في اتجاه الطالب (D161، أمثلة المالك كالويب والخادم)', () {
+    String? pos(int? i) => i == null ? null : '${q.positionOf(i)!.surah.name} ${q.positionOf(i)!.ayah}';
+    expect(pos(q.nextAyahIdx(q.index(2, 26)!, 'asc')), 'البقرة 27');
+    expect(pos(q.nextAyahIdx(q.index(108, 3)!, 'desc')), 'الكافرون 1');
+    expect(pos(q.nextAyahIdx(q.index(114, 6)!, 'desc')), 'الملك 1');
+    expect(pos(q.nextAyahIdx(q.index(2, 141)!, 'asc')), 'البقرة 142');
+    expect(pos(Quran.juzStart[28]), 'الملك 1');
+    expect(pos(Quran.juzStart[29]), 'النبأ 1');
+    final s = q.startAfter(null, 'desc', 30)!;
+    expect('${s.surah.name} ${s.ayah}', 'النبأ 1');
+  });
 }

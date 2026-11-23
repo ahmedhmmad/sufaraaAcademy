@@ -124,7 +124,7 @@ select is(jsonb_array_length(public.get_student_progress('51000000-0000-0000-000
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-00000000000a', 'review', 2,
   p_fulfills => (select id from public.student_work where kind = 'new_assignment' limit 1))$$), 'invalid_state|invalid_assignment_reference', 'الإنجاز يكون حفظاً جديداً فقط');
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 0)$$), 'validation_failed', 'مقدار صفر مرفوض');
-select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 81)$$), 'validation_failed', 'أكبر من الحد الأقصى مرفوض');
+select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 2417)$$), 'validation_failed', 'أكبر من الحد المعقول (604 صفحات، D161) مرفوض');
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 2, p_start_idx => 5)$$), 'validation_failed', 'موضع ناقص مرفوض');
 select is((public.create_work('51000000-0000-0000-0000-000000000004', 'c1000000-0000-0000-0000-00000000000a', 'review', 2, p_start_idx => 1, p_end_idx => 7) ->> 'start_idx')::int, 1, 'الموضع القرآني اختياري ويُحفظ إن أُعطي');
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 2, p_work_date => current_date + 1)$$), 'validation_failed', 'لا تاريخ مستقبلي');
@@ -143,7 +143,7 @@ select is((select (old_values ->> 'quarters') || '>' || (new_values ->> 'quarter
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
 select is(pg_temp.err($$select public.update_work((select id from public.student_work where kind = 'review' and quarters = 6), 1, p_quarters => 5)$$), 'stale_version', 'نسخة قديمة مرفوضة');
-select is(pg_temp.err($$select public.update_work((select id from public.student_work where kind = 'review' and quarters = 6), 2, p_quarters => 500)$$), 'validation_failed', 'تعديل بمقدار غير صالح');
+select is(pg_temp.err($$select public.update_work((select id from public.student_work where kind = 'review' and quarters = 6), 2, p_quarters => 2417)$$), 'validation_failed', 'تعديل بمقدار فوق الحد المعقول (D161)');
 select is((public.void_work((select id from public.student_work where kind = 'review' and quarters = 6), 'خطأ إدخال', 2) -> 'progress' ->> 'total_review_quarters')::numeric, 0::numeric, 'الإلغاء يعيد حساب التقدم');
 select is(pg_temp.err($$select public.void_work((select id from public.student_work where kind = 'review' and quarters = 6), 'مرة ثانية', 3)$$), 'invalid_state|work_is_voided', 'لا إلغاء مرتين');
 select is(pg_temp.err($$select public.update_work((select id from public.student_work where kind = 'review' and quarters = 6), 3, p_quarters => 3)$$), 'invalid_state|work_is_voided', 'ولا تعديل لسجل ملغى');

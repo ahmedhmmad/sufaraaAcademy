@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRange, parsePos, positionOf, posAfter, quranIndex, SURAHS, TOTAL_AYAHS } from './quran';
+import { formatRange, JUZ_START, juzOf, nextAyahIdx, parsePos, positionOf, posAfter, posAfterInDirection, quranIndex, SURAHS, TOTAL_AYAHS } from './quran';
 
 describe('المرجع القرآني', () => {
   it('114 سورة و6236 آية', () => {
@@ -51,4 +51,19 @@ describe('اقتراح المقدار من الآيات', () => {
     const q = suggestQuarters(quranIndex(1, 1)!, quranIndex(2, 286)!)!;
     expect(q).toBe(4 + 192);
   });
+});
+
+describe('الموضع التالي في اتجاه الطالب (D161، أمثلة المالك)', () => {
+  const at = (s: number, a: number) => quranIndex(s, a)!;
+  const pos = (idx: number | null) => (idx == null ? null : `${positionOf(idx)!.surah.name} ${positionOf(idx)!.ayah}`);
+  it('البقرة 26 ← البقرة 27', () => expect(pos(nextAyahIdx(at(2, 26), 'asc'))).toBe('البقرة 27'));
+  it('الكوثر 3 ← الكافرون 1', () => expect(pos(nextAyahIdx(at(108, 3), 'desc'))).toBe('الكافرون 1'));
+  it('الناس 6 ← الملك 1 لمن يحفظ من الجزء 30', () => expect(pos(nextAyahIdx(at(114, 6), 'desc'))).toBe('الملك 1'));
+  it('آخر الجزء الأول ← أول الثاني لمن يحفظ من الفاتحة', () => expect(pos(nextAyahIdx(at(2, 141), 'asc'))).toBe('البقرة 142'));
+  it('حدود الأجزاء: 29 بالملك و30 بالنبأ', () => {
+    expect(pos(JUZ_START[28])).toBe('الملك 1');
+    expect(pos(JUZ_START[29])).toBe('النبأ 1');
+    expect(juzOf(at(114, 6))).toBe(30);
+  });
+  it('بلا سجل: أول جزء البداية', () => expect(posAfterInDirection(null, 'desc', 30)).toEqual({ surah: '78', from: '1', to: '', endSurah: '' }));
 });

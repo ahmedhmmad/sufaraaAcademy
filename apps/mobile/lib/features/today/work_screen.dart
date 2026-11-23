@@ -44,7 +44,9 @@ class _Section {
   final pages = TextEditingController();
 
   double? get amount => double.tryParse(pages.text.trim().replaceAll('٫', '.').replaceAll(',', '.'));
-  bool get touched => surah != null || from.text.isNotEmpty || to.text.isNotEmpty || pages.text.trim().isNotEmpty;
+  /// بداية مقترحة ملأها التطبيق (D161 ب-2): لا تُعدّ إدخالاً حتى تُكتب آية النهاية أو الصفحات (كالويب)
+  bool prefilled = false;
+  bool get touched => to.text.isNotEmpty || pages.text.trim().isNotEmpty || (!prefilled && (surah != null || from.text.isNotEmpty));
 
   ({int start, int end})? range(Quran q) {
     final s = surah;
@@ -56,6 +58,7 @@ class _Section {
   }
 
   void clear() {
+    prefilled = false;
     surah = null;
     endSurah = null;
     extend = false;
@@ -104,10 +107,42 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   Quran get _q => Quran.instance;
 
   /// آخر ما رُصد للطالب (لا يُرصد اليوم بلا اتصال، فيبقى فارغاً)
+  /// يملأ بداية «الحفظ الجديد» بعد آخر آية مسجلة في اتجاه الطالب، أو بأول جزئه الحالي بلا سجل (D161 ب-1، ب-2)
+  /// السجل السابق بعد وصوله (لحساب البداية)
+  List<Map<String, dynamic>> _pastData = const [];
+  /// آخر بداية مقترحة طُبّقت: لا تُعاد فوق تعديل المعلم إلا إن تغيّر مصدرها (وصول السجل السابق)
+  int? _appliedStart;
+  void _prefill(Map<String, dynamic> s, List<Map<String, dynamic>> past) {
+    if (_new.touched || (_new.surah != null && !_new.prefilled)) return;
+    final p = s['progress'] as Map<String, dynamic>?;
+    final today = ((s['work'] as List?) ?? const []).cast<Map<String, dynamic>>().where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null);
+    final hist = past.where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null);
+    final lastEnd = today.isNotEmpty
+        ? today.map((w) => (w['end_idx'] as num).toInt()).reduce((a, b) => a > b ? a : b)
+        : hist.isNotEmpty
+            ? (hist.first['end_idx'] as num).toInt()
+            : null;
+    final start = _q.startAfter(lastEnd, p?['direction'] as String?, ((p?['current_juz'] ?? p?['start_juz']) as num?)?.toInt());
+    final key = start == null ? null : _q.index(start.surah.number, start.ayah);
+    if (start == null || key == _appliedStart) return;
+    _appliedStart = key;
+    // بعد الإطار: تعديل الحقل أثناء البناء يعيد البناء
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _new.touched || (_new.surah != null && !_new.prefilled)) return;
+      setState(() {
+        _new.surah = start.surah.number;
+        _new.from.text = '${start.ayah}';
+        _new.prefilled = true;
+      });
+    });
+  }
+
   Future<List<Map<String, dynamic>>> _loadPast() async {
     try {
       final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30);
-      return (page['items'] as List).cast<Map<String, dynamic>>();
+      final items = (page['items'] as List).cast<Map<String, dynamic>>();
+      if (mounted) setState(() => _pastData = items);
+      return items;
     } catch (_) {
       return const [];
     }
@@ -185,6 +220,22 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       final recorded = (student['attendance'] as Map?)?['status'] as String?;
       final status = _status(student) ?? 'present';
       final works = _works(student, course);
+      // لا حد للمقدار (D161 ق-3)، لكن 20 صفحة فأكثر غير معتاد: يؤكده المعلم
+      final big = works.where((w) => w.quarters >= 80).toList();
+      if (big.isNotEmpty) {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('مقدار كبير'),
+            content: Text('المقدار ${big.map((w) => '${formatPages(w.quarters / 4)} صفحة').join(' و')} (20 صفحة فأكثر). هل هو صحيح؟'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('مراجعة')),
+              TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم، صحيح')),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
       if (works.isNotEmpty && !const ['present', 'late'].contains(status)) {
         throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'student_absent_or_excused'));
       }
@@ -249,6 +300,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   }
 
   void _reset() {
+    _appliedStart = null;
     for (final s in [_new, _review, _assignment, _single]) {
       s.clear();
     }
@@ -365,13 +417,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   }
 
   List<Widget> _today(Map<String, dynamic> s, bool course) {
+    if (_measure(s) == 'quran' && !course) _prefill(s, _pastData);
     final measure = _measure(s);
     final progress = s['progress'] as Map<String, dynamic>?;
     final works = (s['work'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final open = (s['open_assignments'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final status = _status(s);
     return [
-      _LastRecord(past: _past, today: works),
+      _LastRecord(past: _past, today: works, direction: (s['progress'] as Map?)?['direction'] as String?),
       if (progress?['juz_completion_pending'] == true) ...[
         const SizedBox(height: 12),
         CardBox(
@@ -673,7 +726,8 @@ class _Tabs extends StatelessWidget {
 
 /// «آخر ما سُجّل للطالب» و«الحفظ التالي يبدأ من»: من رصد اليوم إن وُجد، وإلا من السجل السابق
 class _LastRecord extends StatelessWidget {
-  const _LastRecord({required this.past, required this.today});
+  const _LastRecord({required this.past, required this.today, this.direction});
+  final String? direction;
   final Future<List<Map<String, dynamic>>>? past;
   final List<Map<String, dynamic>> today;
 
@@ -686,7 +740,8 @@ class _LastRecord extends StatelessWidget {
           final last = all.first;
           final lastNew = all.where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null).firstOrNull;
           final q = Quran.instance;
-          final next = lastNew == null ? null : q.nextPosition((lastNew['end_idx'] as num).toInt());
+          final nextIdx = lastNew == null ? null : q.nextAyahIdx((lastNew['end_idx'] as num).toInt(), direction);
+          final next = nextIdx == null ? null : q.positionOf(nextIdx);
           final range = last['kind'] == 'reading' ? 'من صفحة ${last['start_idx']} إلى ${last['end_idx']}' : q.formatRange((last['start_idx'] as num?)?.toInt(), (last['end_idx'] as num?)?.toInt());
           return Container(
             padding: const EdgeInsets.all(13),

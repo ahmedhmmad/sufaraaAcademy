@@ -74,7 +74,11 @@ class _StudentProgressScreenState extends ConsumerState<StudentProgressScreen> {
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 _header(),
                 const SizedBox(height: 14),
-                _JuzMap(progress: d['progress'] as Map<String, dynamic>?, completions: (d['completions'] as List?) ?? const []),
+                _JuzMap(
+                  progress: d['progress'] as Map<String, dynamic>?,
+                  completions: (d['completions'] as List?) ?? const [],
+                  map: ref.watch(_quranMapProvider(widget.studentId)).value,
+                ),
                 const SizedBox(height: 14),
                 _stats(d),
                 ..._assignments(d),
@@ -205,22 +209,55 @@ class _StudentProgressScreenState extends ConsumerState<StudentProgressScreen> {
   }
 }
 
-/// خريطة الأجزاء الثلاثين: المكتمل ذهبي، والحالي بحد ذهبي، والباقي كحلي فاتح.
+/// خريطة المصحف (D161): من الخادم، والخطأ أو انعدام الاتصال يعرض الخريطة الأساسية وحدها
+final _quranMapProvider = FutureProvider.autoDispose.family<Map<String, dynamic>?, String>((ref, id) async {
+  try {
+    return await ref.watch(apiProvider).studentQuranMap(id);
+  } catch (_) {
+    return null;
+  }
+});
+
+/// خريطة الأجزاء الثلاثين كالويب (components/QuranMap.tsx): المؤكَّد كحلي، والمحفوظ قبل الالتحاق بإطار كحلي
+/// (أو كالمؤكَّد بخيار الإعدادات)، والحالي ذهبي، ونسبة ما سُجّل من كل جزء بالآيات شريطاً تحته، والمتبقي كحلي فاتح.
 class _JuzMap extends StatelessWidget {
-  const _JuzMap({required this.progress, required this.completions});
+  const _JuzMap({required this.progress, required this.completions, this.map});
   final Map<String, dynamic>? progress;
   final List<dynamic> completions;
+  final Map<String, dynamic>? map;
 
   @override
   Widget build(BuildContext context) {
+    final asConfirmed = map?['previous_style'] == 'confirmed';
+    final previous = {for (final j in (map?['previous'] as List? ?? const [])) (j as num).toInt()};
+    final percent = {
+      for (final x in (map?['juz'] as List? ?? const []).cast<Map>()) (x['juz'] as num).toInt(): (x['percent'] as num).toInt(),
+    };
     final done = {
       for (final c in completions)
         if (c is Map && c['juz'] is num) (c['juz'] as num).toInt(),
+      if (asConfirmed) ...previous,
     };
     final current = (progress?['current_juz'] as num?)?.toInt();
+    Widget legend(Color c, String t, {bool outlined = false}) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3), border: outlined ? Border.all(color: Brand.navy, width: 2) : null),
+          ),
+          const SizedBox(width: 4),
+          Text(t, style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
+        ]);
     return CardBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('خريطة الأجزاء', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+        const Text('خريطة المصحف الشريف', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 12, runSpacing: 4, children: [
+          legend(Brand.navy, 'مؤكَّد'),
+          if (previous.isNotEmpty && !asConfirmed) legend(Brand.navyLight, 'محفوظ سابقاً', outlined: true),
+          legend(Brand.gold, 'قيد الحفظ'),
+          legend(Brand.navyLight, 'متبقٍّ'),
+        ]),
         const SizedBox(height: 10),
         GridView.count(
           crossAxisCount: 6,
@@ -230,24 +267,47 @@ class _JuzMap extends StatelessWidget {
           crossAxisSpacing: 6,
           children: [
             for (var j = 1; j <= 30; j++)
-              Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: done.contains(j) ? Brand.gold : (j == current ? Brand.goldSoft : Brand.navyLight),
-                  borderRadius: BorderRadius.circular(8),
-                  border: j == current ? Border.all(color: Brand.gold, width: 2) : null,
-                ),
-                child: Text('$j',
-                    style: TextStyle(
-                      color: done.contains(j) ? Brand.white : Brand.navy,
-                      fontWeight: j == current || done.contains(j) ? FontWeight.w700 : FontWeight.w500,
-                    )),
-              ),
+              Builder(builder: (_) {
+                final isDone = done.contains(j);
+                final isPrev = !isDone && previous.contains(j);
+                final isCurrent = j == current && !isDone && !isPrev;
+                final pct = percent[j] ?? 0;
+                return Container(
+                  decoration: BoxDecoration(
+                    color: isDone ? Brand.navy : (isCurrent ? Brand.gold : Brand.navyLight),
+                    borderRadius: BorderRadius.circular(8),
+                    border: isPrev ? Border.all(color: Brand.navy, width: 2) : null,
+                  ),
+                  child: Stack(children: [
+                    Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text('$j',
+                            style: TextStyle(color: isDone ? Brand.goldLight : Brand.navy, fontWeight: isDone || isCurrent || isPrev ? FontWeight.w800 : FontWeight.w500)),
+                        if (isPrev) const Text('سابقاً', style: TextStyle(color: Brand.navy, fontSize: 9, fontWeight: FontWeight.w700)),
+                        if (!isDone && !isPrev && !isCurrent && pct > 0) Text('$pct%', style: const TextStyle(color: Brand.goldText, fontSize: 9, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                    if (pct > 0 && !isDone && !isPrev)
+                      Positioned(
+                        left: 4,
+                        right: 4,
+                        bottom: 4,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(value: pct / 100, minHeight: 3, backgroundColor: Brand.white, color: isCurrent ? Brand.navy : Brand.gold),
+                        ),
+                      ),
+                  ]),
+                );
+              }),
           ],
         ),
         const SizedBox(height: 10),
-        Text('أتمّ ${done.length} ${done.length == 1 ? 'جزءاً' : 'أجزاء'}${current == null ? '' : ' · الحالي $current'}',
-            textAlign: TextAlign.center, style: const TextStyle(color: Brand.inkMuted)),
+        Text(
+          'أتمّ ${done.length} ${done.length == 1 ? 'جزءاً' : 'أجزاء'}${previous.isNotEmpty && !asConfirmed ? ' · محفوظ سابقاً ${previous.length}' : ''}${current == null ? '' : ' · الحالي $current'}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Brand.inkMuted),
+        ),
       ]),
     );
   }

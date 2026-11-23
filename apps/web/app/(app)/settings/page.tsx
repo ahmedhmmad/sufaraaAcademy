@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { QuranMapForm } from './QuranMapForm';
 import { Icon } from '@/components/icons';
 import { Badge, Notice } from '@/components/ui';
 import { ListHeader } from '@/components/ListKit';
@@ -85,6 +86,12 @@ export default async function SettingsPage() {
       <Section title="خط الكتب الرسمية" subtitle="الخط الذي تُطبع به الكتب والتعاميم الصادرة">
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
           <LetterFontForm names={((await supabase.rpc('letter_font_names')).data as { regular: string | null; bold: string | null } | null) ?? { regular: null, bold: null }} />
+        </div>
+      </Section>
+
+      <Section title="خريطة المصحف" subtitle="عرض الأجزاء التي يحفظها الطالب قبل التحاقه بالأكاديمية">
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+          <QuranMapForm initial={(((await supabase.rpc('quran_map_settings')).data as { previous_style?: string } | null)?.previous_style === 'confirmed' ? 'confirmed' : 'distinct')} />
         </div>
       </Section>
 

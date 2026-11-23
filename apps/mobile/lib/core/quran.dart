@@ -102,6 +102,35 @@ class Quran {
 
   /// الآية التالية لفهرس (لاستكمال الحفظ من حيث انتهى الطالب).
   QuranPos? nextPosition(int idx) => positionOf(idx + 1);
+
+  /// بداية الأجزاء الثلاثين بالفهرس العام؛ مطابق لـ private.juz_start في الخادم ولـ JUZ_START في الويب (D161)
+  static const juzStart = [1, 149, 260, 386, 517, 641, 751, 900, 1042, 1201, 1328, 1479, 1649, 1803, 2030, 2215, 2484, 2674, 2876, 3215, 3386, 3564, 3733, 4090, 4265, 4511, 4706, 5105, 5242, 5673];
+
+  int juzEnd(int juz) => juz == 30 ? totalAyahs : juzStart[juz] - 1;
+
+  int juzOf(int idx) {
+    var j = 1;
+    for (var k = 1; k <= 30; k++) {
+      if (juzStart[k - 1] <= idx) j = k;
+    }
+    return j;
+  }
+
+  /// الآية التالية في اتجاه الطالب (D161): داخل الجزء التالية دائماً، وبعد آخر الجزء أول الجزء التالي في اتجاهه
+  /// (asc من الفاتحة ← الأعلى، desc من الجزء 30 ← الأدنى؛ فبعد الناس 6 تأتي الملك 1)
+  int? nextAyahIdx(int end, String? direction) {
+    if (end < 1 || end > totalAyahs) return null;
+    final j = juzOf(end);
+    if (end < juzEnd(j)) return end + 1;
+    final next = direction == 'desc' ? (j == 1 ? 30 : j - 1) : (j == 30 ? 1 : j + 1);
+    return juzStart[next - 1];
+  }
+
+  /// موضع البداية: بعد آخر آية في اتجاه الطالب، أو أول جزء البداية بلا سجل
+  QuranPos? startAfter(int? lastEnd, String? direction, int? startJuz) {
+    final idx = lastEnd != null ? nextAyahIdx(lastEnd, direction) : (startJuz != null && startJuz >= 1 && startJuz <= 30 ? juzStart[startJuz - 1] : null);
+    return idx == null ? null : positionOf(idx);
+  }
 }
 
 /// Math.round في JavaScript: النصف يُقرَّب للأعلى دائماً (Dart يقرّب -0.5 بعيداً عن الصفر).

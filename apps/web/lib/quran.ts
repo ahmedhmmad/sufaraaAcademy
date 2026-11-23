@@ -61,6 +61,35 @@ export function formatRange(start: number | null | undefined, end: number | null
   return `${a.surah.name} ${a.ayah} ← ${b.surah.name} ${b.ayah}`;
 }
 
+/** بداية الأجزاء الثلاثين بالفهرس العام (مصحف المدينة برواية حفص)؛ مطابق لـ private.juz_start في migration 20261123000801 */
+export const JUZ_START = [1, 149, 260, 386, 517, 641, 751, 900, 1042, 1201, 1328, 1479, 1649, 1803, 2030, 2215, 2484, 2674, 2876, 3215, 3386, 3564, 3733, 4090, 4265, 4511, 4706, 5105, 5242, 5673] as const;
+export const juzEnd = (juz: number) => (juz === 30 ? TOTAL_AYAHS : JUZ_START[juz]! - 1);
+export function juzOf(idx: number): number {
+  let j = 1;
+  for (let k = 1; k <= 30; k++) if (JUZ_START[k - 1]! <= idx) j = k;
+  return j;
+}
+
+/**
+ * الآية التالية في اتجاه حفظ الطالب (D161، مطابق لـ private.next_ayah_idx): داخل الجزء الآية التالية دائماً (من أول سوره)،
+ * وبعد آخر آية في الجزء أول الجزء التالي في اتجاهه: asc (من الفاتحة) ← الجزء الأعلى، وdesc (من الجزء 30) ← الجزء الأدنى؛
+ * فبعد الناس 6 لمن يحفظ من الجزء 30 تأتي الملك 1.
+ */
+export function nextAyahIdx(end: number, direction: string | null | undefined): number | null {
+  if (!Number.isInteger(end) || end < 1 || end > TOTAL_AYAHS) return null;
+  const j = juzOf(end);
+  if (end < juzEnd(j)) return end + 1;
+  const next = direction === 'desc' ? (j === 1 ? 30 : j - 1) : j === 30 ? 1 : j + 1;
+  return JUZ_START[next - 1]!;
+}
+
+/** موضع البداية بعد آخر آية في اتجاه الطالب، أو أول جزء البداية إن لم يكن له سجل */
+export function posAfterInDirection(lastEnd: number | null, direction: string | null | undefined, startJuz?: number | null): PosInput {
+  const idx = lastEnd != null ? nextAyahIdx(lastEnd, direction) : startJuz && startJuz >= 1 && startJuz <= 30 ? JUZ_START[startJuz - 1]! : null;
+  const p = idx != null ? positionOf(idx) : null;
+  return p ? { surah: String(p.surah.number), from: String(p.ayah), to: '', endSurah: '' } : EMPTY_POS;
+}
+
 /** الآية التالية لفهرس (لاستكمال الحفظ من حيث انتهى الطالب)؛ null بعد آخر آية. */
 export function nextPosition(idx: number): { surah: number; ayah: number } | null {
   const p = positionOf(idx + 1);

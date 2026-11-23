@@ -271,7 +271,7 @@ class _FormState extends ConsumerState<_Form> {
       if (_showDirection) ...[
         _F(
           'اتجاه الحفظ',
-          _drop<String>(_direction, const {'asc': 'تصاعدي (من الفاتحة نحو الناس)', 'desc': 'تنازلي (من جزء عمّ نحو البقرة)'},
+          _drop<String>(_direction, const {'asc': 'تنازلي (من الفاتحة نحو الناس)', 'desc': 'تصاعدي (من جزء عمّ نحو البقرة)'},
               locked ? null : (v) => setState(() => _direction = v ?? 'asc')),
         ),
         _F('جزء البداية', _drop<int>(_startJuz, {for (var j = 1; j <= 30; j++) j: 'الجزء $j'}, locked ? null : (v) => setState(() => _startJuz = v ?? 1))),

@@ -1,4 +1,5 @@
 import { KindTag, kindStripe } from '@/components/CircleKind';
+import { QuranMap, type QuranMapData } from '@/components/QuranMap';
 import { circleHref } from '@/lib/circle-href';
 import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
@@ -163,6 +164,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
     .lte('work_date', `${attMonth.key}-${String(new Date(Date.UTC(Number(attMonth.key.slice(0, 4)), Number(attMonth.key.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`)
     .order('work_date', { ascending: false });
   const progress = progressRaw as ProgressData | null;
+  // خريطة المصحف (D161): نسب الأجزاء من نطاقات الحفظ، والمحفوظ قبل الالتحاق
+  const { data: quranMapRaw } = await supabase.rpc('student_quran_map', { p_student: id });
+  const quranMap = (quranMapRaw ?? null) as QuranMapData | null;
   const att = attendanceRaw as AttendanceSummary | null;
   // بيانات الطالب من نموذج «بيانات الطلاب» + ما أُنجز من خطته الشهرية + المحفظ والمركز والحلقة من تسجيلاته
   const { data: detailsRaw } = await supabase.rpc('get_student_details', { p_student: id });
@@ -273,7 +277,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           <>
             <Badge tone={st.tone === 'navy' ? 'navy' : st.tone}>{st.label}</Badge>
             {p?.completed_quran ? <Badge tone="green">أتمّ حفظ القرآن كاملاً</Badge> : null}
-            {p ? <Badge tone="gray">{p.direction === 'desc' ? 'حفظ تنازلي' : 'حفظ تصاعدي'} من الجزء {p.start_juz}</Badge> : null}
+            {p ? <Badge tone="gray">{p.direction === 'desc' ? 'حفظ تصاعدي' : 'حفظ تنازلي'} من الجزء {p.start_juz}</Badge> : null}
             {profile.gender ? <Badge tone="gray">{GENDER[profile.gender]}</Badge> : null}
           </>
         }
@@ -397,27 +401,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       {tab === 'progress' ? (
         <div className="space-y-6">
           {p ? (
-            <Section title="خريطة المصحف الشريف" subtitle="الأجزاء الثلاثون: المؤكَّد إتمامه، والجزء الذي يحفظه الآن، والمتبقي">
-              <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-                <div className="mb-3 flex flex-wrap gap-4 text-xs text-ink-muted">
-                  <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-navy" />مؤكَّد</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded bg-gold-gradient" />قيد الحفظ</span>
-                  <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded border border-line bg-navy-50" />متبقٍّ</span>
-                </div>
-                <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-                  {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => {
-                    const isDone = done.has(j);
-                    const isCurrent = j === current && !isDone;
-                    const cls = isDone ? 'bg-navy text-gold-300' : isCurrent ? 'bg-gold-gradient text-navy-900 ring-2 ring-gold/40' : 'border border-line bg-navy-50 text-ink-muted';
-                    return (
-                      <div key={j} className={`flex aspect-square flex-col items-center justify-center rounded-xl text-center ${cls}`} title={`الجزء ${j}`}>
-                        <span className="text-lg font-extrabold tabular-nums leading-none">{j}</span>
-                        <span className="mt-0.5 text-[10px] font-bold">{isDone ? 'مؤكَّد' : isCurrent ? 'الحالي' : 'جزء'}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+            <Section title="خريطة المصحف الشريف" subtitle="الأجزاء الثلاثون: المؤكَّد إتمامه، والمحفوظ سابقاً، والجزء الذي يحفظه الآن ونسبة ما سُجّل من كل جزء، والمتبقي">
+              <QuranMap done={done} current={current} map={quranMap} />
             </Section>
           ) : null}
 

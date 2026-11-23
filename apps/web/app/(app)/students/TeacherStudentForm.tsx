@@ -258,8 +258,8 @@ export function TeacherStudentForm({
           <>
             <F label="اتجاه الحفظ :">
               <select name="direction" defaultValue={student.plan.direction} disabled={student.plan.locked} className={inputCls}>
-                <option value="asc">تصاعدي (من الفاتحة نحو الناس)</option>
-                <option value="desc">تنازلي (من جزء عمّ نحو البقرة)</option>
+                <option value="asc">تنازلي (من الفاتحة نحو الناس)</option>
+                <option value="desc">تصاعدي (من جزء عمّ نحو البقرة)</option>
               </select>
             </F>
             <F label="جزء البداية :">

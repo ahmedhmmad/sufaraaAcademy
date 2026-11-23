@@ -187,6 +187,10 @@ class TeacherApi {
       _rpc<Map<String, dynamic>>('queue_guardian_monthly', {'p_student': studentId});
 
   // صفحة الطالب ونموذجه ونقله (D158 م-ب): نفس دوال الويب
+  /// خريطة المصحف (D161): نسب الأجزاء من نطاقات الحفظ، والمحفوظ قبل الالتحاق وخيار عرضه
+  Future<Map<String, dynamic>> studentQuranMap(String studentId) =>
+      _rpc<Map<String, dynamic>>('student_quran_map', {'p_student': studentId});
+
   Future<Map<String, dynamic>> teacherAppStudent(String studentId) =>
       _rpc<Map<String, dynamic>>('teacher_app_student', {'p_student': studentId});
   Future<Map<String, dynamic>> formOptions() => _rpc<Map<String, dynamic>>('teacher_app_form_options');

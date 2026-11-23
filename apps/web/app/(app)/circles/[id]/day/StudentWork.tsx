@@ -28,6 +28,9 @@ export interface DayStudent {
     juz_limit_quarters: number;
     juz_completion_pending: boolean;
     total_new_quarters: number;
+    /** اتجاه الحفظ ونقطة البداية (D78، D161) */
+    direction?: 'asc' | 'desc';
+    start_juz?: number;
   } | null;
   program: string | null;
   /** برنامج الطالب من «برامج التحفيظ» (D128): اسمه وطريقة قياسه وكتابه */

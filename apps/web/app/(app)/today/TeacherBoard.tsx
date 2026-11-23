@@ -7,7 +7,7 @@ import { Badge, btnGhost, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
-import { EMPTY_POS, formatRange, isEmptyPos, nextPosition, parsePos, positionOf, posAfter, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
+import { EMPTY_POS, formatRange, isEmptyPos, nextAyahIdx, parsePos, positionOf, posAfterInDirection, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
@@ -108,11 +108,14 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
     return (history[id] ?? []).find((h) => h.kind === 'new_memorization' && h.end != null)?.end ?? null;
   };
   // وإن لم يكن له حفظ مسجَّل بالآيات (أغلب الطلاب: سجلهم في ملاحظات التقارير الشهرية) فمن نهاية نطاقه في آخر تقرير سابق (D106)
+  // وفي اتجاه الطالب (D161): بعد آخر آية في الجزء أول الجزء التالي في اتجاهه، وبلا سجل أول جزئه الحالي
   const startFor = (id: string): PosInput => {
+    const p = students.find((x) => x.student_id === id)?.progress;
     const e = lastEnd(id);
-    if (e != null) return posAfter(e);
+    if (e != null) return posAfterInDirection(e, p?.direction);
     const s = starts[id];
-    return s ? { surah: String(s.surah), from: String(s.ayah), to: '', endSurah: '' } : EMPTY_POS;
+    if (s) return { surah: String(s.surah), from: String(s.ayah), to: '', endSurah: '' };
+    return posAfterInDirection(null, p?.direction, p?.current_juz ?? p?.start_juz);
   };
   const defaultDraft = (id: string): Draft => ({ ...EMPTY, newPos: startFor(id) });
   const draftOf = (id: string) => drafts[id] ?? defaultDraft(id);
@@ -345,6 +348,9 @@ function Drawer({
       parts.push({ kind, quarters: q, start, end });
     }
     if (!parts.length && !draft.note.trim()) return setLocalError('أدخل مقدار الحفظ أو المراجعة أولاً');
+    // لا حد للمقدار (D161 ق-3)، لكن 20 صفحة فأكثر غير معتاد: يؤكده المعلم
+    const big = parts.filter((x) => x.quarters >= 80);
+    if (big.length && !window.confirm(`المقدار ${big.map((x) => formatQuarters(x.quarters)).join(' و')} (20 صفحة فأكثر). هل هو صحيح؟`)) return;
     if (!parts.length) return setLocalError('الملاحظة تُسجَّل مع حفظ أو مراجعة');
     let juz: number | null = null;
     void run(
@@ -407,7 +413,7 @@ function Drawer({
         ))}
       </div>
 
-      <LastInfo work={student.work} history={history} />
+      <LastInfo work={student.work} history={history} direction={student.progress?.direction} />
       <TodayEntries work={student.work} disabled={disabled} />
 
       {view === 'form' ? (
@@ -590,7 +596,7 @@ const toPosInput = (start: number | null, end: number | null): PosInput => {
   return { surah: String(a.surah.number), from: String(a.ayah), to: String(b.ayah), endSurah: b.surah.number !== a.surah.number ? String(b.surah.number) : '' };
 };
 
-function LastInfo({ work, history }: { work: DayStudent['work']; history: HistoryItem[] }) {
+function LastInfo({ work, history, direction }: { work: DayStudent['work']; history: HistoryItem[]; direction?: string | null }) {
   type E = { date: string; start: number | null; end: number | null; quarters: number };
   const pick = (kind: 'new_memorization' | 'review'): E | null => {
     const today = work.filter((w) => w.kind === kind && w.start_idx != null).map((w) => ({ date: 'اليوم', start: w.start_idx, end: w.end_idx, quarters: w.quarters }));
@@ -600,8 +606,9 @@ function LastInfo({ work, history }: { work: DayStudent['work']; history: Histor
   };
   const lastNew = pick('new_memorization');
   const lastRev = pick('review');
-  const next = lastNew?.end != null ? nextPosition(lastNew.end) : null;
-  const nextText = next ? `${SURAHS[next.surah - 1]!.name} ${next.ayah}` : null;
+  const nextIdx = lastNew?.end != null ? nextAyahIdx(lastNew.end, direction) : null;
+  const next = nextIdx != null ? positionOf(nextIdx) : null;
+  const nextText = next ? `${next.surah.name} ${next.ayah}` : null;
   if (!lastNew && !lastRev) return <p className="rounded-xl bg-navy-50/60 p-3 text-xs text-ink-muted">لا حفظ ولا مراجعة مسجَّلان سابقاً بموضع.</p>;
   return (
     <div className="space-y-1 rounded-xl border border-line bg-navy-50/50 p-3 text-xs">
