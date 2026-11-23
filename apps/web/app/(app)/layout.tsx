@@ -4,7 +4,8 @@ import { BackButton } from '@/components/BackButton';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { getRoleTitles } from '@/lib/server/role-titles';
-import { can, isAttendanceManager, studentsView } from '@/lib/me';
+import { can, isAttendanceManager, isPermissionsManager, screenHidden, studentsView } from '@/lib/me';
+import { SCREENS, screenOfPath } from '@/lib/screens';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 
@@ -87,6 +88,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (canImport) tools.push({ href: '/import', label: 'استيراد من Excel', icon: 'import', match: ['/import'] });
   if (isStaffUser && can(me, 'sync.review')) tools.push({ href: '/sync-rejections', label: 'مرفوضات التطبيق', icon: 'alert', match: ['/sync-rejections'] });
   if (can(me, 'settings.manage')) tools.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
+  // D160: الصلاحيات (الأدوار والشاشات والمستخدمون) لمدير النظام ومدير الأكاديمية
+  if (isPermissionsManager(me)) tools.push({ href: '/settings/permissions', label: 'الصلاحيات', icon: 'shield', match: ['/settings/permissions'] });
 
   const mine: NavGroup['items'] = [];
   if (isStaffUser) mine.push({ href: '/my-payslips', label: 'كشف راتبي', icon: 'clipboard', match: ['/my-payslips'] });
@@ -98,14 +101,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   else if (isStaffUser) top.push({ href: '/pending', label: pendingCount ? `بانتظار إجرائي (${pendingCount})` : 'بانتظار إجرائي', icon: 'alert', match: ['/pending'] });
   if (isTeacher) top.push({ href: '/today', label: 'يومي', icon: 'today', match: ['/today'] });
 
+  // D160: ما أُخفي من «الصلاحيات» يسقط من القائمة والتبويبات والإجراءات السريعة (والطلاب بحسب studentsView أعلاه)
+  const hiddenScreens = SCREENS.map((s) => s.code).filter((c) => c !== 'students' && screenHidden(me, c));
+  const shown = (href: string) => !hiddenScreens.includes(screenOfPath(href) ?? '');
   const groups: NavGroup[] = [
     { items: top },
-    ...(structure.length ? [{ title: 'المراكز', items: structure }] : []),
-    ...(evaluation.length ? [{ title: 'التقييم والإنجاز', items: evaluation }] : []),
-    { title: 'الإدارة والتواصل', items: admin },
-    ...(tools.length ? [{ title: 'الأدوات', items: tools }] : []),
+    { title: 'المراكز', items: structure.filter((i) => shown(i.href)) },
+    { title: 'التقييم والإنجاز', items: evaluation.filter((i) => shown(i.href)) },
+    { title: 'الإدارة والتواصل', items: admin.filter((i) => shown(i.href)) },
+    { title: 'الأدوات', items: tools.filter((i) => shown(i.href)) },
     { title: 'حسابي', items: mine },
-  ];
+  ].filter((g) => g.items.length);
 
   const sections: Section[] = [
     {
@@ -179,7 +185,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div data-theme={template} className="min-h-screen bg-paper">
-    <AppShell groups={groups} sections={sections} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick} notifications={notifications} studentSearch={!studentsHidden}>
+    <AppShell groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens}>
       <BackButton />
       {children}
     </AppShell>

@@ -15,6 +15,8 @@ export interface MeFull extends MeSummary {
     gender: string | null;
   };
   effective_permissions: EffectivePermission[];
+  role_hidden_screens?: Record<string, string[]>;
+  user_screens?: Record<string, boolean>;
 }
 
 /** هل يملك المستخدم الصلاحية (في المركز المحدد إن ذُكر، وإلا في أي مركز)؟ */
@@ -41,29 +43,44 @@ export function isAttendanceManager(me: Pick<MeFull, 'global_roles' | 'membershi
 }
 
 /**
- * D159: شاشات تُخفى بحسب الدور (العرض والتنقل فقط؛ الصلاحيات في القاعدة باقية كما هي حتى لا تنكسر
- * الاختبارات والشهادات والحلقات التي تقرأ الطلاب). screenHidden: تُخفى إن أخفاها **كل** دور يحمله المستخدم؛
- * وشاشة الطلاب بالتفصيل في studentsView.
+ * D159/D160: قواعد الشاشات من القاعدة (me().role_hidden_screens و user_screens، تُدار من «الصلاحيات»).
+ * العرض والتنقل فقط؛ الصلاحيات في القاعدة تفرض ما تفعله الشاشة. الشاشة تُخفى إن أخفاها **كل** دور
+ * يحمله المستخدم، والاستثناء الفردي (إظهار أو إخفاء) يغلب أدواره. دور «مدير النظام» لا يُخفى عنه شيء.
  */
-export const ROLE_HIDDEN_SCREENS: Record<string, readonly string[]> = {
-  secretary: ['students'],
-};
+export interface ScreenRules {
+  role_hidden_screens?: Record<string, string[]>;
+  user_screens?: Record<string, boolean>;
+}
+type ScreenSubject = Pick<MeFull, 'global_roles' | 'memberships'> & ScreenRules;
+
+const rolesOf = (me: ScreenSubject) => [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])];
+const roleHides = (me: ScreenSubject, role: string, screen: string) => !!me.role_hidden_screens?.[role]?.includes(screen);
 
 /**
- * D159 (إجابة المالك 2026-11-23): شاشة الطلاب لمن أُخفيت عن أحد أدواره: إن لم يبقَ له إلا دور «المعلم»
- * رأى طلاب حلقاته فقط كأي معلم ('own')، وإن لم يبقَ له دور رآها كاملة أو لم يرها.
+ * شاشة الطلاب (إجابة المالك 2026-11-23): من أُخفيت عن أحد أدواره ولم يبقَ له إلا دور «المعلم»
+ * رأى طلاب حلقاته فقط كأي معلم ('own')؛ وإن لم يبقَ له دور لم يرها، وإلا رآها كاملة.
  */
-export function studentsView(me: Pick<MeFull, 'global_roles' | 'memberships'>): 'full' | 'own' | 'none' {
-  const roles = [...me.global_roles, ...me.memberships.map((m) => m.role)];
-  const rest = roles.filter((r) => !ROLE_HIDDEN_SCREENS[r]?.includes('students'));
+export function studentsView(me: ScreenSubject): 'full' | 'own' | 'none' {
+  const own = me.user_screens?.students;
+  if (own !== undefined) return own ? 'none' : 'full';
+  const roles = rolesOf(me);
+  const rest = roles.filter((r) => !roleHides(me, r, 'students'));
   if (rest.length === roles.length) return 'full';
   if (!rest.length) return 'none';
   return rest.every((r) => r === 'teacher') ? 'own' : 'full';
 }
 
-export function screenHidden(me: Pick<MeFull, 'global_roles' | 'memberships'>, screen: string): boolean {
-  const roles = [...me.global_roles, ...me.memberships.map((m) => m.role)];
-  return roles.length > 0 && roles.every((r) => ROLE_HIDDEN_SCREENS[r]?.includes(screen));
+export function screenHidden(me: ScreenSubject, screen: string | null): boolean {
+  if (!screen) return false;
+  const own = me.user_screens?.[screen];
+  if (own !== undefined) return own;
+  const roles = rolesOf(me);
+  return roles.length > 0 && roles.every((r) => roleHides(me, r, screen));
+}
+
+/** من يدير الصلاحيات (D160): مدير النظام ومدير الأكاديمية؛ والفرض في القاعدة (is_permissions_manager) */
+export function isPermissionsManager(me: Pick<MeFull, 'global_roles'>): boolean {
+  return me.global_roles.some((r) => r === 'admin' || r === 'academy_director');
 }
 
 /** نوع الحلقات الذي تنحصر فيه تبعية القارئ: مشرف التحفيظ وحده يرى التحفيظ، ومشرف الدورات وحده يرى الدورات، والبقية كل شيء */

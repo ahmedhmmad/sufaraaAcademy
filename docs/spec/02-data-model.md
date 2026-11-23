@@ -248,3 +248,9 @@ erDiagram
 
 ## إضافة 2026-11-22 (D148): بصمة رقم الهوية
 - `profiles.national_id_hash` (64 خانة hex، HMAC-SHA256 بمفتاح فرعي من مفتاح الهوية، يُحسب في خادم التطبيق): فهرس فريد `(account_kind, national_id_hash)`. غير ممنوح لـ `authenticated`.
+
+## إضافة 2026-11-23 (D160): طبقة الصلاحيات فوق المصفوفة
+- `role_permission_overrides` (role، permission، mode grant|revoke، scope global|center للمنح فقط، note، updated_by، updated_at؛ مفتاح role+permission). دور `admin` خارج القيد. لا يعدّل `role_permissions` المولَّد.
+- `user_permission_denials` (user_id، permission، reason، created_by، created_at): سحب فردي يغلب الدور والمنحة.
+- `role_hidden_screens` (role، screen) و`user_screen_overrides` (user_id، screen، hidden): ظهور الشاشات؛ `screen` من `private.screen_codes()` (يطابق `apps/web/lib/screens.ts`). البذرة: (`secretary`، `students`) من D159.
+- العرض `private.role_permissions_eff` = المصفوفة ناقص المسحوب زائد الممنوح، وهو ما تقرؤه فحوص الصلاحية كلها.

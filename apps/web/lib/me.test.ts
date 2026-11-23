@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { can, centersWith, screenHidden, studentsView } from './me';
 
 const A = 'c0000000-0000-4000-8000-00000000000a';
+// قواعد الشاشات كما يرجعها me() بعد بذرة D160 (السكرتير العام لا يرى الطلاب)
+const R = { role_hidden_screens: { secretary: ['students'] } };
 const B = 'c0000000-0000-4000-8000-00000000000b';
 
 describe('can', () => {
@@ -46,30 +48,43 @@ describe('centersWith', () => {
 describe('screenHidden (D159)', () => {
   const m = (role: string) => ({ center_id: A, role });
   it('السكرتير العام وحده: شاشة الطلاب مخفية', () => {
-    expect(screenHidden({ global_roles: ['secretary'], memberships: [] }, 'students')).toBe(true);
+    expect(screenHidden({ ...R, global_roles: ['secretary'], memberships: [] }, 'students')).toBe(true);
   });
   it('السكرتير مع دور آخر يرى الطلاب: تبقى ظاهرة', () => {
-    expect(screenHidden({ global_roles: ['secretary', 'admin'], memberships: [] }, 'students')).toBe(false);
-    expect(screenHidden({ global_roles: ['secretary'], memberships: [m('teacher')] }, 'students')).toBe(false);
+    expect(screenHidden({ ...R, global_roles: ['secretary', 'admin'], memberships: [] }, 'students')).toBe(false);
+    expect(screenHidden({ ...R, global_roles: ['secretary'], memberships: [m('teacher')] }, 'students')).toBe(false);
   });
   it('بقية الأدوار والشاشات الأخرى لا تتأثر', () => {
-    expect(screenHidden({ global_roles: ['academy_director'], memberships: [] }, 'students')).toBe(false);
-    expect(screenHidden({ global_roles: ['secretary'], memberships: [] }, 'staff')).toBe(false);
-    expect(screenHidden({ global_roles: [], memberships: [] }, 'students')).toBe(false);
+    expect(screenHidden({ ...R, global_roles: ['academy_director'], memberships: [] }, 'students')).toBe(false);
+    expect(screenHidden({ ...R, global_roles: ['secretary'], memberships: [] }, 'staff')).toBe(false);
+    expect(screenHidden({ ...R, global_roles: [], memberships: [] }, 'students')).toBe(false);
   });
 });
 
 describe('studentsView (D159)', () => {
   const m = (role: string) => ({ center_id: A, role });
   it('السكرتير العام وحده لا يرى الطلاب', () => {
-    expect(studentsView({ global_roles: ['secretary'], memberships: [] })).toBe('none');
+    expect(studentsView({ ...R, global_roles: ['secretary'], memberships: [] })).toBe('none');
   });
   it('السكرتير العام المعلم يرى طلاب حلقاته فقط', () => {
-    expect(studentsView({ global_roles: ['secretary'], memberships: [m('teacher')] })).toBe('own');
+    expect(studentsView({ ...R, global_roles: ['secretary'], memberships: [m('teacher')] })).toBe('own');
   });
   it('السكرتير مع دور إداري آخر، وبقية الأدوار: الشاشة كاملة', () => {
-    expect(studentsView({ global_roles: ['secretary'], memberships: [m('center_supervisor')] })).toBe('full');
-    expect(studentsView({ global_roles: ['admin'], memberships: [] })).toBe('full');
-    expect(studentsView({ global_roles: [], memberships: [m('teacher')] })).toBe('full');
+    expect(studentsView({ ...R, global_roles: ['secretary'], memberships: [m('center_supervisor')] })).toBe('full');
+    expect(studentsView({ ...R, global_roles: ['admin'], memberships: [] })).toBe('full');
+    expect(studentsView({ ...R, global_roles: [], memberships: [m('teacher')] })).toBe('full');
+  });
+});
+
+describe('قواعد الشاشات من القاعدة (D160)', () => {
+  const m = (role: string) => ({ center_id: A, role });
+  it('الاستثناء الفردي يغلب الأدوار', () => {
+    expect(studentsView({ ...R, user_screens: { students: false }, global_roles: ['secretary'], memberships: [] })).toBe('full');
+    expect(screenHidden({ ...R, user_screens: { finance: true }, global_roles: ['secretary'], memberships: [] }, 'finance')).toBe(true);
+    expect(studentsView({ user_screens: { students: true }, global_roles: [], memberships: [m('teacher')] })).toBe('none');
+  });
+  it('بلا قواعد (قبل الهجرة) لا يُخفى شيء', () => {
+    expect(screenHidden({ global_roles: ['secretary'], memberships: [] }, 'students')).toBe(false);
+    expect(screenHidden({ ...R, global_roles: ['secretary'], memberships: [] }, null)).toBe(false);
   });
 });

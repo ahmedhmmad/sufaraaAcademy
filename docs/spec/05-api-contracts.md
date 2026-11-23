@@ -289,3 +289,6 @@
 - 2026-11-22 (D148): `teacher_save_student` تزيد `p_birth_date?, p_delivery_mode?, p_memorized_juz?, p_ahkam?, p_start_date?` (null يُبقي القائم). `get_student_details` تزيد `birth_set` و`plan_kind` (`new_memorization|reading|tathbeet|null`) و`plan_done` (أرباع الشهر الجاري). `teacher_plan_alerts` و`teacher_plan_progress` تقيسان بنوع عمل البرنامج وتشملان الدورة ذات الكتاب. `PUT /api/v1/people/{id}/national-id`: يكتبه معلم الطالب أيضاً (ولا يمسحه)، ويردّ 409 `conflict` بسبب `national_id_taken`؛ و`admin_store_national_id` تزيد `p_hash` (إلزامي مع الرقم).
 
 - 2026-11-22 (D150): `active_month` في `teacher_students_overview` = من له في الشهر `new_memorization` أو `review` أو `reading` أو `tathbeet` (كان الحفظ الجديد وحده). الشكل كما هو.
+
+- 2026-11-23 (D160): لمن له دور عام `admin` أو `academy_director` فقط (وإلا `forbidden`)، والسبب في `validation_failed` بأسماء `perm_*`:
+  `set_role_permission(p_role, p_perm, p_state default|grant|revoke, p_note?)`، `set_role_screen(p_role, p_screen, p_hidden)`، `set_user_permission(p_user, p_perm, p_state default|grant|deny, p_reason?)`، `set_user_screen(p_user, p_screen, p_state default|show|hide)`، `permissions_profile(p_user)` → `{id, full_name, global_roles, memberships, grants, denials, effective, role_hidden_screens, user_screens}`. و`me()` تزيد `role_hidden_screens` (دور → شاشات) و`user_screens` (شاشة → مخفية؟).

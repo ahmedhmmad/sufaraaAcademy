@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
 import { SignOutButton } from '@/components/SignOutButton';
 import { shortName } from '@/lib/honorific';
+import { screenOfPath } from '@/lib/screens';
 
 export type IconName = 'home' | 'today' | 'structure' | 'students' | 'staff' | 'exams' | 'import' | 'book' | 'chart' | 'shield' | 'mail' | 'clipboard' | 'star' | 'bell' | 'alert';
 
@@ -253,6 +254,7 @@ export function AppShell({
   quick,
   notifications = 0,
   studentSearch = true,
+  hiddenScreens = [],
   children,
 }: {
   groups: NavGroup[];
@@ -265,6 +267,8 @@ export function AppShell({
   notifications?: number;
   /** D159: شريط البحث عن طالب يُخفى عمّن أُخفيت عنه شاشة الطلاب */
   studentSearch?: boolean;
+  /** D160: الشاشات المخفية عن المستخدم (من «الصلاحيات»): لا تُعرض ولو فُتح رابطها مباشرة */
+  hiddenScreens?: string[];
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -332,7 +336,13 @@ export function AppShell({
               })}
             </div>
           ) : null}
-          {children}
+          {hiddenScreens.includes(screenOfPath(pathname) ?? '') ? (
+            <div role="alert" className="mx-auto max-w-xl rounded-2xl border border-line bg-white p-8 text-center shadow-card">
+              <p className="text-lg font-extrabold text-navy">هذه الشاشة غير متاحة لحسابك</p>
+              <p className="mt-2 text-sm text-ink-muted">أخفتها إدارة الأكاديمية من «الصلاحيات». للاستفسار راجع مدير النظام.</p>
+              <Link href="/" className="mt-4 inline-block text-sm font-bold text-gold-700 underline">الرئيسية</Link>
+            </div>
+          ) : children}
         </main>
       </div>
     </div>
