@@ -170,6 +170,16 @@ class TeacherApi {
     return const [];
   }
 
+  // الرئيسية والطلاب بتصميم Figma الثاني (D158): نفس أرقام الويب بطلب واحد لكل شاشة
+  Future<Map<String, dynamic>> teacherAppHome() => _rpc<Map<String, dynamic>>('teacher_app_home');
+  Future<List<dynamic>> teacherAppStudents() async => (await _rpc<Object?>('teacher_app_students') as List?) ?? const [];
+
+  // ملخص الشهر لولي الأمر من رقم الأكاديمية (D157)
+  Future<Map<String, dynamic>?> guardianMonthlyStatus(String studentId) =>
+      _rpc<Map<String, dynamic>?>('guardian_monthly_status', {'p_student': studentId});
+  Future<Map<String, dynamic>> queueGuardianMonthly(String studentId) =>
+      _rpc<Map<String, dynamic>>('queue_guardian_monthly', {'p_student': studentId});
+
   // الرسائل والإشعارات
   Future<List<dynamic>> conversations() async => (await _rpc<Object?>('list_conversations') as List?) ?? const [];
   Future<List<dynamic>> notifications() async =>

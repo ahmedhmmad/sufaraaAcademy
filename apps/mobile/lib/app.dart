@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'features/auth/login_screen.dart';
+import 'features/home/home_screen.dart';
 import 'features/messages/conversation_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/messages/notifications_screen.dart';
@@ -13,6 +14,7 @@ import 'features/reports/exam_sheet_screen.dart';
 import 'features/reports/monthly_report_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/shell/account_screen.dart';
+import 'features/shell/more_screen.dart';
 import 'features/shell/shell.dart';
 import 'features/shell/sync_screen.dart';
 import 'features/students/student_progress_screen.dart';
@@ -37,13 +39,13 @@ class _AuthListenable extends ChangeNotifier {
 }
 
 final _router = GoRouter(
-  initialLocation: '/today',
+  initialLocation: '/home',
   refreshListenable: _AuthListenable(),
   redirect: (context, state) {
     final signedIn = Supabase.instance.client.auth.currentSession != null;
     final atLogin = state.matchedLocation == '/login';
     if (!signedIn) return atLogin ? null : '/login';
-    if (atLogin) return '/today';
+    if (atLogin) return '/home';
     return null;
   },
   routes: [
@@ -51,6 +53,9 @@ final _router = GoRouter(
     GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
     GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
     GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
+    // «يومي» والتقارير صارا من الرئيسية و«المزيد» (D158)
+    GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
+    GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
     GoRoute(
       path: '/student/:id',
       builder: (_, s) {
@@ -74,10 +79,12 @@ final _router = GoRouter(
     StatefulShellRoute.indexedStack(
       builder: (_, _, shell) => AppShell(shell: shell),
       branches: [
-        StatefulShellBranch(routes: [GoRoute(path: '/today', builder: (_, _) => const TodayScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/students', builder: (_, _) => const StudentsScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, _) => const HomeScreen())]),
         StatefulShellBranch(routes: [GoRoute(path: '/messages', builder: (_, _) => const MessagesScreen())]),
+        StatefulShellBranch(routes: [
+          GoRoute(path: '/students', builder: (_, s) => StudentsScreen(filter: s.uri.queryParameters['filter'])),
+        ]),
+        StatefulShellBranch(routes: [GoRoute(path: '/more', builder: (_, _) => const MoreScreen())]),
       ],
     ),
   ],

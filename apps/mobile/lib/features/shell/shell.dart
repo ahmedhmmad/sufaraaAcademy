@@ -8,7 +8,7 @@ import 'sync_screen.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
-/// الشريط السفلي: يومي، طلابي، التقارير، الرسائل (بعدّاد غير المقروء).
+/// الشريط السفلي (تصميم Figma الثاني، D158): الرئيسية، المراسلات (بعدّاد غير المقروء)، الطلاب، المزيد.
 /// وعند الفتح: تسجيل الجهاز ونبضته (D135)؛ الجهاز الملغى يُخرج المستخدم ويمحو مفتاحه.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
@@ -43,10 +43,10 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     final shell = widget.shell;
     final unread = ref.watch(unreadMessagesProvider).value ?? 0;
     const items = [
-      (Icons.home_outlined, 'يومي'),
-      (Icons.people_outline, 'طلابي'),
-      (Icons.description_outlined, 'التقارير'),
-      (Icons.chat_outlined, 'الرسائل'),
+      (Icons.home_outlined, 'الرئيسية'),
+      (Icons.chat_outlined, 'المراسلات'),
+      (Icons.people_outline, 'الطلاب'),
+      (Icons.menu, 'المزيد'),
     ];
     return Scaffold(
       body: shell,
@@ -67,7 +67,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                       icon: items[i].$1,
                       label: items[i].$2,
                       active: i == shell.currentIndex,
-                      badge: i == 3 ? unread : 0,
+                      badge: i == 1 ? unread : 0,
                     ),
                   ),
                 ),

@@ -118,3 +118,27 @@ final unreadMessagesProvider = FutureProvider<int>((ref) async {
     return 0;
   }
 });
+
+/// رئيسية المعلم والطلاب بتصميم Figma الثاني (D158): من الخادم بالاتصال. بلا اتصال: آخر ما وصل في هذه الجلسة،
+/// أو null فتعرض الشاشة ما في اللقطة وحده (اليوم والإقرار والحلقات).
+Map<String, dynamic>? _lastHome;
+final appHomeProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
+  ref.watch(dataVersionProvider);
+  try {
+    return _lastHome = await ref.watch(apiProvider).teacherAppHome();
+  } on ApiError catch (e) {
+    if (e.code == 'network') return _lastHome;
+    rethrow;
+  }
+});
+
+List<Map<String, dynamic>>? _lastStudents;
+final appStudentsProvider = FutureProvider<List<Map<String, dynamic>>?>((ref) async {
+  ref.watch(dataVersionProvider);
+  try {
+    return _lastStudents = (await ref.watch(apiProvider).teacherAppStudents()).cast<Map<String, dynamic>>();
+  } on ApiError catch (e) {
+    if (e.code == 'network') return _lastStudents;
+    rethrow;
+  }
+});

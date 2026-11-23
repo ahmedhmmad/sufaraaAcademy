@@ -65,7 +65,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         child: CustomScrollView(slivers: [
           SliverToBoxAdapter(
             child: Stack(children: [
-              AppHeader(title: 'يومي', bottom: 56, onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: bell),
+              AppHeader(title: 'يومي', bottom: 56, onBack: context.canPop() ? () => context.pop() : null, onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: bell),
               Padding(
                 padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 98, 16, 0),
                 child: _WelcomeCard(

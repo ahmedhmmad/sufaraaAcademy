@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../shell/top_bar.dart';
 
 final _conversationsProvider = FutureProvider<List<Map<String, dynamic>>>(
   (ref) async => (await ref.watch(apiProvider).conversations()).cast<Map<String, dynamic>>(),
@@ -19,7 +20,7 @@ class MessagesScreen extends ConsumerWidget {
     final data = ref.watch(_conversationsProvider);
     return Scaffold(
       body: Column(children: [
-        AppHeader(title: 'الرسائل', onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
+        const TopBar(subtitle: 'المراسلات'),
         Expanded(
           child: data.when(
             loading: () => const AsyncBody.loading(),

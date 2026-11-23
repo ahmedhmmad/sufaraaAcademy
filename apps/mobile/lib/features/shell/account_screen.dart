@@ -56,27 +56,7 @@ class AccountScreen extends ConsumerWidget {
                 OutlineBtn(
                   label: 'تسجيل الخروج',
                   icon: Icons.logout,
-                  onPressed: () async {
-                    // عمليات لم تُرسل: نحاول إرسالها أولاً، ولا يُحذف شيء بالخروج (07 §6)
-                    await ref.read(syncProvider.notifier).syncNow();
-                    if (!context.mounted) return;
-                    final queued = ref.read(syncProvider).queued;
-                    final ok = await showDialog<bool>(
-                      context: context,
-                      builder: (c) => AlertDialog(
-                        title: const Text('تسجيل الخروج'),
-                        content: Text(queued == 0
-                            ? 'هل تريد الخروج من التطبيق على هذا الجهاز؟'
-                            : 'لديك $queued عمليات لم تُرسل بعد لعدم الاتصال. إن خرجت تبقى محفوظة ومقفلة على هذا الجهاز، '
-                                'وتُرسل عندما تدخل من جديد. الأفضل أن تتصل بالإنترنت وترسلها قبل الخروج.'),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('البقاء')),
-                          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(queued == 0 ? 'خروج' : 'الخروج مع الاحتفاظ بها')),
-                        ],
-                      ),
-                    );
-                    if (ok == true) await signOut(ref);
-                  },
+                  onPressed: () => confirmSignOut(context, ref),
                 ),
               ]);
             },
@@ -104,4 +84,27 @@ class _Field extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// الخروج من الجهاز (07 §6): يُرسل الطابور أولاً، وما لم يُرسل يبقى محفوظاً ومقفلاً
+Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
+  // عمليات لم تُرسل: نحاول إرسالها أولاً، ولا يُحذف شيء بالخروج (07 §6)
+  await ref.read(syncProvider.notifier).syncNow();
+  if (!context.mounted) return;
+  final queued = ref.read(syncProvider).queued;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('تسجيل الخروج'),
+      content: Text(queued == 0
+          ? 'هل تريد الخروج من التطبيق على هذا الجهاز؟'
+          : 'لديك $queued عمليات لم تُرسل بعد لعدم الاتصال. إن خرجت تبقى محفوظة ومقفلة على هذا الجهاز، '
+              'وتُرسل عندما تدخل من جديد. الأفضل أن تتصل بالإنترنت وترسلها قبل الخروج.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('البقاء')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(queued == 0 ? 'خروج' : 'الخروج مع الاحتفاظ بها')),
+      ],
+    ),
+  );
+  if (ok == true) await signOut(ref);
 }

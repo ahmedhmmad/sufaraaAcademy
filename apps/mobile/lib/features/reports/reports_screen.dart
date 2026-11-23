@@ -49,7 +49,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     return Scaffold(
       body: Column(children: [
-        AppHeader(title: 'التقارير', onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
+        AppHeader(title: 'التقارير', onBack: context.canPop() ? () => context.pop() : null, onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
         Expanded(
           child: RefreshIndicator(
             color: Brand.gold,

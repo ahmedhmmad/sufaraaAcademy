@@ -2,95 +2,316 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors.dart';
 import '../../core/providers.dart';
+import '../../core/texts.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
-import '../today/circle_screen.dart';
+import '../home/home_screen.dart' show StudentAvatar;
+import '../shell/top_bar.dart';
 
-/// طلاب حلقات اليوم (من list_circle_day لكل حلقة). تفاصيل «تقدم الطالب» (get_student_progress) شاشة لاحقة.
-final _myStudentsProvider = FutureProvider<({bool blocked, List<(Map<String, dynamic>, Map<String, dynamic>)> rows})>((ref) async {
-  final day = await ref.watch(teacherDayProvider.future);
-  final circles = (day['circles'] as List).cast<Map<String, dynamic>>();
-  final results = await Future.wait([for (final c in circles) ref.watch(circleDayProvider(c['id'] as String).future)]);
-  final blocked = results.any((r) => r['attendance_required'] == true);
-  final rows = [
-    for (final r in results)
-      for (final s in (r['students'] as List).cast<Map<String, dynamic>>()) (r['circle'] as Map<String, dynamic>, s),
-  ];
-  return (blocked: blocked && rows.isEmpty, rows: rows);
-});
+/// «طلابي» بتصميم Figma الثاني (D158): بحث بالاسم، ومرشحات (الكل، يحتاج مراجعة = تنبيه الخطة D147،
+/// نشطون = D150)، وبطاقة لكل طالب بتقدم خطة الشهر، و«تسجيل الحفظ» و«إرسال لولي الأمر» (D157).
+class StudentsScreen extends ConsumerStatefulWidget {
+  const StudentsScreen({super.key, this.filter});
+  final String? filter;
 
-class StudentsScreen extends ConsumerWidget {
-  const StudentsScreen({super.key});
+  @override
+  ConsumerState<StudentsScreen> createState() => _StudentsScreenState();
+}
+
+enum _Filter { all, review, active }
+
+class _StudentsScreenState extends ConsumerState<StudentsScreen> {
+  String _q = '';
+  late _Filter _filter = _from(widget.filter);
+  String? _circle;
+
+  static _Filter _from(String? f) => f == 'review' ? _Filter.review : f == 'active' ? _Filter.active : _Filter.all;
+
+  @override
+  void didUpdateWidget(StudentsScreen old) {
+    super.didUpdateWidget(old);
+    if (old.filter != widget.filter && widget.filter != null) setState(() => _filter = _from(widget.filter));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(appStudentsProvider);
+    return Scaffold(
+      appBar: const TopBar(subtitle: 'الطلاب'),
+      body: data.when(
+        loading: () => const AsyncBody.loading(),
+        error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(appStudentsProvider)),
+        data: (rows) {
+          if (rows == null) return const AsyncBody.empty('قائمة الطلاب تظهر عند الاتصال بالإنترنت. رصد اليوم يعمل من «ابدأ حلقة اليوم» دون اتصال.');
+          final circles = <String, String>{for (final r in rows) r['circle_id'] as String: r['circle'] as String? ?? ''};
+          final inCircle = rows.where((r) => _circle == null || r['circle_id'] == _circle).toList();
+          final review = inCircle.where((r) => r['alert'] != null).length;
+          final active = inCircle.where((r) => r['active_month'] == true).length;
+          final q = _q.trim();
+          final shown = inCircle
+              .where((r) => q.isEmpty || (r['name'] as String? ?? '').contains(q))
+              .where((r) => switch (_filter) { _Filter.review => r['alert'] != null, _Filter.active => r['active_month'] == true, _ => true })
+              .toList();
+          return RefreshIndicator(
+            color: Brand.gold,
+            onRefresh: () => ref.refresh(appStudentsProvider.future),
+            child: ListView(padding: const EdgeInsets.fromLTRB(17, 18, 17, 28), children: [
+              PageTitle(
+                kicker: circles.length == 1 ? circles.values.first : 'حلقاتي',
+                title: 'طلابي',
+                description: 'تابع تقدم طلابك وخططهم اليومية',
+              ),
+              _Search(onChanged: (v) => setState(() => _q = v)),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  _Chip('الكل ${inCircle.length}', _filter == _Filter.all, () => setState(() => _filter = _Filter.all)),
+                  _Chip('يحتاج مراجعة $review', _filter == _Filter.review, () => setState(() => _filter = _Filter.review)),
+                  _Chip('نشطون $active', _filter == _Filter.active, () => setState(() => _filter = _Filter.active)),
+                  if (circles.length > 1) ...[
+                    Container(width: 1, height: 22, margin: const EdgeInsets.symmetric(horizontal: 6), color: Brand.line),
+                    for (final c in circles.entries)
+                      _Chip(c.value, _circle == c.key, () => setState(() => _circle = _circle == c.key ? null : c.key)),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 14),
+              if (shown.isEmpty)
+                const Padding(padding: EdgeInsets.only(top: 40), child: AsyncBody.empty('لا طلاب بهذا البحث'))
+              else
+                for (final s in shown) Padding(padding: const EdgeInsets.only(bottom: 10), child: _StudentCard(s)),
+            ]),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Search extends StatelessWidget {
+  const _Search({required this.onChanged});
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          hintText: 'ابحث عن طالب بالاسم...',
+          prefixIcon: const Icon(Icons.search, color: Brand.inkMuted),
+          filled: true,
+          fillColor: Brand.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Brand.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Brand.line)),
+        ),
+      );
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.label, this.active, this.onTap);
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 7),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+            decoration: BoxDecoration(
+              color: active ? Brand.navy : Brand.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: active ? Brand.navy : Brand.line),
+            ),
+            child: Text(label, style: TextStyle(color: active ? Brand.white : Brand.inkMuted, fontSize: 13, fontWeight: FontWeight.w600)),
+          ),
+        ),
+      );
+}
+
+class _StudentCard extends ConsumerWidget {
+  const _StudentCard(this.s);
+  final Map<String, dynamic> s;
+
+  /// «تسجيل الحفظ»: رصد اليوم في حلقته، بعد إقرار المعلم (D54)؛ يعمل دون اتصال من اللقطة
+  void _record(BuildContext context, WidgetRef ref) {
+    final day = ref.read(teacherDayProvider).value;
+    final circles = ((day?['circles'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    if (day == null || day['work_enabled'] != true) {
+      showToast(context, circles.isEmpty ? 'لا حلقة لك اليوم' : 'سجّل حضورك أولاً من الرئيسية', error: true);
+      return;
+    }
+    if (!circles.any((c) => c['id'] == s['circle_id'])) {
+      showToast(context, 'لا موعد لحلقة ${s['circle']} اليوم', error: true);
+      return;
+    }
+    s['circle_type'] == 'course' ? context.push('/circle/${s['circle_id']}') : context.push('/circle/${s['circle_id']}/work/${s['student_id']}');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(_myStudentsProvider);
-    return Scaffold(
-      body: Column(children: [
-        AppHeader(title: 'طلابي', onAccount: () => context.push('/account'), onBell: () => context.push('/notifications'), bellCount: ref.watch(unreadNotificationsProvider).value ?? 0),
-        Expanded(
-          child: data.when(
-            loading: () => const AsyncBody.loading(),
-            error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(_myStudentsProvider)),
-            data: (d) {
-              if (d.blocked) return const AsyncBody.empty('أقرّ حضورك أولاً من «يومي» لتظهر أسماء الطلاب');
-              if (d.rows.isEmpty) return const AsyncBody.empty('لا طلاب في حلقات هذا اليوم');
-              return RefreshIndicator(
-                color: Brand.gold,
-                onRefresh: () => ref.refresh(_myStudentsProvider.future),
-                child: ListView(padding: const EdgeInsets.all(16), children: [
-                  SectionHeading(kicker: 'حلقات اليوم', title: 'تقدم الطلاب', trailing: CountBadge('${d.rows.length} طالباً')),
-                  const SizedBox(height: 12),
-                  for (final (circle, s) in d.rows) _StudentCard(circle: circle, student: s),
-                ]),
-              );
-            },
+    final name = s['name'] as String? ?? '';
+    final course = s['circle_type'] == 'course';
+    final juz = s['current_juz'];
+    final plan = (s['plan_quarters'] as num?) ?? 0;
+    final done = (s['done_quarters'] as num?) ?? 0;
+    final pct = plan > 0 ? (done / plan * 100).round() : null;
+    final sub = [
+      if (!course && juz != null) 'الجزء $juz',
+      s['circle'] as String? ?? '',
+      if (s['active_month'] == true) 'نشط',
+    ].join(' · ');
+    return SoftCard(
+      padding: const EdgeInsets.all(14),
+      onTap: () => context.push('/student/${s['student_id']}', extra: <String, String?>{'name': name, 'subtitle': sub}),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          StudentAvatar(name),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(color: Brand.navy, fontSize: 15, fontWeight: FontWeight.w700)),
+              Text(sub, style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
+            ]),
           ),
-        ),
+          const Icon(Icons.chevron_left, color: Brand.inkMuted),
+        ]),
+        if (!course || plan > 0) ...[
+          const SizedBox(height: 13),
+          Row(children: [
+            const Expanded(child: Text('تقدم خطة الشهر', style: TextStyle(color: Brand.inkMuted, fontSize: 12))),
+            Text(pct == null ? 'لا خطة لهذا الشهر' : '$pct%',
+                style: TextStyle(color: pct == null ? Brand.inkMuted : Brand.navy, fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+          const SizedBox(height: 6),
+          GoldTrack(pct == null ? 0 : pct / 100, height: 5),
+          if (!course && (s['month_new_quarters'] as num? ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('حفظ هذا الشهر: ${pagesOf(s['month_new_quarters'] as num)} صفحة', style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
+            ),
+        ],
+        if (s['alert'] != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Icon(Icons.error_outline, size: 16, color: StatusColors.warn.fg),
+              const SizedBox(width: 5),
+              Text('خطته تحتاج إلى مراجعة', style: TextStyle(color: StatusColors.warn.fg, fontSize: 12, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            flex: 4,
+            child: OutlinedButton.icon(
+              onPressed: () => _record(context, ref),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(40),
+                foregroundColor: Brand.goldText,
+                backgroundColor: Brand.goldSoft,
+                side: const BorderSide(color: Brand.gold),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.menu_book_outlined, size: 16),
+              label: Text(course ? 'تسجيل الحضور' : 'تسجيل الحفظ', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(flex: 5, child: GuardianButton(studentId: s['student_id'] as String, initial: s['guardian'] as Map<String, dynamic>?)),
+        ]),
       ]),
     );
   }
 }
 
-class _StudentCard extends StatelessWidget {
-  const _StudentCard({required this.circle, required this.student});
-  final Map<String, dynamic> circle;
-  final Map<String, dynamic> student;
+/// «إرسال لولي الأمر» (D157): ملخص الشهر من رقم الأكاديمية عبر الطابور، فيصل مع دورة المؤقّت التالية (خلال 5 دقائق).
+/// معطَّل بسببه إن أُوقف الإرسال في الإعدادات، أو لا رقم لولي الأمر، أو ينتظر إرسالاً سابقاً. لا يظهر لطالب لا يملكه المعلم.
+class GuardianButton extends ConsumerStatefulWidget {
+  const GuardianButton({super.key, required this.studentId, required this.initial});
+  final String studentId;
+  final Map<String, dynamic>? initial;
+
+  @override
+  ConsumerState<GuardianButton> createState() => _GuardianButtonState();
+}
+
+class _GuardianButtonState extends ConsumerState<GuardianButton> {
+  late Map<String, dynamic>? _s = widget.initial;
+  bool _busy = false;
+
+  @override
+  void didUpdateWidget(GuardianButton old) {
+    super.didUpdateWidget(old);
+    if (old.initial != widget.initial) _s = widget.initial;
+  }
+
+  Future<void> _send() async {
+    setState(() => _busy = true);
+    try {
+      final r = await ref.read(apiProvider).queueGuardianMonthly(widget.studentId);
+      setState(() => _s = {..._s!, 'last': {'status': r['status'], 'due_at': r['due_at'], 'sent_at': null, 'error': null}});
+      if (mounted) showToast(context, 'سيُرسل ملخص الشهر لولي الأمر خلال دقائق من رقم الأكاديمية');
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = student['progress'] as Map<String, dynamic>?;
-    final pp = student['program_progress'] as Map<String, dynamic>?;
-    final type = circle['type'] as String? ?? 'hifz';
-    double? ratio;
-    if (type == 'course') {
-      // الدورة لا تقدّم حفظ فيها (كالويب)
-    } else if (p?['current_juz'] != null && (student['program_info'] as Map?)?['measure'] != 'book') {
-      final limit = (p!['juz_limit_quarters'] as num?) ?? 80;
-      ratio = limit == 0 ? 0 : ((p['quarters_in_current_juz'] as num?) ?? 0) / limit;
-    } else if (pp?['percent'] != null) {
-      ratio = (pp!['percent'] as num) / 100;
-    }
-    final name = student['name'] as String? ?? '';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: CardBox(
-        stripe: kindStripe(type),
-        onTap: () => context.push('/student/${student['student_id']}',
-            extra: <String, String?>{'name': name, 'subtitle': '${programLine(student, circleType: type)} · ${circle['name']}'}),
-        child: Row(children: [
-          Initials(name),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              Text('${programLine(student, circleType: type)} · ${circle['name']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
-              if (ratio != null) ...[const SizedBox(height: 8), GoldProgress(ratio.toDouble())],
-            ]),
+    final s = _s;
+    if (s == null) return const SizedBox.shrink();
+    final last = s['last'] as Map<String, dynamic>?;
+    final waiting = last?['status'] == 'pending' || last?['status'] == 'sending';
+    final enabled = s['enabled'] == true && s['has_phone'] == true && !waiting && !_busy;
+    final note = s['enabled'] != true
+        ? 'موقوف في الإعدادات'
+        : s['has_phone'] != true
+            ? 'لا رقم لولي الأمر'
+            : waiting
+                ? 'سيُرسل خلال دقائق'
+                : last?['status'] == 'sent' && last?['sent_at'] != null
+                    ? 'آخر إرسال ${hhmm(last!['sent_at'] as String?)} ${_dm(last['sent_at'] as String)}'
+                    : last?['status'] == 'failed'
+                        ? 'تعذّر الإرسال'
+                        : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Opacity(
+        opacity: enabled ? 1 : 0.55,
+        child: OutlinedButton.icon(
+          onPressed: enabled ? _send : null,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(40),
+            foregroundColor: StatusColors.ok.fg,
+            disabledForegroundColor: StatusColors.ok.fg,
+            backgroundColor: StatusColors.ok.bg,
+            side: BorderSide(color: StatusColors.ok.bd),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-        ]),
+          icon: _busy
+              ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: StatusColors.ok.fg))
+              : const Icon(Icons.chat_outlined, size: 16),
+          label: const Text('إرسال لولي الأمر', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        ),
       ),
-    );
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(note, textAlign: TextAlign.center, style: const TextStyle(color: Brand.inkMuted, fontSize: 11)),
+        ),
+    ]);
+  }
+
+  static String _dm(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal();
+    return t == null ? '' : '${t.day}/${t.month}';
   }
 }
