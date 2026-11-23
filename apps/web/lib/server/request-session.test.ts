@@ -13,7 +13,7 @@ const createUserClient = vi.fn((_t: string) => tokenClient);
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServer: vi.fn(async () => cookieClient) }));
 vi.mock('./user-client', () => ({ createUserClient: (t: string) => createUserClient(t) }));
 
-const { requestSession, tokenAal } = await import('./request-session');
+const { bearerToken, requestSession, sessionCookieFromToken, tokenAal } = await import('./request-session');
 const req = (auth?: string) => new Request('http://x/api', { headers: auth ? { authorization: auth } : {} });
 
 describe('جلسة الطلب: توكن التطبيق أو كوكي الويب (D158)', () => {
@@ -52,5 +52,18 @@ describe('جلسة الطلب: توكن التطبيق أو كوكي الويب 
   it('قراءة مستوى التوكن', () => {
     expect(tokenAal(jwt({ aal: 'aal2' }))).toBe('aal2');
     expect(tokenAal('garbage')).toBeNull();
+  });
+  it('كوكي متصفح PDF من توكن التطبيق بصيغة @supabase/ssr، بلا توكن تجديد', () => {
+    const t = jwt({ aal: 'aal1', exp: 2000000000 });
+    const c = sessionCookieFromToken(t, { id: 'u1' } as never, 'sb-auth');
+    expect(c.name).toBe('sb-auth');
+    expect(c.value.startsWith('base64-')).toBe(true);
+    const s = JSON.parse(Buffer.from(c.value.slice(7), 'base64url').toString('utf8'));
+    expect(s).toMatchObject({ access_token: t, token_type: 'bearer', expires_at: 2000000000, refresh_token: '', user: { id: 'u1' } });
+    expect(c.value.length).toBeLessThan(3180);
+  });
+  it('قراءة التوكن من الترويسة', () => {
+    expect(bearerToken(req('Bearer abc'))).toBe('abc');
+    expect(bearerToken(req())).toBeNull();
   });
 });

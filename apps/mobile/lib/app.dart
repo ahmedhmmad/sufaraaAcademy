@@ -16,6 +16,8 @@ import 'features/messages/messages_screen.dart';
 import 'features/messages/notifications_screen.dart';
 import 'features/reports/exam_sheet_screen.dart';
 import 'features/reports/monthly_report_screen.dart';
+import 'features/reports/report_table_screen.dart';
+import 'features/requests/requests_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/shell/account_screen.dart';
 import 'features/shell/more_screen.dart';
@@ -98,6 +100,16 @@ final _router = GoRouter(
       routes: [GoRoute(path: 'edit', builder: (_, s) => LetterEditorScreen(id: s.pathParameters['id']!))],
     ),
     GoRoute(path: '/security', builder: (_, _) => const SecurityScreen()),
+    // التقارير الجدولية والطلبات (D158 م-د)
+    GoRoute(path: '/my-attendance', builder: (_, _) => const ReportTableScreen(reportKey: 'teacher-attendance', title: 'سجل حضوري')),
+    GoRoute(path: '/student-attendance', builder: (_, _) => const ReportTableScreen(reportKey: 'student-attendance', title: 'حضور الطلاب')),
+    GoRoute(path: '/requests', builder: (_, _) => const RequestsScreen()),
+    GoRoute(path: '/requests/new', builder: (_, _) => const RequestFormScreen()),
+    GoRoute(
+      path: '/requests/:id',
+      builder: (_, s) => RequestDetailScreen(id: s.pathParameters['id']!),
+      routes: [GoRoute(path: 'edit', builder: (_, s) => RequestFormScreen(id: s.pathParameters['id']!))],
+    ),
     GoRoute(path: '/conversation/:id', builder: (_, s) => ConversationScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/report/:id', builder: (_, s) => MonthlyReportScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/exam/:id', builder: (_, s) => ExamSheetScreen(id: s.pathParameters['id']!)),

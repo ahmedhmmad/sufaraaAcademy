@@ -269,7 +269,11 @@ class TeacherApi {
   Future<http.Response> _send(http.BaseRequest req) async {
     final session = _db.auth.currentSession;
     if (session == null) throw ApiError('unauthenticated');
-    if (session.isExpired) await _db.auth.refreshSession();
+    // توكن باقٍ لدقائق على الأقل: متصفح PDF في الخادم يفتح الصفحة به ولا يملك توكن تجديد
+    final exp = session.expiresAt;
+    if (session.isExpired || (exp != null && exp * 1000 - DateTime.now().millisecondsSinceEpoch < 5 * 60 * 1000)) {
+      await _db.auth.refreshSession();
+    }
     req.headers['authorization'] = 'Bearer ${_db.auth.currentSession!.accessToken}';
     try {
       return await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
@@ -324,6 +328,78 @@ class TeacherApi {
     final res = await _send(http.Request('GET', Uri.parse('$apiBase/api/v1/me/signature')));
     return res.statusCode == 200 ? res.bodyBytes : null;
   }
+
+  // التقارير الجدولية والطلبيات (D158 م-د)
+  /// وصف التقرير (الجدول نفسه الذي يصدّره الويب) من خادم التطبيق
+  Future<Map<String, dynamic>> reportTable(String key, Map<String, String> params) async {
+    final res = await _send(http.Request('GET', Uri.parse('$apiBase/api/v1/report-table/$key').replace(queryParameters: params)));
+    if (res.statusCode != 200) throw _routeError(res);
+    return (jsonDecode(utf8.decode(res.bodyBytes)) as Map).cast<String, dynamic>();
+  }
+
+  /// ملف التقرير: Excel من المحمّل نفسه، أو PDF على ورق الأكاديمية من صفحة الطباعة نفسها (/api/v1/pdf)
+  Future<Uint8List> reportFile(String key, Map<String, String> params, {required bool pdf}) async {
+    final uri = pdf
+        ? Uri.parse('$apiBase/api/v1/pdf').replace(queryParameters: {
+            'path': Uri(path: '/table-print/$key', queryParameters: params.isEmpty ? null : params).toString(),
+          })
+        : Uri.parse('$apiBase/api/v1/report-table/$key').replace(queryParameters: {...params, 'format': 'xlsx'});
+    final res = await _send(http.Request('GET', uri));
+    if (res.statusCode != 200) throw _routeError(res);
+    return res.bodyBytes;
+  }
+
+  /// طلبياتي (RLS: صاحب الطلب يرى طلباته)
+  Future<List<Map<String, dynamic>>> myRequests() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) throw ApiError('unauthenticated');
+    try {
+      final rows = await _db
+          .from('requests')
+          .select('id, number, title, status, priority, created_at, estimated_total, approved_total, decision_note, center_id')
+          .eq('requester_id', uid)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return rows.cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> requestDetail(String id) async {
+    try {
+      final req = await _db.from('requests').select().eq('id', id).maybeSingle();
+      if (req == null) throw ApiError('not_found');
+      final items = await _db.from('request_items').select().eq('request_id', id).order('position');
+      final events = await _db.from('request_events').select('action, note, created_at').eq('request_id', id).order('created_at');
+      return {'request': req, 'items': items, 'events': events};
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> requestTypes() async {
+    try {
+      return (await _db.from('request_types').select('id, name').eq('active', true).order('name')).cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> centersByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    try {
+      return (await _db.from('centers').select('id, name').inFilter('id', ids).order('name')).cast<Map<String, dynamic>>();
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> createRequest(Map<String, dynamic> params) => _rpc<Map<String, dynamic>>('create_request', params);
+  Future<Object?> saveRequest(Map<String, dynamic> params) => _rpc<Object?>('save_request', params);
+  Future<Object?> setRequestDepartment(String id, String? department) =>
+      _rpc<Object?>('set_request_department', {'p_id': id, 'p_department': department});
+  Future<Object?> cancelRequest(String id) => _rpc<Object?>('cancel_request', {'p_id': id});
 
   // الرسائل والإشعارات
   Future<List<dynamic>> conversations() async => (await _rpc<Object?>('list_conversations') as List?) ?? const [];
