@@ -63,8 +63,9 @@ void main() {
     expect(find.text('كشف حضور الطلاب'), findsOneWidget);
     expect(find.text('آمال حمدي محارب'), findsOneWidget);
     expect(find.text('6\nالجمعة'), findsOneWidget);
-    expect(find.text('PDF'), findsOneWidget);
-    expect(find.text('Excel'), findsOneWidget);
+    expect(find.text('تنزيل PDF'), findsOneWidget);
+    expect(find.text('إرسال PDF'), findsOneWidget);
+    expect(find.text('تنزيل Excel'), findsOneWidget);
     final next = t.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_left));
     expect(next.onPressed, isNull);
   });

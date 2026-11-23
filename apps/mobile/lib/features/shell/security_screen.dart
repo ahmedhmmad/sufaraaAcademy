@@ -1,13 +1,16 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/errors.dart';
 import '../../core/providers.dart';
+import '../../core/signature_image.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import 'top_bar.dart';
@@ -235,11 +238,36 @@ class _SignatureState extends ConsumerState<_Signature> {
   bool _busy = false;
   String? _error;
   Uint8List? _preview;
+  /// توقيع من صورة بعد إزالة خلفيتها (D161 س-ج)
+  Uint8List? _photo;
 
   @override
   void dispose() {
     _password.dispose();
     super.dispose();
+  }
+
+  /// صورة من الكاميرا أو المعرض، تُزال خلفيتها في الجهاز وتُعرض للتأكيد قبل الحفظ
+  Future<void> _fromPhoto(ImageSource source) async {
+    final picked = await ImagePicker().pickImage(source: source, maxWidth: 2000, imageQuality: 95);
+    if (picked == null) return;
+    setState(() => _busy = true);
+    try {
+      // خارج خيط الواجهة: صورة الكاميرا كبيرة
+      final png = await compute(signatureFromPhoto, await picked.readAsBytes());
+      if (png == null) {
+        if (mounted) showToast(context, 'لم يُعثر على توقيع في الصورة؛ صوّر التوقيع قريباً على ورقة بيضاء', error: true);
+        return;
+      }
+      setState(() {
+        _photo = png;
+        _strokes.clear();
+        _drawing = true;
+        _error = null;
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   /// الرسم صورة PNG بخلفية شفافة وحبر كحلي (كـ DrawPad في الويب)
@@ -260,10 +288,11 @@ class _SignatureState extends ConsumerState<_Signature> {
       _error = null;
     });
     try {
-      await ref.read(apiProvider).saveSignature(await _png(), _password.text);
+      await ref.read(apiProvider).saveSignature(_photo ?? await _png(), _password.text);
       _password.clear();
       setState(() {
         _strokes.clear();
+        _photo = null;
         _drawing = false;
       });
       ref.invalidate(mySignatureProvider);
@@ -360,9 +389,26 @@ class _SignatureState extends ConsumerState<_Signature> {
                   ),
               ],
               const SizedBox(height: 12),
-              if (!_drawing)
-                PrimaryButton(label: has ? 'رسم توقيع جديد' : 'رسم توقيعي', icon: Icons.draw_outlined, onPressed: () => setState(() => _drawing = true))
-              else ...[
+              if (!_drawing) ...[
+                PrimaryButton(label: has ? 'رسم توقيع جديد' : 'رسم توقيعي', icon: Icons.draw_outlined, onPressed: () => setState(() => _drawing = true)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: OutlineBtn(label: 'التقاط صورة', icon: Icons.photo_camera_outlined, onPressed: _busy ? null : () => _fromPhoto(ImageSource.camera))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlineBtn(label: 'اختيار صورة', icon: Icons.image_outlined, onPressed: _busy ? null : () => _fromPhoto(ImageSource.gallery))),
+                ]),
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('وقّع على ورقة بيضاء بقلم داكن وصوّرها قريباً؛ تُزال الخلفية ويبقى التوقيع.', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
+                ),
+              ] else ...[
+                if (_photo != null)
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: Brand.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Brand.gold, width: 2)),
+                    child: Image.memory(_photo!, height: 140),
+                  )
+                else
                 LayoutBuilder(builder: (_, c) {
                   _padSize = Size(c.maxWidth, c.maxWidth * 220 / 600);
                   return GestureDetector(
@@ -378,7 +424,8 @@ class _SignatureState extends ConsumerState<_Signature> {
                     ),
                   );
                 }),
-                TextButton(onPressed: () => setState(_strokes.clear), child: const Text('مسح الرسم')),
+                if (_photo == null) TextButton(onPressed: () => setState(_strokes.clear), child: const Text('مسح الرسم')),
+                if (_photo != null) const SizedBox(height: 8),
                 TextField(
                   controller: _password,
                   obscureText: true,
@@ -390,12 +437,13 @@ class _SignatureState extends ConsumerState<_Signature> {
                 PrimaryButton(
                   label: 'حفظ التوقيع',
                   busy: _busy,
-                  onPressed: _strokes.isEmpty || _password.text.isEmpty ? null : _save,
+                  onPressed: (_strokes.isEmpty && _photo == null) || _password.text.isEmpty ? null : _save,
                 ),
                 TextButton(
                   onPressed: () => setState(() {
                     _drawing = false;
                     _strokes.clear();
+                    _photo = null;
                     _password.clear();
                   }),
                   child: const Text('إلغاء'),

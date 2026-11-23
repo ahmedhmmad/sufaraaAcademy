@@ -10,7 +10,7 @@ import { LettersList, type GroupOpt, type LetterGroup, type LetterTab, type Page
 import { sendWhatsConfig } from '@/lib/server/sendwhats';
 
 type Tab = LetterTab | 'archive';
-interface Counts { inbox_unread: number; to_sign: number; can_write: boolean; is_manager: boolean; amir_centers: string[] | null }
+interface Counts { inbox_unread: number; to_sign: number; can_write: boolean; is_manager: boolean; amir_centers: string[] | null; hierarchy_only?: boolean; can_circular?: boolean }
 export interface CorrSp { tab?: string; q?: string; new?: string; s?: string; y?: string; t?: string; p?: string }
 
 export async function CorrespondenceTabs({ group, basePath, title, subtitle, archive, sp }: {
@@ -82,6 +82,8 @@ export async function CorrespondenceTabs({ group, basePath, title, subtitle, arc
           canWrite={c.can_write}
           isManager={c.is_manager}
           amirCenters={c.amir_centers ?? []}
+          hierarchyOnly={!!c.hierarchy_only}
+          canCircular={c.can_circular !== false}
           options={(options as SignerOption[] | null) ?? []}
           centers={(centers ?? []).map((x) => ({ id: x.id as string, name: x.name as string }))}
           groups={groupOpts}

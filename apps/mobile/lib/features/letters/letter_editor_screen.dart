@@ -7,6 +7,7 @@ import '../../core/letters.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import 'archive_screen.dart' show lettersCountsProvider;
 import 'letter_screen.dart' show letterProvider;
 
 /// كتاب أو تعميم جديد أو تعديل مسودته (Editor في الويب؛ D158 م-ج): النوع والعنوان والموضوع والمخاطَب والتحية والنص والختام
@@ -71,6 +72,10 @@ class _EditorState extends ConsumerState<_Editor> {
   bool _busy = false;
   String? _error;
 
+  Map<String, dynamic>? get _counts => ref.watch(lettersCountsProvider).value;
+  bool get _hierarchyOnly => _counts?['hierarchy_only'] == true;
+  bool get _canCircular => _counts?['can_circular'] != false;
+
   @override
   void dispose() {
     for (final c in [_title, _subject, _addressee, _greeting, _body, _closing, _issuer, _signerTitle]) {
@@ -100,7 +105,7 @@ class _EditorState extends ConsumerState<_Editor> {
         'p_greeting': _greeting.text.trim(),
         'p_body': blocks,
         'p_closing': _closing.text.trim(),
-        'p_issuer_line': _issuer.text.trim(),
+        'p_issuer_line': _hierarchyOnly ? null : _issuer.text.trim(),
         'p_signers': [
           {'user_id': _signer, 'title': _signerTitle.text.trim(), 'honorific': opt?['honorific'] ?? ''},
         ],
@@ -129,14 +134,16 @@ class _EditorState extends ConsumerState<_Editor> {
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(17, 8, 17, 28), children: [
-        _f(
-          'النوع',
-          SegmentedButton<String>(
-            segments: const [ButtonSegment(value: 'letter', label: Text('كتاب')), ButtonSegment(value: 'circular', label: Text('تعميم'))],
-            selected: {_kind},
-            onSelectionChanged: (s) => setState(() => _kind = s.first),
+        // D161 ب-7: التعميم لمن يملك circulars.send (مسحوبة من المعلم في شاشة الصلاحيات)
+        if (_canCircular || _kind == 'circular')
+          _f(
+            'النوع',
+            SegmentedButton<String>(
+              segments: const [ButtonSegment(value: 'letter', label: Text('كتاب')), ButtonSegment(value: 'circular', label: Text('تعميم'))],
+              selected: {_kind},
+              onSelectionChanged: (s) => setState(() => _kind = s.first),
+            ),
           ),
-        ),
         _f('العنوان', TextField(controller: _title)),
         _f('الموضوع', TextField(controller: _subject), hint: 'مثل: بشأن تثبيت أسماء العاملين'),
         _f('المخاطَب', TextField(controller: _addressee), hint: 'مثل: الأخ الفاضل/ مشرف المركز'),
@@ -147,7 +154,8 @@ class _EditorState extends ConsumerState<_Editor> {
           hint: 'سطر لكل فقرة. «أولًا: …» أو «## » عنوان، و«- » بند مرقّم، و«• » بند نقطي، و«>> » سطر في الوسط، و**عريض** و__تسطير__.',
         ),
         _f('الختام', TextField(controller: _closing, minLines: 2, maxLines: 4)),
-        _f('جهة الإصدار', TextField(controller: _issuer)),
+        // D161 ب-6: من يكتب بالتسلسل هو المُصدِر نفسه، فلا «جهة إصدار»
+        if (!_hierarchyOnly) _f('جهة الإصدار', TextField(controller: _issuer)),
         _f(
           'الموقّع',
           widget.options.length == 1

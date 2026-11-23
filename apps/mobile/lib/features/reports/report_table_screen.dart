@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/errors.dart';
+import '../../core/files.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
@@ -40,16 +37,18 @@ class _ReportTableScreenState extends ConsumerState<ReportTableScreen> {
   String get _m => '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
   Map<String, String> get _params => {'circle': ?_circle, 'm': _m};
 
-  Future<void> _download({required bool pdf}) async {
+  /// تنزيل الكشف إلى الجهاز (نافذة الحفظ) أو إرساله (D161 ب-9)
+  Future<void> _download({required bool pdf, bool save = true}) async {
     setState(() => _busy = true);
     try {
       final bytes = await ref.read(apiProvider).reportFile(widget.reportKey, _params, pdf: pdf);
-      final dir = await getTemporaryDirectory();
-      final file = await File('${dir.path}/${widget.reportKey}-$_m.${pdf ? 'pdf' : 'xlsx'}').writeAsBytes(bytes);
-      await SharePlus.instance.share(ShareParams(
-        files: [XFile(file.path, mimeType: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')],
-        title: widget.title,
-      ));
+      final name = '${widget.reportKey}-$_m.${pdf ? 'pdf' : 'xlsx'}';
+      if (save) {
+        final path = await downloadFile(bytes, name);
+        if (path != null && mounted) showToast(context, 'حُفظ الملف');
+      } else {
+        await shareFile(bytes, name, mime: pdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: widget.title);
+      }
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     } finally {
@@ -104,10 +103,19 @@ class _ReportTableScreenState extends ConsumerState<ReportTableScreen> {
             ),
           ),
         Row(children: [
-          Expanded(child: OutlineBtn(label: 'PDF', icon: Icons.picture_as_pdf_outlined, onPressed: _busy || !ready ? null : () => _download(pdf: true))),
+          Expanded(child: OutlineBtn(label: 'تنزيل PDF', icon: Icons.download_outlined, onPressed: _busy || !ready ? null : () => _download(pdf: true))),
           const SizedBox(width: 8),
-          Expanded(child: OutlineBtn(label: 'Excel', icon: Icons.table_view_outlined, onPressed: _busy || !ready ? null : () => _download(pdf: false))),
+          Expanded(child: OutlineBtn(label: 'تنزيل Excel', icon: Icons.table_view_outlined, onPressed: _busy || !ready ? null : () => _download(pdf: false))),
         ]),
+        const SizedBox(height: 6),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _busy || !ready ? null : () => _download(pdf: true, save: false),
+            icon: const Icon(Icons.share_outlined, size: 18),
+            label: const Text('إرسال PDF'),
+          ),
+        ),
         if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(color: Brand.gold)),
         const SizedBox(height: 12),
         if (circles?.hasError ?? false)

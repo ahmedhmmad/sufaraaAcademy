@@ -1,6 +1,6 @@
 -- D161 (spec/66 س-ب): الموضع التالي بأمثلة المالك، والاتجاهان، ولا حد 20 صفحة، وخريطة المصحف
 begin;
-select plan(23);
+select plan(24);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -123,6 +123,14 @@ select is((select j -> 'previous' from m3), '[1, 2, 3, 4]'::jsonb, 'من وصل�
 select is((select (x ->> 'imported')::int from m3, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 5), 65 - 24 + 1, 'وآيات الجزء 5 من المستورد');
 select is((select (x ->> 'recorded')::int from m3, jsonb_array_elements(j -> 'juz') x where (x ->> 'juz')::int = 5), 0, 'ولا مسجَّل فيه بعد');
 select is((select (j ->> 'current')::int from m3), 5, 'والحالي جزء الموضع التالي (النساء 66) لا العدّاد القديم');
+reset role;
+
+-- ب-5: الإحصائيات تشمل شهراً ليس فيه إلا التقرير المستورد (28 ربعاً = 7 صفحات)
+select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
+set local role authenticated;
+select is((select (x ->> 'new_pages')::numeric from jsonb_array_elements((public.get_leaderboard(date_trunc('month', current_date - 40)::date,
+            (date_trunc('month', current_date - 40) + interval '1 month - 1 day')::date, null, null) -> 'rows')) x
+          where x ->> 'student_id' = '51000000-0000-0000-0000-000000000003'), 7::numeric, 'شهر التقرير المستورد في «الأكثر حفظاً»');
 reset role;
 
 select * from finish();

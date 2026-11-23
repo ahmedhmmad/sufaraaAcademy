@@ -43,9 +43,14 @@ const config: NextConfig = {
         source: '/(.*)',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
         ],
+      },
+      // منع التضمين في كل الصفحات، إلا عرض الكتاب داخل صفحة الاطلاع (D131): مساره يرسل SAMEORIGIN بنفسه،
+      // واجتماع DENY معه كان يمنع المتصفح من عرضه مضمَّناً (D161 ب-8)
+      {
+        source: '/:path((?!api/v1/letters/[^/]+/view$).*)',
+        headers: [{ key: 'X-Frame-Options', value: 'DENY' }],
       },
     ];
   },

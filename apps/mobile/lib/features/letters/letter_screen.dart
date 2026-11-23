@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/errors.dart';
+import '../../core/files.dart';
 import '../../core/letters.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
@@ -81,13 +79,16 @@ class _LetterScreenState extends ConsumerState<LetterScreen> {
       ) ==
       true;
 
-  Future<void> _pdf(Map<String, dynamic> l) => _run(() async {
+  /// PDF الكتاب: تنزيل إلى الجهاز (نافذة الحفظ) أو إرسال (D161 ب-9)
+  Future<void> _pdf(Map<String, dynamic> l, {required bool save}) => _run(() async {
         final bytes = await ref.read(apiProvider).letterPdf(widget.id);
-        final dir = await getTemporaryDirectory();
         final name = '${(l['ref_number'] as String? ?? 'letter').replaceAll(RegExp(r'[^0-9A-Za-z_-]'), '_')}.pdf';
-        final file = await File('${dir.path}/$name').writeAsBytes(bytes);
-        await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/pdf')], title: l['title'] as String?));
-      }, 'فُتح الملف');
+        if (save) {
+          await downloadFile(bytes, name);
+        } else {
+          await shareFile(bytes, name, mime: 'application/pdf', title: l['title'] as String?);
+        }
+      }, save ? 'حُفظ الملف' : 'فُتح الملف');
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +209,11 @@ class _LetterScreenState extends ConsumerState<LetterScreen> {
       ],
       if (issued || status == 'cancelled') ...[
         const SizedBox(height: 10),
-        OutlineBtn(label: 'PDF', icon: Icons.picture_as_pdf_outlined, onPressed: _busy ? null : () => _pdf(l)),
+        Row(children: [
+          Expanded(child: OutlineBtn(label: 'تنزيل PDF', icon: Icons.download_outlined, onPressed: _busy ? null : () => _pdf(l, save: true))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlineBtn(label: 'إرسال', icon: Icons.share_outlined, onPressed: _busy ? null : () => _pdf(l, save: false))),
+        ]),
       ],
       if (manage && issued) ...[
         const SizedBox(height: 10),

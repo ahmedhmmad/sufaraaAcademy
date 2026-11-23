@@ -130,10 +130,11 @@ function cleanMeta(m: MinutesMeta): MinutesMeta {
 }
 
 // ---------------------------------------------------------------- المحرّر
-function Editor({ letter, group, options, onDone }: { letter: LetterFull | null; group: LetterGroup; options: SignerOption[]; onDone: () => void }) {
+// D161 ب-6، ب-7: من يكتب بالتسلسل هو المُصدِر (بلا «جهة إصدار»)، والتعميم لمن يملك circulars.send
+function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCircular = true }: { letter: LetterFull | null; group: LetterGroup; options: SignerOption[]; onDone: () => void; hierarchyOnly?: boolean; canCircular?: boolean }) {
   const { busy, error, ready, run } = useAction();
   const minutes = group === 'minutes';
-  const [kind, setKind] = useState<Kind>(letter?.kind ?? (minutes ? 'minutes' : 'circular'));
+  const [kind, setKind] = useState<Kind>(letter?.kind ?? (minutes ? 'minutes' : canCircular ? 'circular' : 'letter'));
   const [title, setTitle] = useState(letter?.title ?? (minutes ? 'محضر اجتماع' : LETTER_DEFAULTS.title));
   const [subject, setSubject] = useState(letter?.subject ?? '');
   const [addressee, setAddressee] = useState(letter?.addressee ?? '');
@@ -157,7 +158,7 @@ function Editor({ letter, group, options, onDone }: { letter: LetterFull | null;
       <div className="grid gap-3 sm:grid-cols-3">
         {minutes ? null : (
           <Field label="النوع" htmlFor="lt-k">
-            <select id="lt-k" value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={inputCls}><option value="circular">تعميم</option><option value="letter">كتاب</option></select>
+            <select id="lt-k" value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={inputCls}>{canCircular || kind === 'circular' ? <option value="circular">تعميم</option> : null}<option value="letter">كتاب</option></select>
           </Field>
         )}
         <Field label="العنوان" htmlFor="lt-t"><input id="lt-t" value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} /></Field>
@@ -168,7 +169,7 @@ function Editor({ letter, group, options, onDone }: { letter: LetterFull | null;
           <>
             <Field label="المخاطَب" htmlFor="lt-a" hint="مثل: الإخوة والأخوات/ إدارات مراكز الدرداء"><input id="lt-a" value={addressee} onChange={(e) => setAddressee(e.target.value)} className={inputCls} /></Field>
             <Field label="التحية" htmlFor="lt-g"><input id="lt-g" value={greeting} onChange={(e) => setGreeting(e.target.value)} className={inputCls} /></Field>
-            <Field label="جهة الإصدار" htmlFor="lt-i"><input id="lt-i" value={issuer} onChange={(e) => setIssuer(e.target.value)} className={inputCls} /></Field>
+            {hierarchyOnly ? null : <Field label="جهة الإصدار" htmlFor="lt-i"><input id="lt-i" value={issuer} onChange={(e) => setIssuer(e.target.value)} className={inputCls} /></Field>}
           </>
         )}
       </div>
@@ -206,7 +207,7 @@ function Editor({ letter, group, options, onDone }: { letter: LetterFull | null;
           onClick={() => run(() => rpc('save_letter', {
             p_id: letter?.id ?? null, p_kind: minutes ? 'minutes' : kind, p_title: title, p_subject: subject,
             p_addressee: minutes ? null : addressee, p_greeting: minutes ? null : greeting, p_body: blocks, p_closing: closing,
-            p_issuer_line: minutes ? null : issuer, p_signers: signers.filter((x) => x.user_id), p_meta: minutes ? cleanMeta(meta) : {},
+            p_issuer_line: minutes || hierarchyOnly ? null : issuer, p_signers: signers.filter((x) => x.user_id), p_meta: minutes ? cleanMeta(meta) : {},
           }), { success: 'حُفظت المسودة وأُبلغ الموقّعون', onOk: onDone })}>
           حفظ المسودة
         </button>
@@ -423,7 +424,7 @@ const EMPTY: Record<LetterTab, string> = {
 
 /** قائمة التبويب: الصفحة الأولى من الخادم، و«المزيد» يجلب التالية؛ والمحرّر في تبويب المسودات */
 export function LettersList(props: {
-  group: LetterGroup; tab: LetterTab; q: string; initial: PageData; openNew: boolean; canWrite: boolean; isManager: boolean; amirCenters: string[];
+  group: LetterGroup; tab: LetterTab; q: string; initial: PageData; openNew: boolean; canWrite: boolean; isManager: boolean; amirCenters: string[]; hierarchyOnly?: boolean; canCircular?: boolean;
   options: SignerOption[]; centers: CenterOpt[]; groups: GroupOpt[]; newHref: string; waAuto?: boolean;
 }) {
   const router = useRouter();
@@ -453,7 +454,7 @@ export function LettersList(props: {
   const rest = props.tab === 'drafts' ? items.filter((l) => !l.my_signature_pending) : items;
   return (
     <div className="space-y-3">
-      {editing ? <Editor key={editing === 'new' ? 'new' : editing.id} letter={editing === 'new' ? null : editing} group={props.group} options={props.options} onDone={done} /> : null}
+      {editing ? <Editor key={editing === 'new' ? 'new' : editing.id} letter={editing === 'new' ? null : editing} group={props.group} options={props.options} onDone={done} hierarchyOnly={!!props.hierarchyOnly} canCircular={props.canCircular !== false} /> : null}
       {editErr ? <Notice kind="error">{editErr}</Notice> : null}
       {toSign.length ? (
         <div className="space-y-2">

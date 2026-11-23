@@ -1,7 +1,7 @@
 name: sufaraa_app
 description: "تطبيق أكاديمية سفراء القرآن (المعلم أولاً، D132 وD135)"
 publish_to: 'none'
-version: 0.3.5+11
+version: 0.4.0+12
 
 environment:
   sdk: ^3.13.5
@@ -10,6 +10,7 @@ dependencies:
   cryptography: ^2.9.0
   flutter:
     sdk: flutter
+  flutter_file_dialog: ^3.3.6
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.5.0
@@ -19,6 +20,8 @@ dependencies:
   hijri: ^3.0.1
   http: ^1.6.0
   http_parser: ^4.1.2
+  image: ^4.13.1
+  image_picker: ^1.2.4
   intl: ^0.20.3
   path: ^1.9.1
   path_provider: ^2.1.6
@@ -33,6 +36,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -40,3 +44,12 @@ flutter:
     # نسختان من ملفات الويب (M6 وD53)؛ test/*_test.dart يفشل إن اختلفتا عن apps/web/lib
     - assets/error-dictionary.json
     - assets/quran-surahs.json
+
+# أيقونة التطبيق بشعار الأكاديمية (D161 ب-11، من logo.jpg): dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/icon.png"
+  remove_alpha_ios: true
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icon/foreground.png"

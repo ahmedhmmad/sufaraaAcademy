@@ -1,6 +1,6 @@
 -- D155 (spec/64 §8.1): دور «مدير الأكاديمية»، والكتب الرسمية بالتسلسل الإداري: كل مستوى يخاطب الأعلى منه مباشرة ومن تحته في نطاقه
 begin;
-select plan(30);
+select plan(34);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -85,6 +85,12 @@ select is(pg_temp.err($$ select public.save_letter(null, 'letter', 'كتاب', n
 select is(pg_temp.err($$ select public.save_letter(null, 'minutes', 'محضر', null, null, null, '[{"t":"p","x":"نص"}]', null, null,
   '[{"user_id":"a0000000-0000-0000-0000-000000000008","title":"معلم"}]', null) $$), 'forbidden|kind_not_allowed', 'ولا محضر');
 select is((select string_agg(x ->> 'id', ',') from jsonb_array_elements(public.letter_signer_options()) x), 'a0000000-0000-0000-0000-000000000008', 'وقائمة الموقّعين نفسه');
+-- D161 ب-6، ب-7: لا تعميم للمعلم (سُحبت circulars.send من دوره في شاشة الصلاحيات)، وكتابه بلا «جهة إصدار»
+select ok(not (public.letters_counts('circulars') ->> 'can_circular')::boolean, 'المعلم لا يصدر تعميماً');
+select is(pg_temp.err($$ select public.save_letter(null, 'circular', 'تعميم', null, null, null, '[{"t":"p","x":"نص"}]', null, null,
+  '[{"user_id":"a0000000-0000-0000-0000-000000000008","title":"معلم"}]', null) $$), 'forbidden', 'والخادم يرفضه (circulars.send)');
+select is((public.save_letter(null, 'letter', 'كتاب', null, null, null, '[{"t":"p","x":"نص"}]', null, 'جهة إصدار مكتوبة',
+  '[{"user_id":"a0000000-0000-0000-0000-000000000008","title":"معلم"}]', null) ->> 'issuer_line'), null, 'وكتابه بلا جهة إصدار: المُصدِر هو المعلم');
 select is((select string_agg(x ->> 'id', ',') from jsonb_array_elements(public.letter_recipient_options()) x), 'a0000000-0000-0000-0000-000000000006', 'ومستلموه مشرف مركزه وحده');
 select is(pg_temp.send('a0000000-0000-0000-0000-000000000006'), 'no_error', 'يخاطب مشرف مركزه');
 select is(pg_temp.send('a0000000-0000-0000-0000-000000000007'), 'forbidden|recipient_out_of_hierarchy', 'لا مشرف مركز آخر');
@@ -115,6 +121,7 @@ select is(pg_temp.send('a0000000-0000-0000-0000-000000000010'), 'forbidden|recip
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 select is(pg_temp.send('a0000000-0000-0000-0000-000000000010'), 'no_error', 'مدير الأكاديمية يخاطب الجميع');
 select ok(not (public.letters_counts('circulars') ->> 'hierarchy_only')::boolean, 'بلا حصر');
+select ok((public.letters_counts('circulars') ->> 'can_circular')::boolean, 'ومدير الأكاديمية يصدر تعميماً');
 
 select * from finish();
 rollback;
