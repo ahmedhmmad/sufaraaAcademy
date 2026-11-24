@@ -61,6 +61,22 @@ export function TransferStudentCenter({ studentId, version, centers }: { student
   );
 }
 
+/** إزالة عضو الطاقم (معلم أو موظف) من مركز: تنتهي عضويته وإسناده لحلقاته، ويبقى حسابه ومنصبه العام (D166). */
+export function RemoveStaffFromCenter({ userId, centers }: { userId: string; centers: Opt[] }) {
+  if (!centers.length) return null;
+  return (
+    <div className="space-y-2">
+      {centers.map((c) => (
+        <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-bold text-navy">{c.name}</span>
+          <ConfirmButton label="إزالة من المركز" confirmLabel="تأكيد الإزالة" action={() => rpc('remove_staff_from_center', { p_user: userId, p_center: c.id })} />
+        </div>
+      ))}
+      <p className="text-xs text-ink-muted">تنتهي عضويته وإسناده لحلقات المركز بتاريخ اليوم. يبقى حسابه ومنصبه العام وسجلاته السابقة.</p>
+    </div>
+  );
+}
+
 export function TransferStaff({ userId, fromCenters, toCenters }: { userId: string; fromCenters: Opt[]; toCenters: Opt[] }) {
   const { busy, error, done, ready, run } = useAction();
   if (!fromCenters.length || !toCenters.length) return null;

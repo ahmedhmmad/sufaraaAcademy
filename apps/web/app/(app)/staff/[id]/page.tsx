@@ -5,7 +5,7 @@ import { AccountActions } from '@/components/AccountActions';
 import { ChangeUsername } from '@/components/ChangeUsername';
 import { GlobalRoles } from '@/components/GlobalRoles';
 import { AddToCenter } from '@/components/AddToCenter';
-import { TransferStaff } from '@/components/TransferForms';
+import { RemoveStaffFromCenter, TransferStaff } from '@/components/TransferForms';
 import { Badge, Card, Empty, Table, td } from '@/components/ui';
 import { getRoleTitles } from '@/lib/server/role-titles';
 import { can } from '@/lib/me';
@@ -379,6 +379,11 @@ export default async function StaffMemberPage({ params, searchParams }: { params
             {canTransfer && transferFrom.length ? (
               <Card title="النقل بين المراكز">
                 <TransferStaff userId={p.id} fromCenters={transferFrom} toCenters={activeCenters ?? []} />
+              </Card>
+            ) : null}
+            {p.id !== me.profile.id && canEditDetails && transferFrom.length ? (
+              <Card title="إزالة من مركز">
+                <RemoveStaffFromCenter userId={p.id} centers={transferFrom} />
               </Card>
             ) : null}
             {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable') || canEditDetails || me.global_roles.includes('admin')) ? (
