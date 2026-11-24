@@ -185,7 +185,7 @@ table.sigs .sc { font-size: 6.5pt; color: ${BRAND.inkMuted}; line-height: 1.2; m
   <div>
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
     <table class="sigs"><tr>${signers
-      .map((s) => `<td><div class="t">${esc(s.title)}</div>${s.img ? `<img src="${s.img}" alt=""><div class="sc">${esc(d.ref_number ?? '')}${d.verify_code ? ` · <bdi dir="ltr">${esc(d.verify_code)}</bdi>` : ''}</div>` : '<div class="gap"></div>'}<div class="n">${esc(signerDisplay(s.name, s.honorific))}</div></td>`)
+      .map((s) => `<td><div class="t">${esc(s.title)}</div><div class="n">${esc(signerDisplay(s.name, s.honorific))}</div>${s.img ? `<img src="${s.img}" alt=""><div class="sc">${esc(d.ref_number ?? '')}${d.verify_code ? ` · <bdi dir="ltr">${esc(d.verify_code)}</bdi>` : ''}</div>` : '<div class="gap"></div>'}</td>`)
       .join('')}</tr></table></td></tr></table>
   </div>
 </td></tr></tbody>
