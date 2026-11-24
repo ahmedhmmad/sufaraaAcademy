@@ -1,6 +1,7 @@
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { TableExport } from '@/components/TableExport';
 import { can, centersWith } from '@/lib/me';
+import { roleScope } from '@/lib/server/role-scope';
 import { requireSession } from '@/lib/server/session';
 import { WeightsForm } from './WeightsForm';
 
@@ -50,19 +51,23 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const { data: progRows } = await supabase.from('hifz_programs').select('code, name').is('course_program_id', null).order('position');
   const programNames = new Map(((progRows ?? []) as { code: string; name: string }[]).map((p) => [p.code, p.name]));
   const program = sp.program && programNames.has(sp.program) ? sp.program : null;
-  const center = sp.center && /^[0-9a-f-]{36}$/i.test(sp.center) ? sp.center : null;
-  const circleParam = sp.circle && /^[0-9a-f-]{36}$/i.test(sp.circle) ? sp.circle : null;
+  // D167: نطاق الدور النشط لمن جمع أدواراً (المعلم لحلقاته، والمشرف لمراكزه)
+  const rs = await roleScope(supabase, me);
+  let center = sp.center && /^[0-9a-f-]{36}$/i.test(sp.center) ? sp.center : null;
+  let circleParam = sp.circle && /^[0-9a-f-]{36}$/i.test(sp.circle) ? sp.circle : null;
+  if (rs?.circles) circleParam = rs.circles.find((c) => c.id === circleParam)?.id ?? rs.circles[0]?.id ?? null;
+  if (rs?.centerIds) center = center && rs.centerIds.includes(center) ? center : rs.centerIds[0] ?? null;
   const [{ data, error }, { data: centers }] = await Promise.all([
     supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program, p_circle: circleParam }),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
   ]);
   const res = (data ?? null) as { from: string; to: string; weights: Record<string, number>; rows: Row[]; circles: { id: string; name: string }[] | null; circle: string | null } | null;
   // D165: المعلم لوحته لحلقته (يختار من حلقاته)، والمشرف لمركزه، والإدارة للمراكز
-  const circles = res?.circles ?? null;
+  const circles = rs?.circles ?? res?.circles ?? null;
   // المشرف يختار من مراكزه فقط، والإدارة من كل المراكز
   const scope = centersWith(me, 'stats.read');
-  const myCenters = (centers ?? []).filter((c) => scope === 'all' || scope.includes(c.id));
-  const circle = res?.circle ?? null;
+  const myCenters = (centers ?? []).filter((c) => (rs?.centerIds ? rs.centerIds.includes(c.id) : scope === 'all' || scope.includes(c.id)));
+  const circle = rs?.circles ? circleParam : res?.circle ?? null;
   const rows = res?.rows ?? [];
   const sel = 'h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm';
   return (
@@ -83,7 +88,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             <label className="text-sm">
               <span className="mb-1 block font-bold text-gold-700">المركز :</span>
               <select name="center" defaultValue={center ?? ''} className={sel}>
-                <option value="">{myCenters.length > 1 ? 'كل المراكز' : 'مركزي'}</option>
+                {rs?.centerIds ? null : <option value="">{myCenters.length > 1 ? 'كل المراكز' : 'مركزي'}</option>}
                 {myCenters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>

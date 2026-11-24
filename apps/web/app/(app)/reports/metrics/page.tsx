@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { TableExport } from '@/components/TableExport';
 import { formatQuarters } from '@/lib/quarters';
+import { inScope, roleScope } from '@/lib/server/role-scope';
 import { requireSession } from '@/lib/server/session';
 
 interface Row {
@@ -43,10 +44,11 @@ function Cells({ r }: { r: Omit<Row, 'circle_id' | 'circle' | 'type' | 'center_i
 /** 10-2 (D97، 06 §2.7): مقاييس الفترة لكل حلقة ومركز، للمقارنة. النطاق من القاعدة (stats.read لكل مركز). */
 export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
   const sp = await searchParams;
-  const { supabase } = await requireSession();
+  const { supabase, me } = await requireSession();
+  const scope = await roleScope(supabase, me);
   const { data, error } = await supabase.rpc('stats_metrics', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: null });
   const res = (data ?? null) as { from: string; to: string; circles: Row[] } | null;
-  const rows = res?.circles ?? [];
+  const rows = inScope(res?.circles ?? [], scope);
   const centers = new Map<string, Row[]>();
   for (const r of rows) centers.set(r.center, [...(centers.get(r.center) ?? []), r]);
   const total = (list: Row[]) => {

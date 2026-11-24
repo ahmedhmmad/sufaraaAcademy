@@ -113,7 +113,7 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
 }
 
 /** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
-function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch }: { centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
+function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher }: { roleSwitcher: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -139,6 +139,7 @@ function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notificatio
       <button type="button" onClick={onMenu} aria-label="فتح القائمة" className="rounded-xl p-2 text-primary-container hover:bg-navy-50 lg:hidden">
         {Icon.menu('h-6 w-6')}
       </button>
+      {roleSwitcher}
       <span className="ui-crumbs hidden items-center gap-2 text-sm text-ink-muted">
         <span>أكاديمية سفراء القرآن</span>
         <span aria-hidden="true">‹</span>
@@ -292,14 +293,13 @@ export function AppShell({
           <div className="flex-1">
             <NavList groups={groups} pathname={pathname} />
           </div>
-          {roleSwitcher}
           <UserCard name={name} roles={roles} />
         </div>
       </aside>
 
       <div className="relative min-w-0 flex-1">
         <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
-        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} />
+        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} roleSwitcher={roleSwitcher} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
@@ -314,8 +314,7 @@ export function AppShell({
               <div className="flex-1">
                 <NavList groups={groups} pathname={pathname} onNavigate={() => setOpen(false)} />
               </div>
-              {roleSwitcher}
-          <UserCard name={name} roles={roles} />
+              <UserCard name={name} roles={roles} />
             </div>
           </div>
         ) : null}

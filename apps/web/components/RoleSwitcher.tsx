@@ -2,18 +2,18 @@
 import { useTransition } from 'react';
 import { setActiveRole } from '@/app/(app)/active-role-action';
 
-/** مبدِّل الدور (spec/67 ر-ج): لمن له أكثر من دور؛ يغيّر القائمة والرئيسية لا الصلاحيات */
+/** مبدِّل الدور (spec/67 ر-ج، D167) في الشريط العلوي لمن له أكثر من دور: يغيّر الواجهة والنطاق المعروض لا الصلاحيات */
 export function RoleSwitcher({ options, active }: { options: { key: string; label: string }[]; active: string }) {
   const [pending, start] = useTransition();
   if (options.length < 2) return null;
   return (
-    <label className="block rounded-xl bg-white/10 p-2.5 text-white">
-      <span className="mb-1 block text-[11px] font-bold text-gold-300">أنت الآن بصفة</span>
+    <label className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border-[1.5px] border-gold bg-gold-50 ps-3 pe-1.5 text-sm font-bold text-navy shadow-sm">
+      <span className="hidden sm:inline">أنت الآن:</span>
       <select
         value={active}
         disabled={pending}
         onChange={(e) => start(() => setActiveRole(e.target.value))}
-        className="w-full rounded-lg border border-white/20 bg-navy-900 px-2 py-1.5 text-sm font-bold text-white"
+        className="h-8 max-w-[11rem] rounded-lg border-0 bg-navy px-2 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-gold"
         aria-label="تبديل الدور"
       >
         {options.map((o) => (

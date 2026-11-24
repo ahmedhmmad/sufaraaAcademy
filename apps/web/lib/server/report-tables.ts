@@ -7,6 +7,7 @@ import { can, isAttendanceManager, type MeFull } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { rate, slashDate, type ReportSection, type TableReport } from '@/lib/reports/table-report';
 import { UUID_RE } from '@/lib/uuid';
+import { inScope, roleScope } from './role-scope';
 import { loadTeacherRegister } from './teacher-attendance';
 
 type Params = Record<string, string | undefined>;
@@ -115,16 +116,20 @@ interface LeaderRow {
   score: number;
 }
 
-const leaderboard: Loader = async (supabase, _me, sp) => {
+const leaderboard: Loader = async (supabase, me, sp) => {
+  const rs = await roleScope(supabase, me);
   const { data: progRows } = await supabase.from('hifz_programs').select('code, name').is('course_program_id', null).order('position');
   const programs = new Map(((progRows ?? []) as { code: string; name: string }[]).map((p) => [p.code, p.name]));
   const program = sp.program && programs.has(sp.program) ? sp.program : null;
-  const center = sp.center && UUID_RE.test(sp.center) ? sp.center : null;
-  const { data, error } = await supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program, p_circle: sp.circle && UUID_RE.test(sp.circle) ? sp.circle : null });
+  let center = sp.center && UUID_RE.test(sp.center) ? sp.center : null;
+  let circleP = sp.circle && UUID_RE.test(sp.circle) ? sp.circle : null;
+  if (rs?.circles) circleP = rs.circles.find((c) => c.id === circleP)?.id ?? rs.circles[0]?.id ?? null;
+  if (rs?.centerIds) center = center && rs.centerIds.includes(center) ? center : rs.centerIds[0] ?? null;
+  const { data, error } = await supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program, p_circle: circleP });
   if (error) throw new Error(error.message);
   // D165: المعلم لوحته لحلقته
   const res = data as { from: string; to: string; rows: LeaderRow[]; circles: { id: string; name: string }[] | null; circle: string | null };
-  const circleName = res.circles?.find((c) => c.id === res.circle)?.name ?? null;
+  const circleName = (rs?.circles ?? res.circles)?.find((c) => c.id === (rs?.circles ? circleP : res.circle))?.name ?? null;
   const rows = res.rows;
   const centerName = center ? (await supabase.from('centers').select('name').eq('id', center).maybeSingle()).data?.name : null;
   const top = (heading: string, value: (r: LeaderRow) => number, unit: string): ReportSection => ({
@@ -158,6 +163,8 @@ const leaderboard: Loader = async (supabase, _me, sp) => {
 
 // ---- مقاييس الحفظ والحضور ----
 interface MetricRow {
+  circle_id: string;
+  center_id: string;
   circle: string;
   type: string;
   center: string;
@@ -171,10 +178,11 @@ interface MetricRow {
   khatm_students: number;
 }
 
-const metrics: Loader = async (supabase, _me, sp) => {
+const metrics: Loader = async (supabase, me, sp) => {
   const { data, error } = await supabase.rpc('stats_metrics', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: null });
   if (error) throw new Error(error.message);
   const res = data as { from: string; to: string; circles: MetricRow[] };
+  res.circles = inScope(res.circles, await roleScope(supabase, me));
   const headers = ['الحلقة', 'النوع', 'المسجَّلون', 'عملوا في\nالفترة', 'الحفظ', 'المراجعة', 'الحفظ لكل\nطالب', 'الحضور', 'أجزاء\nأُتمّت', 'الخاتمون'];
   const values = (l: MetricRow[]) => {
     const s = (k: keyof MetricRow) => l.reduce((a, r) => a + (r[k] as number), 0);
