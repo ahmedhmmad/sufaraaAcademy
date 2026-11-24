@@ -124,11 +124,25 @@ function getBrowser() {
   return sharedBrowser;
 }
 
+const fontCache = new Map<string, { body: Buffer; headers: Record<string, string>; status: number }>();
+
 /** يطبع HTML إلى PDF بـ Chromium خفي. CHROMIUM_PATH اختياري (وإلا متصفح playwright المثبَّت) */
 export async function htmlToPdf(html: string, landscape = true): Promise<Uint8Array> {
   const browser = await getBrowser();
   const ctx = await browser.newContext();
   try {
+    // الخطوط من Google Fonts: كانت تُنزَّل من جديد في كل رسم (سياق جديد بلا كاش)؛ نحفظها في الذاكرة مرة واحدة
+    await ctx.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, async (route) => {
+      const url = route.request().url();
+      let hit = fontCache.get(url);
+      if (!hit) {
+        const res = await route.fetch();
+        if (!res.ok()) return route.fulfill({ response: res });
+        hit = { body: await res.body(), headers: res.headers(), status: res.status() };
+        fontCache.set(url, hit);
+      }
+      return route.fulfill(hit);
+    });
     const page = await ctx.newPage();
     await page.setContent(html, { waitUntil: 'networkidle', timeout: 30000 });
     await page.evaluate(() => document.fonts.ready);
