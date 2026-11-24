@@ -3,6 +3,7 @@ import './figma.css';
 import { BackButton } from '@/components/BackButton';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
+import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { getRoleTitles } from '@/lib/server/role-titles';
 import { can, isAttendanceManager, isPermissionsManager, screenHidden, studentsView } from '@/lib/me';
 import { SCREENS, screenOfPath } from '@/lib/screens';
@@ -182,11 +183,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (can(me, 'exams.create')) quick.push({ href: '/exams', label: 'اختبار جديد' });
   if (canImport) quick.push({ href: '/import', label: 'استيراد من Excel' });
 
-  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r).join('، ') || 'طالب أو ولي أمر';
+  const roleOptions = (me.available_roles ?? []).map((r) => ({ key: r, label: RT[r] ?? r }));
+  const roles = me.available_roles?.length ? me.available_roles.map((r) => RT[r] ?? r).join('، ') : 'طالب أو ولي أمر';
+  const switcher = roleOptions.length > 1 && me.active_role ? <RoleSwitcher options={roleOptions} active={me.active_role} /> : null;
 
   return (
     <div data-theme={template} className="min-h-screen bg-paper">
-    <AppShell groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens}>
+    <AppShell groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens} roleSwitcher={switcher}>
       <BackButton />
       {children}
     </AppShell>

@@ -75,7 +75,7 @@ function ImportSheet({ circleId, circleName, period, monthLabel }: { circleId: s
     <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
       <summary className="cursor-pointer text-sm font-bold text-navy">استيراد ملف «سجل المتابعة» من المعلم لشهر {monthLabel}</summary>
       <div className="mt-3 space-y-3 text-sm">
-        <p className="text-ink-muted">يُقرأ الملف كما يرسله المعلم: الترويسة تُكتب في الدورة (تاريخ البدء، والأيام، والوقت، والكتاب المقرر) وفي الشهر (الدروس المنجزة، وعدد اللقاءات)، ولكل طالب في الدورة أيام حضوره وغيابه وسورته.</p>
+        <p className="text-ink-muted">يُقرأ الملف كما يرسله المعلم: الترويسة تُكتب في الدورة (تاريخ البدء، والأيام، والوقت، والكتاب المقرر) وفي الشهر (الأنشطة والإنجازات، وعدد اللقاءات)، ولكل طالب في الدورة أيام حضوره وغيابه وسورته.</p>
         <input type="file" accept=".xlsx" aria-label="ملف سجل المتابعة" className="text-sm" onChange={async (e) => {
           setPreview(null); setPerr(null); setParsed(null);
           const f = e.target.files?.[0];
@@ -89,7 +89,7 @@ function ImportSheet({ circleId, circleName, period, monthLabel }: { circleId: s
             <div className="grid gap-1 rounded-xl bg-navy-50 p-3 sm:grid-cols-2">
               {([['المعلم', parsed.header.teacher], ['الدورة في الملف', parsed.header.course], ['المركز', parsed.header.center], ['تاريخ البدء', parsed.header.start_date ?? '—'],
                 ['الأيام', parsed.header.weekdays.length ? `${parsed.header.weekdays.length} أيام` : '—'], ['الوقت', parsed.header.time_text], ['الكتاب المقرر', parsed.header.curriculum],
-                ['الدروس المنجزة', parsed.header.lessons_done], ['عدد اللقاءات', parsed.header.meetings_count], ['الطلاب في الملف', String(parsed.rows.length)]] as [string, string][]).map(([l, v]) => (
+                ['الأنشطة والإنجازات', parsed.header.lessons_done], ['عدد اللقاءات', parsed.header.meetings_count], ['الطلاب في الملف', String(parsed.rows.length)]] as [string, string][]).map(([l, v]) => (
                 <div key={l}><span className="font-bold text-gold-700">{l} : </span><span className="text-navy">{v || '—'}</span></div>
               ))}
             </div>

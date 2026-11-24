@@ -1,5 +1,7 @@
 // جلسة الخادم لصفحات التطبيق: المستخدم و me()، مع توجيه البوابات (دخول، تغيير كلمة، MFA).
 import { cache } from 'react';
+import { cookies } from 'next/headers';
+import { ACTIVE_ROLE_COOKIE, resolveActiveRole, viewAsRole } from '@/lib/active-role';
 import { redirect } from 'next/navigation';
 import { gateFor } from '@/lib/gate';
 import type { MeFull } from '@/lib/me';
@@ -25,5 +27,9 @@ export async function requireSession() {
   const gate = gateFor(s.me);
   if (gate === '/login') redirect('/inactive');
   if (gate) redirect(gate);
-  return { supabase: s.supabase, user: s.user, me: s.me as MeFull };
+  // D167: منظور الدور النشط (للعرض فقط؛ الصلاحيات في القاعدة)
+  const saved = (await cookies()).get(ACTIVE_ROLE_COOKIE)?.value;
+  const base = s.me as MeFull;
+  const me = viewAsRole(base, resolveActiveRole(base, saved)) as MeFull & { active_role: string | null; available_roles: string[] };
+  return { supabase: s.supabase, user: s.user, me };
 }

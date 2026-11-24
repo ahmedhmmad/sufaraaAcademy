@@ -33,7 +33,11 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final data = ref.watch(conversationsProvider);
     final me = ((ref.watch(meProvider).value?['profile'] as Map?)?['full_name'] as String?)?.trim();
     return Scaffold(
-      appBar: const TopBar(subtitle: 'المراسلات'),
+      appBar: AppBar(
+        backgroundColor: Brand.paper,
+        surfaceTintColor: Brand.paper,
+        title: const Text('المراسلات', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           await context.push('/messages/new');

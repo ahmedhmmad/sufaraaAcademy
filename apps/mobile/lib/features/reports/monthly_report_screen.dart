@@ -22,7 +22,7 @@ final monthlyExtrasProvider = FutureProvider.autoDispose.family<({List<Map<Strin
   return (acts: (res[0] as List).cast<Map<String, dynamic>>(), canExport: res[1] as bool);
 });
 
-/// «التقرير الشهري» (البرومبت 2-د، D108): الدروس المنجزة، وعدد اللقاءات بمقترح من الحضور، وملاحظة كل طالب.
+/// «التقرير الشهري» (البرومبت 2-د، D108): الأنشطة والإنجازات، وعدد اللقاءات بمقترح من الحضور، وملاحظة كل طالب.
 /// المسودة تُعدَّل، والمعتمد للقراءة فقط (الخادم يرفض التعديل بعد الاعتماد).
 class MonthlyReportScreen extends ConsumerStatefulWidget {
   const MonthlyReportScreen({super.key, required this.id});
@@ -309,7 +309,7 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
         const SizedBox(height: 12),
         _kpis(rows),
         const SizedBox(height: 16),
-        const Text('الدروس المنجزة :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+        const Text('الأنشطة والإنجازات :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
         TextField(controller: _lessons, enabled: canEdit, maxLines: 4, maxLength: 1000),
         const SizedBox(height: 6),

@@ -27,7 +27,7 @@ class MoreScreen extends ConsumerWidget {
       (Icons.event_available_outlined, 'سجل حضوري', 'حضورك هذا الشهر، وPDF على ورق الأكاديمية', '/my-attendance'),
       (Icons.emoji_events_outlined, 'الإحصائيات', 'الأكثر اجتهاداً وتسميعاً وحفظاً، وPDF وExcel', '/leaderboard'),
       (Icons.fact_check_outlined, 'حضور الطلاب', 'كشف الشهر لحلقتك، وPDF وExcel', '/student-attendance'),
-      (Icons.inventory_2_outlined, 'الأرشيف', 'التعاميم والكتب', '/letters'),
+      (Icons.celebration_outlined, 'الأنشطة والتكريم', 'نشاط أو تكريم باعتماد المشرف', '/activities'),
       (Icons.shopping_bag_outlined, 'الطلبات', 'الطلبات الإدارية واحتياجات الحلقة', '/requests'),
       (Icons.shield_outlined, 'أمان الحساب والتوقيع', 'التحقق بخطوتين وإدارة توقيعك', '/security'),
       (Icons.event_note_outlined, 'يومي', 'حلقات اليوم واختيار يوم سابق', '/today'),

@@ -121,12 +121,12 @@ export interface HeaderField {
  */
 export function headerFields(d: CircleExport): { right: HeaderField[]; left: HeaderField[] } {
   const base = baseHeaderFields(d);
-  // ملخص الشهر (D108) يظهر حين يُدخل: عدد اللقاءات في العمود الأيسر، والدروس المنجزة في الأيمن
+  // ملخص الشهر (D108) يظهر حين يُدخل: عدد اللقاءات في العمود الأيسر، والأنشطة والإنجازات في الأيمن
   const meetings = d.report?.meetings_count;
   const lessons = d.report?.lessons_done?.trim();
   // كود الدورة لا يظهر في التقارير المطبوعة والمصدَّرة (أمر المالك 2026-11-17): للشاشات فقط
   return {
-    right: lessons ? [...base.right, { label: 'الدروس المنجزة', value: lessons.replace(/\s*\n+\s*/g, '، ') }] : base.right,
+    right: lessons ? [...base.right, { label: 'الأنشطة والإنجازات', value: lessons.replace(/\s*\n+\s*/g, '، ') }] : base.right,
     left: meetings != null ? [...base.left, { label: 'عدد اللقاءات', value: String(meetings) }] : base.left,
   };
 }

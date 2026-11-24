@@ -52,7 +52,7 @@ function NoteCell({ reportId, row, editable, start }: { reportId: string; row: R
   );
 }
 
-/** ملخص الشهر على مستوى الحلقة (D108): الدروس المنجزة وعدد اللقاءات، والنظام يقترح العدد من أيام الحضور المسجَّلة */
+/** ملخص الشهر على مستوى الحلقة (D108): الأنشطة والإنجازات وعدد اللقاءات، والنظام يقترح العدد من أيام الحضور المسجَّلة */
 function SummaryCard({ report, editable }: { report: ReportData; editable: boolean }) {
   const { busy, error, ready, run } = useAction();
   const r = report.report;
@@ -64,14 +64,14 @@ function SummaryCard({ report, editable }: { report: ReportData; editable: boole
   if (!editable)
     return (
       <dl className="grid gap-3 rounded-xl bg-navy-50 p-4 text-sm sm:grid-cols-[1fr_auto]">
-        <div><dt className="text-xs font-bold text-gold-700">الدروس المنجزة خلال الشهر</dt><dd className="mt-0.5 whitespace-pre-line font-bold text-primary-container">{r.lessons_done ?? '—'}</dd></div>
+        <div><dt className="text-xs font-bold text-gold-700">الأنشطة والإنجازات خلال الشهر</dt><dd className="mt-0.5 whitespace-pre-line font-bold text-primary-container">{r.lessons_done ?? '—'}</dd></div>
         <div><dt className="text-xs font-bold text-gold-700">عدد اللقاءات</dt><dd className="mt-0.5 font-bold tabular-nums text-primary-container">{r.meetings_count ?? '—'}</dd></div>
       </dl>
     );
   return (
     <div className="space-y-3 rounded-xl bg-navy-50 p-4">
       <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
-        <Field label="الدروس المنجزة خلال الشهر" htmlFor="ms-lessons">
+        <Field label="الأنشطة والإنجازات خلال الشهر" htmlFor="ms-lessons">
           <textarea id="ms-lessons" value={lessons} onChange={(e) => setLessons(e.target.value)} rows={2} maxLength={1000} className="w-full rounded-xl border-[1.5px] border-line bg-white p-2.5 text-sm" />
         </Field>
         <Field label="عدد اللقاءات" htmlFor="ms-meetings">

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'features/activities/activities_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/letters/archive_screen.dart';
@@ -92,6 +93,7 @@ final _router = GoRouter(
       ],
     ),
     // المراسلات والأرشيف والأمان (D158 م-ج)
+    GoRoute(path: '/messages', builder: (_, _) => const MessagesScreen()),
     GoRoute(path: '/messages/new', builder: (_, _) => const ComposeScreen()),
     GoRoute(path: '/letters', builder: (_, _) => const ArchiveScreen()),
     GoRoute(path: '/letters/new', builder: (_, _) => const LetterEditorScreen()),
@@ -99,6 +101,14 @@ final _router = GoRouter(
       path: '/letters/:id',
       builder: (_, s) => LetterScreen(id: s.pathParameters['id']!),
       routes: [GoRoute(path: 'edit', builder: (_, s) => LetterEditorScreen(id: s.pathParameters['id']!))],
+    ),
+    // أنشطة الحلقة والتكريم (D141، spec/67 ر-ب)
+    GoRoute(path: '/activities', builder: (_, _) => const ActivitiesScreen()),
+    GoRoute(path: '/activities/new', builder: (_, _) => const ActivityFormScreen()),
+    GoRoute(
+      path: '/activities/:id',
+      builder: (_, s) => ActivityDetailScreen(id: s.pathParameters['id']!),
+      routes: [GoRoute(path: 'edit', builder: (_, s) => ActivityFormScreen(id: s.pathParameters['id']!))],
     ),
     GoRoute(path: '/security', builder: (_, _) => const SecurityScreen()),
     // التقارير الجدولية والطلبات (D158 م-د)
@@ -129,7 +139,7 @@ final _router = GoRouter(
       builder: (_, _, shell) => AppShell(shell: shell),
       branches: [
         StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, _) => const HomeScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/messages', builder: (_, _) => const MessagesScreen())]),
+        StatefulShellBranch(routes: [GoRoute(path: '/archive', builder: (_, _) => const ArchiveScreen(embedded: true))]),
         StatefulShellBranch(routes: [
           GoRoute(path: '/students', builder: (_, s) => StudentsScreen(filter: s.uri.queryParameters['filter'])),
         ]),

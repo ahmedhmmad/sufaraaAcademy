@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/providers.dart';
 import '../../core/sync.dart';
 import 'sync_screen.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
-/// الشريط السفلي (تصميم Figma الثاني، D158): الرئيسية، المراسلات (بعدّاد غير المقروء)، الطلاب، المزيد.
+/// الشريط السفلي (تصميم Figma الثاني، D158): الرئيسية، الأرشيف، الطلاب، المزيد.
 /// وعند الفتح: تسجيل الجهاز ونبضته (D135)؛ الجهاز الملغى يُخرج المستخدم ويمحو مفتاحه.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
@@ -41,10 +40,9 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final shell = widget.shell;
-    final unread = ref.watch(unreadMessagesProvider).value ?? 0;
     const items = [
       (Icons.home_outlined, 'الرئيسية'),
-      (Icons.chat_outlined, 'المراسلات'),
+      (Icons.inventory_2_outlined, 'الأرشيف'),
       (Icons.people_outline, 'الطلاب'),
       (Icons.menu, 'المزيد'),
     ];
@@ -67,7 +65,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
                       icon: items[i].$1,
                       label: items[i].$2,
                       active: i == shell.currentIndex,
-                      badge: i == 1 ? unread : 0,
+                      badge: 0,
                     ),
                   ),
                 ),

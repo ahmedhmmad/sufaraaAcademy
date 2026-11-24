@@ -146,7 +146,7 @@ describe('تقسيم صفحات PDF', () => {
 });
 
 describe('ملخص الشهر في الترويسة (D108)', () => {
-  it('يظهر عدد اللقاءات والدروس المنجزة في الترويسة إن أُدخلا، ويغيبان إن لم يُدخلا', async () => {
+  it('يظهر عدد اللقاءات والأنشطة والإنجازات في الترويسة إن أُدخلا، ويغيبان إن لم يُدخلا', async () => {
     const withSummary = { ...sample('course'), report: { id: 'r', status: 'draft', approved_at: null, lessons_done: 'الدرس 1\nالدرس 2', meetings_count: 6 } };
     const ws = await roundTrip(withSummary);
     const textOf = (w: ExcelJS.Worksheet) => {
@@ -158,7 +158,7 @@ describe('ملخص الشهر في الترويسة (D108)', () => {
     expect(text).toContain('عدد اللقاءات');
     expect(text).toContain('الدرس 1، الدرس 2');
     const plain = textOf(await roundTrip(sample('course')));
-    expect(plain).not.toContain('الدروس المنجزة');
+    expect(plain).not.toContain('الأنشطة والإنجازات');
   });
 });
 

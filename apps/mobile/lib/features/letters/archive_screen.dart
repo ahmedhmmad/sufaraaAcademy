@@ -17,7 +17,10 @@ const letterStatus = {'draft': 'مسودة', 'issuing': 'قيد الإصدار',
 const letterKind = {'circular': 'تعميم', 'letter': 'كتاب', 'minutes': 'محضر'};
 
 class ArchiveScreen extends ConsumerStatefulWidget {
-  const ArchiveScreen({super.key});
+  const ArchiveScreen({super.key, this.embedded = false});
+
+  /// داخل الشريط السفلي (شريط التطبيق العلوي) أو مدفوعة من «المزيد» (شريط بسهم رجوع)
+  final bool embedded;
 
   @override
   ConsumerState<ArchiveScreen> createState() => _ArchiveScreenState();
@@ -38,11 +41,13 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     final unread = (counts?['inbox_unread'] as num?)?.toInt() ?? 0;
     final toSign = (counts?['to_sign'] as num?)?.toInt() ?? 0;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Brand.paper,
-        surfaceTintColor: Brand.paper,
-        title: const Text('الأرشيف', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
-      ),
+      appBar: widget.embedded
+          ? const TopBar(subtitle: 'الأرشيف')
+          : AppBar(
+              backgroundColor: Brand.paper,
+              surfaceTintColor: Brand.paper,
+              title: const Text('الأرشيف', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
+            ),
       floatingActionButton: counts?['can_write'] == true
           ? FloatingActionButton.extended(
               onPressed: () async {

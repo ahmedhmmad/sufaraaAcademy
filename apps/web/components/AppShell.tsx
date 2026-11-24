@@ -255,6 +255,7 @@ export function AppShell({
   notifications = 0,
   studentSearch = true,
   hiddenScreens = [],
+  roleSwitcher = null,
   children,
 }: {
   groups: NavGroup[];
@@ -269,6 +270,8 @@ export function AppShell({
   studentSearch?: boolean;
   /** D160: الشاشات المخفية عن المستخدم (من «الصلاحيات»): لا تُعرض ولو فُتح رابطها مباشرة */
   hiddenScreens?: string[];
+  /** مبدِّل الدور لمن له أكثر من دور (D167) */
+  roleSwitcher?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -289,6 +292,7 @@ export function AppShell({
           <div className="flex-1">
             <NavList groups={groups} pathname={pathname} />
           </div>
+          {roleSwitcher}
           <UserCard name={name} roles={roles} />
         </div>
       </aside>
@@ -310,7 +314,8 @@ export function AppShell({
               <div className="flex-1">
                 <NavList groups={groups} pathname={pathname} onNavigate={() => setOpen(false)} />
               </div>
-              <UserCard name={name} roles={roles} />
+              {roleSwitcher}
+          <UserCard name={name} roles={roles} />
             </div>
           </div>
         ) : null}

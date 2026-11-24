@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
+import '../../widgets/common.dart' show CountDot;
 
 /// الشريط العلوي لشاشات الشريط السفلي (تصميم Figma الثاني، D158): الشعار واسم الشاشة، والجرس بنقطة،
 /// وحرف المعلم الذي يفتح «إجراء سريع».
@@ -16,7 +17,8 @@ class TopBar extends ConsumerWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bell = ref.watch(unreadNotificationsProvider).value ?? 0;
+    final unreadMsgs = ref.watch(unreadMessagesProvider).value ?? 0;
+    final bell =ref.watch(unreadNotificationsProvider).value ?? 0;
     final name = ((ref.watch(meProvider).value?['profile'] as Map?)?['full_name'] as String?)?.trim() ?? '';
     return Container(
       padding: EdgeInsetsDirectional.fromSTEB(18, MediaQuery.paddingOf(context).top + 12, 18, 12),
@@ -39,6 +41,15 @@ class TopBar extends ConsumerWidget implements PreferredSizeWidget {
             Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
           ]),
         ),
+        _Round(
+          label: 'المراسلات',
+          onTap: () => context.push('/messages'),
+          child: Stack(clipBehavior: Clip.none, children: [
+            const Icon(Icons.chat_outlined, color: Brand.navy, size: 20),
+            if (unreadMsgs > 0) Positioned(top: -8, right: -10, child: CountDot(unreadMsgs)),
+          ]),
+        ),
+        const SizedBox(width: 8),
         _Round(
           label: 'الإشعارات',
           onTap: () => context.push('/notifications'),
@@ -119,7 +130,7 @@ void showQuickSheet(BuildContext context) {
       final items = <(IconData, String, VoidCallback)>[
         (Icons.menu_book_outlined, 'تسجيل حفظ طالب', () => go('/students')),
         (Icons.person_add_alt_outlined, 'إضافة طالب', () => go('/student/new', push: true)),
-        (Icons.chat_outlined, 'إرسال رسالة', () => go('/messages')),
+        (Icons.chat_outlined, 'إرسال رسالة', () => go('/messages', push: true)),
         (Icons.bar_chart_rounded, 'عرض تقرير', () => go('/reports', push: true)),
       ];
       return Padding(

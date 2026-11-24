@@ -168,6 +168,41 @@ class TeacherApi {
   Future<Object?> sendMessage(String conversationId, String body) =>
       _rpc<Object?>('send_message', {'p_conversation': conversationId, 'p_body': body});
 
+
+  // أنشطة الحلقة والتكريم (D141، spec/67 ر-ب): دوال الويب نفسها؛ الصلاحية والاعتماد في الخادم
+  Future<List<Map<String, dynamic>>> myCircles() async {
+    final rows = await _db.from('circles').select('id, name, type').eq('active', true).order('name');
+    return (rows as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> circleStudents(String circleId) async {
+    try {
+      final rows = await _db
+          .from('enrollments')
+          .select('student_id, students(profiles(full_name))')
+          .eq('circle_id', circleId)
+          .eq('status', 'active');
+      final out = <Map<String, dynamic>>[
+        for (final r in (rows as List).cast<Map<String, dynamic>>())
+          {'student_id': r['student_id'], 'name': (((r['students'] as Map?)?['profiles']) as Map?)?['full_name'] ?? ''},
+      ];
+      out.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+      return out;
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<List<dynamic>> listActivities(String circleId) async => (await _rpc<Object?>('list_activities', {'p_circle': circleId}) as List?) ?? const [];
+  Future<Map<String, dynamic>> getActivity(String id) => _rpc<Map<String, dynamic>>('get_activity', {'p_id': id});
+  Future<Map<String, dynamic>> saveActivity(Map<String, dynamic> p) => _rpc<Map<String, dynamic>>('save_activity', p);
+  Future<Object?> setActivityHonorees(String id, List<Map<String, String>> honorees, int version) =>
+      _rpc<Object?>('set_activity_honorees', {'p_id': id, 'p_honorees': honorees, 'p_expected': version});
+  Future<Object?> submitActivity(String id, int version) => _rpc<Object?>('submit_activity', {'p_id': id, 'p_expected': version});
+  Future<Object?> reportActivityDone(String id, String report, int attendees, int version) =>
+      _rpc<Object?>('report_activity_done', {'p_id': id, 'p_report': report, 'p_attendees': attendees, 'p_expected': version});
+  Future<Object?> markActivityNotDone(String id, String reason, int version) =>
+      _rpc<Object?>('mark_activity_not_done', {'p_id': id, 'p_reason': reason, 'p_expected': version});
   // التقارير
   Future<List<dynamic>> monthlyReports() async {
     final res = await _rpc<Object?>('list_monthly_reports');
