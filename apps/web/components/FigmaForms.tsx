@@ -93,8 +93,8 @@ export function FigmaStudentCreate({ centers, defaultCenterId }: { centers: { id
           <Field title="الجنس">
             <select name="gender" defaultValue="" className={input}>
               <option value="">غير محدد</option>
-              <option value="m">طلاب</option>
-              <option value="f">طالبات</option>
+              <option value="m">ذكر</option>
+              <option value="f">أنثى</option>
             </select>
           </Field>
           <Field title="تاريخ الميلاد">
@@ -170,6 +170,7 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
           p_full_name: String(f.get('full_name')),
           p_birth_date: String(f.get('birth_date') ?? '') || null,
           p_gender: String(f.get('gender')),
+          p_national_id: null, // يُتجاهل في الخادم (D82)؛ التوقيع يشترطه
           // «المنهج» أُوقف (D128): تُرسل القيمة القائمة كما هي
           p_curriculum: values.curriculum ?? '',
           p_delivery_mode: String(f.get('delivery_mode') ?? ''),
@@ -211,8 +212,8 @@ export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: 
         </Field>
         <Field title="النوع">
           <select name="gender" defaultValue={values.gender} className={input}>
-            <option value="m">طلاب</option>
-            <option value="f">طالبات</option>
+            <option value="m">ذكر</option>
+            <option value="f">أنثى</option>
           </select>
         </Field>
         <Field title="رقم الهوية" hint={values.pii ? undefined : 'مقنّع: لا تملك صلاحية الاطلاع الكامل'}>

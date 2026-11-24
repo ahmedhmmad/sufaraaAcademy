@@ -77,6 +77,7 @@ export function StudentDetailsCard({
           p_full_name: String(f.get('full_name')),
           p_birth_date: String(f.get('birth_date') ?? '') || null,
           p_gender: String(f.get('gender')),
+          p_national_id: null, // يُتجاهل في الخادم (D82)؛ التوقيع يشترطه
           // «المنهج» أُوقف (D128): البرنامج من تسجيل الحلقة؛ تُرسل القيمة القائمة كما هي
           p_curriculum: details.curriculum ?? '',
           p_delivery_mode: String(f.get('delivery_mode') ?? ''),
@@ -117,8 +118,8 @@ export function StudentDetailsCard({
           </Field>
           <Field label="النوع" htmlFor="sd-gender">
             <select id="sd-gender" name="gender" defaultValue={details.gender} className={inputCls}>
-              <option value="m">طالب</option>
-              <option value="f">طالبة</option>
+              <option value="m">ذكر</option>
+              <option value="f">أنثى</option>
             </select>
           </Field>
           <Field label="رقم الهوية" htmlFor="sd-id">

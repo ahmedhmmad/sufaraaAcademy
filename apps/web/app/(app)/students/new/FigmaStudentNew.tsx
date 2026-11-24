@@ -90,6 +90,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           p_full_name: v('full_name'),
           p_birth_date: v('birth_date') || null,
           p_gender: v('gender'),
+          p_national_id: null, // يُتجاهل في الخادم (D82)؛ التوقيع يشترطه
           p_curriculum: null,
           p_delivery_mode: v('delivery_mode') || null,
           p_memorized_juz: juz ? Number(juz) : null,
@@ -149,8 +150,8 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           </L>
           <L title="النوع">
             <select className={field} name="gender" defaultValue="m">
-              <option value="m">طلاب</option>
-              <option value="f">طالبات</option>
+              <option value="m">ذكر</option>
+              <option value="f">أنثى</option>
             </select>
           </L>
           <L title="رقم الواتساب" hint="بصيغة دولية مثل +970599000000">
