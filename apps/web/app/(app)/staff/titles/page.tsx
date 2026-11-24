@@ -61,7 +61,7 @@ export default async function RoleTitlesPage() {
   return (
     <div className="space-y-5">
       <ListHeader title="المعلمون والطاقم" subtitle="مسمّيات المناصب وأصحابها: المسمّى يظهر في كل الشاشات والمطبوعات، والصلاحيات لا تتغير" />
-      <StaffTabs current="titles" showTitles />
+      <StaffTabs current="titles" showTitles showArchive={me.global_roles.includes('admin')} />
       {isAdmin ? <TitlesDelegates delegates={(delegates as { id: string; name: string }[] | null) ?? []} staff={(staff ?? []).map((s) => ({ id: s.id as string, name: s.full_name as string }))} /> : null}
       <RoleTitlesBoard
         rows={rows}

@@ -146,7 +146,7 @@ async function ScreensTab({ title, supabase }: { title: (r: string) => string; s
 async function UsersTab({ q, user, title, supabase }: { q?: string; user?: string; title: (r: string) => string; supabase: Supabase }) {
   const term = normalizeArabic(q ?? '').replace(/[%_]/g, '').trim();
   const { data: found } = term
-    ? await supabase.from('profiles').select('id, full_name').eq('account_kind', 'staff').ilike('name_norm', `%${term}%`).order('full_name').limit(20)
+    ? await supabase.from('profiles').select('id, full_name').eq('account_kind', 'staff').is('archived_at', null).ilike('name_norm', `%${term}%`).order('full_name').limit(20)
     : { data: [] as { id: string; full_name: string }[] };
   let profile: Profile | null = null;
   if (user && UUID_RE.test(user)) {

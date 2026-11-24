@@ -91,7 +91,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   // من يصلح للتعيين: حسابات الطاقم النشطة (أعضاء المركز أولاً)
   let supervisorOptions: SupervisorOption[] = [];
   if (canAppoint && tab === 'staff') {
-    const { data: cand, error: candErr } = await supabase.from('profiles').select('id, full_name, username').eq('account_kind', 'staff').eq('active', true).order('full_name').limit(500);
+    const { data: cand, error: candErr } = await supabase.from('profiles').select('id, full_name, username').eq('account_kind', 'staff').eq('active', true).is('archived_at', null).order('full_name').limit(500);
     if (candErr) throw new Error(candErr.message);
     const memberIds = new Set((staff ?? []).map((m) => m.user_id as string));
     supervisorOptions = (cand ?? []).filter((c) => c.id !== supervisorRow?.user_id).map((c) => ({ id: c.id as string, name: c.full_name as string, username: (c.username as string | null) ?? null, inCenter: memberIds.has(c.id as string) }));

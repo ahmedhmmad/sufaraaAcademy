@@ -19,8 +19,9 @@ export function AccountActions({ userId, login, active, canReset, canToggle, can
     e.preventDefault();
     const reason = String(new FormData(e.currentTarget).get('reason') ?? '');
     await del.run(() => adminApi(`/users/${userId}/delete`, { reason }), {
-      success: 'حُذف المستخدم',
-      onOk: () => router.push(afterDeleteHref ?? '/staff'),
+      success: 'تم حذف المستخدم ونُقل إلى أرشيف المستخدمين',
+      refresh: false,
+      onOk: () => setTimeout(() => router.push(afterDeleteHref ?? '/staff'), 1800),
     });
   }
   const [creds, setCreds] = useState<string | null>(null);
@@ -80,6 +81,7 @@ export function AccountActions({ userId, login, active, canReset, canToggle, can
         </form>
       ) : null}
       {del.error ? <Notice kind="error">{del.error}</Notice> : null}
+      {del.done ? <Notice kind="success">{del.done}</Notice> : null}
       {askReason ? (
         <form onSubmit={onToggle} className="flex flex-wrap items-end gap-2">
           <label className="text-sm">

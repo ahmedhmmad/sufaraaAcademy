@@ -28,7 +28,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     supabase.from('user_global_roles').select('user_id, role, profiles(full_name, username, email)').order('role'),
   ]);
 
-  const { data: staffAll } = await supabase.from('profiles').select('id, full_name, username, email, active').eq('account_kind', 'staff').limit(5000);
+  const { data: staffAll } = await supabase.from('profiles').select('id, full_name, username, email, active').eq('account_kind', 'staff').is('archived_at', null).limit(5000);
   const { data: globalIds } = await supabase.from('user_global_roles').select('user_id');
   const assigned = new Set([...(members ?? []).map((m) => m.user_id as string), ...(globalIds ?? []).map((g) => g.user_id as string)]);
   const unassigned = (staffAll ?? []).filter((p) => !assigned.has(p.id as string));
@@ -88,7 +88,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           subtitle="من يعمل في مراكزك، وحلقات كل معلم وعدد طلابه"
           action={roles.length && creatable.length ? <Link href="/staff/new" className={primaryLink}>إضافة معلم أو موظف</Link> : null}
         />
-        <StaffTabs current="list" showTitles={showTitles} />
+        <StaffTabs current="list" showTitles={showTitles} showArchive={me.global_roles.includes('admin')} />
         {unassignedBox}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} من المراكز`} icon="staff" accent="navy" />
@@ -199,7 +199,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         title="الطاقم"
         subtitle="المعلمون ومشرفو المراكز والموظفون. لا بريد يُرسل: كلمة المرور المؤقتة تُسلَّم يدوياً"
       />
-      <StaffTabs current="list" showTitles={showTitles} />
+      <StaffTabs current="list" showTitles={showTitles} showArchive={me.global_roles.includes('admin')} />
       {unassignedBox}
       {roles.length && creatable.length ? <div className="mb-5"><StaffCreateForm centers={creatable} roles={roles} allowNoCenter={staffScope === 'all'} /></div> : null}
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
