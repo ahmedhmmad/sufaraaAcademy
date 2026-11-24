@@ -5,6 +5,7 @@ import type { Json } from './admin-operation';
 import {
   executeChangeUsername,
   executeCreateUser,
+  executeDeleteUser,
   executeDisableUser,
   executeEnableUser,
   executeResetMfa,
@@ -74,6 +75,14 @@ export const enableUserSpec: RouteSpec<z.infer<typeof reasonBody>> = {
   centerId: () => null,
   payload: (b, p) => ({ user_id: p.id ?? '', reason: b.reason }),
   execute: executeEnableUser,
+};
+
+export const deleteUserSpec: RouteSpec<z.infer<typeof reasonBody>> = {
+  operation: 'users.delete',
+  bodySchema: reasonBody,
+  centerId: () => null,
+  payload: (b, p) => ({ user_id: p.id ?? '', reason: b.reason }),
+  execute: executeDeleteUser,
 };
 
 export const resetPasswordSpec: RouteSpec<z.infer<typeof emptyBody>> = {

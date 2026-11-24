@@ -170,7 +170,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               <h2 className="text-lg font-extrabold text-navy">إدارة الأكاديمية</h2>
               <p className="text-sm text-ink-muted">أصحاب الأدوار العامة على مستوى الأكاديمية كلها</p>
             </div>
-            <DataTable head={['م', 'الاسم', 'الدور', 'اسم الدخول']} minWidth="32rem">
+            <DataTable head={['م', 'الاسم', 'الدور', 'اسم الدخول', 'الإجراءات']} minWidth="38rem">
               {globals.map((g, i) => {
                 const gp = g.profiles as unknown as { full_name: string; username: string | null; email: string | null } | null;
                 return (
@@ -179,6 +179,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <td className={`${cell} font-bold text-navy`}><Link href={`/staff/${g.user_id}`} className="hover:underline">{gp?.full_name ?? '—'}</Link></td>
                     <td className={cell}><Badge tone="navy">{RT[g.role] ?? g.role}</Badge></td>
                     <td className={cell}><span dir="ltr" className="font-mono text-xs text-ink-muted">{gp?.username ?? gp?.email ?? '—'}</span></td>
+                    <td className={cell}>
+                      {canReset && (gp?.username ?? gp?.email) && g.user_id !== me.profile.id ? <ResetPasswordButton userId={g.user_id} login={(gp?.username ?? gp?.email) as string} /> : null}
+                      {me.global_roles.includes('admin') && g.user_id !== me.profile.id ? <Link href={`/staff/${g.user_id}`} className="ms-3 text-xs font-bold text-gold-700 hover:underline">حذف / إدارة الحساب</Link> : null}
+                    </td>
                   </tr>
                 );
               })}

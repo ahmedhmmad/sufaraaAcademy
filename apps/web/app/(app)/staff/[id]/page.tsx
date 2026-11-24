@@ -381,9 +381,9 @@ export default async function StaffMemberPage({ params, searchParams }: { params
                 <TransferStaff userId={p.id} fromCenters={transferFrom} toCenters={activeCenters ?? []} />
               </Card>
             ) : null}
-            {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable') || canEditDetails) ? (
+            {p.id !== me.profile.id && (can(me, 'staff.reset_password') || can(me, 'users.disable') || canEditDetails || me.global_roles.includes('admin')) ? (
               <Card title="الحساب">
-                <AccountActions userId={p.id} login={p.username ?? p.email ?? ''} active={p.active} canReset={can(me, 'staff.reset_password')} canToggle={can(me, 'users.disable')} />
+                <AccountActions userId={p.id} login={p.username ?? p.email ?? ''} active={p.active} canReset={can(me, 'staff.reset_password')} canToggle={can(me, 'users.disable')} canDelete={me.global_roles.includes('admin')} />
                 {canEditDetails && p.username ? (
                   <div className="mt-4 border-t border-line-soft pt-4">
                     <ChangeUsername userId={p.id} username={p.username} />

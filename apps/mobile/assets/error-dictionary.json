@@ -185,6 +185,8 @@
     "forbidden:guardians.link": "لا تملك صلاحية ربط أولياء الأمور بهذا الطالب",
     "forbidden:students.reset_password": "لا تملك صلاحية إعادة تعيين كلمة مرور هذا الطالب",
     "forbidden:self": "لا يمكنك تنفيذ هذا الإجراء على حسابك",
+    "forbidden:users.delete": "الحذف لمدير النظام فقط",
+    "forbidden:last_admin": "لا يمكن حذف آخر مدير نظام",
     "forbidden:rank": "لا تملك صلاحية على هذا الحساب",
     "report_approved": "التقرير معتمد ولا يُعدَّل ولا يُعاد حسابه",
     "report_already_approved": "التقرير معتمد من قبل",

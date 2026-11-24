@@ -131,6 +131,16 @@ export async function executeEnableUser(s: Services, ctx: OperationContext): Pro
   return { response: { user_id: userId, disabled: false } };
 }
 
+export async function executeDeleteUser(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  // حذف ناعم: يُزال حساب الدخول من Auth، ويُؤرشف الملف في قاعدة البيانات فتبقى سجلاته التاريخية
+  await revokeSessions(s.admin, userId);
+  const del = await s.admin.auth.admin.deleteUser(userId);
+  if (del.error && !/not.?found/i.test(del.error.message ?? '')) throw new AppError('internal', { stage: 'auth_delete' });
+  await ctx.finish({ user_id: userId });
+  return { response: { user_id: userId, deleted: true } };
+}
+
 export async function executeResetPassword(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
   const userId = targetUserId(ctx);
   const password = generateTempPassword();
