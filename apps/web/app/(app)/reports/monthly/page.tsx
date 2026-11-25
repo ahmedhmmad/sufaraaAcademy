@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { MonthSelect } from '@/components/MonthSelect';
 import { Fragment, type ReactNode } from 'react';
 import { Badge, Empty } from '@/components/ui';
 import { cell, DataTable, field, FilterBar, ListHeader } from '@/components/ListKit';
@@ -68,7 +69,7 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
       <FilterBar action="/reports/monthly" clearHref="/reports/monthly">
         <label className="text-sm font-bold text-gold-700">
           الشهر :
-          <input name="m" type="month" defaultValue={m} className={`${field} ms-2`} />
+          <MonthSelect name="m" defaultValue={m} className={`${field} ms-2`} />
         </label>
         <label className="text-sm font-bold text-gold-700">
           المركز :

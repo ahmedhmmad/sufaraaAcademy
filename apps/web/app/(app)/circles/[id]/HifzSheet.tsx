@@ -1,5 +1,6 @@
 'use client';
 
+import { MonthSelect } from '@/components/MonthSelect';
 import { PdfDownload } from '@/components/PdfDownload';
 // «سجل المتابعة» لحلقة التحفيظ (بطلب المالك 2026-11-19، يكمّل D122): كشف الشهر نفسه الذي يُطبع PDF ويُصدَّر Excel
 // (الحفظ الجديد من/إلى وصفحاته، والمراجعة، والحفظ بالكامل، وأيام الحضور، والملاحظات). يُبنى من الأعمال اليومية، فلا إدخال هنا.
@@ -16,7 +17,7 @@ export function HifzSheet({ d, circleId, month }: { d: CircleExport; circleId: s
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm font-bold text-gold-700">الشهر : <input type="month" value={month} onChange={(e) => e.target.value && router.push(`?tab=sheet&m=${e.target.value}`)} className={`${inputCls} ms-1 w-44`} /></label>
+        <label className="text-sm font-bold text-gold-700">الشهر : <MonthSelect value={month} onChange={(v) => v && router.push(`?tab=sheet&m=${v}`)} className={`${inputCls} ms-1 w-44`} /></label>
         <a className={btnGhost} href={`/report-print/${circleId}?m=${month}`} target="_blank" rel="noreferrer">PDF</a>
         <PdfDownload path={`/report-print/${circleId}?m=${month}`} className={btnGhost} />
         <a className={btnGhost} href={`/reports/export/${circleId}/excel?m=${month}`}>Excel</a>

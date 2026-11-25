@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { MonthSelect } from '@/components/MonthSelect';
 import type { ReactNode } from 'react';
 
 export const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -98,7 +99,7 @@ export function MonthBar({ month, base, keep }: { month: MonthInfo; base: string
         {Object.entries(keep).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
-        <input type="month" name="m" defaultValue={month.key} max={iso(new Date()).slice(0, 7)} className="h-10 rounded-xl border border-line bg-white px-3 text-sm font-bold text-primary-container" />
+        <MonthSelect name="m" defaultValue={month.key} max={iso(new Date()).slice(0, 7)} className="h-10 rounded-xl border border-line bg-white px-3 text-sm font-bold text-primary-container" />
         <button type="submit" className="h-10 rounded-xl bg-navy-50 px-4 text-sm font-bold text-primary-container hover:bg-navy-50/70">
           عرض
         </button>

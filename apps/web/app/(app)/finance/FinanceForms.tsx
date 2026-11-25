@@ -1,5 +1,6 @@
 'use client';
 
+import { MonthSelect } from '@/components/MonthSelect';
 import { useState } from 'react';
 import { btnDanger, btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -194,7 +195,7 @@ export function PeriodClose({ closed }: { closed: { year: number; month: number 
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
         <Field label="إقفال شهر" htmlFor="pc-m">
-          <input id="pc-m" type="month" value={m} onChange={(e) => setM(e.target.value)} className={inputCls} />
+          <MonthSelect id="pc-m" value={m} onChange={setM} className={inputCls} />
         </Field>
         <button type="button" className={btnPrimary} disabled={busy || !ready || !m} onClick={() => set(Number(m.slice(0, 4)), Number(m.slice(5)), true)}>
           إقفال

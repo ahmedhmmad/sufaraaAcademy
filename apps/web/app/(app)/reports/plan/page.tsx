@@ -1,5 +1,6 @@
 // «متابعة الخطة» للمعلم (D144، spec/57): لكل طالب من طلاب حلقاته خطة الشهر بالصفحات والمنجز منها بنوع عمل برنامجه (D148)
 // والنسبة. الخطة من ملف الطالب (خطة الشهر وشهرها)؛ ومن لا خطة له لهذا الشهر يظهر بلا نسبة.
+import { MonthSelect } from '@/components/MonthSelect';
 import Link from 'next/link';
 import { Badge, Card, Empty, PageHeader } from '@/components/ui';
 import { formatQuarters } from '@/lib/quarters';
@@ -37,7 +38,7 @@ export default async function PlanTrackingPage({ searchParams }: { searchParams:
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm font-bold text-gold-700">
             الشهر :
-            <input name="m" type="month" defaultValue={res.month.slice(0, 7)} className="ms-2 h-10 rounded-xl border border-line bg-white px-3 text-sm" />
+            <MonthSelect name="m" defaultValue={res.month.slice(0, 7)} className="ms-2 h-10 rounded-xl border border-line bg-white px-3 text-sm" />
           </label>
           <button type="submit" className="inline-flex h-10 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">
             عرض

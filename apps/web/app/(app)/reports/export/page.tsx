@@ -1,4 +1,5 @@
 import { PdfDownload } from '@/components/PdfDownload';
+import { MonthSelect } from '@/components/MonthSelect';
 import { KindTag } from '@/components/CircleKind';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
@@ -35,7 +36,7 @@ export default async function ReportExportPage({ searchParams }: { searchParams:
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <label className="text-sm">
             <span className="mb-1 block text-ink-muted">الشهر</span>
-            <input name="m" type="month" defaultValue={m} className="h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm" />
+            <MonthSelect name="m" defaultValue={m} className="h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm" />
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-ink-muted">النوع</span>

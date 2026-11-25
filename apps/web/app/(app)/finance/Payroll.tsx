@@ -1,5 +1,6 @@
 'use client';
 
+import { MonthSelect } from '@/components/MonthSelect';
 import { PdfDownload } from '@/components/PdfDownload';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
@@ -128,7 +129,7 @@ function LineForm({ data, initial, onDone }: { data: PayrollData; initial: Form;
           <Field label="كل كم شهراً" htmlFor="pl-e"><input id="pl-e" dir="ltr" inputMode="numeric" value={f.every} onChange={(e) => set({ every: e.target.value })} className={inputCls} /></Field>
         ) : null}
         <Field label="البداية" htmlFor="pl-st" hint={f.frequency === 'every_n' ? 'أول صرف بعد مضي المدة من البداية' : undefined}>
-          <input id="pl-st" type="month" value={f.start} onChange={(e) => set({ start: e.target.value })} className={inputCls} />
+          <MonthSelect id="pl-st" value={f.start} onChange={(v) => set({ start: v })} className={inputCls} />
         </Field>
         <label className="flex items-center gap-2 self-end pb-2 text-sm font-bold text-navy">
           <input type="checkbox" checked={f.active} onChange={(e) => set({ active: e.target.checked })} /> البند نشط
@@ -368,7 +369,7 @@ function Forecast() {
     <div className="space-y-3 rounded-xl border border-gold bg-gold-soft p-3 text-sm">
       <div className="flex flex-wrap items-end gap-3">
         <b className="text-navy">الرواتب المتوقعة لشهر</b>
-        <input aria-label="شهر التوقع" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className={`${inputCls} w-44`} />
+        <MonthSelect ariaLabel="شهر التوقع" value={month} onChange={setMonth} className={`${inputCls} w-44`} />
         <span className="text-xs text-ink-muted">من البنود النشطة، ودورية كل بند، وقيام دورات المعلمين</span>
       </div>
       {err ? <Notice kind="error">{err}</Notice> : rows == null ? <p className="text-ink-muted">جارٍ الحساب…</p> : (
@@ -448,7 +449,7 @@ export function Payroll({ data, accounts }: { data: PayrollData; accounts: Accou
           <Forecast />
           {data.can_prepare ? (
             <div className="flex flex-wrap items-end gap-3">
-              <Field label="شهر الكشف" htmlFor="pr-m"><input id="pr-m" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className={inputCls} /></Field>
+              <Field label="شهر الكشف" htmlFor="pr-m"><MonthSelect id="pr-m" value={period} onChange={setPeriod} className={inputCls} /></Field>
               <Field label="العملة" htmlFor="pr-c">
                 <select id="pr-c" value={cur} onChange={(e) => setCur(e.target.value)} className={inputCls}>{currencies.map((c) => <option key={c}>{c}</option>)}</select>
               </Field>
