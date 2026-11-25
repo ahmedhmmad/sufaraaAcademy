@@ -71,6 +71,8 @@ insert into public.circle_schedule_slots (circle_id, weekday, valid_from) values
   ('c1000000-0000-0000-0000-00000000000b', pg_temp.dow(0), current_date - 30),
   ('c1000000-0000-0000-0000-00000000000c', pg_temp.dow(0), current_date - 30);
 update public.centers set settings = '{"juz_quarters": 8}' where id = 'c0000000-0000-0000-0000-00000000000a';
+-- هذا الاختبار لقاعدة الجدول نفسها: يُطفأ مفتاح «فتح الحلقات بلا جدول» (D171، مفعَّل عند النشر)
+update public.app_settings set value = '{"open": false}' where key = 'circles_open';
 
 -- ======================= الجدولة =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
