@@ -237,6 +237,18 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               ]),
             ]),
           ),
+          if (students.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            // صورة تقرير اليوم لكل الطلاب ومشاركتها بواتساب (D180)
+            OutlineBtn(
+              label: 'مشاركة تقرير اليوم',
+              icon: Icons.ios_share,
+              onPressed: () async {
+                if (_pending.isNotEmpty && !await _save(students)) return;
+                if (mounted) await context.push('/circle/${widget.circleId}/report');
+              },
+            ),
+          ],
           if (blockReason != null) ...[
             const SizedBox(height: 12),
             CardBox(

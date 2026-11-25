@@ -13,6 +13,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { AttendanceButton } from '../../../today/AttendanceButton';
 import { DayAdmin } from './DayAdmin';
 import { MarkAllPresent } from './MarkAllPresent';
+import { DailyReportShare } from './DailyReportShare';
 import { CourseAttendance } from './CourseStudent';
 import { type DayStudent } from './StudentWork';
 import { TeacherBoard } from '../../../today/TeacherBoard';
@@ -128,6 +129,7 @@ export default async function CircleDayPage({
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {day.students.length ? <DailyReportShare circleId={id} date={day.date} center={center?.name ?? ''} teacher={mainName ?? ''} dark /> : null}
             {open && unrecorded.length ? <MarkAllPresent circleId={id} date={day.date} studentIds={unrecorded.map((s) => s.student_id)} dark /> : null}
             {canPast ? (
               <form method="get" className="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5">

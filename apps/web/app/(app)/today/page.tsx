@@ -7,6 +7,7 @@ import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
 import { requireSession } from '@/lib/server/session';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
+import { DailyReportShare } from '../circles/[id]/day/DailyReportShare';
 import { AttendanceButton } from './AttendanceButton';
 import { DayPicker } from './DayPicker';
 import { TeacherBoard, type HistoryItem } from './TeacherBoard';
@@ -43,6 +44,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const active = day.circles.find((c) => c.id === circle) ?? day.circles[0] ?? null;
 
   let board: CircleDay | null = null;
+  let centerName = '';
   let history: Record<string, HistoryItem[]> = {};
   let starts: Record<string, { surah: number; ayah: number; after: string; label: string }> = {};
   if (active && day.work_enabled) {
@@ -50,6 +52,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     const res = await supabase.rpc('list_circle_day', { p_circle: active.id, p_work_date: day.date });
     if (res.error) throw new Error(res.error.message);
     board = res.data as CircleDay;
+    centerName = (await supabase.from('centers').select('name').eq('id', board.circle.center_id).maybeSingle()).data?.name ?? '';
     // السجل السابق لكل طالب (آخر الأعمال المسجَّلة قبل اليوم)
     history = await loadWorkHistory(supabase, board.students.map((s) => s.student_id), day.date);
   }
@@ -128,6 +131,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
           {!board.scheduled || board.cancelled ? <Notice>لا تُسجَّل أعمال: الحلقة {board.cancelled ? 'لم تنعقد' : 'غير مجدولة'} في هذا اليوم.</Notice> : null}
           <TeacherBoard key={active!.id} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} starts={starts} />
+          {board.students.length ? (
+            <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-card">
+              <span className="text-sm text-ink-muted">بعد الانتهاء من التسجيل:</span>
+              <DailyReportShare circleId={active!.id} date={board.date} center={centerName} teacher={me.profile.full_name} />
+            </div>
+          ) : null}
           {isCourse ? null : (
             <p className="text-center text-xs text-ink-muted">
               لتعديل عمل مسجَّل أو إلغائه، أو تأكيد إتمام جزء:{' '}

@@ -44,6 +44,10 @@ flutter:
     # نسختان من ملفات الويب (M6 وD53)؛ test/*_test.dart يفشل إن اختلفتا عن apps/web/lib
     - assets/error-dictionary.json
     - assets/quran-surahs.json
+    # شعار صورة «تقرير الحلقة اليومي» (D180)، نسخة من apps/web/public/logo-224.webp
+    - assets/logo-224.webp
+    # خط Tajawal مضمَّناً (D180، D132-م): google_fonts يستعمله من هنا بدل التنزيل، فيعمل دون اتصال (رخصة OFL.txt)
+    - assets/google_fonts/
 
 # أيقونة التطبيق بشعار الأكاديمية (D161 ب-11، من logo.jpg): dart run flutter_launcher_icons
 flutter_launcher_icons:

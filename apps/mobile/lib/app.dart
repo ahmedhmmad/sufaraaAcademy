@@ -33,6 +33,7 @@ import 'features/students/student_screen.dart';
 import 'features/students/students_screen.dart';
 import 'features/students/transfer_screen.dart';
 import 'features/today/circle_screen.dart';
+import 'features/today/daily_report_screen.dart';
 import 'features/today/today_screen.dart';
 import 'features/today/work_screen.dart';
 import 'theme/theme.dart';
@@ -141,6 +142,7 @@ final _router = GoRouter(
           path: 'work/:student',
           builder: (_, s) => WorkScreen(circleId: s.pathParameters['id']!, studentId: s.pathParameters['student']!),
         ),
+        GoRoute(path: 'report', builder: (_, s) => DailyReportScreen(circleId: s.pathParameters['id']!)),
       ],
     ),
     StatefulShellRoute.indexedStack(
