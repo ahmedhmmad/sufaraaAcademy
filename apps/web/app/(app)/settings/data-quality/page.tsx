@@ -7,7 +7,7 @@ import { Section } from '@/components/PageKit';
 import { can } from '@/lib/me';
 import { rowIssues } from '@/lib/reports/circle-export';
 import { requireSession } from '@/lib/server/session';
-import { BaselinePanel } from './BaselinePanel';
+import { RecomputePanel } from './RecomputePanel';
 
 interface Named { id: string; name: string; center?: string; count?: number; total?: number }
 interface Summary {
@@ -18,8 +18,7 @@ interface Summary {
   circles_missing_report: Named[];
   no_program_by_circle: Named[];
   duplicate_names: { center: string; name: string; count: number }[];
-  no_position_by_circle: Named[];
-  baselines: number;
+  completeness_by_circle: (Named & { complete: number; no_direction: number; no_position: number; percent: number })[];
   draft_reports: { id: string; circle: string; center: string; period: string; notes: { name: string; notes: string }[] }[];
 }
 
@@ -56,21 +55,46 @@ export default async function DataQualityPage({ searchParams }: { searchParams: 
   const draftIssues = d.draft_reports
     .map((r) => ({ ...r, bad: r.notes.map((n) => ({ name: n.name, issues: rowIssues(n.notes) })).filter((n) => n.issues.length) }))
     .filter((r) => r.bad.length);
-  const noPosition = d.no_position_by_circle.reduce((n, c) => n + (c.count ?? 0), 0);
+  const totals = d.completeness_by_circle.reduce((t, c) => ({ total: t.total + (c.total ?? 0), complete: t.complete + c.complete }), { total: 0, complete: 0 });
+  const pct = totals.total ? Math.round((100 * totals.complete) / totals.total) : 100;
   const isTop = me.global_roles.some((r) => r === 'admin' || r === 'academy_director');
 
   return (
     <div className="space-y-6">
       <ListHeader title="جودة البيانات" subtitle="ما يحتاج إكمالاً أو تصحيحاً قبل الاعتماد على النظام وحده (يناير 2027)" />
 
-      <Section title="نقطة الانطلاق" subtitle="تصير بيانات كل طالب (الاتجاه وجزء البداية وآخر موضع) أساساً يُحسب منه حفظه، ولا تُحسب الإجماليات المستوردة قبلها">
+      <Section title="اكتمال بيانات الحفظ" subtitle="الاتجاه مضبوط وآخر موضع معروف لكل طالب تحفيظ: منهما يُحسب إنجازه بالصفحات (D174)">
         <div className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-card">
           <p className="text-sm text-navy">
-            طلاب تحفيظ بلا موضع معروف: <b>{noPosition}</b> {noPosition ? '— أكملهم من «ملف بيانات الطلاب» في صفحة كل حلقة قبل التطبيق.' : null}
-            {d.baselines ? <span className="ms-2 text-ink-muted">(لـ{d.baselines} طالباً نقطة انطلاق مطبَّقة)</span> : null}
+            الأكاديمية: <b>{pct}٪</b> ({totals.complete} من {totals.total} طالباً). ويُكمل المعلم طلابه من «ملف بيانات الطلاب» في صفحة الحلقة، أو من شاشة الطالب.
           </p>
-          <CircleList items={d.no_position_by_circle} empty="كل الطلاب لهم موضع." />
-          {isTop ? <BaselinePanel /> : <Notice kind="info">تطبيق نقطة الانطلاق لمدير النظام ومدير الأكاديمية.</Notice>}
+          {d.completeness_by_circle.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-gold text-navy">
+                    <th className="px-3 py-2 text-start">الحلقة</th><th className="px-3 py-2 text-start">المركز</th>
+                    <th className="px-3 py-2">الطلاب</th><th className="px-3 py-2">مكتملون</th><th className="px-3 py-2">بلا اتجاه</th><th className="px-3 py-2">بلا موضع</th><th className="px-3 py-2">الاكتمال</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.completeness_by_circle.map((c, i) => (
+                    <tr key={c.id} className={i % 2 ? 'bg-navy-50' : ''}>
+                      <td className="px-3 py-1.5"><Link href={`/circles/${c.id}?tab=students`} className="font-bold text-navy hover:underline">{c.name}</Link></td>
+                      <td className="px-3 py-1.5 text-ink-muted">{c.center}</td>
+                      <td className="px-3 py-1.5 text-center tabular-nums">{c.total}</td>
+                      <td className="px-3 py-1.5 text-center tabular-nums">{c.complete}</td>
+                      <td className="px-3 py-1.5 text-center tabular-nums">{c.no_direction}</td>
+                      <td className="px-3 py-1.5 text-center tabular-nums">{c.no_position}</td>
+                      <td className="px-3 py-1.5 text-center"><Badge tone={c.percent >= 100 ? 'green' : c.percent >= 50 ? 'amber' : 'red'}>{c.percent}٪</Badge></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Empty>لا حلقات تحفيظ قائمة.</Empty>}
+          {isTop ? <RecomputePanel /> : null}
+          <p className="text-xs text-ink-muted">ترقيم الصفحات والأجزاء وأرباع الأحزاب من AlQuran Cloud (مصحف المدينة، 604 صفحات).</p>
         </div>
       </Section>
 

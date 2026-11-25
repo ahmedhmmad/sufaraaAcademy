@@ -44,6 +44,9 @@ permissions:
   # D173: تعديل بيانات الطالب وحفظه لكل أدوار الطاقم افتراضياً في نطاق كل دور، وتُسحب من «الصلاحيات» (D160)
   - {code: students.edit,             since: 173, AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, T: O}
   - {code: students.edit_progress,    since: 173, AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, T: O}
+  # D174: تعديل طالب له تقرير شهري معتمد (بياناته وموضعه، فيُعاد حساب إنجازه). المعلم افتراضياً للمرحلة التجريبية في حلقاته،
+  # ويُسحب منه من «الصلاحيات». ومدير الأكاديمية يُمنح في الهجرة 20261125000703 (لا عمود له هنا، ولا يُمنح المشرف العام)
+  - {code: students.edit_approved,    since: 174, AD: G, CSup: C, T: O}
   - {code: pii.export,                sensitive: true, AD: G, SE: G, GS: G, grants_since: {GS: 87}}
   - {code: enrollments.manage,        AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C}
   - {code: enrollments.cross_center,  AD: G, GS: G, SE: G}
