@@ -75,6 +75,8 @@ export function TeacherStudentForm({
   const showDirection = !!student?.plan && circle?.type === 'hifz' && (hifzPrograms.find((p) => p.code === programCode)?.measure ?? 'quran') !== 'book';
   const lastPos = student?.plan?.last_idx ? positionOf(student.plan.last_idx) : null;
   const [lastSurah, setLastSurah] = useState(lastPos ? String(lastPos.surah.number) : '');
+  const [direction, setDirection] = useState(student?.plan?.direction ?? 'asc');
+  const [startJuz, setStartJuz] = useState(String(student?.plan?.start_juz ?? 1));
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -278,13 +280,23 @@ export function TeacherStudentForm({
         {showDirection && student?.plan ? (
           <>
             <F label="اتجاه الحفظ :">
-              <select name="direction" defaultValue={student.plan.direction} disabled={!student.plan.editable} className={inputCls}>
+              <select
+                name="direction"
+                value={direction}
+                onChange={(e) => {
+                  setDirection(e.target.value as 'asc' | 'desc');
+                  // من الفاتحة نزولاً يبدأ من الجزء 1، ومن الناس صعوداً يبدأ من الجزء 30 (يمكن تغييره بعدها)
+                  setStartJuz(e.target.value === 'desc' ? '30' : '1');
+                }}
+                disabled={!student.plan.editable}
+                className={inputCls}
+              >
                 <option value="asc">تنازلي (من سورة الفاتحة نزولاً)</option>
                 <option value="desc">تصاعدي (من سورة الناس صعوداً)</option>
               </select>
             </F>
             <F label="جزء البداية :">
-              <select name="start_juz" defaultValue={student.plan.start_juz} disabled={!student.plan.editable} className={inputCls}>
+              <select name="start_juz" value={startJuz} onChange={(e) => setStartJuz(e.target.value)} disabled={!student.plan.editable} className={inputCls}>
                 {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => (
                   <option key={j} value={j}>الجزء {j}</option>
                 ))}
