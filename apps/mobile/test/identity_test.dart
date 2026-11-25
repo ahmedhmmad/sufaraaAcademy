@@ -25,6 +25,7 @@ void main() {
   test('اسم المستخدم من رقم الهوية (D170)', () {
     expect(nationalIdToUsername(' ٤٠١-٢٣٤ ٥٦٧ '), '401234567');
     expect(nationalIdToUsername('AB12345'), 'ab12345');
+    expect(nationalIdToUsername('‏‪401234567‬‏'), '401234567');
     expect(nationalIdToUsername('12'), isNull);
   });
 }

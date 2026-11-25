@@ -38,6 +38,6 @@ bool mustChangePassword(Map<String, dynamic> me) => (me['profile'] as Map?)?['mu
 
 /// اسم المستخدم من رقم الهوية (D170)، كـ nationalIdToUsername في الويب؛ null إن لم يصلح اسماً.
 String? nationalIdToUsername(String input) {
-  final v = latinDigits(input).replaceAll(RegExp(r'[\s\-_.]'), '').toLowerCase();
+  final v = latinDigits(input).replaceAll(RegExp('[\\s\\-_.‎‏‪-‮⁦-⁩]'), '').toLowerCase();
   return v.isNotEmpty && isValidUsername(v) ? v : null;
 }

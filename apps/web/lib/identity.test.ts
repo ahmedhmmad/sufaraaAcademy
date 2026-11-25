@@ -47,6 +47,7 @@ describe('تحديد طريقة الدخول', () => {
 describe('اسم المستخدم من رقم الهوية (D170)', () => {
   it('أرقام عربية ومسافات وشرطات', () => expect(nationalIdToUsername(' ٤٠١-٢٣٤ ٥٦٧ ')).toBe('401234567'));
   it('جواز بأحرف: صغيرة', () => expect(nationalIdToUsername('AB12345')).toBe('ab12345'));
+  it('علامات الاتجاه الخفية تُزال', () => expect(nationalIdToUsername('‏‪401234567‬‏')).toBe('401234567'));
   it('قصير أو فارغ: null', () => {
     expect(nationalIdToUsername('12')).toBeNull();
     expect(nationalIdToUsername('')).toBeNull();
