@@ -58,7 +58,7 @@ select throws_ok($$ select public.teacher_save_student('51000000-0000-0000-0000-
   'P0001', 'forbidden', 'ولا يعدّل طالب حلقة غيره');
 create temp table d as select public.get_student_details('51000000-0000-0000-0000-000000000001') j;
 select is((select j ->> 'full_name' from d), 'طالب أول معدَّل', 'الاسم عُدِّل');
-select is((select j ->> 'whatsapp' from d), null, 'رقم الطالب لا يُقرأ كاملاً بلا صلاحية البيانات الشخصية');
+select isnt((select j ->> 'whatsapp' from d), null, 'D173: من يعدّل الطالب يقرأ رقمه كاملاً');
 select is((select j ->> 'guardian_phone_last4' from d), '5678', 'ورقم ولي الأمر محفوظ ويظهر مقنَّعاً');
 select lives_ok($$ select public.teacher_save_student('51000000-0000-0000-0000-000000000001', 'طالب أول معدَّل', 'm', null, null, '', '', null) $$,
   'الحقل الفارغ لا يمسح الرقم');

@@ -40,7 +40,10 @@ permissions:
   - {code: circles.read,              AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
   - {code: students.manage,           AD: G, GS: G, SE: G, CSup: C, HS: "G h", CS: "G c", grants_since: {CSup: 101, HS: 110, CS: 110}}
   - {code: students.read,             AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
-  - {code: students.read_pii,         sensitive: true, AD: G, SE: G, CSup: C, St: S, Gu: K, GS: G, grants_since: {GS: 87}}
+  - {code: students.read_pii,         sensitive: true, AD: G, SE: G, CSup: C, St: S, Gu: K, GS: G, HS: "G h", CS: "G c", AC: G, grants_since: {GS: 87, HS: 173, CS: 173, AC: 173}}  # D173: بيانات الطالب للأدوار العامة؛ والمعلم يراها بـ students.edit (الحساسة لا تمر بنطاق الحلقة)
+  # D173: تعديل بيانات الطالب وحفظه لكل أدوار الطاقم افتراضياً في نطاق كل دور، وتُسحب من «الصلاحيات» (D160)
+  - {code: students.edit,             since: 173, AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, T: O}
+  - {code: students.edit_progress,    since: 173, AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, T: O}
   - {code: pii.export,                sensitive: true, AD: G, SE: G, GS: G, grants_since: {GS: 87}}
   - {code: enrollments.manage,        AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C}
   - {code: enrollments.cross_center,  AD: G, GS: G, SE: G}

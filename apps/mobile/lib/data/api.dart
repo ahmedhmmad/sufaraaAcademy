@@ -235,6 +235,9 @@ class TeacherApi {
   Future<Map<String, dynamic>> formOptions() => _rpc<Map<String, dynamic>>('teacher_app_form_options');
 
   Future<Object?> teacherSaveStudent(Map<String, dynamic> params) => _rpc<Object?>('teacher_save_student', params);
+  /// الحفظ والاتجاه (D173): الاتجاه والبداية وآخر موضع، بلا قفل، بصلاحية students.edit_progress؛ null يُبقي القائم
+  Future<Object?> saveStudentProgress(String studentId, {String? direction, int? startJuz, int? lastIdx}) => _rpc<Object?>(
+      'save_student_progress', {'p_student': studentId, 'p_direction': direction, 'p_start_juz': startJuz, 'p_last_idx': lastIdx});
   Future<Object?> setStudentStartJuz(String studentId, int juz, String direction) =>
       _rpc<Object?>('set_student_start_juz', {'p_student': studentId, 'p_juz': juz, 'p_direction': direction});
   Future<Object?> enrollStudent(String studentId, String circleId, String? program) =>

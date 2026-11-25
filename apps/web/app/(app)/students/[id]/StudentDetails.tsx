@@ -46,10 +46,13 @@ export function StudentDetailsCard({
   canManage,
   planDoneQuarters,
   placements,
+  editHref,
 }: {
   studentId: string;
   details: StudentDetailsData;
   canManage: boolean;
+  /** D173: التعديل في الشاشة الموحَّدة (/students/[id]/edit) بدل النموذج القديم */
+  editHref?: string;
   planDoneQuarters: number;
   placements: { circle: string; center: string; teacher: string | null }[];
 }) {
@@ -105,7 +108,7 @@ export function StudentDetailsCard({
   );
 
   return (
-    <Card title="بيانات الطالب" action={canManage ? <button type="button" className={btnGhost} onClick={() => setEditing((v) => !v)}>{editing ? 'إغلاق' : 'تعديل البيانات'}</button> : undefined}>
+    <Card title="بيانات الطالب" action={editHref ? <a href={editHref} className={btnGhost}>تعديل البيانات</a> : canManage ? <button type="button" className={btnGhost} onClick={() => setEditing((v) => !v)}>{editing ? 'إغلاق' : 'تعديل البيانات'}</button> : undefined}>
       {editing ? (
         <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2" noValidate>
           <div className="sm:col-span-2">

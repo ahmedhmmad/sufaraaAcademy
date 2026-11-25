@@ -3,7 +3,8 @@
 // نموذج المعلم لإضافة طالب في حلقته أو تعديله (D147، spec/60): الاسم، والبرنامج الرئيسي (من نوع الحلقة) والفرعي،
 // وبيانات الحساب، ورقم الطالب ورقم ولي الأمر، وخطة الشهر بالصفحات، وحقول نموذج الطلاب (D148، spec/61).
 // الإضافة: إنشاء الحساب (Admin API بحلقة المعلم) ثم التسجيل في الحلقة ثم الحفظ؛ والتعديل: الحفظ وحده.
-// وفي التعديل اتجاه الحفظ ونقطة بدايته (D78) لبرامج الحفظ بالمصحف، قبل أول إتمام جزء (D153).
+// وفي التعديل «الحفظ والاتجاه» لبرامج الحفظ بالمصحف: الاتجاه وجزء البداية وآخر موضع، بلا قفل (D173 يعدّل D78)،
+// لمن له students.edit_progress. والحفظ بدالة واحدة لكل الأدوار (save_student، D173).
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { AHKAM, DELIVERY } from '@/lib/labels';
 import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
+import { positionOf, quranIndex, SURAHS } from '@/lib/quran';
 import { fillUsernameFromId } from '@/lib/identity';
 
 export interface TeacherFormCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[] }
@@ -35,8 +37,8 @@ export interface TeacherFormStudent {
   memorized_juz: number | null;
   ahkam_courses: string[];
   start_date: string | null;
-  /** اتجاه الحفظ ونقطة البداية (D78)؛ locked بعد أول إتمام جزء */
-  plan?: { start_juz: number; direction: 'asc' | 'desc'; locked: boolean };
+  /** الحفظ والاتجاه (D173): الاتجاه وجزء البداية وآخر آية وصلها (الفهرس العام 1..6236)؛ editable بصلاحية students.edit_progress */
+  plan?: { start_juz: number; direction: 'asc' | 'desc'; last_idx: number | null; editable: boolean };
 }
 
 function F({ label, children }: { label: string; children: ReactNode }) {
@@ -71,6 +73,8 @@ export function TeacherStudentForm({
   const [programCode, setProgramCode] = useState(student?.program ?? hifzPrograms[0]?.code ?? '');
   // برامج الحفظ بالمصحف (تحفيظ، تسميع، مراجعة، تثبيت) لا برامج الكتاب، ولا الدورات
   const showDirection = !!student?.plan && circle?.type === 'hifz' && (hifzPrograms.find((p) => p.code === programCode)?.measure ?? 'quran') !== 'book';
+  const lastPos = student?.plan?.last_idx ? positionOf(student.plan.last_idx) : null;
+  const [lastSurah, setLastSurah] = useState(lastPos ? String(lastPos.surah.number) : '');
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -92,8 +96,17 @@ export function TeacherStudentForm({
     if (nidRaw && !/^[0-9A-Za-z\s\-_.]{4,30}$/.test(nidRaw)) return setError('رقم الهوية غير صالح: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)');
     const birth = v('birth_date');
     const start = v('start_date');
+    // آخر موضع: السورة من القائمة والآية ضمن عدد آياتها
+    let lastIdx: number | null = null;
+    if (showDirection && student?.plan?.editable && v('last_surah')) {
+      lastIdx = quranIndex(Number(v('last_surah')), Number(v('last_ayah')));
+      if (lastIdx === null) {
+        const s = SURAHS[Number(v('last_surah')) - 1];
+        return setError(`آخر موضع: رقم الآية في سورة ${s?.name ?? ''} من 1 إلى ${s?.count ?? ''}`);
+      }
+    }
     const save = async (id: string) => {
-      const saved = await rpc('teacher_save_student', {
+      const saved = await rpc('save_student', {
         p_student: id,
         p_full_name: v('full_name'),
         p_gender: v('gender'),
@@ -111,13 +124,20 @@ export function TeacherStudentForm({
       if (!saved.ok) return saved;
       const nid = await saveNationalIdChange(id, nidRaw, false, student?.national_id_hint ?? null);
       if (nid && !nid.ok) return nid;
-      // اتجاه الحفظ ونقطة البداية: يُرسلان إن تغيّرا وما زالا قابلين للتعديل
+      // الحفظ والاتجاه: يُرسل ما تغيّر منها فقط (تغيير الاتجاه أو البداية يعيد اشتقاق الإتمامات في الخادم)
       const plan = student?.plan;
-      if (plan && showDirection && !plan.locked) {
+      if (plan && showDirection && plan.editable) {
         const juz = Number(v('start_juz'));
         const dir = v('direction');
-        if (juz !== plan.start_juz || dir !== plan.direction) {
-          const set = await rpc('set_student_start_juz', { p_student: id, p_juz: juz, p_direction: dir });
+        const planChanged = juz !== plan.start_juz || dir !== plan.direction;
+        const posChanged = lastIdx !== null && lastIdx !== plan.last_idx;
+        if (planChanged || posChanged) {
+          const set = await rpc('save_student_progress', {
+            p_student: id,
+            p_direction: planChanged ? dir : null,
+            p_start_juz: planChanged ? juz : null,
+            p_last_idx: posChanged ? lastIdx : null,
+          });
           if (!set.ok) return set;
         }
       }
@@ -258,17 +278,38 @@ export function TeacherStudentForm({
         {showDirection && student?.plan ? (
           <>
             <F label="اتجاه الحفظ :">
-              <select name="direction" defaultValue={student.plan.direction} disabled={student.plan.locked} className={inputCls}>
+              <select name="direction" defaultValue={student.plan.direction} disabled={!student.plan.editable} className={inputCls}>
                 <option value="asc">تنازلي (من سورة الفاتحة نزولاً)</option>
                 <option value="desc">تصاعدي (من سورة الناس صعوداً)</option>
               </select>
             </F>
             <F label="جزء البداية :">
-              <select name="start_juz" defaultValue={student.plan.start_juz} disabled={student.plan.locked} className={inputCls}>
+              <select name="start_juz" defaultValue={student.plan.start_juz} disabled={!student.plan.editable} className={inputCls}>
                 {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => (
                   <option key={j} value={j}>الجزء {j}</option>
                 ))}
               </select>
+            </F>
+            <F label="آخر سورة وصلها :">
+              <select name="last_surah" value={lastSurah} onChange={(e) => setLastSurah(e.target.value)} disabled={!student.plan.editable} className={inputCls}>
+                <option value="">— لم يُحدَّد —</option>
+                {SURAHS.map((s) => (
+                  <option key={s.number} value={s.number}>{s.number}. {s.name}</option>
+                ))}
+              </select>
+            </F>
+            <F label="آخر آية وصلها :">
+              <input
+                name="last_ayah"
+                type="number"
+                min={1}
+                max={SURAHS[Number(lastSurah) - 1]?.count ?? 286}
+                required={!!lastSurah}
+                disabled={!student.plan.editable || !lastSurah}
+                defaultValue={lastPos?.ayah ?? ''}
+                dir="ltr"
+                className={inputCls}
+              />
             </F>
           </>
         ) : null}

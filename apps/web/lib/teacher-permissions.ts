@@ -4,6 +4,8 @@ export const TEACHER_PERMISSIONS: readonly string[] = [
   "centers.read",
   "circles.read",
   "students.read",
+  "students.edit",
+  "students.edit_progress",
   "attendance.write",
   "attendance.read",
   "recitation.write",

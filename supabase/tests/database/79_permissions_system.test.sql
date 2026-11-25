@@ -34,7 +34,7 @@ insert into public.center_memberships (user_id, center_id, role) values
   ('a0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-00000000000a', 'teacher');
 
 -- البذرة: D159 في الجدول
-select is((select count(*)::int from public.role_hidden_screens where role = 'secretary' and screen = 'students'), 1, 'D159: السكرتير لا يرى شاشة الطلاب (بذرة)');
+select is((select count(*)::int from public.role_hidden_screens where role = 'secretary' and screen = 'students'), 0, 'D173 (يعدّل D159): السكرتير يرى شاشة الطلاب افتراضياً');
 
 -- من لا يدير الصلاحيات
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');

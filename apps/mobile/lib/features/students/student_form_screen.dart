@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors.dart';
 import '../../core/identity.dart' show nationalIdToUsername;
 import '../../core/providers.dart';
+import '../../core/quran.dart';
 import '../../core/texts.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
@@ -96,6 +97,10 @@ class _FormState extends ConsumerState<_Form> {
   late final Set<String> _ahkamSet = {...((_d['ahkam_courses'] as List?) ?? const []).map((e) => '$e')};
   late String _direction = _plan?['direction'] == 'desc' ? 'desc' : 'asc';
   late int _startJuz = (_plan?['start_juz'] as num?)?.toInt() ?? 1;
+  /// آخر موضع وصله (D173): السورة من القائمة والآية بالرقم
+  late final QuranPos? _lastPos = (_plan?['last_idx'] as num?) == null ? null : Quran.instance.positionOf((_plan!['last_idx'] as num).toInt());
+  late int? _lastSurah = _lastPos?.surah.number;
+  late final _lastAyah = TextEditingController(text: _lastPos?.ayah.toString() ?? '');
   bool _busy = false;
   String? _error;
   ({String id, String login, String password})? _pending;
@@ -109,7 +114,7 @@ class _FormState extends ConsumerState<_Form> {
 
   @override
   void dispose() {
-    for (final c in [_name, _login, _nid, _wa, _gp, _juz, _planPages]) {
+    for (final c in [_name, _login, _nid, _wa, _gp, _juz, _planPages, _lastAyah]) {
       c.dispose();
     }
     super.dispose();
@@ -137,6 +142,15 @@ class _FormState extends ConsumerState<_Form> {
     if (nid.isNotEmpty && !RegExp(r'^[0-9A-Za-z\s\-_.]{4,30}$').hasMatch(nid)) {
       return setState(() => _error = 'رقم الهوية غير صالح: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)');
     }
+    // آخر موضع (D173): الآية ضمن عدد آيات السورة المختارة
+    int? lastIdx;
+    if (_showDirection && _lastSurah != null) {
+      lastIdx = Quran.instance.index(_lastSurah!, int.tryParse(_lastAyah.text.trim()) ?? 0);
+      if (lastIdx == null) {
+        final s = Quran.instance.surahs[_lastSurah! - 1];
+        return setState(() => _error = 'آخر موضع: رقم الآية في سورة ${s.name} من 1 إلى ${s.count}');
+      }
+    }
     final hifz = circle['type'] == 'hifz';
     final program = hifz ? _program : null;
     final courseProgram = hifz ? null : _courseProgram;
@@ -158,10 +172,15 @@ class _FormState extends ConsumerState<_Form> {
         'p_start_date': _start != null && _start != _en?['start_date'] ? _start : null,
       });
       if (nid.isNotEmpty) await api.saveNationalId(id, nid);
-      // اتجاه الحفظ ونقطة البداية: يُرسلان إن تغيّرا وما زالا قابلين للتعديل (D78، D153)
+      // الحفظ والاتجاه (D173، يعدّل D78): يُرسل ما تغيّر منها فقط، والخادم يعيد اشتقاق الإتمامات
       final plan = _plan;
-      if (plan != null && _showDirection && plan['locked'] != true && (_startJuz != plan['start_juz'] || _direction != plan['direction'])) {
-        await api.setStudentStartJuz(id, _startJuz, _direction);
+      if (plan != null && _showDirection && plan['locked'] != true) {
+        final planChanged = _startJuz != plan['start_juz'] || _direction != plan['direction'];
+        final posChanged = lastIdx != null && lastIdx != (plan['last_idx'] as num?)?.toInt();
+        if (planChanged || posChanged) {
+          await api.saveStudentProgress(id,
+              direction: planChanged ? _direction : null, startJuz: planChanged ? _startJuz : null, lastIdx: posChanged ? lastIdx : null);
+        }
       }
     }
 
@@ -287,10 +306,14 @@ class _FormState extends ConsumerState<_Form> {
               locked ? null : (v) => setState(() => _direction = v ?? 'asc')),
         ),
         _F('جزء البداية', _drop<int>(_startJuz, {for (var j = 1; j <= 30; j++) j: 'الجزء $j'}, locked ? null : (v) => setState(() => _startJuz = v ?? 1))),
+        _F('آخر سورة وصلها', _drop<int?>(_lastSurah, {null: '— لم يُحدَّد —', for (final s in Quran.instance.surahs) s.number: '${s.number}. ${s.name}'},
+            locked ? null : (v) => setState(() => _lastSurah = v))),
+        if (_lastSurah != null)
+          _F('آخر آية وصلها', TextField(controller: _lastAyah, enabled: !locked, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly])),
         if (locked)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Text('لا يُعدَّل الاتجاه بعد أول إتمام جزء', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
+            child: Text('تعديل الحفظ غير متاح لك (من «الصلاحيات»)', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
           ),
       ],
       _F('خطة الشهر (صفحات)', TextField(controller: _planPages, keyboardType: const TextInputType.numberWithOptions(decimal: true))),

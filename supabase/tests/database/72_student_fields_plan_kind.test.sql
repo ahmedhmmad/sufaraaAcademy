@@ -65,7 +65,7 @@ select is((select (x ->> 'done_quarters')::numeric from jsonb_array_elements(pub
 select lives_ok($$ select public.teacher_save_student(p_student => '51000000-0000-0000-0000-000000000001', p_full_name => 'طالب تثبيت', p_gender => 'm',
   p_birth_date => '2012-05-06', p_delivery_mode => 'online', p_memorized_juz => 30, p_ahkam => array['advanced'], p_start_date => current_date - 120) $$, 'المعلم يحفظ الحقول الجديدة');
 create temp table d as select public.get_student_details('51000000-0000-0000-0000-000000000001') j;
-select is((select j ->> 'birth_date' from d), null, 'الميلاد لا يقرؤه المعلم');
+select isnt((select j ->> 'birth_date' from d), null, 'D173 (يعدّل D148): المعلم يقرأ الميلاد بصلاحية التعديل');
 select is((select (j ->> 'birth_set')::boolean from d), true, 'ويعرف أنه مسجَّل');
 select is((select j ->> 'delivery_mode' from d), 'online', 'نظام التسميع');
 select is((select (j ->> 'memorized_juz')::int from d), 30, 'عدد الأجزاء');
@@ -82,7 +82,7 @@ select is((select birth_date from public.profiles where id = 'a0000000-0000-0000
 -- ── الهوية ──
 set local role authenticated;
 select ok(public.authorize_national_id('a0000000-0000-0000-0000-000000000011', 'write'), 'معلم الطالب يكتب هويته');
-select throws_ok($$ select public.authorize_national_id('a0000000-0000-0000-0000-000000000011', 'read') $$, 'P0001', 'forbidden', 'ولا يقرؤها كاملة');
+select lives_ok($$ select public.authorize_national_id('a0000000-0000-0000-0000-000000000011', 'read') $$, 'D173: ويقرؤها كاملة بصلاحية التعديل');
 select throws_ok($$ select national_id_hash from public.profiles $$, '42501', null, 'البصمة لا تُقرأ من العميل');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');
@@ -95,8 +95,8 @@ select throws_ok($$ select public.admin_store_national_id('a0000000-0000-0000-00
   'P0001', 'conflict', 'هوية مكررة لطالبين مرفوضة');
 select throws_ok($$ select public.admin_store_national_id('a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000012', 'v1:d:e:f', '2222', null) $$,
   'P0001', 'validation_failed', 'لا حفظ بلا بصمة');
-select throws_ok($$ select public.admin_store_national_id('a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000011', null, null, null) $$,
-  'P0001', 'forbidden', 'المعلم لا يمسح الهوية');
+select lives_ok($$ select public.admin_store_national_id('a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000011', null, null, null) $$,
+  'D173 (يعدّل D148): المعلم يمسح الهوية بصلاحية التعديل');
 select lives_ok($$ select public.admin_store_national_id('a0000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000011', null, null, null) $$, 'ومشرف المركز يمسحها');
 reset role;
 select is((select national_id_hash from public.profiles where id = 'a0000000-0000-0000-0000-000000000011'), null, 'والمسح يزيل البصمة');

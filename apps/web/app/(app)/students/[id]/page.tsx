@@ -22,11 +22,10 @@ import { TransferStudentCenter, TransferStudentCircle } from '@/components/Trans
 import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
 import { getTemplate } from '@/lib/server/template';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
-import { FigmaStudentEdit } from '@/components/FigmaForms';
 import { programLabel, StudentPrograms, type ProgramsHistory } from './StudentPrograms';
 import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
 import type { GuardianMonthlyState } from './GuardianMonthly';
-import { EnrollInCircle, EnrollmentProgram, GuardianCreate, MemorizationPlanForm, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
+import { EnrollInCircle, EnrollmentProgram, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
   new_memorization: { label: 'حفظ جديد', tone: 'gold' },
@@ -191,6 +190,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const p = progress?.progress ?? null;
   const st = STUDENT_STATUS[student.status]!;
   const canManage = can(me, 'students.manage', centerId);
+  // D173: من يعدّل الطالب (صلاحية في «الصلاحيات» لكل الأدوار افتراضياً) يفتح الشاشة الموحَّدة
+  const rights = ((await supabase.rpc('student_edit_rights', { p_student: id })).data ?? {}) as { edit?: boolean; edit_progress?: boolean };
+  const editHref = rights.edit ? `/students/${id}/edit` : undefined;
   const activeCircles = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string; name: string } | null)).filter(Boolean) as { id: string; name: string }[];
 
   // خريطة الأجزاء الثلاثين: مؤكَّد إتمامه، والجزء الحالي، وما بعده
@@ -538,11 +540,15 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                         </div>
                       ))}
                     </dl>
-                    <FigmaStudentEdit studentId={id} values={details} canManage={canManage} />
+                    {editHref ? (
+                      <Link href={editHref} className="inline-flex h-10 items-center rounded-xl border border-navy px-4 text-sm font-bold text-navy transition hover:bg-navy-50">
+                        تعديل بيانات الطالب
+                      </Link>
+                    ) : null}
                   </div>
                 </Section>
               ) : (
-                <StudentDetailsCard studentId={id} details={details} canManage={canManage} planDoneQuarters={planDone} placements={placements} />
+                <StudentDetailsCard studentId={id} details={details} canManage={false} editHref={editHref} planDoneQuarters={planDone} placements={placements} />
               )
             ) : null}
 
@@ -573,11 +579,6 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           </div>
 
           <aside className="space-y-6">
-            {can(me, 'plans.manage', centerId) && done.size === 0 ? (
-              <Card title="خطة الحفظ">
-                <MemorizationPlanForm studentId={id} startJuz={p?.start_juz ?? 1} direction={p?.direction ?? 'asc'} />
-              </Card>
-            ) : null}
 
             <Card title="أولياء الأمور">
               {guardians?.length ? (

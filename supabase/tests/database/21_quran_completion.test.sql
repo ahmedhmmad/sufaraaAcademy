@@ -108,8 +108,8 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;
 select is((public.set_student_start_juz('51000000-0000-0000-0000-000000000004', 30, 'desc') ->> 'direction'), 'desc', 'ضبط الاتجاه التنازلي من 30');
 select is(pg_temp.err($$select public.set_student_start_juz('51000000-0000-0000-0000-000000000004', 30, 'sideways')$$), 'validation_failed', 'اتجاه غير صالح');
-select is(pg_temp.err($$select public.set_student_start_juz('51000000-0000-0000-0000-000000000001', 1, 'desc')$$), 'invalid_state|juz_completions_exist',
-  'ولا تغيير بعد وجود إتمامات');
+select is(pg_temp.err($$select public.set_student_start_juz('51000000-0000-0000-0000-000000000001', 1, 'desc')$$), 'no_error',
+  'D173 (يعدّل D78): التغيير مسموح بعد وجود إتمامات، ويعاد الاشتقاق');
 
 select * from finish();
 rollback;

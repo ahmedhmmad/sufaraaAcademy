@@ -67,7 +67,6 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
     const quarters = pagesRaw ? pagesToQuarters(pagesRaw) : null;
     if (pagesRaw && quarters === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
     const juz = v('memorized_juz');
-    const month = v('plan_month');
     const login = v('username');
     const password = { value: '' };
     await run(
@@ -86,18 +85,21 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
         const studentId = made.data.student_id;
         password.value = made.data.temporary_password;
         if (!studentId) return { ok: true as const, data: null };
-        const details = await rpc('set_student_details', {
+        // التسجيل أولاً، ثم الحفظ بالدالة الموحَّدة لكل الأدوار (D173؛ بلا حقلي المنهج وشهر الخطة الملغيين: الخطة للشهر الجاري)
+        const circle = v('circle_id');
+        if (circle) {
+          const en = await rpc('enroll_student', { p_student: studentId, p_circle: circle, p_client_op_id: crypto.randomUUID(), p_program: chosen?.type === 'hifz' ? v('program') || null : null });
+          if (!en.ok) return en;
+        }
+        const details = await rpc('save_student', {
           p_student: studentId,
           p_full_name: v('full_name'),
-          p_birth_date: v('birth_date') || null,
           p_gender: v('gender'),
-          p_national_id: null, // يُتجاهل في الخادم (D82)؛ التوقيع يشترطه
-          p_curriculum: null,
+          p_birth_date: v('birth_date') || null,
           p_delivery_mode: v('delivery_mode') || null,
           p_memorized_juz: juz ? Number(juz) : null,
           p_whatsapp: wa.value,
           p_plan_quarters: quarters,
-          p_plan_month: month ? `${month}-01` : null,
           p_ahkam: [],
         });
         if (!details.ok) return details;
@@ -105,11 +107,6 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
         if (v('national_id')) {
           const nid = await saveNationalId(studentId, v('national_id'));
           if (!nid.ok) return nid;
-        }
-        const circle = v('circle_id');
-        if (circle) {
-          const en = await rpc('enroll_student', { p_student: studentId, p_circle: circle, p_client_op_id: crypto.randomUUID(), p_program: chosen?.type === 'hifz' ? v('program') || null : null });
-          if (!en.ok) return en;
         }
         return { ok: true as const, data: { studentId } };
       },
@@ -215,9 +212,6 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
         <div className="grid gap-4 md:grid-cols-2">
           <L title="خطة الشهر (صفحات)" hint="كسور مقبولة، مثل 10 أو 12.5">
             <input className={field} name="plan_pages" dir="ltr" />
-          </L>
-          <L title="شهر الخطة">
-            <input className={field} name="plan_month" type="month" />
           </L>
         </div>
       </Section>

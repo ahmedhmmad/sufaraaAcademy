@@ -1,4 +1,5 @@
-// تعديل المعلم لطالب من طلاب حلقاته (D147، D148): حقوله كلها، وتحتها ما كان في قسم «البيانات والحساب»: التسجيل وأولياء الأمور والحساب.
+// تعديل الطالب (D147، D148، وD173: لكل الأدوار بصلاحية students.edit في نطاقها): حقوله كلها، و«الحفظ والاتجاه» بصلاحية
+// students.edit_progress، وتحتها التسجيل وأولياء الأمور والحساب.
 import { notFound } from 'next/navigation';
 import { AccountActions } from '@/components/AccountActions';
 import { KindTag } from '@/components/CircleKind';
@@ -11,28 +12,32 @@ import { UUID_RE } from '@/lib/uuid';
 import { TeacherStudentForm } from '../../TeacherStudentForm';
 import type { StudentDetailsData } from '../StudentDetails';
 
-export default async function TeacherStudentEditPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentEditPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
   const opts = await loadTeacherFormOptions(supabase, me.profile.id);
-  const [{ data: student }, { data: details, error }, { data: enrollments }, { data: guardians }, { data: prog }, { count: completions }] = await Promise.all([
+  const [{ data: student }, { data: details, error }, { data: enrollments }, { data: guardians }, { data: prog }, { data: rightsRaw }] = await Promise.all([
     supabase.from('students').select('id, home_center_id, profiles!students_profile_id_fkey(id, full_name, username, gender, active)').eq('id', id).maybeSingle(),
     supabase.rpc('get_student_details', { p_student: id }),
     supabase
       .from('enrollments')
-      .select('id, status, circle_id, program, course_program_id, start_date, end_date, circles(name, type)')
+      .select('id, status, circle_id, program, course_program_id, start_date, end_date, circles(name, type, programs, center_id)')
       .eq('student_id', id)
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
     supabase.from('student_progress').select('start_juz, direction').eq('student_id', id).maybeSingle(),
-    supabase.from('student_juz_completions').select('*', { count: 'exact', head: true }).eq('student_id', id),
+    supabase.rpc('student_edit_rights', { p_student: id }),
   ]);
-  if (!student || error) notFound();
-  // تسجيله في حلقة من حلقات هذا المعلم؛ وإلا فليس من طلابه
-  const en = (enrollments ?? []).find((e) => e.status === 'active' && opts.circles.some((c) => c.id === e.circle_id));
+  const rights = (rightsRaw ?? {}) as { edit?: boolean; edit_progress?: boolean; last_idx?: number | null };
+  if (!student || error || !rights.edit) notFound();
+  // تسجيله القائم: في حلقة يدرّسها الفاعل إن وُجد، وإلا أحدث تسجيل قائم (كالدالة save_student)
+  const active = (enrollments ?? []).filter((e) => e.status === 'active');
+  const en = active.find((e) => opts.circles.some((c) => c.id === e.circle_id)) ?? active[0];
   if (!en) notFound();
+  const enCircle = en.circles as unknown as { name: string; type: 'hifz' | 'course'; programs: string[] | null; center_id: string };
+  const circle = opts.circles.find((c) => c.id === en.circle_id) ?? { id: en.circle_id as string, name: enCircle.name, center: enCircle.center_id, type: enCircle.type, programs: enCircle.programs ?? [] };
   const d = details as StudentDetailsData;
   const p = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; active: boolean };
 
@@ -46,7 +51,7 @@ export default async function TeacherStudentEditPage({ params }: { params: Promi
           full_name: p.full_name,
           gender: p.gender,
           login: p.username,
-          circle: opts.circles.find((c) => c.id === en.circle_id) ?? null,
+          circle,
           program: en.program as string | null,
           course_program: en.course_program_id as string | null,
           whatsapp_hint: d.whatsapp ? d.whatsapp.replace(/^[+]/, '00') : d.whatsapp_last4 ? `••••${d.whatsapp_last4}` : null,
@@ -59,8 +64,8 @@ export default async function TeacherStudentEditPage({ params }: { params: Promi
           memorized_juz: d.memorized_juz,
           ahkam_courses: d.ahkam_courses,
           start_date: en.start_date as string,
-          // اتجاه الحفظ (D78): يُضبط قبل أول إتمام جزء فقط
-          plan: { start_juz: (prog?.start_juz as number | undefined) ?? 1, direction: prog?.direction === 'desc' ? 'desc' : 'asc', locked: (completions ?? 0) > 0 },
+          // الحفظ والاتجاه (D173، يعدّل D78): بلا قفل، لمن له students.edit_progress، وآخر موضع وصله
+          plan: { start_juz: (prog?.start_juz as number | undefined) ?? 1, direction: prog?.direction === 'desc' ? 'desc' : 'asc', last_idx: rights.last_idx ?? null, editable: !!rights.edit_progress },
         }}
       />
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
