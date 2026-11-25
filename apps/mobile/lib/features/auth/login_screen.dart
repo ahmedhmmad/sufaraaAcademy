@@ -3,7 +3,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../app.dart' show mfaPending, passwordChangePending;
+import '../../app.dart' show loginInProgress, mfaPending, passwordChangePending;
 import '../../core/config.dart';
 import '../../core/errors.dart';
 import '../../core/identity.dart';
@@ -38,7 +38,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     // فُتح التطبيق وجلسته تنتظر الرمز: خطوة الرمز مباشرة
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkMfa());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (await _checkMfa()) return;
+      // جلسة قائمة لحساب أُعيد تعيين كلمته: نموذج التغيير مباشرة
+      if (ref.read(supabaseProvider).auth.currentSession != null && passwordChangePending.value && mounted) {
+        setState(() => _mustChange = true);
+      }
+    });
   }
 
   Future<bool> _checkMfa() async {
@@ -54,7 +60,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _afterSignIn() async {
     final auth = ref.read(supabaseProvider).auth;
     final me = await ref.read(apiProvider).me();
-    if (me['must_change_password'] == true) {
+    if (mustChangePassword(me)) {
       // تغيير الكلمة من التطبيق نفسه: تبقى الجلسة والتوجيه عند شاشة الدخول حتى يتم
       passwordChangePending.value = true;
       if (mounted) {
@@ -83,6 +89,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
+      loginInProgress.value = true;
       await ref.read(supabaseProvider).auth.mfa.challengeAndVerify(factorId: _factorId!, code: _code.text.trim());
       await _afterSignIn();
     } on AuthException {
@@ -90,6 +97,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e) {
       setState(() => _error = ApiError.from(e).message);
     } finally {
+      loginInProgress.value = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -108,7 +116,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref.read(apiProvider).changePassword(current, _newPass.text);
       if (email == null) throw ApiError('unauthenticated');
-      // الخادم أبطل الجلسات القائمة: ندخل من جديد بالكلمة الجديدة
+      // الخادم يُبقي هذه الجلسة ويُخرج غيرها؛ ندخل من جديد بالكلمة الجديدة لجلسة نظيفة
+      loginInProgress.value = true;
       passwordChangePending.value = false;
       await auth.signInWithPassword(email: email, password: _newPass.text);
       _password.text = _newPass.text;
@@ -124,6 +133,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               : err.message;
       if (mounted) setState(() => _error = msg);
     } finally {
+      loginInProgress.value = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -140,6 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
     final auth = ref.read(supabaseProvider).auth;
     try {
+      loginInProgress.value = true;
       await auth.signInWithPassword(email: email, password: _password.text);
       // من فعّل التحقق بخطوتين: خطوة الرمز قبل الدخول (D158 م-ج)؛ والتوجيه يبقيه هنا حتى يُدخله
       if (await _checkMfa()) return;
@@ -147,6 +158,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e) {
       setState(() => _error = ApiError.from(e).message);
     } finally {
+      loginInProgress.value = false;
       if (mounted) setState(() => _busy = false);
     }
   }

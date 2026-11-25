@@ -8,7 +8,7 @@ import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
-/// «حسابي» (50 §6-9): الاسم والدور والمركز ونسخة التطبيق والخروج. تغيير كلمة المرور من موقع الأكاديمية حالياً.
+/// «حسابي» (50 §6-9): الاسم والدور والمركز ونسخة التطبيق وتغيير كلمة المرور (D169) والخروج.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -50,9 +50,12 @@ class AccountScreen extends ConsumerWidget {
                   _Field(label: 'الدور', value: _roles[ms['role']] ?? '${ms['role']}'),
                 _Field(label: 'نسخة التطبيق', value: appVersion),
                 const SizedBox(height: 8),
-                const Text('لتغيير كلمة المرور ادخل إلى موقع الأكاديمية، أو تواصل مع مشرف المركز.',
-                    style: TextStyle(color: Brand.inkMuted, fontSize: 13)),
-                const SizedBox(height: 24),
+                OutlineBtn(
+                  label: 'تغيير كلمة المرور',
+                  icon: Icons.lock_reset,
+                  onPressed: () => context.push('/account/password'),
+                ),
+                const SizedBox(height: 12),
                 OutlineBtn(
                   label: 'تسجيل الخروج',
                   icon: Icons.logout,

@@ -32,7 +32,7 @@ class MoreScreen extends ConsumerWidget {
       (Icons.shield_outlined, 'أمان الحساب والتوقيع', 'التحقق بخطوتين وإدارة توقيعك', '/security'),
       (Icons.event_note_outlined, 'يومي', 'حلقات اليوم واختيار يوم سابق', '/today'),
       (Icons.sync, 'المزامنة', queued == 0 ? 'كل ما سجّلته أُرسل' : '$queued عمليات بانتظار الإرسال', '/sync'),
-      (Icons.person_outline, 'حسابي', 'الدور ونسخة التطبيق', '/account'),
+      (Icons.person_outline, 'حسابي', 'الدور وكلمة المرور ونسخة التطبيق', '/account'),
     ];
     return Scaffold(
       appBar: const TopBar(subtitle: 'حسابي'),

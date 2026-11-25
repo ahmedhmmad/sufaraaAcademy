@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app.dart' show passwordChangePending;
+import '../../core/identity.dart';
 import '../../core/providers.dart';
 import '../../core/sync.dart';
 import 'sync_screen.dart';
@@ -29,7 +30,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       ref.read(syncProvider.notifier).syncNow(force: true);
       // حساب أُعيد تعيين كلمته والجلسة مفتوحة: يُوجَّه لتغييرها بدل شاشات بلا صلاحية
       ref.read(meProvider.future).then((me) {
-        if (me['must_change_password'] == true) passwordChangePending.value = true;
+        if (mustChangePassword(me)) passwordChangePending.value = true;
       }, onError: (_) {});
     });
   }

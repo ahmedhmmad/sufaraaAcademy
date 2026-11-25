@@ -29,3 +29,6 @@ String? resolveLoginEmail(String input, String academyDomain) {
   if (isValidUsername(username)) return usernameToLoginEmail(username, academyDomain);
   return null;
 }
+
+/// علم تغيير كلمة المرور الإلزامي من ردّ me(): داخل `profile` كما يقرؤه الويب (lib/gate.ts)، لا في الجذر (D169)
+bool mustChangePassword(Map<String, dynamic> me) => (me['profile'] as Map?)?['must_change_password'] == true;
