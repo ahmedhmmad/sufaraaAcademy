@@ -25,6 +25,8 @@ export interface NotesRange {
   descending: boolean;
   /** رقم سورة النهاية (للحفظ المستنتج) */
   toSurah: Surah | null;
+  /** «المنهج» في تقارير نموذج المعلمين (تشرين الأول): يُعرض في عمود البرنامج */
+  curriculum: string | null;
 }
 
 /** توحيد الإملاء للمطابقة: بلا تشكيل ولا «سورة»، والهمزات والياء والتاء المربوطة. */
@@ -66,7 +68,7 @@ export function parseNotesRange(notes: string | null | undefined): NotesRange | 
   if (!text) return null;
   const out: NotesRange = {
     from: { surah: '', ayah: null }, to: { surah: '', ayah: null }, rest: '', issues: [], readingPages: null,
-    attendance: null, absence: null, memorized: null, pages: null, descending: false, toSurah: null,
+    attendance: null, absence: null, memorized: null, pages: null, descending: false, toSurah: null, curriculum: null,
   };
   const rest: string[] = [];
   let found = false;
@@ -79,6 +81,22 @@ export function parseNotesRange(notes: string | null | undefined): NotesRange | 
     if ((m = seg.match(/^أيام الغياب\s*:\s*(.+)$/))) { out.absence = num(m[1]!); found = found || out.absence !== null; continue; }
     if ((m = seg.match(/^الصفحات\s*:\s*(.+)$/))) { out.pages = num(m[1]!); found = found || out.pages !== null; continue; }
     if (/^الصفحات\s*\(كما في التقرير\)/.test(seg)) { found = true; continue; }
+    // صيغة نموذج تقرير المعلمين المستورد (أكتوبر 2026): «المنهج: حفظ · آخر ما وصل إليه: القيامة 19 · الأجزاء المحفوظة: 1 · العمر: 12»
+    if ((m = seg.match(/^الأجزاء المحفوظة\s*:\s*(.+)$/))) { out.memorized = num(m[1]!); found = found || out.memorized !== null; continue; }
+    if ((m = seg.match(/^المنهج\s*:\s*(.+)$/))) { out.curriculum = m[1]!.trim(); found = true; continue; }
+    if ((m = seg.match(/^آخر ما وصل إليه\s*:\s*(.+)$/))) {
+      // «تمت/كاملة» بعد اسم السورة: وصل آخرها
+      const v = m[1]!.trim();
+      const done = /\s*(تمت|تم|كاملة|كامله)$/.test(v);
+      const r = end(v.replace(/\s*(تمت|تم|كاملة|كامله)$/, ''), true);
+      if (r.surah) {
+        out.to = done ? { surah: r.surah.name, ayah: r.surah.count } : r.end;
+        out.toSurah = r.surah;
+        found = true;
+        continue;
+      }
+      // ليس سورة («تلاوة جزء عم»، «مراجعة القاعدة»): يبقى ملاحظة
+    }
     if ((m = seg.match(/^الموضع\s*:\s*من\s+(.+?)\s*[-–]\s*(.+)$/))) {
       const a = end(m[1]!, true);
       const b = end(m[2]!, true);

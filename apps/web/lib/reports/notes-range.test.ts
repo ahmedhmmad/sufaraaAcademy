@@ -49,3 +49,22 @@ describe('ملاحظات التقارير القديمة المنظَّمة', ()
     expect(asc?.descending).toBe(false);
   });
 });
+
+describe('صيغة نموذج تقرير المعلمين (أكتوبر 2026)', () => {
+  it('آخر ما وصل إليه إلى عمود «إلى»، والأجزاء المحفوظة، والمنهج، والعمر يبقى ملاحظة', () => {
+    const r = parseNotesRange('المنهج: حفظ · آخر ما وصل إليه: القيامة 19 · الأجزاء المحفوظة: 1 · العمر: 12');
+    expect(r).toMatchObject({ curriculum: 'حفظ', memorized: 1, rest: 'العمر: 12', issues: [] });
+    expect(formatEnd(r!.to)).toBe('القيامة 19');
+    expect(formatEnd(r!.from)).toBe('');
+  });
+  it('اسم السورة ملتصقاً بالرقم، و«تمت» = آخر السورة', () => {
+    expect(formatEnd(parseNotesRange('آخر ما وصل إليه: النساء14')!.to)).toBe('النساء 14');
+    expect(formatEnd(parseNotesRange('آخر ما وصل إليه: القيامة تمت')!.to)).toBe('القيامة 40');
+    expect(formatEnd(parseNotesRange('آخر ما وصل إليه: ص 28')!.to)).toBe('ص 28');
+  });
+  it('ما ليس سورة يبقى ملاحظة', () => {
+    const r = parseNotesRange('المنهج: تلاوة · آخر ما وصل إليه: تلاوة جزء عم');
+    expect(r).toMatchObject({ curriculum: 'تلاوة', rest: 'آخر ما وصل إليه: تلاوة جزء عم' });
+    expect(r!.to.surah).toBe('');
+  });
+});

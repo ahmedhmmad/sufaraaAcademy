@@ -214,6 +214,8 @@ export function hifzCells(r: CircleExportRow, workingDays: number | null = null)
   }
   return {
     ...base,
+    // «المنهج» من تقرير المعلم المستورد يُعرض في عمود البرنامج (حفظ ← تحفيظ)
+    program: nr?.curriculum ? (nr.curriculum === 'حفظ' ? 'تحفيظ' : nr.curriculum) : base.program,
     attendance: attendanceOf(r, nr, workingDays),
     notes: nr ? nr.rest : r.notes ?? '',
     from,

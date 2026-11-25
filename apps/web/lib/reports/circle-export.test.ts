@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { hifzCells, type CircleExportRow } from './circle-export';
+
+const row = (notes: string, extra: Partial<CircleExportRow> = {}): CircleExportRow => ({
+  student_id: 's', name: 'طالب', birth_date: null, new_quarters: 20, review_quarters: 40, from_idx: null, to_idx: null,
+  memorized_juz: null, completed_quran: false, attendance_days: 0, absence_days: 0, notes, program: 'hifz', ...extra,
+});
+
+describe('صف التحفيظ من ملاحظات نموذج تقرير المعلمين (أكتوبر 2026)', () => {
+  it('آخر ما وصل إليه في «إلى»، والأجزاء في «الحفظ بالكامل»، والمنهج في البرنامج، والباقي ملاحظة', () => {
+    const c = hifzCells(row('المنهج: حفظ · آخر ما وصل إليه: القيامة 19 · الأجزاء المحفوظة: 1 · العمر: 12'), 0);
+    expect(c.to).toBe('القيامة 19');
+    expect(c.from).toBe('—');
+    expect(c.memorized).not.toBe('—');
+    expect(c.program).toBe('تحفيظ');
+    expect(c.notes).toBe('العمر: 12');
+    expect(c.pages).toBe(5);
+    expect(c.review).toBe(10);
+  });
+  it('منهج غير الحفظ يظهر كما كتبه المعلم', () => {
+    expect(hifzCells(row('المنهج: قراءة · آخر ما وصل إليه: النبأ 30'), 0).program).toBe('قراءة');
+  });
+});
