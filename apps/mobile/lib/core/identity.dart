@@ -7,7 +7,10 @@ final e164Re = RegExp(r'^\+[1-9][0-9]{6,14}$');
 /// البادئة المحجوزة للبريد الاصطناعي المشتق من الجوال.
 const phoneLoginPrefix = 'tel.';
 
-String normalizeUsername(String input) => input.trim().toLowerCase();
+/// الأرقام العربية والفارسية (٠١٢ ۰۱۲) إلى لاتينية: من يكتب رقم هويته بلوحة عربية (D170).
+String latinDigits(String input) => input.replaceAllMapped(RegExp('[٠-٩۰-۹]'), (m) => String.fromCharCode(0x30 + (m[0]!.codeUnitAt(0) & 0xf)));
+
+String normalizeUsername(String input) => latinDigits(input).trim().toLowerCase();
 
 bool isValidUsername(String username) => usernameRe.hasMatch(username) && !username.startsWith(phoneLoginPrefix);
 
@@ -21,7 +24,7 @@ String phoneToLoginEmail(String phone, String academyDomain) =>
 
 /// بريد حقيقي، أو جوال E.164، أو اسم مستخدم: كلها تنتهي ببريد دخول، وإلا null.
 String? resolveLoginEmail(String input, String academyDomain) {
-  final value = input.trim();
+  final value = latinDigits(input).trim();
   if (value.isEmpty) return null;
   if (value.contains('@')) return value.toLowerCase();
   if (e164Re.hasMatch(value)) return phoneToLoginEmail(value, academyDomain);
@@ -32,3 +35,9 @@ String? resolveLoginEmail(String input, String academyDomain) {
 
 /// علم تغيير كلمة المرور الإلزامي من ردّ me(): داخل `profile` كما يقرؤه الويب (lib/gate.ts)، لا في الجذر (D169)
 bool mustChangePassword(Map<String, dynamic> me) => (me['profile'] as Map?)?['must_change_password'] == true;
+
+/// اسم المستخدم من رقم الهوية (D170)، كـ nationalIdToUsername في الويب؛ null إن لم يصلح اسماً.
+String? nationalIdToUsername(String input) {
+  final v = latinDigits(input).replaceAll(RegExp(r'[\s\-_.]'), '').toLowerCase();
+  return v.isNotEmpty && isValidUsername(v) ? v : null;
+}

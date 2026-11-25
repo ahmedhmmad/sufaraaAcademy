@@ -11,6 +11,7 @@ import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 import { useHifzPrograms } from '@/lib/use-hifz-programs';
+import { fillUsernameFromId } from '@/lib/identity';
 
 
 const field = 'w-full rounded-xl border border-[#d6dbe5] bg-white px-3 py-2.5 text-xs text-ink focus:border-gold focus:outline-none';
@@ -143,7 +144,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
             <input className={field} name="username" required dir="ltr" pattern="[a-z0-9._]{4,30}" autoCapitalize="none" />
           </L>
           <L title="رقم الهوية">
-            <input className={field} name="national_id" dir="ltr" maxLength={30} />
+            <input className={field} name="national_id" dir="ltr" maxLength={30} onInput={(e) => fillUsernameFromId(e.currentTarget)} />
           </L>
           <L title="تاريخ الميلاد">
             <input className={field} name="birth_date" type="date" />

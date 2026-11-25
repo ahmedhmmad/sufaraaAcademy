@@ -85,7 +85,7 @@ export function LoginForm() {
     <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
       <div>
         <label htmlFor="identifier" className="mb-1 block text-sm font-medium text-ink">
-          اسم المستخدم أو الجوال أو البريد
+          رقم الهوية أو اسم المستخدم أو الجوال أو البريد
         </label>
         <input
           id="identifier"

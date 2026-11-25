@@ -130,7 +130,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ? 'كلمة المرور الحالية غير صحيحة'
           : err.reason == 'same_password'
               ? 'اختر كلمة مرور مختلفة عن الحالية'
-              : err.message;
+              : err.reason == 'default_password'
+                  ? 'هذه كلمة المرور الافتراضية؛ اختر كلمة خاصة بك'
+                  : err.message;
       if (mounted) setState(() => _error = msg);
     } finally {
       loginInProgress.value = false;
@@ -141,7 +143,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _submit() async {
     final email = resolveLoginEmail(_id.text, academyDomain);
     if (email == null || _password.text.isEmpty) {
-      setState(() => _error = 'اكتب اسم المستخدم أو البريد، وكلمة المرور');
+      setState(() => _error = 'اكتب رقم الهوية أو اسم المستخدم، وكلمة المرور');
       return;
     }
     setState(() {
@@ -176,7 +178,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   /// خطوة كلمة المرور: اسم المستخدم وكلمة المرور
   List<Widget> _credentials() => [
-        const Text('اسم المستخدم أو البريد :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w500)),
+        const Text('رقم الهوية أو اسم المستخدم :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w500)),
         const SizedBox(height: 8),
         TextField(
           controller: _id,

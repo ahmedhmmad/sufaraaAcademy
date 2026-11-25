@@ -48,6 +48,8 @@ export function ChangePasswordForm() {
           ? 'كلمة المرور الحالية غير صحيحة'
           : reason === 'same_password'
             ? 'اختر كلمة مرور مختلفة عن الحالية'
+            : reason === 'default_password'
+              ? 'هذه كلمة المرور الافتراضية؛ اختر كلمة خاصة بك'
             : body?.code === 'mfa_required'
               ? 'أدخل رمز التحقق بخطوتين أولاً (من صفحة التحقق) ثم أعد المحاولة'
               : body?.code === 'rate_limited'

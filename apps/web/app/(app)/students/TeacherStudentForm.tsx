@@ -14,6 +14,7 @@ import { AHKAM, DELIVERY } from '@/lib/labels';
 import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
+import { fillUsernameFromId } from '@/lib/identity';
 
 export interface TeacherFormCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[] }
 export interface TeacherFormStudent {
@@ -221,7 +222,7 @@ export function TeacherStudentForm({
           </F>
         )}
         <F label="رقم الهوية :">
-          <input name="national_id" dir="ltr" maxLength={30} autoComplete="off" placeholder={student?.national_id_hint ?? ''} className={inputCls} />
+          <input name="national_id" dir="ltr" maxLength={30} autoComplete="off" onInput={(e) => fillUsernameFromId(e.currentTarget)} placeholder={student?.national_id_hint ?? ''} className={inputCls} />
         </F>
         <F label="تاريخ الميلاد :">
           <input

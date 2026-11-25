@@ -5,8 +5,13 @@ export const E164_RE = /^\+[1-9][0-9]{6,14}$/;
 /** البادئة المحجوزة للبريد الاصطناعي المشتق من الجوال: لا يُسمح بها في أسماء المستخدمين. */
 export const PHONE_LOGIN_PREFIX = 'tel.';
 
+/** الأرقام العربية والفارسية (٠١٢ ۰۱۲) إلى لاتينية: من يكتب رقم هويته بلوحة عربية (D170). */
+export function latinDigits(input: string): string {
+  return input.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf));
+}
+
 export function normalizeUsername(input: string): string {
-  return input.trim().toLowerCase();
+  return latinDigits(input).trim().toLowerCase();
 }
 
 export function isValidUsername(username: string): boolean {
@@ -37,11 +42,30 @@ export interface LoginCredentials {
 
 /** يحدد كيف يدخل المستخدم: بريد حقيقي، أو جوال E.164، أو اسم مستخدم. كلها تنتهي ببريد دخول. */
 export function resolveLoginIdentifier(input: string, academyDomain: string): LoginCredentials | null {
-  const value = input.trim();
+  const value = latinDigits(input).trim();
   if (!value) return null;
   if (value.includes('@')) return { email: value.toLowerCase() };
   if (E164_RE.test(value)) return { email: phoneToLoginEmail(value, academyDomain) };
   const username = normalizeUsername(value);
   if (isValidUsername(username)) return { email: usernameToLoginEmail(username, academyDomain) };
   return null;
+}
+
+/** اسم المستخدم من رقم الهوية (D170): أرقام لاتينية بلا مسافات ولا شرطات، أحرف صغيرة؛ null إن لم يصلح اسماً. */
+export function nationalIdToUsername(input: string): string | null {
+  const v = latinDigits(input).replace(/[\s\-_.]/g, '').toLowerCase();
+  return v && isValidUsername(v) ? v : null;
+}
+
+/**
+ * يملأ حقل اسم المستخدم في النموذج نفسه من رقم الهوية أثناء الكتابة (D170)، ما دام الحقل فارغاً أو بقيمة ملأها هو؛
+ * فإن كتب المستخدم اسماً بنفسه لا يُستبدل. للنماذج غير المتحكَّم بها (FormData).
+ */
+export function fillUsernameFromId(idInput: HTMLInputElement, fieldName = 'username'): void {
+  const target = idInput.form?.elements.namedItem(fieldName);
+  if (!(target instanceof HTMLInputElement)) return;
+  if (target.value !== '' && target.value !== (target.dataset.fromId ?? '')) return;
+  const next = nationalIdToUsername(idInput.value) ?? '';
+  target.value = next;
+  target.dataset.fromId = next;
 }

@@ -51,6 +51,7 @@ class _PasswordScreenState extends ConsumerState<PasswordScreen> {
       final msg = switch (err.reason) {
         'wrong_current_password' => 'كلمة المرور الحالية غير صحيحة',
         'same_password' => 'اختر كلمة مرور مختلفة عن الحالية',
+        'default_password' => 'هذه كلمة المرور الافتراضية؛ اختر كلمة خاصة بك',
         _ => err.code == 'validation_failed' ? 'كلمة المرور الجديدة ضعيفة أو شائعة؛ اختر كلمة أقوى' : err.message,
       };
       if (mounted) setState(() => _error = msg);

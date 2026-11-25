@@ -16,9 +16,15 @@ void main() {
     expect(resolveLoginEmail('tel.201012345678', d), isNull);
   });
   test('اسم مستخدم', () => expect(resolveLoginEmail('Ahmad.K23', d), 'ahmad.k23@users.sufraa.org'));
+  test('رقم هوية بأرقام عربية (D170)', () => expect(resolveLoginEmail('٤٠١٢٣٤٥٦٧', d), '401234567@users.sufraa.org'));
   test('فارغ أو غير صالح', () {
     expect(resolveLoginEmail('   ', d), isNull);
     expect(resolveLoginEmail('a b', d), isNull);
     expect(resolveLoginEmail('abc', d), isNull);
+  });
+  test('اسم المستخدم من رقم الهوية (D170)', () {
+    expect(nationalIdToUsername(' ٤٠١-٢٣٤ ٥٦٧ '), '401234567');
+    expect(nationalIdToUsername('AB12345'), 'ab12345');
+    expect(nationalIdToUsername('12'), isNull);
   });
 }

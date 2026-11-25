@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../../core/identity.dart' show nationalIdToUsername;
 import '../../core/providers.dart';
 import '../../core/texts.dart';
 import '../../theme/brand.dart';
@@ -98,6 +99,9 @@ class _FormState extends ConsumerState<_Form> {
   bool _busy = false;
   String? _error;
   ({String id, String login, String password})? _pending;
+
+  /// آخر اسم ملأه رقم الهوية (D170): يُستبدل ما دام المستخدم لم يكتب اسماً بنفسه
+  String _loginFromId = '';
 
   Map<String, dynamic>? get _circle => _circles.where((c) => c['id'] == _circleId).firstOrNull;
   bool get _showDirection =>
@@ -258,7 +262,15 @@ class _FormState extends ConsumerState<_Form> {
             ? _ReadOnly(_st?['username'] as String? ?? _pending?.login ?? '—', ltr: true)
             : TextField(controller: _login, textDirection: TextDirection.ltr, autocorrect: false),
       ),
-      _F('رقم الهوية', TextField(controller: _nid, textDirection: TextDirection.ltr, decoration: InputDecoration(hintText: _d['national_id'] as String?, hintTextDirection: TextDirection.ltr))),
+      _F('رقم الهوية', TextField(
+          controller: _nid,
+          textDirection: TextDirection.ltr,
+          onChanged: (v) {
+            if (_edit || (_login.text.isNotEmpty && _login.text != _loginFromId)) return;
+            _loginFromId = nationalIdToUsername(v) ?? '';
+            _login.text = _loginFromId;
+          },
+          decoration: InputDecoration(hintText: _d['national_id'] as String?, hintTextDirection: TextDirection.ltr))),
       _F(
         'تاريخ الميلاد',
         _DateField(value: birthHidden ? '••••-••-••' : _birth, onTap: () => _pickDate(_birth, (v) => setState(() => _birth = v))),

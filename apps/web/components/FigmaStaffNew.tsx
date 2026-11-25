@@ -10,6 +10,7 @@ import { CredentialsBox } from '@/components/CredentialsBox';
 import { adminApi, rpc, saveNationalId } from '@/lib/client-api';
 import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { useAction } from '@/lib/use-action';
+import { fillUsernameFromId } from '@/lib/identity';
 
 export const JOB_ROLES: [string, string][] = [
   ['memorizer', 'محفّظ'],
@@ -174,7 +175,7 @@ export function FigmaStaffNew({ centers, allowNoCenter = false }: { centers: { i
             <input className={field} name="whatsapp" dir="ltr" />
           </L>
           <L title="رقم الهوية">
-            <input className={field} name="national_id" dir="ltr" maxLength={30} />
+            <input className={field} name="national_id" dir="ltr" maxLength={30} onInput={(e) => { if (!useEmail) fillUsernameFromId(e.currentTarget, 'identifier'); }} />
           </L>
           <L title="تاريخ الميلاد">
             <input className={field} name="birth_date" type="date" />

@@ -8,6 +8,7 @@ import { createAdminClient } from '@/lib/server/admin-client';
 import { errorResponse, readBearerToken, readJsonBody } from '@/lib/server/route-helpers';
 import { createAnonClient, createUserClient } from '@/lib/server/user-client';
 import { jwtClaims } from '@/lib/server/jwt';
+import { defaultTempPassword } from '@/lib/server/passwords';
 
 const body = z
   .object({ current_password: z.string().min(1).max(128), new_password: z.string().min(8).max(128) })
@@ -23,6 +24,8 @@ export async function POST(request: Request) {
     const user = data.user;
     if (!user.email) throw new AppError('invalid_state', { reason: 'no_login_email' });
     if (new_password === current_password) throw new AppError('validation_failed', { fields: ['new_password'], reason: 'same_password' });
+    // الكلمة الافتراضية الموحَّدة لا تُختار كلمةً جديدة، وإلا بقي الحساب مفتوحاً بها (D170)
+    if (new_password === defaultTempPassword()) throw new AppError('validation_failed', { fields: ['new_password'], reason: 'default_password' });
 
     // التوكن تحقق منه Auth للتو؛ نقرأ منه مستوى الجلسة ومعرّفها فقط
     const claims = jwtClaims(token);

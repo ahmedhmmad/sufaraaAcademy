@@ -2,7 +2,7 @@
 // كل دالة تُكمل النية بنفسها (finish أو apply) وتعوّض عند الفشل الجزئي.
 import { AppError, mapPgError } from '@/lib/errors';
 import { phoneToLoginEmail, usernameToLoginEmail } from '@/lib/identity';
-import { generateTempPassword } from './passwords';
+import { startingPassword } from './passwords';
 import type { Json, OperationContext, OperationOutcome } from './admin-operation';
 import type { AdminClient } from './admin-client';
 
@@ -57,7 +57,9 @@ export async function executeCreateUser(s: Services, ctx: OperationContext): Pro
   const identity = buildAuthIdentity(ctx.payload, s.academyDomain);
   if (!identity.email && !identity.phone) throw new AppError('validation_failed', { reason: 'identifier' });
 
-  const password = generateTempPassword();
+  // الكلمة الافتراضية الموحَّدة إن ضُبطت (D170)، إلا لحساب يُنشأ بدور عام فيبقى بكلمة عشوائية
+  const globalRoles = Array.isArray(ctx.payload.global_roles) ? ctx.payload.global_roles : [];
+  const password = startingPassword(globalRoles.length > 0);
   const appMetadata = { idempotency_key: ctx.idempotencyKey, intent_id: ctx.intentId };
 
   let userId: string;
@@ -103,6 +105,13 @@ export async function executeCreateUser(s: Services, ctx: OperationContext): Pro
   };
 }
 
+/** للحساب دور عام (مدير، مشرف عام، سكرتير...): يُستثنى من الكلمة الافتراضية الموحَّدة (D170). */
+async function hasGlobalRole(admin: AdminClient, userId: string): Promise<boolean> {
+  const { data, error } = await admin.from('user_global_roles').select('role').eq('user_id', userId).limit(1);
+  if (error) throw new AppError('internal', { stage: 'global_roles' });
+  return (data ?? []).length > 0;
+}
+
 async function revokeSessions(admin: AdminClient, userId: string): Promise<void> {
   const { error } = await admin.rpc('admin_revoke_sessions', { p_user: userId });
   if (error) throw new AppError('internal', { stage: 'revoke_sessions' });
@@ -143,7 +152,7 @@ export async function executeDeleteUser(s: Services, ctx: OperationContext): Pro
 
 export async function executeResetPassword(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
   const userId = targetUserId(ctx);
-  const password = generateTempPassword();
+  const password = startingPassword(await hasGlobalRole(s.admin, userId));
   const upd = await s.admin.auth.admin.updateUserById(userId, { password });
   if (upd.error) throw new AppError('internal', { stage: 'auth_password' });
   await ctx.finish({ user_id: userId }); // must_change_password = true

@@ -72,6 +72,20 @@ describe('POST /api/v1/me/password', () => {
     expect((await res.json()).details.reason).toBe('same_password');
   });
 
+  it('D170: الكلمة الافتراضية الموحَّدة لا تُختار كلمةً جديدة', async () => {
+    const prev = process.env.DEFAULT_TEMP_PASSWORD;
+    process.env.DEFAULT_TEMP_PASSWORD = 'Sufaraa2026';
+    try {
+      const res = await call({ current_password: 'Temp-123', new_password: 'Sufaraa2026' });
+      expect(res.status).toBe(422);
+      expect((await res.json()).details.reason).toBe('default_password');
+      expect(updateUserById).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.DEFAULT_TEMP_PASSWORD;
+      else process.env.DEFAULT_TEMP_PASSWORD = prev;
+    }
+  });
+
   it('D77: من فعّل التحقق بخطوتين ولم يُدخل رمزه (aal1): mfa_required', async () => {
     getUser.mockResolvedValue({ data: { user: { ...USER, factors: [{ status: 'verified' }] } }, error: null });
     const res = await call({ current_password: 'Temp-123', new_password: 'New-Pass#123' });
