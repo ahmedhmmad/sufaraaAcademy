@@ -42,6 +42,9 @@ bool mfaPending(GoTrueClient auth) {
   return aal.nextLevel == AuthenticatorAssuranceLevels.aal2 && aal.currentLevel != AuthenticatorAssuranceLevels.aal2;
 }
 
+/// حساب عليه تغيير كلمة المرور (مؤقتة أو أُعيد تعيينها): يبقى في شاشة الدخول حتى يغيّرها
+final passwordChangePending = ValueNotifier<bool>(false);
+
 /// يعيد تقييم التوجيه عند تغيّر الجلسة.
 class _AuthListenable extends ChangeNotifier {
   _AuthListenable() {
@@ -58,12 +61,12 @@ class _AuthListenable extends ChangeNotifier {
 
 final _router = GoRouter(
   initialLocation: '/home',
-  refreshListenable: _AuthListenable(),
+  refreshListenable: Listenable.merge([_AuthListenable(), passwordChangePending]),
   redirect: (context, state) {
     final auth = Supabase.instance.client.auth;
     final atLogin = state.matchedLocation == '/login';
     // جلسة تنتظر رمز التحقق بخطوتين (D158 م-ج) تبقى في شاشة الدخول حتى يُدخل الرمز
-    if (auth.currentSession == null || mfaPending(auth)) return atLogin ? null : '/login';
+    if (auth.currentSession == null || mfaPending(auth) || passwordChangePending.value) return atLogin ? null : '/login';
     if (atLogin) return '/home';
     return null;
   },

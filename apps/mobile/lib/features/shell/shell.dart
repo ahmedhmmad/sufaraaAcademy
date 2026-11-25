@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app.dart' show passwordChangePending;
+import '../../core/providers.dart';
 import '../../core/sync.dart';
 import 'sync_screen.dart';
 import '../../theme/brand.dart';
@@ -23,7 +25,13 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // عند الفتح: تسجيل الجهاز ونبضته، ثم إرسال الطابور وتحديث اللقطة (F2). بلا اتصال: يعمل من آخر لقطة.
-    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(syncProvider.notifier).syncNow(force: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(syncProvider.notifier).syncNow(force: true);
+      // حساب أُعيد تعيين كلمته والجلسة مفتوحة: يُوجَّه لتغييرها بدل شاشات بلا صلاحية
+      ref.read(meProvider.future).then((me) {
+        if (me['must_change_password'] == true) passwordChangePending.value = true;
+      }, onError: (_) {});
+    });
   }
 
   @override
