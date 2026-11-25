@@ -15,7 +15,7 @@ function key(raw = process.env.PII_ENCRYPTION_KEY): Buffer {
 /** يطبّع الرقم: يزيل المسافات والشرطات، ويقبل حروفاً لاتينية وأرقاماً (هويات وجوازات) حتى 30 خانة. */
 export function normalizeNationalId(input: string): string | null {
   // علامات الاتجاه الخفية (U+200E/F، U+202A–E، U+2066–9) تأتي مع النسخ من نماذج عربية (D170)
-  const v = input.replace(/[\s\-_.‎‏‪-‮⁦-⁩]/g, '').toUpperCase();
+  const v = input.replace(/[\s\-_.\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').toUpperCase();
   if (!v) return null;
   if (!/^[0-9A-Z]{4,30}$/.test(v)) throw new Error('invalid_national_id');
   return v;

@@ -53,7 +53,7 @@ export function resolveLoginIdentifier(input: string, academyDomain: string): Lo
 
 /** اسم المستخدم من رقم الهوية (D170): أرقام لاتينية بلا مسافات ولا شرطات، أحرف صغيرة؛ null إن لم يصلح اسماً. */
 export function nationalIdToUsername(input: string): string | null {
-  const v = latinDigits(input).replace(/[\s\-_.‎‏‪-‮⁦-⁩]/g, '').toLowerCase();
+  const v = latinDigits(input).replace(/[\s\-_.\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').toLowerCase();
   return v && isValidUsername(v) ? v : null;
 }
 

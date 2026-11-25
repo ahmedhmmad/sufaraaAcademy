@@ -56,7 +56,7 @@ describe('الخطة', () => {
   });
   it('رقم غير صالح', () => expect(planRows([row(2, '0599000001', '12')], cands, hash, none)[0]!.status).toBe('invalid_id'));
   it('علامات الاتجاه الخفية حول الرقم لا تُبطله', () =>
-    expect(planRows([row(2, '0599000001', '‏‪400000001‬‏')], cands, hash, none)[0]).toMatchObject({ status: 'ready', username: '400000001' }));
+    expect(planRows([row(2, '0599000001', '\u200f\u202a400000001\u202c\u200f')], cands, hash, none)[0]).toMatchObject({ status: 'ready', username: '400000001' }));
   it('الإدارة مستثناة', () => expect(planRows([row(2, '0599000003', '400000003')], cands, hash, none)[0]!.status).toBe('excluded_admin'));
   it('سبق التطبيق', () => expect(planRows([row(2, '0599000004', '400000004')], cands, hash, none)[0]!.status).toBe('already'));
   it('الرقم اسم مستخدم لحساب آخر، أو بصمته لحساب آخر', () => {
