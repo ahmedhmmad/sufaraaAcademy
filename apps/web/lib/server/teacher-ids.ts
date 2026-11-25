@@ -9,6 +9,8 @@ export interface FileRow {
   center?: string | null;
   phone?: string | null;
   national_id: string;
+  /** حساب أكّده المالك لهذا الصف (حين يختلف الاسم في الملف عن الحساب) */
+  account_id?: string | null;
 }
 
 export interface Candidate {
@@ -38,7 +40,7 @@ export interface PlannedRow {
   name: string;
   center: string | null;
   status: RowStatus;
-  method?: 'phone' | 'name' | 'name+center';
+  method?: 'confirmed' | 'phone' | 'name' | 'name+center';
   account?: { id: string; full_name: string; old_username: string | null };
   username?: string;
   national_id?: string; // مطبَّع؛ لا يخرج في التقرير
@@ -83,6 +85,11 @@ function centerMatches(fileCenter: string | null | undefined, centers: string[])
 
 /** يطابق صفاً بحساب: الجوال أولاً، ثم الاسم، ثم الاسم مع المركز لفصل التشابه. */
 export function matchRow(r: FileRow, cands: Candidate[]): { status: 'matched'; cand: Candidate; method: NonNullable<PlannedRow['method']> } | { status: 'unmatched' | 'ambiguous' } {
+  // حساب أكّده المالك: يُستعمل وحده، ولا يُقبل إلا معلماً نشطاً من المرشحين
+  if (r.account_id) {
+    const c = cands.find((x) => x.id === r.account_id);
+    return c ? { status: 'matched', cand: c, method: 'confirmed' } : { status: 'unmatched' };
+  }
   const pk = phoneKey(r.phone);
   if (pk) {
     const byPhone = cands.filter((c) => phoneKey(c.phone) === pk);

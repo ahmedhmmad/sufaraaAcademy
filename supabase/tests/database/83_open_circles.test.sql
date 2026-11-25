@@ -1,7 +1,7 @@
 -- D171 (spec/70): مفتاح «فتح الحلقات بلا جدول». مفعَّل: حلقة بلا جدول تقبل الإقرار والحضور والرصد، ويُعدّ يومها يوم انعقاد في التقارير
 -- بما سُجّل فيه. مطفأ: القاعدة الأصلية. والإلغاء والغياب المشتق والصلاحية كما هي.
 begin;
-select plan(17);
+select plan(18);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -71,6 +71,10 @@ reset role;
 -- التقارير: اليوم الذي سُجّل فيه حضور أو رصد يوم انعقاد، والحلقة الأخرى بلا تسجيل ليست كذلك
 select is(private.circle_met_on('c1000000-0000-0000-0000-00000000000a', pg_temp.today()), true, 'يوم سُجّل فيه حضور ورصد = يوم انعقاد');
 select is(private.circle_met_on('c1000000-0000-0000-0000-00000000000b', pg_temp.today()), false, 'حلقة بلا جدول ولا تسجيل: لا انعقاد');
+-- تسجيل بلا إقرار المعلم (كإجماليات الشهر المستوردة من تقارير المعلمين) لا يجعل اليوم يوم انعقاد
+insert into public.student_attendance (student_id, circle_id, center_id, work_date, status, entered_by) values
+  ('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', pg_temp.today() - 5, 'present', 'a0000000-0000-0000-0000-000000000001');
+select is(private.circle_met_on('c1000000-0000-0000-0000-00000000000a', pg_temp.today() - 5), false, 'تسجيل بلا إقرار المعلم: لا انعقاد');
 select is((select count(*)::int from jsonb_array_elements(public.student_attendance_register('c1000000-0000-0000-0000-00000000000a', date_trunc('month', pg_temp.today())::date) -> 'days') d
            where (d ->> 'scheduled')::boolean), 1, 'سجل الحضور الشهري يعدّ ذلك اليوم منعقداً');
 

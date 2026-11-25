@@ -34,6 +34,10 @@ describe('المطابقة', () => {
     expect(matchRow({ row: 3, name: 'محمد أحمد', center: 'أبو الدرداء', national_id: '1' }, cands)).toMatchObject({ status: 'matched', method: 'name+center', cand: { id: 'c' } });
     expect(matchRow({ row: 4, name: 'محمد أحمد', center: 'مركز آخر', national_id: '1' }, cands)).toEqual({ status: 'ambiguous' });
   });
+  it('حساب أكّده المالك يُقدَّم ولو اختلف الاسم والجوال، ولا يُقبل غير معلم مرشح', () => {
+    expect(matchRow({ row: 6, name: 'إيمان', phone: '0599111111', national_id: '1', account_id: 'b' }, cands)).toMatchObject({ status: 'matched', method: 'confirmed', cand: { id: 'b' } });
+    expect(matchRow({ row: 6, name: 'إيمان', national_id: '1', account_id: 'zz' }, cands)).toEqual({ status: 'unmatched' });
+  });
   it('لا تطابق', () => expect(matchRow({ row: 5, name: 'غير موجود', national_id: '1' }, cands)).toEqual({ status: 'unmatched' }));
 });
 

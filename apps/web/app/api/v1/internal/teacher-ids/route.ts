@@ -28,6 +28,7 @@ const body = z
           center: z.string().max(200).nullish(),
           phone: z.string().max(40).nullish(),
           national_id: z.string().max(40),
+          account_id: z.string().uuid().nullish(),
         }),
       )
       .min(1)
