@@ -28,6 +28,10 @@ export default function LoginPage() {
           </p>
         </div>
       ) : null}
+      {/* D175: سياسة الخصوصية وحذف الحساب (عامة) */}
+      <p className="mt-5 text-center text-xs">
+        <a href="/privacy" className="font-bold text-ink-muted hover:text-navy hover:underline">سياسة الخصوصية وحذف الحساب</a>
+      </p>
     </AuthShell>
   );
 }

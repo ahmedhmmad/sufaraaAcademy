@@ -53,7 +53,8 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = path === '/login' || path === '/landing' || path.startsWith('/verify/');
+  // سياسة الخصوصية وحذف الحساب عامة (D175): يقرؤها المتجر وأولياء الأمور بلا دخول
+  const isPublic = path === '/login' || path === '/landing' || path.startsWith('/verify/') || path === '/privacy' || path === '/delete-account';
 
   if (!user && !isPublic) {
     return NextResponse.redirect(publicUrl(request, '/login'));
