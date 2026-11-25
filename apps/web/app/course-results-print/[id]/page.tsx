@@ -29,7 +29,7 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
   const { supabase } = await requireSession();
   const d = await loadCourseSheet(supabase, id);
   if (!d) notFound();
-  const tail = 6 + Math.max(1, Math.ceil(d.committee.length / 4)) * 20 + 6 + 3 * 7; // أعضاء اللجنة والملاحظات
+  const tail = 6 + Math.max(1, Math.ceil(d.committee.length / 4)) * 20 + 6 + (d.course.committee_notes ? 14 : 0); // أعضاء اللجنة والملاحظات
   const tailRows = Math.ceil(tail / ROW);
   const firstCap = Math.floor((AVAIL - HEAD - TH - FOOT) / ROW);
   const restCap = Math.floor((AVAIL - CONT - TH - FOOT) / ROW);
@@ -40,7 +40,6 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
   // الصفحة الأخيرة تتسع للتوقيعات والملاحظات بعد صفوفها، وإلا تُضاف صفحة لها
   const lastCap = pages.length === 1 ? firstCap : restCap;
   if (pages[pages.length - 1]!.length > lastCap - tailRows) pages.push([]);
-  const noteLines = d.course.committee_notes ? d.course.committee_notes.split('\n').slice(0, 3) : [];
   const year = new Date().getFullYear();
 
   return (
@@ -127,11 +126,7 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
                     ))}
                   </div>
                   <p className="mt-2 font-extrabold text-gold-700">الملاحظات :</p>
-                  {[0, 1, 2].map((i) => (
-                    <p key={i} className="mt-1 h-[7mm] border-b border-dotted border-navy font-bold leading-[7mm] text-navy">
-                      {noteLines[i] ?? ''}
-                    </p>
-                  ))}
+                  {d.course.committee_notes ? <p className="mt-1 whitespace-pre-line font-bold leading-6 text-navy">{d.course.committee_notes}</p> : null}
                 </>
               ) : null}
               <p className="mt-auto pt-1 text-center text-[9px] text-ink-muted">

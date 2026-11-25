@@ -85,14 +85,13 @@ export function buildCourseResultsWorkbook(d: CourseSheet, year = new Date().get
   ws.mergeCells(r, 1, r, COLS);
   ws.getCell(r, 1).value = { richText: [{ text: 'الملاحظات :', font: label }] };
   ws.getCell(r, 1).alignment = { horizontal: 'right', readingOrder: 'rtl' };
-  const lines = d.course.committee_notes ? d.course.committee_notes.split('\n').slice(0, 3) : [];
-  for (let i = 1; i <= 3; i++) {
-    ws.mergeCells(r + i, 1, r + i, COLS);
-    const c = ws.getCell(r + i, 1);
-    c.value = lines[i - 1] ?? '';
-    c.font = { color: NAVY };
-    c.alignment = { horizontal: 'right', readingOrder: 'rtl', wrapText: true };
-    ws.getRow(r + i).height = 28;
+  if (d.course.committee_notes) {
+    ws.mergeCells(r + 1, 1, r + 1, COLS);
+    const c = ws.getCell(r + 1, 1);
+    c.value = d.course.committee_notes;
+    c.font = { bold: true, color: NAVY };
+    c.alignment = { horizontal: 'right', vertical: 'top', readingOrder: 'rtl', wrapText: true };
+    ws.getRow(r + 1).height = 20 * Math.max(1, d.course.committee_notes.split('\n').length);
   }
   return polishWorkbook(wb);
 }
