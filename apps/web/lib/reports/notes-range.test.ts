@@ -68,3 +68,33 @@ describe('صيغة نموذج تقرير المعلمين (أكتوبر 2026)', 
     expect(r!.to.surah).toBe('');
   });
 });
+
+describe('الإصلاح الآلي الآمن (D173)', () => {
+  it('«تمت» بعد السورة = آخر آياتها، في صيغة النطاق أيضاً', () => {
+    const r = parseNotesRange('من ق 1 إلى ق تمت');
+    expect(r?.issues).toEqual([]);
+    expect(formatEnd(r!.to)).toBe('ق 45');
+  });
+  it('الاسم المكرر يُقرأ مرة واحدة', () => {
+    const r = parseNotesRange('من الزمر الزمر 1 إلى الزمر 20');
+    expect(r?.issues).toEqual([]);
+    expect(formatEnd(r!.from)).toBe('الزمر 1');
+  });
+  it('«سبا» تطابق «سبأ»', () => expect(parseNotesRange('من سبا 1 إلى سبا تمت')?.issues).toEqual([]));
+});
+
+describe('الإصلاح الآلي الآمن: الأقواس والفواصل (D173)', () => {
+  it('الآية بين قوسين', () => {
+    expect(formatEnd(parseNotesRange('من الناس(1) إلى الفلق( 5)')!.to)).toBe('الفلق 5');
+    expect(parseNotesRange('من الناس(1) إلى الفلق( 5)')?.issues).toEqual([]);
+  });
+  it('فاصل قبل الآية', () => {
+    const r = parseNotesRange('من البقرة - 1 إلى البقرة، آية 25');
+    expect(r?.issues).toEqual([]);
+    expect(formatEnd(r!.from)).toBe('البقرة 1');
+    expect(formatEnd(r!.to)).toBe('البقرة 25');
+  });
+  it('دروس القراءة العربية ليست سوراً (تبقى ملاحظة للتصحيح)', () => {
+    expect(parseNotesRange('من قراءة عربية (درس السكون) إلى حروف الهجاء')?.issues[0]).toContain('غير معروفة');
+  });
+});

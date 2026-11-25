@@ -47,11 +47,21 @@ for (const [alias, canonical] of [['الانشقاق', 'الإنشقاق'], ['ا
   if (s) BY_NAME.set(norm(alias), s);
 }
 
+/** «تمت/كاملة» بعد اسم السورة: وصل آخرها (D173، إصلاح آلي آمن) */
+const DONE_RE = /\s*(تمت|تم|كاملة|كامله|كاملا|كاملاً)$/;
+
 function end(text: string, ayahOptional = false): { end: RangeEnd; issue: string | null; surah: Surah | null } {
-  const m = text.trim().match(/^(.*?)\s*(\d{1,3})?$/);
-  const name = (m?.[1] ?? '').trim();
-  const ayah = m?.[2] ? Number(m[2]) : null;
+  // الآية بين قوسين («الناس(1)»، «الزمر( 88)»): تُقرأ رقماً (D173)
+  const raw = text.trim().replace(/\(\s*(\d{1,3})\s*\)/g, ' $1').trim();
+  const done = DONE_RE.test(raw);
+  const m = raw.replace(DONE_RE, '').match(/^(.*?)\s*(\d{1,3})?$/);
+  // فاصل قبل الآية («البقرة - 255»، «البقرة، آية 5»): يُحذف (D173)
+  let name = (m?.[1] ?? '').trim().replace(/[\s\-–،,:]*(?:الآية|آية)?[\s\-–،,:]*$/, '').trim();
+  // الاسم مكرراً («الزمر الزمر») خطأ كتابة: يُقرأ مرة واحدة (D173)
+  const words = name.split(/\s+/);
+  if (words.length === 2 && norm(words[0]!) === norm(words[1]!)) name = words[0]!;
   const s = BY_NAME.get(norm(name)) ?? null;
+  const ayah = m?.[2] ? Number(m[2]) : done && s ? s.count : null;
   if (!s) return { end: { surah: name, ayah }, issue: `سورة غير معروفة: «${name}»`, surah: null };
   if (ayah === null) return { end: { surah: s.name, ayah: null }, issue: ayahOptional ? null : `رقم الآية ناقص بعد «${s.name}»`, surah: s };
   if (ayah < 1 || ayah > s.count) return { end: { surah: s.name, ayah }, issue: `الآية ${ayah} خارج سورة ${s.name} (آياتها ${s.count})`, surah: s };
@@ -151,4 +161,10 @@ export function derivedMemorizedJuz(r: NotesRange): number | null {
   if (!r.toSurah) return null;
   const j = juzOf(r.toSurah, r.to.ayah);
   return r.descending ? 30 - j : j - 1;
+}
+
+/** السورة من اسمها بالإملاء المتقارب نفسه (ملف بيانات الطلاب، D173)؛ null إن لم تُعرف */
+export function surahFromName(name: string | null | undefined): Surah | null {
+  if (!name) return null;
+  return BY_NAME.get(norm(String(name).replace(/^\d+\s*[.\-]\s*/, ''))) ?? null;
 }

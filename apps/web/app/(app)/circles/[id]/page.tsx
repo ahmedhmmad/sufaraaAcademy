@@ -26,6 +26,7 @@ import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type Cou
 import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm, type SlotTimes } from './ScheduleForm';
+import { StudentsSheet } from './StudentsSheet';
 
 interface Named {
   full_name: string;
@@ -269,6 +270,15 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
           ) : (
             <Empty>لا طلاب مسجلون.</Empty>
           )}
+        </Section>
+      ) : null}
+
+      {/* ملف بيانات الطلاب الشامل (D173، spec/71 م-2): لمن يعدّل طلاب الحلقة؛ والصلاحية لكل صف في القاعدة */}
+      {tab === 'students' && enrollments?.length && ((teachers ?? []).some((t) => t.user_id === me.profile.id) || can(me, 'students.edit', centerId)) ? (
+        <Section title="ملف بيانات الطلاب" subtitle="تصحيح البيانات والاتجاه وآخر موضع لكل الطلاب دفعة واحدة من Excel">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <StudentsSheet circleId={id} />
+          </div>
         </Section>
       ) : null}
 
