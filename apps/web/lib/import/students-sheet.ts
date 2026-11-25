@@ -136,6 +136,7 @@ export const INSTRUCTIONS: string[] = [
   '8. الجوال: مثل 0599123456 أو 00970599123456. تاريخ الميلاد: 2014-03-25.',
   '9. رقم الهوية يظهر مقنَّعاً (******1234)؛ اتركه كما هو، أو اكتب الرقم كاملاً لتصحيحه.',
   '10. عمود «ملاحظات المراجعة» يذكر ما استنتجه النظام من تقارير أكتوبر وما بعده ويحتاج تأكيدك (الاتجاه، آخر موضع، أخطاء في أسماء السور).',
+  '    تنبيه: ما عبّأه النظام استنتاجاً يُحفظ عند الرفع كما هو إن لم تغيّره؛ فراجع الاتجاه وجزء البداية وآخر موضع لكل طالب قبل الرفع.',
   '11. عند الرفع: يعرض النظام كل تغيير «قبل ← بعد» والأخطاء برقم الصف، ولا يحفظ صفاً فيه خطأ حتى تصححه.',
 ];
 
@@ -181,10 +182,15 @@ export function buildStudentsWorkbook(Excel: typeof ExcelJS, meta: SheetMeta, ro
     const lastIdx = s.last_idx ?? inf?.last_idx ?? null;
     const pos = lastIdx ? positionOf(lastIdx) : null;
     const lastSurah = pos?.surah.name ?? (inf?.last_surah ? SURAHS[inf.last_surah - 1]!.name : '');
-    const dir = s.direction ?? inf?.direction ?? null;
+    // الاتجاه في النظام افتراضي في الغالب (تصاعدي من الجزء 1 لمعظم الطلاب، spec/71 §2)؛ فالمستنتج من التقارير
+    // مقدَّم عليه إن اختلفا، ويُذكر الاثنان في ملاحظات المراجعة
+    const dir = inf?.direction ?? s.direction ?? null;
     const review: string[] = [];
     if (!s.can_progress) review.push('لا تملك تعديل الحفظ: أعمدته تُتجاهل عند الرفع');
     if (s.direction == null && inf?.direction) review.push('الاتجاه مستنتج من التقارير');
+    if (s.direction && inf?.direction && inf.direction !== s.direction) {
+      review.push(`في النظام: ${DIRECTION_LABEL[s.direction]}، والتقارير تشير إلى: ${DIRECTION_LABEL[inf.direction]} (المعبَّأ): تأكد`);
+    }
     if (s.last_idx == null && inf?.last_idx) review.push('آخر موضع مستنتج من التقارير');
     if (inf) review.push(...inf.reasons);
     const row = ws.getRow(HEADER_ROW + 1 + i);
@@ -199,7 +205,8 @@ export function buildStudentsWorkbook(Excel: typeof ExcelJS, meta: SheetMeta, ro
       whatsapp: phone00(s.whatsapp),
       program: s.program ? (programName.get(s.program) ?? s.program) : '',
       direction: dir ? DIRECTION_LABEL[dir] : '',
-      start_juz: s.start_juz ?? (dir === 'desc' ? 30 : dir === 'asc' ? 1 : ''),
+      // جزء البداية يتبع الاتجاه المعبَّأ إن خالف ما في النظام (الافتراضي: 30 للتصاعدي من الناس، و1 للتنازلي)
+      start_juz: dir && dir === s.direction && s.start_juz != null ? s.start_juz : dir === 'desc' ? 30 : dir === 'asc' ? 1 : (s.start_juz ?? ''),
       last_surah: lastSurah,
       last_ayah: pos?.ayah ?? '',
       memorized_juz: s.memorized_juz ?? '',
@@ -330,6 +337,8 @@ export interface RowPlan {
   student_id: string;
   name: string;
   errors: string[];
+  /** تنبيهات لا تمنع الحفظ (مثل سورة بلا آية: يُحفظ الصف ويبقى الموضع حتى تُكتب الآية) */
+  warnings: string[];
   changes: Change[];
   /** معاملات save_student (null = بلا تغيير في البيانات) */
   student: Record<string, unknown> | null;
@@ -350,9 +359,10 @@ export function planRows(rows: SheetRow[], current: SheetStudent[], meta: SheetM
   return rows.map((r) => {
     const c = r.cells;
     const errors: string[] = [];
+    const warnings: string[] = [];
     const changes: Change[] = [];
     const s = byId.get(r.student_id);
-    const plan: RowPlan = { row: r.row, student_id: r.student_id, name: c.full_name || s?.full_name || '', errors, changes, student: null, progress: null, national_id: null };
+    const plan: RowPlan = { row: r.row, student_id: r.student_id, name: c.full_name || s?.full_name || '', errors, warnings, changes, student: null, progress: null, national_id: null };
     if (!s) {
       errors.push(r.student_id ? 'الطالب ليس في هذه الحلقة (أو عُدّل «المعرّف»)' : 'صف بلا معرّف: أضف الطلاب الجدد من صفحة الحلقة لا من الملف');
       return plan;
@@ -456,7 +466,7 @@ export function planRows(rows: SheetRow[], current: SheetStudent[], meta: SheetM
       if (c.last_surah) {
         const su = surahFromName(c.last_surah);
         if (!su) errors.push(`آخر سورة «${c.last_surah}»: اختر من القائمة`);
-        else if (!c.last_ayah) errors.push(`آخر آية في سورة ${su.name} مطلوبة (1 إلى ${su.count})`);
+        else if (!c.last_ayah) warnings.push(`آخر موضع لا يُحفظ حتى تُكتب الآية في سورة ${su.name} (1 إلى ${su.count})`);
         else {
           lastIdx = quranIndex(su.number, Number(latinDigits(c.last_ayah)));
           if (lastIdx === null) errors.push(`آخر آية «${c.last_ayah}» خارج سورة ${su.name} (آياتها ${su.count})`);

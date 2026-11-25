@@ -122,3 +122,28 @@ describe('المقارنة والتحقق', () => {
     expect(p!.student).toMatchObject({ p_whatsapp: '+970599111222' });
   });
 });
+
+describe('تنبيهات لا تمنع الحفظ، والاتجاه المستنتج', () => {
+  const col = (k: string) => COLUMNS.findIndex((c) => c.key === k) + 1;
+  it('سورة بلا آية: تنبيه، ويُحفظ باقي الصف بلا الموضع', async () => {
+    const { parsed } = await roundTrip([student()], (ws) => {
+      ws.getCell(4, col('last_surah')).value = 'النبأ';
+      ws.getCell(4, col('last_ayah')).value = '';
+      ws.getCell(4, col('full_name')).value = 'طالب أول معدَّل';
+    });
+    if ('error' in parsed) throw new Error(parsed.error);
+    const [p] = planRows(parsed.rows, [student()], meta);
+    expect(p!.errors).toEqual([]);
+    expect(p!.warnings[0]).toContain('حتى تُكتب الآية');
+    expect(p!.student).toMatchObject({ p_full_name: 'طالب أول معدَّل' });
+    expect(p!.progress).toBeNull();
+  });
+  it('الاتجاه في النظام افتراضي يخالف التقارير: يُعبَّأ المستنتج وجزء بدايته، ويُذكر الاثنان', async () => {
+    const infer = new Map([[student().student_id, inferFromNotes([{ period: '2026-10-01', notes: 'من الناس 1 إلى الضحى 11' }])]]);
+    const wb = buildStudentsWorkbook(ExcelJS, meta, [student()], infer);
+    const ws = wb.getWorksheet('بيانات الطلاب')!;
+    expect(ws.getCell(4, col('direction')).value).toBe(DIRECTION_LABEL.desc);
+    expect(ws.getCell(4, col('start_juz')).value).toBe(30);
+    expect(String(ws.getCell(4, col('review')).value)).toContain('والتقارير تشير إلى');
+  });
+});

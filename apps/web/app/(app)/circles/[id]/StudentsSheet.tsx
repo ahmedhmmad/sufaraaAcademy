@@ -64,6 +64,7 @@ export function StudentsSheet({ circleId }: { circleId: string }) {
   const withErrors = plans?.filter((p) => p.errors.length) ?? [];
   const toSave = plans?.filter((p) => !p.errors.length && (p.student || p.progress || p.national_id)) ?? [];
   const unchanged = plans ? plans.length - withErrors.length - toSave.length : 0;
+  const withWarnings = plans?.filter((p) => !p.errors.length && p.warnings.length) ?? [];
 
   return (
     <div className="space-y-4">
@@ -89,7 +90,19 @@ export function StudentsSheet({ circleId }: { circleId: string }) {
             <span className="rounded-full bg-gold-soft px-3 py-1 text-navy">للحفظ: {toSave.length}</span>
             <span className="rounded-full bg-navy-50 px-3 py-1 text-ink-muted">بلا تغيير: {unchanged}</span>
             {withErrors.length ? <span className="rounded-full bg-bad-bg px-3 py-1 text-bad-fg">فيها أخطاء: {withErrors.length}</span> : null}
+            {withWarnings.length ? <span className="rounded-full bg-warn-bg px-3 py-1 text-warn-fg">تنبيهات: {withWarnings.length}</span> : null}
           </div>
+
+          {withWarnings.length ? (
+            <div className="rounded-2xl border border-warn-bd bg-white p-4">
+              <h3 className="mb-2 font-extrabold text-warn-fg">تنبيهات (يُحفظ الصف، ويبقى ما ذُكر حتى تكمله)</h3>
+              <ul className="space-y-1 text-sm">
+                {withWarnings.map((p) => (
+                  <li key={`w-${p.row}`}><b className="text-navy">الصف {p.row}: {p.name}</b> — <span className="text-warn-fg">{p.warnings.join('؛ ')}</span></li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {withErrors.length ? (
             <div className="rounded-2xl border border-bad-bd bg-white p-4">
@@ -107,7 +120,8 @@ export function StudentsSheet({ circleId }: { circleId: string }) {
 
           {toSave.length ? (
             <div className="rounded-2xl border border-line bg-white p-4">
-              <h3 className="mb-2 font-extrabold text-navy">التغييرات التي ستُحفظ</h3>
+              <h3 className="mb-1 font-extrabold text-navy">التغييرات التي ستُحفظ</h3>
+              <p className="mb-2 text-xs text-ink-muted">تشمل ما عبّأه النظام استنتاجاً من التقارير ولم تغيّره؛ راجعه قبل الحفظ.</p>
               <ul className="divide-y divide-line text-sm">
                 {toSave.map((p) => (
                   <li key={p.student_id} className="py-2">
