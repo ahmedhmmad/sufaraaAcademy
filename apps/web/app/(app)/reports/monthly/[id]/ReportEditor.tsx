@@ -140,12 +140,15 @@ export function ReportEditor({ report, starts = {} }: { report: ReportData; star
           <button
             type="button"
             className={btnPrimary}
-            disabled={busy || !ready}
+            disabled={busy || !ready || problems.length > 0}
             onClick={() => run(() => rpc('approve_monthly_report', { p_report: report.report.id, p_expected: report.report.version }), { success: 'اعتُمد التقرير' })}
           >
             {busy ? '…' : 'اعتماد التقرير'}
           </button>
-          <span className="text-xs text-ink-muted">بعد الاعتماد لا يُعدَّل التقرير ولا يُعاد حسابه.</span>
+          {/* D173 م-3: لا يُعتمد تقرير فيه خطأ في نطاق الحفظ (بعد الاعتماد لا يُصحَّح) */}
+          <span className="text-xs text-ink-muted">
+            {problems.length ? `صحّح الأخطاء أعلاه أولاً (${problems.length} طالباً): لا يُعتمد تقرير فيه خطأ.` : 'بعد الاعتماد لا يُعدَّل التقرير ولا يُعاد حسابه.'}
+          </span>
         </div>
       ) : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
