@@ -283,6 +283,10 @@ class TeacherApi {
   Future<Map<String, dynamic>> createStudentAccount({required String fullName, required String centerId, required String circleId, required String username, required String gender}) =>
       _http('POST', '/users', {'kind': 'student', 'full_name': fullName, 'center_id': centerId, 'circle_id': circleId, 'username': username, 'gender': gender});
 
+  /// تغيير كلمة المرور الإلزامي (كصفحة الويب): الخادم يتحقق من الحالية ويُبطل الجلسات، فيُعاد الدخول بالجديدة
+  Future<Map<String, dynamic>> changePassword(String current, String next) =>
+      _http('POST', '/me/password', {'current_password': current, 'new_password': next});
+
   /// رقم الهوية يُشفَّر في خادم التطبيق (D82)؛ null يمسح
   Future<Map<String, dynamic>> saveNationalId(String id, String? value) => _http('PUT', '/people/$id/national-id', {'national_id': value});
 

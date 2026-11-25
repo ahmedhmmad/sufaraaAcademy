@@ -3,7 +3,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../app.dart' show mfaPending;
+import '../../app.dart' show loginInProgress, mfaPending, passwordChangePending;
 import '../../core/config.dart';
 import '../../core/errors.dart';
 import '../../core/identity.dart';
@@ -23,6 +23,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _id = TextEditingController();
   final _password = TextEditingController();
   final _code = TextEditingController();
+  final _current = TextEditingController();
+  final _newPass = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _mustChange = false;
   bool _busy = false;
   bool _hidden = true;
   String? _error;
@@ -34,7 +38,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     // فُتح التطبيق وجلسته تنتظر الرمز: خطوة الرمز مباشرة
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkMfa());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (await _checkMfa()) return;
+      // جلسة قائمة لحساب أُعيد تعيين كلمته: نموذج التغيير مباشرة
+      if (ref.read(supabaseProvider).auth.currentSession != null && passwordChangePending.value && mounted) {
+        setState(() => _mustChange = true);
+      }
+    });
   }
 
   Future<bool> _checkMfa() async {
@@ -50,13 +60,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _afterSignIn() async {
     final auth = ref.read(supabaseProvider).auth;
     final me = await ref.read(apiProvider).me();
-    if (me['must_change_password'] == true || (me['mfa_required'] == true && me['aal'] != 'aal2')) {
+    if (mustChangePassword(me)) {
+      // تغيير الكلمة من التطبيق نفسه: تبقى الجلسة والتوجيه عند شاشة الدخول حتى يتم
+      passwordChangePending.value = true;
+      if (mounted) {
+        setState(() {
+          _factorId = null;
+          _mustChange = true;
+          _error = null;
+        });
+      }
+    } else if (me['mfa_required'] == true && me['aal'] != 'aal2') {
       await auth.signOut();
       setState(() {
         _factorId = null;
-        _error = me['must_change_password'] == true
-            ? 'يلزم تغيير كلمة المرور أولاً من موقع الأكاديمية، ثم ادخل من التطبيق'
-            : 'حسابك يتطلب التحقق بخطوتين؛ فعّله أولاً من موقع الأكاديمية، ثم ادخل من التطبيق';
+        _error = 'حسابك يتطلب التحقق بخطوتين؛ فعّله أولاً من موقع الأكاديمية، ثم ادخل من التطبيق';
       });
     }
   }
@@ -71,6 +89,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
     try {
+      loginInProgress.value = true;
       await ref.read(supabaseProvider).auth.mfa.challengeAndVerify(factorId: _factorId!, code: _code.text.trim());
       await _afterSignIn();
     } on AuthException {
@@ -78,6 +97,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e) {
       setState(() => _error = ApiError.from(e).message);
     } finally {
+      loginInProgress.value = false;
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _changePassword() async {
+    final current = _password.text.isNotEmpty ? _password.text : _current.text;
+    if (current.isEmpty) return setState(() => _error = 'اكتب كلمة المرور الحالية (المؤقتة)');
+    if (_newPass.text.length < 8) return setState(() => _error = 'كلمة المرور الجديدة 8 أحرف على الأقل');
+    if (_newPass.text != _confirm.text) return setState(() => _error = 'كلمتا المرور غير متطابقتين');
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final auth = ref.read(supabaseProvider).auth;
+    final email = auth.currentSession?.user.email;
+    try {
+      await ref.read(apiProvider).changePassword(current, _newPass.text);
+      if (email == null) throw ApiError('unauthenticated');
+      // الخادم يُبقي هذه الجلسة ويُخرج غيرها؛ ندخل من جديد بالكلمة الجديدة لجلسة نظيفة
+      loginInProgress.value = true;
+      passwordChangePending.value = false;
+      await auth.signInWithPassword(email: email, password: _newPass.text);
+      _password.text = _newPass.text;
+      setState(() => _mustChange = false);
+      if (await _checkMfa()) return;
+      await _afterSignIn();
+    } catch (e) {
+      final err = ApiError.from(e);
+      final msg = err.reason == 'wrong_current_password'
+          ? 'كلمة المرور الحالية غير صحيحة'
+          : err.reason == 'same_password'
+              ? 'اختر كلمة مرور مختلفة عن الحالية'
+              : err.message;
+      if (mounted) setState(() => _error = msg);
+    } finally {
+      loginInProgress.value = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -94,6 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
     final auth = ref.read(supabaseProvider).auth;
     try {
+      loginInProgress.value = true;
       await auth.signInWithPassword(email: email, password: _password.text);
       // من فعّل التحقق بخطوتين: خطوة الرمز قبل الدخول (D158 م-ج)؛ والتوجيه يبقيه هنا حتى يُدخله
       if (await _checkMfa()) return;
@@ -101,6 +158,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e) {
       setState(() => _error = ApiError.from(e).message);
     } finally {
+      loginInProgress.value = false;
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -110,6 +168,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _id.dispose();
     _password.dispose();
     _code.dispose();
+    _current.dispose();
+    _newPass.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
@@ -187,6 +248,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     style: const TextStyle(fontSize: 24, letterSpacing: 8, fontWeight: FontWeight.w800, color: Brand.navy),
                     decoration: const InputDecoration(counterText: ''),
                   ),
+                ] else if (_mustChange) ...[
+                  const Text('غيّر كلمة المرور', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: 18)),
+                  const SizedBox(height: 6),
+                  const Text('كلمة المرور الحالية مؤقتة؛ اختر كلمة جديدة (8 أحرف على الأقل) لتكمل.', style: TextStyle(color: Brand.inkMuted)),
+                  const SizedBox(height: 14),
+                  if (_password.text.isEmpty) ...[
+                    const Text('كلمة المرور الحالية :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 8),
+                    TextField(controller: _current, obscureText: true, textDirection: TextDirection.ltr),
+                    const SizedBox(height: 14),
+                  ],
+                  const Text('كلمة المرور الجديدة :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 8),
+                  TextField(controller: _newPass, obscureText: true, textDirection: TextDirection.ltr),
+                  const SizedBox(height: 14),
+                  const Text('أعد كتابتها :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 8),
+                  TextField(controller: _confirm, obscureText: true, textDirection: TextDirection.ltr, onSubmitted: (_) => _changePassword()),
                 ] else ..._credentials(),
                 if (_error != null) ...[
                   const SizedBox(height: 14),
@@ -202,11 +281,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
                 const SizedBox(height: 24),
                 PrimaryButton(
-                  label: _factorId != null ? 'تحقق' : 'دخول',
+                  label: _mustChange ? 'حفظ والمتابعة' : _factorId != null ? 'تحقق' : 'دخول',
                   icon: Icons.login,
                   busy: _busy,
-                  onPressed: _factorId != null ? _verify : _submit,
+                  onPressed: _mustChange ? _changePassword : _factorId != null ? _verify : _submit,
                 ),
+                if (_mustChange)
+                  TextButton(
+                    onPressed: () async {
+                      passwordChangePending.value = false;
+                      await ref.read(supabaseProvider).auth.signOut();
+                      if (mounted) {
+                        setState(() {
+                          _mustChange = false;
+                          _password.clear();
+                        });
+                      }
+                    },
+                    child: const Text('تسجيل الخروج'),
+                  ),
                 if (_factorId != null)
                   TextButton(
                     onPressed: () async {

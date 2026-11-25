@@ -23,6 +23,7 @@ import 'features/requests/requests_screen.dart';
 import 'features/reports/reports_screen.dart';
 import 'features/shell/account_screen.dart';
 import 'features/shell/more_screen.dart';
+import 'features/shell/password_screen.dart';
 import 'features/shell/security_screen.dart';
 import 'features/shell/shell.dart';
 import 'features/shell/sync_screen.dart';
@@ -42,6 +43,12 @@ bool mfaPending(GoTrueClient auth) {
   return aal.nextLevel == AuthenticatorAssuranceLevels.aal2 && aal.currentLevel != AuthenticatorAssuranceLevels.aal2;
 }
 
+/// حساب عليه تغيير كلمة المرور (مؤقتة أو أُعيد تعيينها): يبقى في شاشة الدخول حتى يغيّرها
+final passwordChangePending = ValueNotifier<bool>(false);
+
+/// دخول جارٍ في شاشة الدخول: التوجيه ينتظر فحص الحساب (تغيير الكلمة والتحقق) قبل فتح الرئيسية
+final loginInProgress = ValueNotifier<bool>(false);
+
 /// يعيد تقييم التوجيه عند تغيّر الجلسة.
 class _AuthListenable extends ChangeNotifier {
   _AuthListenable() {
@@ -58,12 +65,12 @@ class _AuthListenable extends ChangeNotifier {
 
 final _router = GoRouter(
   initialLocation: '/home',
-  refreshListenable: _AuthListenable(),
+  refreshListenable: Listenable.merge([_AuthListenable(), passwordChangePending, loginInProgress]),
   redirect: (context, state) {
     final auth = Supabase.instance.client.auth;
     final atLogin = state.matchedLocation == '/login';
     // جلسة تنتظر رمز التحقق بخطوتين (D158 م-ج) تبقى في شاشة الدخول حتى يُدخل الرمز
-    if (auth.currentSession == null || mfaPending(auth)) return atLogin ? null : '/login';
+    if (auth.currentSession == null || mfaPending(auth) || passwordChangePending.value || (loginInProgress.value && atLogin)) return atLogin ? null : '/login';
     if (atLogin) return '/home';
     return null;
   },
@@ -71,6 +78,7 @@ final _router = GoRouter(
     GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
     GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
     GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
+    GoRoute(path: '/account/password', builder: (_, _) => const PasswordScreen()),
     GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
     // «يومي» والتقارير صارا من الرئيسية و«المزيد» (D158)
     GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
