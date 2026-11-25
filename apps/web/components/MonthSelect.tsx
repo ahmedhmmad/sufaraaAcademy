@@ -1,12 +1,12 @@
 import type { ChangeEvent } from 'react';
 
-// اختيار الشهر من قائمة (بدل <input type="month"> الذي يتحوّل إلى كتابة نصية في متصفحات كثيرة).
+// اختيار الشهر من قائمة واحدة قصيرة: أشهر السنة الحالية الاثنا عشر (بدل <input type="month"> الذي يتحوّل إلى كتابة نصية
+// في متصفحات كثيرة). إن كانت القيمة المحفوظة من سنة أخرى عُرضت أشهر سنتها حتى لا تضيع.
 // بلا حالة ولا hooks، فيعمل في صفحات الخادم داخل نموذج GET وفي المكوّنات التفاعلية على السواء. القيمة بصيغة YYYY-MM.
 
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 const key = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
-const toIndex = (k: string) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)) - 1;
 const valid = (k?: string | null): k is string => !!k && /^\d{4}-(0[1-9]|1[0-2])/.test(k);
 
 export function MonthSelect({
@@ -15,7 +15,7 @@ export function MonthSelect({
   value,
   defaultValue,
   onChange,
-  min = '2025-01',
+  min,
   max,
   className,
   ariaLabel,
@@ -25,36 +25,29 @@ export function MonthSelect({
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
-  /** أقدم شهر (YYYY-MM) */
+  /** أقدم شهر مسموح (YYYY-MM)؛ ما قبله معطّل */
   min?: string;
-  /** آخر شهر؛ الافتراضي بعد الشهر الحالي بسنة */
+  /** آخر شهر مسموح (YYYY-MM)؛ ما بعده معطّل */
   max?: string;
   className?: string;
   ariaLabel?: string;
 }) {
-  const now = new Date();
-  const nowIdx = now.getFullYear() * 12 + now.getMonth();
   const current = valid(value) ? value.slice(0, 7) : valid(defaultValue) ? defaultValue.slice(0, 7) : null;
-  let lo = toIndex(valid(min) ? min : '2025-01');
-  let hi = valid(max) ? toIndex(max) : nowIdx + 12;
-  // القيمة الحالية تبقى في القائمة ولو خرجت عن المدى
-  if (current) {
-    lo = Math.min(lo, toIndex(current));
-    hi = Math.max(hi, toIndex(current));
-  }
-  const options: { v: string; label: string }[] = [];
-  for (let i = hi; i >= lo; i--) {
-    const y = Math.floor(i / 12);
-    const m = (i % 12) + 1;
-    options.push({ v: key(y, m), label: `${MONTHS[m - 1]} ${y}` });
-  }
+  const year = current ? Number(current.slice(0, 4)) : new Date().getFullYear();
+  const lo = valid(min) ? min.slice(0, 7) : null;
+  const hi = valid(max) ? max.slice(0, 7) : null;
+
   const shared = { name, id, className, 'aria-label': ariaLabel } as const;
   const handler = onChange ? { onChange: (e: ChangeEvent<HTMLSelectElement>) => onChange(e.target.value) } : {};
-  const body = options.map((o) => (
-    <option key={o.v} value={o.v}>
-      {o.label}
-    </option>
-  ));
+  const body = MONTHS.map((label, i) => {
+    const v = key(year, i + 1);
+    const out = v !== current && ((lo !== null && v < lo) || (hi !== null && v > hi));
+    return (
+      <option key={v} value={v} disabled={out}>
+        {label} {year}
+      </option>
+    );
+  });
   return value !== undefined ? (
     <select {...shared} {...handler} value={current ?? ''}>
       {current ? null : <option value="">اختر الشهر</option>}
