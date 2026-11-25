@@ -60,8 +60,8 @@ select is((select count(*)::int from public.circles), 1, 'ويرى حلقات ا
 select is((select count(*)::int from public.profiles where id in ('a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000005')), 1, 'ويرى معلم التحفيظ لا معلم الدورة');
 select is((select count(*)::int from public.profiles where id = 'a0000000-0000-0000-0000-000000000012'), 0, 'ولا يرى ملف طالب الدورة');
 select is(pg_temp.err($$select public.get_staff_details('a0000000-0000-0000-0000-000000000005')$$), 'forbidden', 'ولا يقرأ بيانات معلم الدورة');
-select is(pg_temp.err($$select public.set_student_details('51000000-0000-0000-0000-000000000002', 'تعديل', null, null, null, null, null, null, null, null, null, null)$$), 'forbidden', 'ولا يعدّل طالب الدورة');
-select isnt(pg_temp.err($$select public.set_student_details('51000000-0000-0000-0000-000000000001', 'طالب تحفيظ معدَّل', null, null, null, null, null, null, null, null, null, null)$$), 'forbidden', 'ويعدّل طالب قسمه');
+select is(pg_temp.err($$select public.save_student('51000000-0000-0000-0000-000000000002', 'تعديل', 'm')$$), 'forbidden', 'ولا يعدّل طالب الدورة');
+select isnt(pg_temp.err($$select public.save_student('51000000-0000-0000-0000-000000000001', 'طالب تحفيظ معدَّل', 'm')$$), 'forbidden', 'ويعدّل طالب قسمه');
 reset role;
 select ok(private.has_permission_for('a0000000-0000-0000-0000-000000000002', 'users.create_student', 'c0000000-0000-0000-0000-00000000000b', 'aal2'), 'ويضيف طلاباً في أي مركز');
 select ok(not private.has_permission_for('a0000000-0000-0000-0000-000000000002', 'roles.assign_global', null, 'aal2'), 'ولا يمنح أدواراً عامة');

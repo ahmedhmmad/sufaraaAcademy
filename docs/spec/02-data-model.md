@@ -240,7 +240,7 @@ erDiagram
 
 ## إضافة 2026-11-22 (D147): الخطة الشهرية ورقم ولي الأمر
 - `student_details.guardian_phone` (E.164، اختياري).
-- `student_month_plans` (student_id، month أول الشهر، quarters 0..2400، set_by، set_at؛ المفتاح (student_id، month)): صف مستقل لكل شهر، والخطة السارية لشهر = آخر صف شهره لا يتجاوزه (`private.student_plan_for`). القراءة لمن يقرأ الطالب، والكتابة عبر `teacher_save_student` و`set_student_details` وحدهما. نُقلت إليه خطط `student_details` كما هي، ويبقى الحقلان القديمان متزامنين.
+- `student_month_plans` (student_id، month أول الشهر، quarters 0..2400، set_by، set_at؛ المفتاح (student_id، month)): صف مستقل لكل شهر، والخطة السارية لشهر = آخر صف شهره لا يتجاوزه (`private.student_plan_for`). القراءة لمن يقرأ الطالب، والكتابة عبر `save_student` (وغلافها `teacher_save_student`) وحدها؛ `set_student_details` حُذفت (D175). نُقلت إليه خطط `student_details` كما هي، ويبقى الحقلان القديمان متزامنين.
 
 ## إضافة 2026-11-22 (D146): ملخص ولي الأمر بواتساب
 - `guardian_wa_queue` (student_id، circle_id، center_id، work_date، due_at، status pending|sending|sent|failed|cancelled، requested_by، phone، batch، attempts، claimed_at، sent_at، error): فهرس فريد لطالب واحد في pending أو sending (الدمج). بلا قراءة أو كتابة مباشرة؛ عبر الدوال وحدها.

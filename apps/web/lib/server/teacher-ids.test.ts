@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { latinDigits, matchRow, nameKey, phoneKey, planRows, type Candidate, type FileRow } from './teacher-ids';
+import { applyTeacherRow, latinDigits, matchRow, nameKey, phoneKey, planRows, type ApplyDeps, type Candidate, type FileRow } from './teacher-ids';
 
 const cand = (o: Partial<Candidate> & { id: string; full_name: string }): Candidate => ({
   phone: null, username: null, national_id_hash: null, centers: [], global_role: false, ...o,
@@ -70,5 +70,61 @@ describe('الخطة', () => {
   it('حساب برقمين، أو رقم لحسابين: لا يُطبَّق أي منهما', () => {
     expect(planRows([row(2, '0599000001', '400000001'), row(3, '0599000001', '400000009')], cands, hash, none).map((x) => x.status)).toEqual(['id_conflict', 'id_conflict']);
     expect(planRows([row(2, '0599000001', '400000001'), row(3, '0599000002', '400000001')], cands, hash, none).map((x) => x.status)).toEqual(['id_conflict', 'id_conflict']);
+  });
+});
+
+describe('تطبيق صف (D175): الفحص قبل Auth', () => {
+  function deps(fail: Partial<Record<keyof ApplyDeps, string>> = {}) {
+    const calls: string[] = [];
+    const step = (name: keyof ApplyDeps) => async () => {
+      calls.push(name);
+      return { error: fail[name] ?? null };
+    };
+    const d: ApplyDeps = {
+      check: step('check'),
+      getEmail: async () => {
+        calls.push('getEmail');
+        return { email: 'old@x', error: fail.getEmail ?? null };
+      },
+      setAuth: step('setAuth'),
+      restoreEmail: async (email) => {
+        calls.push(`restoreEmail:${email}`);
+        return { error: fail.restoreEmail ?? null };
+      },
+      apply: step('apply'),
+      revokeSessions: step('revokeSessions'),
+    };
+    return { d, calls };
+  }
+
+  it('الصف السليم: فحص ثم Auth ثم القاعدة ثم الجلسات', async () => {
+    const { d, calls } = deps();
+    expect(await applyTeacherRow(d)).toEqual({ status: 'applied', sessions_revoked: true });
+    expect(calls).toEqual(['check', 'getEmail', 'setAuth', 'apply', 'revokeSessions']);
+  });
+
+  it('رفض القاعدة في الفحص (كسحب دور المنفّذ): لا يُمس Auth ولا تتغير الكلمة', async () => {
+    const { d, calls } = deps({ check: 'forbidden' });
+    expect(await applyTeacherRow(d)).toEqual({ status: 'failed', stage: 'db_check', error: 'forbidden', password_changed: false });
+    expect(calls).toEqual(['check']);
+  });
+
+  it('فشل Auth: لا كتابة في القاعدة', async () => {
+    const { d, calls } = deps({ setAuth: 'boom' });
+    expect((await applyTeacherRow(d)).status).toBe('failed');
+    expect(calls).not.toContain('apply');
+  });
+
+  it('رفض بعد تغيير Auth: يُعاد البريد ويُتحقق، والصف للمراجعة', async () => {
+    const { d, calls } = deps({ apply: 'conflict' });
+    expect(await applyTeacherRow(d)).toEqual({
+      status: 'needs_reconcile', stage: 'db_apply', error: 'conflict', password_changed: true, email_restored: true,
+    });
+    expect(calls).toContain('restoreEmail:old@x');
+  });
+
+  it('وإن فشلت إعادة البريد: تُذكر', async () => {
+    const { d } = deps({ apply: 'conflict', restoreEmail: 'down' });
+    expect(await applyTeacherRow(d)).toMatchObject({ status: 'needs_reconcile', email_restored: false });
   });
 });

@@ -166,3 +166,42 @@ export function planRows(
   }
   return out;
 }
+
+/** ما يلزم لتطبيق صف واحد (يُحقن ليُختبر ترتيب الخطوات وحالات الفشل دون Auth ولا قاعدة). */
+export interface ApplyDeps {
+  /** فحص القاعدة الكامل بلا كتابة (admin_check_teacher_login) */
+  check: () => Promise<{ error: string | null }>;
+  getEmail: () => Promise<{ email: string | null; error: string | null }>;
+  /** بريد الدخول الاصطناعي والكلمة الافتراضية */
+  setAuth: () => Promise<{ error: string | null }>;
+  restoreEmail: (email: string) => Promise<{ error: string | null }>;
+  /** admin_apply_teacher_login (يعيد الفحص نفسه ثم يكتب) */
+  apply: () => Promise<{ error: string | null }>;
+  revokeSessions: () => Promise<{ error: string | null }>;
+}
+
+export type ApplyOutcome =
+  | { status: 'applied'; sessions_revoked: boolean }
+  | { status: 'failed'; stage: 'db_check' | 'auth_read' | 'auth_update'; error?: string; password_changed: false }
+  // نادر: تغيّر شيء بين الفحص والتطبيق. الكلمة صارت الافتراضية ولا تُستعاد، فيُراجَع الحساب يدوياً
+  | { status: 'needs_reconcile'; stage: 'db_apply'; error: string; password_changed: true; email_restored: boolean };
+
+/**
+ * D175: الفحص في القاعدة قبل أي تغيير في Auth، فلا تتغير كلمة حساب سترفضه القاعدة (الملاحظة 3).
+ * وإن رُفض التطبيق بعد تغيير Auth: يُعاد البريد ويُتحقق من إعادته، ويُعلَّم الصف للمراجعة اليدوية.
+ */
+export async function applyTeacherRow(d: ApplyDeps): Promise<ApplyOutcome> {
+  const checked = await d.check();
+  if (checked.error) return { status: 'failed', stage: 'db_check', error: checked.error, password_changed: false };
+  const current = await d.getEmail();
+  if (current.error) return { status: 'failed', stage: 'auth_read', error: current.error, password_changed: false };
+  const auth = await d.setAuth();
+  if (auth.error) return { status: 'failed', stage: 'auth_update', error: auth.error, password_changed: false };
+  const applied = await d.apply();
+  if (applied.error) {
+    const restored = current.email ? await d.restoreEmail(current.email) : { error: 'no_previous_email' };
+    return { status: 'needs_reconcile', stage: 'db_apply', error: applied.error, password_changed: true, email_restored: !restored.error };
+  }
+  const revoked = await d.revokeSessions();
+  return { status: 'applied', sessions_revoked: !revoked.error };
+}

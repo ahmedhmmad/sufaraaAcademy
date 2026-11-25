@@ -91,10 +91,10 @@ select is(pg_temp.err($$select public.admin_fetch_national_id('a0000000-0000-000
 reset role;
 select is((select count(*)::int from audit.audit_log where action = 'national_id_read'), 1, 'كل قراءة كاملة مدقَّقة');
 
--- ======================= set_*_details لا تمس الرقم، والتحويل محذوف =======================
+-- ======================= حفظ البيانات لا يمس الرقم (save_student بعد حذف set_student_details، D175)، والتحويل محذوف =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 set local role authenticated;
-select public.set_student_details('51000000-0000-0000-0000-000000000001', 'طالب أ', null, 'm', null, null, null, null, null, null, null, '{}');
+select public.save_student('51000000-0000-0000-0000-000000000001', 'طالب أ', 'm');
 select is(public.get_student_details('51000000-0000-0000-0000-000000000001') ->> 'national_id', null, 'طالب بلا رقم: لا قيمة');
 reset role;
 select hasnt_column('public', 'student_details', 'national_id', 'والعمود النصي محذوف من الطلاب');

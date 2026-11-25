@@ -548,7 +548,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                   </div>
                 </Section>
               ) : (
-                <StudentDetailsCard studentId={id} details={details} canManage={false} editHref={editHref} planDoneQuarters={planDone} placements={placements} />
+                <StudentDetailsCard details={details} editHref={editHref} planDoneQuarters={planDone} placements={placements} />
               )
             ) : null}
 

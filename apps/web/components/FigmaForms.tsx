@@ -1,11 +1,9 @@
 'use client';
 
-// نماذج الطالب والعضو بتصميم Figma (D73): إضافة وتعديل، بالحقول التي يدعمها الخادم والقاعدة.
+// نماذج الطالب والعضو بتصميم Figma (D73): الإضافة (تعديل الطالب في الشاشة الموحَّدة، D173/D175)، بالحقول التي يدعمها الخادم والقاعدة.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
-import { adminApi, rpc, saveNationalIdChange } from '@/lib/client-api';
-import { normalizePhone, PHONE_HINT } from '@/lib/phone';
-import { pagesToQuarters } from '@/lib/quarters';
+import { adminApi } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
 const input = 'h-10 w-full rounded-xl border border-[#d6dbe5] bg-white px-3 text-xs text-ink focus:border-gold focus:outline-none';
@@ -112,154 +110,6 @@ export function FigmaStudentCreate({ centers, defaultCenterId }: { centers: { id
         </div>
       </form>
     </div>
-  );
-}
-
-export const CURRICULUM_OPTIONS: [string, string][] = [
-  ['reading_arabic', 'قراءة عربية'],
-  ['tajweed_improvement', 'تحسين تلاوة'],
-  ['memorization', 'حفظ'],
-  ['consolidation', 'تثبيت'],
-];
-export const AHKAM_OPTIONS: [string, string][] = [
-  ['arabic_reading', 'قراءة عربية'],
-  ['qualifying', 'تأهيلية'],
-  ['advanced', 'عليا'],
-  ['sanad_qualification', 'تأهيل سند'],
-  ['sanad', 'سند'],
-  ['qiraat', 'قراءات'],
-];
-
-export interface StudentEditValues {
-  full_name: string;
-  gender: string;
-  birth_date: string | null;
-  national_id: string | null;
-  whatsapp: string | null;
-  pii: boolean;
-  curriculum: string | null;
-  delivery_mode: string | null;
-  memorized_juz: number | null;
-  plan_quarters: number | null;
-  plan_month: string | null;
-  ahkam_courses: string[];
-}
-
-/** تعديل بيانات الطالب الإضافية (الاسم والهوية والخطة والدورات). البرنامج من تسجيل الحلقة (D128). */
-export function FigmaStudentEdit({ studentId, values, canManage }: { studentId: string; values: StudentEditValues; canManage: boolean }) {
-  const { busy, error, done, ready, run } = useAction();
-  const [editing, setEditing] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const planPages = values.plan_quarters != null ? String(values.plan_quarters / 4) : '';
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setLocalError(null);
-    const f = new FormData(e.currentTarget);
-    const raw = String(f.get('plan_pages') ?? '').trim();
-    const q = raw ? pagesToQuarters(raw) : null;
-    if (raw && q === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
-    const month = String(f.get('plan_month') ?? '');
-    const juz = String(f.get('memorized_juz') ?? '').trim();
-    const waN = normalizePhone(String(f.get('whatsapp') ?? ''));
-    if (!waN.ok) return setLocalError(`رقم الواتساب غير صالح: ${PHONE_HINT}`);
-    await run(
-      async () => {
-        const saved = await rpc('set_student_details', {
-          p_student: studentId,
-          p_full_name: String(f.get('full_name')),
-          p_birth_date: String(f.get('birth_date') ?? '') || null,
-          p_gender: String(f.get('gender')),
-          p_national_id: null, // يُتجاهل في الخادم (D82)؛ التوقيع يشترطه
-          // «المنهج» أُوقف (D128): تُرسل القيمة القائمة كما هي
-          p_curriculum: values.curriculum ?? '',
-          p_delivery_mode: String(f.get('delivery_mode') ?? ''),
-          p_memorized_juz: juz ? Number(juz) : null,
-          p_whatsapp: values.pii || waN.value ? (waN.value ?? '') : null,
-          p_plan_quarters: q,
-          p_plan_month: month ? `${month}-01` : null,
-          p_ahkam: f.getAll('ahkam').map(String),
-        });
-        if (!saved.ok) return saved;
-        const nid = await saveNationalIdChange(studentId, String(f.get('national_id') ?? ''), values.pii, values.national_id);
-        if (nid && !nid.ok) return nid;
-        return saved;
-      },
-      { success: 'حُفظت البيانات', onOk: () => setEditing(false) },
-    );
-  }
-
-  if (!editing)
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-ink-muted">{done ?? 'الاسم والهوية والخطة والدورات. التعديل من هذا النموذج فقط.'}</p>
-        {canManage ? (
-          <button type="button" className="gold-button" onClick={() => setEditing(true)} disabled={!ready}>
-            تعديل البيانات
-          </button>
-        ) : null}
-      </div>
-    );
-
-  return (
-    <form onSubmit={onSubmit} className="space-y-4" noValidate>
-      <div className="grid gap-3 md:grid-cols-2">
-        <Field title="الاسم رباعياً" wide>
-          <input name="full_name" defaultValue={values.full_name} required minLength={2} maxLength={120} className={input} />
-        </Field>
-        <Field title="تاريخ الميلاد">
-          <input name="birth_date" type="date" defaultValue={values.birth_date ?? ''} className={input} />
-        </Field>
-        <Field title="النوع">
-          <select name="gender" defaultValue={values.gender} className={input}>
-            <option value="m">ذكر</option>
-            <option value="f">أنثى</option>
-          </select>
-        </Field>
-        <Field title="رقم الهوية" hint={values.pii ? undefined : 'مقنّع: لا تملك صلاحية الاطلاع الكامل'}>
-          <input name="national_id" defaultValue={values.national_id ?? ''} dir="ltr" disabled={!values.pii && values.national_id !== null} className={input} />
-        </Field>
-        <Field title="رقم الواتساب" hint="بصيغة دولية مثل +970599000000">
-          <input name="whatsapp" defaultValue={values.whatsapp ?? ''} dir="ltr" disabled={!values.pii && values.whatsapp !== null} className={input} />
-        </Field>
-        <Field title="طريقة الشرح">
-          <select name="delivery_mode" defaultValue={values.delivery_mode ?? ''} className={input}>
-            <option value="">لم تُحدد</option>
-            <option value="in_person">وجاهي</option>
-            <option value="online">إلكتروني</option>
-          </select>
-        </Field>
-        <Field title="الأجزاء المحفوظة" hint="من 0 إلى 30">
-          <input name="memorized_juz" type="number" min={0} max={30} defaultValue={values.memorized_juz ?? ''} className={input} />
-        </Field>
-        <Field title="خطة الشهر (صفحات)" hint="كسور مقبولة، مثل 10 أو 12.5">
-          <input name="plan_pages" defaultValue={planPages} dir="ltr" className={input} />
-        </Field>
-        <Field title="شهر الخطة">
-          <input name="plan_month" type="month" defaultValue={values.plan_month ? values.plan_month.slice(0, 7) : ''} className={input} />
-        </Field>
-        <fieldset className="md:col-span-2">
-          <legend className={label}>دورات الأحكام والشهادات</legend>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {AHKAM_OPTIONS.map(([v, t]) => (
-              <label key={v} className="flex items-center gap-2 rounded-xl border border-[#e6e9f0] px-3 py-2 text-xs">
-                <input type="checkbox" name="ahkam" value={v} defaultChecked={values.ahkam_courses.includes(v)} />
-                {t}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      </div>
-      {localError || error ? <p role="alert" className="rounded-xl border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-xs text-[#b91c1c]">{localError ?? error}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className="gold-button" disabled={busy || !ready}>
-          {busy ? 'جارٍ الحفظ…' : 'حفظ البيانات'}
-        </button>
-        <button type="button" className="secondary-button" onClick={() => setEditing(false)}>
-          إلغاء
-        </button>
-      </div>
-    </form>
   );
 }
 
