@@ -49,10 +49,11 @@ export async function renderLetterPdf(d: LetterRenderData, verifyUrl: string, co
   let pages = pdfPageCount(base);
   let size = 14;
   if (pages >= 2) {
-    for (const s of [13.5, 13, 12.5]) {
-      const n = pdfPageCount(await htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, s), false));
-      if (n < pages) { pages = n; size = s; break; }
-    }
+    // التجارب الثلاث معاً (المتصفح مشترك) بدل التسلسل، ثم نختار أكبر حجم يوفّر صفحة
+    const sizes = [13.5, 13, 12.5];
+    const counts = await Promise.all(sizes.map(async (s) => pdfPageCount(await htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, s), false))));
+    const i = counts.findIndex((n) => n < pages);
+    if (i >= 0) { pages = counts[i]!; size = sizes[i]!; }
   }
   return htmlToPdf(await letterHtml(d, verifyUrl, contacts, font, size, Math.max(pages, 1)), false);
 }

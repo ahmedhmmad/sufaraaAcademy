@@ -12,6 +12,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  const t0 = Date.now();
   const { id } = await context.params;
   if (!UUID_RE.test(id)) return NextResponse.json({ code: 'not_found' }, { status: 404 });
   const supabase = await createSupabaseServer();
@@ -28,9 +29,12 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const d = { ...(data as LetterRenderData), ref_number: 'مسودة', issued_on: today, verify_code: '', preview: true };
   const { data: contacts } = await supabase.rpc('get_academy_contacts');
   try {
+    const t1 = Date.now();
     const pdf = await renderLetterPdf(d, '', (contacts as AcademyContacts | null) ?? null, await loadLetterFont());
+    const t2 = Date.now();
+    console.info(`letter preview: data ${t1 - t0}ms, render ${t2 - t1}ms`);
     return new NextResponse(new Uint8Array(pdf), {
-      headers: { 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent('معاينة-الكتاب.pdf')}`, 'cache-control': 'private, no-store' },
+      headers: { 'server-timing': `data;dur=${t1 - t0}, render;dur=${t2 - t1}`, 'content-type': 'application/pdf', 'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent('معاينة-الكتاب.pdf')}`, 'cache-control': 'private, no-store' },
     });
   } catch (e) {
     console.error('letter preview failed', e);
