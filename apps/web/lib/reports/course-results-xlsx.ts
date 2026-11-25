@@ -15,7 +15,7 @@ const COLS = 8;
 export function buildCourseResultsWorkbook(d: CourseSheet, year = new Date().getFullYear()): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'أكاديمية سفراء القرآن';
-  const ws = wb.addWorksheet('الكشف', { views: [{ rightToLeft: true }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  const ws = wb.addWorksheet('الكشف', { views: [{ rightToLeft: true }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: d.students.length <= 30 ? 1 : 0 } });
   ws.columns = [{ width: 5 }, { width: 32 }, { width: 14 }, { width: 16 }, { width: 18 }, { width: 12 }, { width: 14 }, { width: 22 }];
   const label = { bold: true, color: { argb: argb(BRAND.goldText) } };
   const value = { bold: true, color: NAVY };

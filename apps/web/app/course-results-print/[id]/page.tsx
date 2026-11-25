@@ -12,9 +12,13 @@ export const metadata: Metadata = { title: 'كشف الدورة PDF' };
 
 const th = 'border border-navy bg-gold text-navy px-1 py-1 text-center text-[10px] font-extrabold';
 const tdc = 'border border-navy px-1 py-1 text-center text-[10px]';
-const FIRST = 12; // الصفحة الأولى تحمل الترويسة
-const REST = 20;
-const LAST_ROOM = 6; // صفوف تُترك في الصفحة الأخيرة لأعضاء اللجنة والملاحظات
+// ارتفاعات تقديرية بالمليمتر للمنطقة الآمنة (196mm): يُقرَّر عدد الصفحات من عدد الطلاب وأعضاء اللجنة، فتكفي صفحة واحدة ما أمكن
+const AVAIL = 196;
+const ROW = 6.6;
+const HEAD = 20; // العنوان وسطور التواريخ والمدير والمدرس
+const TH = 9; // رأس الجدول
+const FOOT = 5; // ترقيم الصفحة
+const CONT = 8; // عنوان «تابع» في الصفحات التالية
 
 // كشف الدورة على ورق الأكاديمية (D168): الترويسة، وجدول الطلاب بالعلامة النظرية وتقدير اللجنة، وأعضاء اللجنة للتوقيع، والملاحظات
 export default async function CourseResultsPrint({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ auto?: string }> }) {
@@ -25,11 +29,17 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
   const { supabase } = await requireSession();
   const d = await loadCourseSheet(supabase, id);
   if (!d) notFound();
+  const tail = 6 + Math.max(1, Math.ceil(d.committee.length / 4)) * 20 + 6 + 3 * 7; // أعضاء اللجنة والملاحظات
+  const tailRows = Math.ceil(tail / ROW);
+  const firstCap = Math.floor((AVAIL - HEAD - TH - FOOT) / ROW);
+  const restCap = Math.floor((AVAIL - CONT - TH - FOOT) / ROW);
+  const FIRST = firstCap;
+  const REST = restCap;
   const pages: (typeof d.students)[] = [d.students.slice(0, FIRST)];
   for (let i = FIRST; i < d.students.length; i += REST) pages.push(d.students.slice(i, i + REST));
-  // إن امتلأت الصفحة الأخيرة تُضاف صفحة للتوقيعات والملاحظات
-  const lastCap = pages.length === 1 ? FIRST : REST;
-  if (pages[pages.length - 1]!.length > lastCap - LAST_ROOM) pages.push([]);
+  // الصفحة الأخيرة تتسع للتوقيعات والملاحظات بعد صفوفها، وإلا تُضاف صفحة لها
+  const lastCap = pages.length === 1 ? firstCap : restCap;
+  if (pages[pages.length - 1]!.length > lastCap - tailRows) pages.push([]);
   const noteLines = d.course.committee_notes ? d.course.committee_notes.split('\n').slice(0, 3) : [];
   const year = new Date().getFullYear();
 
