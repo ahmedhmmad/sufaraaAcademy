@@ -12,7 +12,7 @@ const ROLES: { code: string; label: string; hint: string }[] = [
   { code: 'general_supervisor', label: 'المشرف العام', hint: 'كل الأكاديمية' },
   { code: 'secretary', label: 'السكرتير', hint: 'كل الأكاديمية' },
   { code: 'accountant', label: 'المحاسب', hint: 'المالية' },
-  { code: 'admin', label: 'المدير', hint: 'كل الصلاحيات' },
+  { code: 'admin', label: 'مدير النظام', hint: 'كل صلاحيات النظام، وهو غير مدير الأكاديمية' },
 ];
 
 /** منح الدور العام وسحبه (الفرض والرتبة في قاعدة البيانات: set_global_role) */

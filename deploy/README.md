@@ -33,9 +33,10 @@
 5. أنشئ أول مدير (على الخادم، يطبع كلمة مؤقتة مرة واحدة):
    ```bash
    cd /opt/sufraa/current/app && set -a && . /opt/sufraa/app.env && set +a
-   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:8000 node /root/sufraa/src/scripts/bootstrap-admin.mjs --email admin@yourdomain --name "مدير الأكاديمية"
+   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:8000 node /root/sufraa/src/scripts/bootstrap-admin.mjs --email admin@yourdomain --name "مدير النظام"
    ```
 6. ادخل من المتصفح، غيّر كلمة المرور، وفعّل التحقق بخطوتين.
+   هذا الحساب **مدير النظام** لا مدير الأكاديمية. مدير الأكاديمية حساب شخص بعينه يُمنح دور «مدير الأكاديمية» من صفحته في «المعلمون والطاقم» (D155)، ولا يحمل دور مدير النظام إلا إن مُنح له صراحة.
 
 ## التحديث لاحقاً (كل نشر)
 الدخول بمستخدم `ubuntu` ثم `sudo` (دخول root مباشرة مرفوض). على الخادم كـ root:

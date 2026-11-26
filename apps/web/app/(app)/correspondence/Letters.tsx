@@ -267,7 +267,7 @@ function SendBox({ letter, centers, groups, amirCenters, isManager, waAuto }: { 
           </label>
         ))}
       </div>
-      <label className="flex items-center gap-2 font-bold text-navy"><input type="checkbox" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} /> الإدارة (مدير الأكاديمية، والمشرف العام، والسكرتير، والمدير)</label>
+      <label className="flex items-center gap-2 font-bold text-navy"><input type="checkbox" checked={mgmt} onChange={(e) => setMgmt(e.target.checked)} /> الإدارة (مدير الأكاديمية، والمشرف العام، والسكرتير، ومدير النظام)</label>
       </>)}
       <div className="space-y-2 rounded-xl border border-line bg-white p-2">
         <p className="font-bold text-navy">أشخاص بأسمائهم {picked.length ? `(${picked.length})` : ''}</p>
