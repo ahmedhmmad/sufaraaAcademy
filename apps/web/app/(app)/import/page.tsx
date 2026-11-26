@@ -45,7 +45,10 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   // D182: استيراد بيانات الطلاب من ملف النموذج، وسجل دفعاته
   const canForm = pick(students).length > 0;
   let batches: Batch[] = [];
+  let openReview = 0;
   if (canForm) {
+    const { count } = await supabase.from('student_import_review').select('id', { count: 'exact', head: true }).eq('status', 'open');
+    openReview = count ?? 0;
     const { data } = await supabase.from('student_import_batches').select('id, file_name, total_rows, summary, created_at, created_by').order('created_at', { ascending: false }).limit(20);
     const ids = [...new Set((data ?? []).map((b) => b.created_by).filter((x): x is string => !!x))];
     const { data: who } = ids.length ? await supabase.from('profiles').select('id, full_name').in('id', ids) : { data: [] };
@@ -103,6 +106,14 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
 
       {tab === 'form' ? (
         <Section title="بيانات الطلاب من ملف النموذج" subtitle="إضافة الجديد وتحديث المتغيّر وترك غير المتغيّر، بمعاينة قبل التأكيد وسجل لكل استيراد">
+          {openReview > 0 ? (
+            <Notice kind="error">
+              <Link href="/import/review" className="font-extrabold underline">
+                {openReview} صفاً محجوزاً ينتظر المراجعة ←
+              </Link>{' '}
+              لكل صف اقتراح حل وصندوق للتصحيح.
+            </Notice>
+          ) : null}
           <StudentsFormImport centers={pick(students)} history={batches} />
         </Section>
       ) : null}

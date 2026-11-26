@@ -30,6 +30,9 @@ const rows = src.rows.map((r) => {
   idOf.set(r.row, id);
   return { ...rest, id_enc: encryptPii(id), id_last4: lastFour(id), id_hash: hashNationalId(id) };
 });
+// HOLD_ROWS=209,229: صفوف تُحجز للمراجعة بقرار المشغّل (لا تُنشأ ولا تُحدَّث) وتدخل طابور /import/review (D184)
+const hold = new Set((process.env.HOLD_ROWS ?? '').split(',').map((x) => Number(x.trim())).filter(Boolean));
+for (const r of rows) if (hold.has(r.row)) r.force_review = true;
 const names = new Map(src.rows.map((r) => [r.row, r.full_name]));
 const loginEmail = (u) => `${u}@users.${domain}`;
 const must = (r, what) => {
