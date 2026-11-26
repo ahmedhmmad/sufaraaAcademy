@@ -59,6 +59,12 @@ describe('القيم', () => {
     expect(parseDate('3/4/2020', TODAY).error).toContain('غامض');
     expect(parseDate(d('2027-01-15'), TODAY).error).toContain('المستقبل');
   });
+  it('مركزان بالاسم نفسه يفرّق بينهما قيد (بنين/بنات)', () => {
+    const two = [...CENTERS, { id: 'c-fat-m', name: 'مركز فاطمة الزهراء أم الدرداء (بنين)' }];
+    const id = (l: string) => (resolveCenter(l, two) as { id: string } | null)?.id;
+    expect(id('مركز فاطمة أم الدرداء (بنين)')).toBe('c-fat-m');
+    expect(id('مركز فاطمة أم الدرداء (بنات)')).toBe('c-fat');
+  });
   it('الدورات والخطة', () => {
     expect(parseCourses('دورة القراءة العربية, دورة تأهيلية, أخرى')).toEqual({ ahkam: ['arabic_reading', 'qualifying'], other: true, unknown: [] });
     expect(parseCourses('سند, شيء غريب').unknown).toEqual(['شيء غريب']);

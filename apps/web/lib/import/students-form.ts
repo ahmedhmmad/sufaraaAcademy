@@ -218,6 +218,13 @@ export function resolveCenter(label: string, centers: CenterRef[]): CenterRef | 
   const tokensOf = (c: CenterRef) => new Set(centerKey(c.name).split(' '));
   // اسم الملف أقصر من اسم المركز (فاطمة أم الدرداء ← فاطمة الزهراء أم الدرداء): يُقدَّم على العكس حتى لا يلتقط «أم الدرداء» مركزاً أطول
   const inside = centers.filter((c) => [...toks].every((t) => tokensOf(c).has(t)));
+  if (inside.length > 1) {
+    // مركزان بالاسم نفسه يفرّق بينهما قيد (بنين/بنات) كُتب بين قوسين: يُفضَّل من يحمل القيد نفسه، وإلا غير المقيَّد
+    const qual = /(بنين|بنات)/.exec(normName(label))?.[1];
+    const narrowed = inside.filter((c) => (qual ? normName(c.name).includes(qual) : !/(بنين|بنات)/.test(normName(c.name))));
+    const pick = narrowed.length ? narrowed : inside.filter((c) => !/(بنين|بنات)/.test(normName(c.name)));
+    if (pick.length === 1) return pick[0]!;
+  }
   if (inside.length) return inside.length === 1 ? inside[0]! : 'ambiguous';
   const outside = centers.filter((c) => [...tokensOf(c)].every((t) => toks.has(t)));
   return outside.length === 1 ? outside[0]! : outside.length > 1 ? 'ambiguous' : null;
