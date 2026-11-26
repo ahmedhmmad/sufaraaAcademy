@@ -1,7 +1,7 @@
 -- D182 (spec/75): استيراد بيانات الطلاب من النموذج: مطابقة بالاسم+الميلاد+المركز، تخطيط بلا كتابة، إضافة/تحديث/تخطٍّ،
 -- الفارغ لا يمسح، الإعادة بلا تغيير (idempotent)، الهوية المكررة تنبيه لا تعارض، لا حذف أبداً، رفض بلا صلاحية، سجل دفعات.
 begin;
-select plan(26);
+select plan(28);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -123,6 +123,23 @@ create temp table plan2 as select private.students_form_run(jsonb_build_array(
     'ahkam', '[]'::jsonb, 'other_courses', false, 'warnings', '[]'::jsonb)), false, repeat('3', 64), 'x.xlsx', 1) as res;
 select pg_temp.as_owner();
 select is(pg_temp.row((select res from plan2), 2) ->> 'status', 'error', 'موجود في مركز آخر: لا حساب جديد');
+
+-- ٧) مطابقة الاسم الأول والأخير بميلاد متساوٍ تعدّ الطالب نفسه، وبلا ميلاد يحسم تُرفض للمراجعة (D183)
+insert into public.profiles (id, full_name, username, account_kind, gender, birth_date) values
+  ('a0000000-0000-0000-0000-000000000016', 'أحمد وائل الغول', '400000010', 'student', 'm', '2012-07-07'),
+  ('a0000000-0000-0000-0000-000000000017', 'فوزية شهوان', '400000011', 'student', 'f', null);
+insert into public.students (id, profile_id, home_center_id, joined_at) values
+  ('51000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000016', 'c0000000-0000-0000-0000-00000000000a', current_date),
+  ('51000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000017', 'c0000000-0000-0000-0000-00000000000a', current_date);
+select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
+create temp table plan3 as select private.students_form_run(jsonb_build_array(
+  jsonb_build_object('row', 2, 'source_rows', jsonb_build_array(2), 'center_id', 'c0000000-0000-0000-0000-00000000000a', 'full_name', 'أحمد وائل محمد نجيب الغول', 'birth_date', '2012-07-07',
+    'juz', 5, 'ahkam', '[]'::jsonb, 'other_courses', false, 'warnings', '[]'::jsonb),
+  jsonb_build_object('row', 3, 'source_rows', jsonb_build_array(3), 'center_id', 'c0000000-0000-0000-0000-00000000000a', 'full_name', 'فوزية مروان شهوان', 'birth_date', '2012-01-01',
+    'ahkam', '[]'::jsonb, 'other_courses', false, 'warnings', '[]'::jsonb)), false, repeat('4', 64), 'y.xlsx', 2) as res;
+select pg_temp.as_owner();
+select is(pg_temp.row((select res from plan3), 2) ->> 'student_id', '51000000-0000-0000-0000-000000000006', 'الاسم الأول والأخير + ميلاد متساوٍ: الطالب نفسه');
+select is(pg_temp.row((select res from plan3), 3) ->> 'status', 'error', 'يشبه قائماً بلا ميلاد يحسم: للمراجعة');
 
 select * from finish();
 rollback;
