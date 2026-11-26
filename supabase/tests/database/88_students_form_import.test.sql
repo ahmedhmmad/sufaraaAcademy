@@ -1,7 +1,7 @@
 -- D182 (spec/75): استيراد بيانات الطلاب من النموذج: مطابقة بالاسم+الميلاد+المركز، تخطيط بلا كتابة، إضافة/تحديث/تخطٍّ،
 -- الفارغ لا يمسح، الإعادة بلا تغيير (idempotent)، الهوية المكررة تنبيه لا تعارض، لا حذف أبداً، رفض بلا صلاحية، سجل دفعات.
 begin;
-select plan(25);
+select plan(26);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -111,6 +111,18 @@ select isnt(pg_temp.err($q$select private.students_form_run(jsonb_build_array(
     'juz', 99, 'ahkam', '[]'::jsonb, 'other_courses', false, 'warnings', '[]'::jsonb)), true, repeat('2', 64), 'bad.xlsx', 2)$q$), 'no_error'::text, 'قيمة تخالف قيد القاعدة: الدفعة تفشل');
 select pg_temp.as_owner();
 select is((select whatsapp from public.student_details where student_id = '51000000-0000-0000-0000-000000000003'), null, 'وتراجع الصف السليم معها: لا استيراد ناقص');
+
+-- ٦) طالب قائم بالاسم نفسه في مركز آخر: لا يُنشأ له حساب جديد (D183)
+insert into public.profiles (id, full_name, username, account_kind, gender, birth_date) values
+  ('a0000000-0000-0000-0000-000000000015', 'مقيم في مركز ب', '400000009', 'student', 'm', '2012-02-02');
+insert into public.students (id, profile_id, home_center_id, joined_at) values
+  ('51000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000015', 'c0000000-0000-0000-0000-00000000000b', current_date);
+select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
+create temp table plan2 as select private.students_form_run(jsonb_build_array(
+  jsonb_build_object('row', 2, 'source_rows', jsonb_build_array(2), 'center_id', 'c0000000-0000-0000-0000-00000000000a', 'full_name', 'مقيم في مركز ب', 'birth_date', '2012-02-02',
+    'ahkam', '[]'::jsonb, 'other_courses', false, 'warnings', '[]'::jsonb)), false, repeat('3', 64), 'x.xlsx', 1) as res;
+select pg_temp.as_owner();
+select is(pg_temp.row((select res from plan2), 2) ->> 'status', 'error', 'موجود في مركز آخر: لا حساب جديد');
 
 select * from finish();
 rollback;
