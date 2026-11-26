@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
+import '../../widgets/privacy_policy_link.dart';
+import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
 import '../home/home_screen.dart' show StudentAvatar;
 import 'account_screen.dart';
 import 'top_bar.dart';
@@ -23,7 +25,10 @@ class MoreScreen extends ConsumerWidget {
     // التطبيق للمعلم (D185 (7)): دور المعلم وحده
     final roles = ((me?['memberships'] as List?) ?? const []).whereType<Map>().where((m) => m['role'] == 'teacher').map((m) => _roles[m['role']]!).toSet().join('، ');
     final queued = ref.watch(syncProvider).queued;
+    // D190: افتتاح حلقة تحفيظ (D186) هنا بدل شاشة الطلاب، لمن يعيد له الخادم مراكز
+    final canOpen = ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false;
     final links = <(IconData, String, String)>[
+      if (canOpen) (Icons.add_circle_outline, 'افتتاح حلقة تحفيظ', '/open-circle'),
       (Icons.bar_chart_rounded, 'التقارير', '/reports'),
       (Icons.emoji_events_outlined, 'الإحصائيات', '/leaderboard'),
       (Icons.fact_check_outlined, 'حضور الطلاب', '/student-attendance'),
@@ -81,6 +86,7 @@ class MoreScreen extends ConsumerWidget {
           ),
           child: const Text('تسجيل الخروج', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
+        const PrivacyPolicyLink(),
       ]),
     );
   }

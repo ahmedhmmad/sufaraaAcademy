@@ -8,7 +8,6 @@ import '../../core/texts.dart';
 import '../../data/outbox_op.dart' show ymd;
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
-import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
 import '../home/home_screen.dart' show StudentAvatar;
 import '../shell/top_bar.dart';
 
@@ -40,8 +39,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(appStudentsProvider);
-    // D186: افتتاح حلقة تحفيظ لمن له الصلاحية (الخادم يعيد مراكزه)
-    final canOpen = ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false;
     return Scaffold(
       appBar: const TopBar(subtitle: 'الطلاب'),
       floatingActionButton: FloatingActionButton.extended(
@@ -73,10 +70,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                 kicker: circles.length == 1 ? circles.values.first : 'حلقاتي',
                 title: 'طلابي',
               ),
-              if (canOpen) ...[
-                OutlineBtn(label: 'افتتاح حلقة تحفيظ', icon: Icons.add_circle_outline, onPressed: () => context.push('/open-circle')),
-                const SizedBox(height: 12),
-              ],
               _Search(onChanged: (v) => setState(() => _q = v)),
               const SizedBox(height: 12),
               SingleChildScrollView(

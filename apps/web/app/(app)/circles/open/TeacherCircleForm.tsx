@@ -15,12 +15,12 @@ import { useHifzPrograms } from '@/lib/use-hifz-programs';
 const chip =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm has-[:checked]:border-navy has-[:checked]:bg-navy has-[:checked]:text-white';
 
-export function TeacherCircleForm({ centers }: { centers: OpenCircleCenter[] }) {
+export function TeacherCircleForm({ centers, initialCenter }: { centers: OpenCircleCenter[]; initialCenter?: string }) {
   const router = useRouter();
   const { busy, error, ready, run } = useAction();
   const { rows: hifzPrograms } = useHifzPrograms();
   const [opId] = useState(() => crypto.randomUUID());
-  const [center, setCenter] = useState(centers.length === 1 ? centers[0]!.id : '');
+  const [center, setCenter] = useState(initialCenter ?? (centers.length === 1 ? centers[0]!.id : ''));
   const [program, setProgram] = useState('');
   const [name, setName] = useState('');
   const [gender, setGender] = useState('mixed');

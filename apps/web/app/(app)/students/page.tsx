@@ -74,7 +74,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   // D159: السكرتير العام المعلم يرى «طلابي» كالمعلم، محصورة في حلقاته
   const teacherOnly = (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || view === 'own';
   // D186: المعلم يفتتح حلقة تحفيظ في مركزه
-  const openCircle = teacherOnly && can(me, 'circles.teacher_open');
   const overview = teacherOnly ? ((await supabase.rpc('teacher_students_overview')).data as TeacherStudentsOverview | null) : null;
   // طلاب الحلقة للمعلم (D147): مبدّل حلقاته، وتنبيه الخطة وفلترها
   const [{ data: myCircleRows }, { data: alertRows }] = teacherOnly
@@ -147,7 +146,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           subtitle={teacherOnly ? undefined : 'طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر'}
           action={canCreate || teacherOnly ? (
             <div className="flex flex-wrap gap-2">
-              {openCircle ? <Link href="/circles/open" className={btnGhost}>افتتاح حلقة تحفيظ</Link> : null}
               <Link href="/students/new" className={primaryLink}>إضافة طالب</Link>
             </div>
           ) : null}
@@ -224,7 +222,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         subtitle={teacherOnly ? 'طلاب حلقاتك: اضغط اسم الطالب لعرض إنجازه وبياناته واختباراته وحضوره' : 'الطلاب في مراكزك. يدخل الطالب باسم المستخدم، وكلمته المؤقتة تُسلَّم يدوياً'}
         actions={teacherOnly ? (
           <div className="flex flex-wrap gap-2">
-            {openCircle ? <Link href="/circles/open" className={btnGhost}>افتتاح حلقة تحفيظ</Link> : null}
             <Link href="/students/new" className={btnPrimary}>إضافة طالب</Link>
           </div>
         ) : undefined}

@@ -8,7 +8,7 @@ import { notFound } from 'next/navigation';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { ResetPasswordButton } from '@/components/ResetPasswordButton';
 import { StaffCreateForm } from '@/components/StaffCreateForm';
-import { Badge, Card, Empty, Meter } from '@/components/ui';
+import { Badge, btnPrimary, Card, Empty, Meter } from '@/components/ui';
 import { countryName } from '@/lib/countries';
 import { getRoleTitles } from '@/lib/server/role-titles';
 import { can } from '@/lib/me';
@@ -187,6 +187,11 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
               can(me, 'circles.manage', id) ? (
                 <Link href={`/circles?center=${id}`} className="text-sm font-bold text-gold-700 hover:underline">
                   إدارة حلقات المركز
+                </Link>
+              ) : can(me, 'circles.teacher_open', id) ? (
+                // D190: افتتاح المعلم حلقة تحفيظ من صفحة مركزه (D186)، والمركز محدد مسبقاً
+                <Link href={`/circles/open?center=${id}`} className={btnPrimary}>
+                  افتتاح حلقة تحفيظ
                 </Link>
               ) : undefined
             }
