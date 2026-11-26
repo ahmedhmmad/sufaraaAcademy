@@ -216,12 +216,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             color: Brand.navyDeep,
             padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 48, 24, 48),
             child: Column(children: [
+              // شعار الأكاديمية (D185): خلفيته بيضاء، فيوضع في دائرة بيضاء بإطار ذهبي
               Container(
-                width: 84,
-                height: 84,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Brand.gold, width: 2)),
-                child: const Text('س', style: TextStyle(color: Brand.goldLight, fontSize: 40, fontWeight: FontWeight.w700)),
+                width: 112,
+                height: 112,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: Brand.white, shape: BoxShape.circle, border: Border.all(color: Brand.gold, width: 2)),
+                child: ClipOval(child: Image.asset('assets/logo-224.webp', fit: BoxFit.contain)),
               ),
               const SizedBox(height: 16),
               const Text('أكاديمية سفراء القرآن',

@@ -59,7 +59,7 @@ export async function requestSession(request: Request): Promise<RequestSession> 
   const match = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '');
   if (match?.[1]) {
     const token = match[1];
-    const supabase = createUserClient(token);
+    const supabase = createUserClient(token, request); // تطبيق المعلم: دور الجلسة teacher (D185 (7))
     const { data, error } = await supabase.auth.getUser(token);
     const user = error ? null : data.user;
     const verified = (user?.factors ?? []).some((f) => f.status === 'verified');

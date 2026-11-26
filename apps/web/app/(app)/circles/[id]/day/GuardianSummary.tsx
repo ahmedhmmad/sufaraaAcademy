@@ -1,11 +1,10 @@
 'use client';
 
-// خيار «إرسال ملخص لولي الأمر» في لوحة التسجيل (D146، spec/59): مفعّل لمن له رقم، ويحفظ الجهاز آخر اختيار للمعلم.
+// خيار «إرسال الإنجاز اليومي لولي الأمر» في لوحة التسجيل (D146، spec/59): مفعّل عند فتح كل طالب له رقم (D185، لا «آخر اختيار»)،
+// ويطفئه المعلم لذلك الطالب فقط.
 // بعد كل حفظ أو تعديل لأداء الطالب وهو مختار، يُدرج في الانتظار (أو يتأجل موعده)، فيُرسل بعد المدة المضبوطة.
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '@/lib/client-api';
-
-const KEY = 'sufraa.guardian-wa';
 
 interface Row {
   student_id: string;
@@ -14,14 +13,6 @@ interface Row {
   due_at: string | null;
   sent_at: string | null;
   work_date: string | null;
-}
-
-function readDefault(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== '0';
-  } catch {
-    return true;
-  }
 }
 
 export function useGuardianWa(circleId: string) {
@@ -41,16 +32,11 @@ export function useGuardianWa(circleId: string) {
     void refresh();
   }, [refresh]);
 
-  const isChecked = (id: string) => checked[id] ?? readDefault();
+  const isChecked = (id: string) => checked[id] ?? true;
   const wanted = (id: string) => enabled && !!rows[id]?.has_phone && isChecked(id);
 
   function setFor(id: string, v: boolean) {
     setChecked((c) => ({ ...c, [id]: v }));
-    try {
-      localStorage.setItem(KEY, v ? '1' : '0');
-    } catch {
-      /* التخزين غير متاح: يبقى الاختيار للجلسة */
-    }
   }
 
   async function queue(id: string, date: string) {
@@ -100,7 +86,7 @@ export function GuardianSummaryBox({ studentId, date, gw, disabled }: { studentI
           disabled={!hasPhone || disabled}
           onChange={(e) => gw.setFor(studentId, e.target.checked)}
         />
-        إرسال ملخص لولي الأمر
+        إرسال الإنجاز اليومي لولي الأمر
         {hasPhone ? null : <span className="text-xs font-normal">لا رقم واتساب</span>}
       </label>
       {line ? <p className={`mt-1 text-xs ${gw.errors[studentId] || row?.status === 'failed' ? 'text-bad-fg' : 'text-gold-700'}`}>{line}</p> : null}

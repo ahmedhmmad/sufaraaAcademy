@@ -30,7 +30,7 @@ class SecurityScreen extends ConsumerWidget {
           title: const Text('أمان الحساب', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
         ),
         body: ListView(padding: const EdgeInsets.fromLTRB(17, 8, 17, 28), children: const [
-          PageTitle(kicker: 'أمان الحساب', title: 'التوقيع والتحقق', description: 'احمِ حسابك واعتمد مستنداتك بتوقيعك الشخصي'),
+          PageTitle(kicker: 'أمان الحساب', title: 'التوقيع والتحقق'),
           _TwoFactor(),
           SizedBox(height: 14),
           _Signature(),

@@ -45,3 +45,30 @@ export function GuardianWaForm({ initial }: { initial: GuardianWaSettings }) {
     </form>
   );
 }
+
+/** ملخص الشهر تلقائياً لكل طالب له رقم في الأيام 1–3 من الشهر التالي (D185)؛ ويبقى زر «إرسال لولي الأمر» للإرسال اليدوي */
+export function GuardianMonthlyAutoForm({ initial }: { initial: boolean }) {
+  const [on, setOn] = useState(initial);
+  const { busy, error, done, ready, run } = useAction();
+  return (
+    <div className="space-y-2 border-t border-line pt-4">
+      <label className="flex items-center gap-2 text-sm font-bold text-navy">
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-gold"
+          checked={on}
+          disabled={busy || !ready}
+          onChange={(e) => {
+            const v = e.target.checked;
+            setOn(v);
+            void run(() => rpc('set_guardian_monthly_auto', { p_enabled: v }), { success: 'حُفظ الإعداد' });
+          }}
+        />
+        إرسال ملخص الشهر تلقائياً أول كل شهر
+      </label>
+      <p className="text-xs text-ink-muted">لكل طالب له رقم ولي أمر وله حضور أو حفظ في الشهر الماضي، مرة واحدة، ما دام ملخص ولي الأمر مفعّلاً.</p>
+      {error ? <p role="alert" className="text-sm font-bold text-bad-fg">{error}</p> : null}
+      {done ? <p className="text-sm font-bold text-ok-fg">{done}</p> : null}
+    </div>
+  );
+}

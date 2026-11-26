@@ -167,9 +167,7 @@ class StudentScreen extends ConsumerWidget {
             ? [('الحضور', 'لا حضور مسجَّل بعد', false)]
             : [
                 ('حاضر', '${att!['present'] ?? 0}', false),
-                ('متأخر', '${att['late'] ?? 0}', false),
                 ('غائب', '${att['absent'] ?? 0}', false),
-                ('معذور', '${att['excused'] ?? 0}', false),
                 ('النسبة (30 يوماً)', attPct, false),
               ],
       ),

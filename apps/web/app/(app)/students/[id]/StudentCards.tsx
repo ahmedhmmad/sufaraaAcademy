@@ -107,9 +107,7 @@ export function StudentCards({ tab, d }: { tab: string; d: StudentCardsData }) {
         {d.attendance ? (
           <>
             <Row label="حاضر" value={d.attendance.present} />
-            <Row label="متأخر" value={d.attendance.late} />
             <Row label="غائب" value={d.attendance.absent} tone="text-bad-fg" />
-            <Row label="معذور" value={d.attendance.excused} />
             <Row label="النسبة (30 يوماً)" value={d.attendance.pct} />
           </>
         ) : (

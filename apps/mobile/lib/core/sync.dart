@@ -172,6 +172,7 @@ class SyncController extends Notifier<SyncState> {
             headers: {
               'content-type': 'application/json',
               'authorization': 'Bearer ${_db.auth.currentSession!.accessToken}',
+              ...sessionRoleHeaders, // D185 (7)
             },
             body: jsonEncode({'device_id': deviceId, 'ops': ops}),
           )

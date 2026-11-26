@@ -62,7 +62,7 @@ select is((public.record_student_attendance('c1000000-0000-0000-0000-00000000000
   jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000001', 'status', 'present'),
   jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000002', 'status', 'late', 'note', 'تأخر 10 دقائق'))) ->> 'count')::int, 2, 'تسجيل حضور حلقة دفعة واحدة');
 select is((select count(*)::int from public.student_attendance), 2, 'سجل لكل طالب');
-select is((select status from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000002'), 'late', 'حالة متأخر');
+select is((select status from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000002'), 'present', 'متأخر من النسخة القديمة يُحفظ حاضراً (D185)');
 
 -- D55: الغائب لا يُرصد له عمل (يُسجَّل غيابه فقط)
 select public.record_student_attendance('c1000000-0000-0000-0000-00000000000a', jsonb_build_array(

@@ -3,6 +3,7 @@
 // الصلاحية كما في الشاشة: الدوال نفسها (RLS ودوال القاعدة) تحدد النطاق، ومن لا يحق له الشاشة يرجع null.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { monthOf } from '@/app/(app)/attendance/parts';
+import { CATEGORIES, topOf, type ProgramsOff } from '@/lib/leaderboard';
 import { can, isAttendanceManager, type MeFull } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { rate, slashDate, type ReportSection, type TableReport } from '@/lib/reports/table-report';
@@ -128,15 +129,16 @@ const leaderboard: Loader = async (supabase, me, sp) => {
   const { data, error } = await supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program, p_circle: circleP });
   if (error) throw new Error(error.message);
   // D165: المعلم لوحته لحلقته
-  const res = data as { from: string; to: string; rows: LeaderRow[]; circles: { id: string; name: string }[] | null; circle: string | null };
+  const res = data as { from: string; to: string; rows: LeaderRow[]; circles: { id: string; name: string }[] | null; circle: string | null; programs_off?: ProgramsOff };
   const circleName = (rs?.circles ?? res.circles)?.find((c) => c.id === (rs?.circles ? circleP : res.circle))?.name ?? null;
   const rows = res.rows;
   const centerName = center ? (await supabase.from('centers').select('name').eq('id', center).maybeSingle()).data?.name : null;
-  const top = (heading: string, value: (r: LeaderRow) => number, unit: string): ReportSection => ({
-    heading,
-    headers: ['الترتيب', 'الطالب/ـة', 'المركز', unit],
+  // البرامج المعطَّلة في كل مقارنة لا تدخلها (D185 (9))
+  const top = (c: (typeof CATEGORIES)[number]): ReportSection => ({
+    heading: c.title,
+    headers: ['الترتيب', 'الطالب/ـة', 'المركز', c.exportUnit],
     textCols: [1, 2],
-    rows: [...rows].sort((a, b) => value(b) - value(a)).filter((r) => value(r) > 0).slice(0, 5).map((r, i) => [i + 1, r.name, r.center, num(value(r))]),
+    rows: topOf(rows, c.key, res.programs_off).map((r, i) => [i + 1, r.name, r.center, num(r[c.key])]),
     empty: 'لا بيانات في هذه الفترة.',
   });
   return {
@@ -144,12 +146,7 @@ const leaderboard: Loader = async (supabase, me, sp) => {
     file: `لوحة-الأوائل-${res.from}-${res.to}`,
     meta: [period(res.from, res.to), circleName ? ['الحلقة', circleName] : ['المركز', centerName ?? 'كل المراكز'], ['البرنامج', program ? programs.get(program)! : 'كل البرامج']],
     sections: [
-      top('الأكثر اجتهاداً', (r) => r.score, 'النقاط'),
-      top('الأكثر تسميعاً', (r) => r.sessions, 'التسميعات'),
-      top('الأكثر حفظاً', (r) => r.new_pages, 'الصفحات'),
-      top('الأكثر مراجعة', (r) => r.review_pages, 'الصفحات'),
-      top('الأكثر قراءة عربية', (r) => r.reading_pages, 'الصفحات'),
-      top('الأكثر تثبيتاً', (r) => r.tathbeet_pages, 'الصفحات'),
+      ...CATEGORIES.map(top),
       {
         heading: 'الترتيب الكامل',
         headers: ['م', 'الطالب/ـة', 'المركز', 'البرنامج', 'حفظ', 'مراجعة', 'قراءة', 'تثبيت', 'أيام\nالحضور', 'النقاط'],

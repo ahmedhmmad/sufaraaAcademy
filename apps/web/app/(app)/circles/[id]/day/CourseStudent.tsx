@@ -8,9 +8,7 @@ import { AddProgramWork, ATTENDANCE_AR, isBook, ProgramBar, WorkRow, type Attend
 
 const ON: Record<AttendanceStatus, string> = {
   present: 'bg-ok-fg text-white border-ok-fg',
-  late: 'bg-warn-fg text-white border-warn-fg',
   absent: 'bg-bad-fg text-white border-bad-fg',
-  excused: 'bg-info-fg text-white border-info-fg',
 };
 
 /** طالب في دورة: الحضور وملاحظة المعلم، وكتاب الدورة إن ضُبط (D142): تقدّمه في الكتاب وقراءة اليوم من صفحة إلى صفحة. لا حفظ ولا مراجعة. */
@@ -29,7 +27,7 @@ export function CourseAttendance({ circleId, date, student, disabled, compact = 
 
   return (
     <div className={compact ? 'space-y-3' : 'space-y-3'}>
-      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="حضور الطالب">
+      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="حضور الطالب">
         {(Object.keys(ATTENDANCE_AR) as AttendanceStatus[]).map((s) => (
           <button
             key={s}
@@ -68,7 +66,7 @@ export function CourseAttendance({ circleId, date, student, disabled, compact = 
               ))}
             </ul>
           ) : null}
-          {!disabled && current && current !== 'absent' && current !== 'excused' && !student.work.some((w) => w.kind === 'reading') ? (
+          {!disabled && current && current !== 'absent' && !student.work.some((w) => w.kind === 'reading') ? (
             <AddProgramWork circleId={circleId} date={date} student={student} />
           ) : null}
         </div>

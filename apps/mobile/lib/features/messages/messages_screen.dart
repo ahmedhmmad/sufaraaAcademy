@@ -64,7 +64,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               return ref.refresh(conversationsProvider.future);
             },
             child: ListView(padding: const EdgeInsets.fromLTRB(17, 18, 17, 96), children: [
-              const PageTitle(kicker: 'التواصل', title: 'المراسلات', description: 'تابع رسائل المركز وزملائك'),
+              const PageTitle(kicker: 'التواصل', title: 'المراسلات'),
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(color: Brand.navyLight, borderRadius: BorderRadius.circular(14)),

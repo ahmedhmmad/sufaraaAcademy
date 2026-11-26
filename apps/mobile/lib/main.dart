@@ -32,7 +32,8 @@ class _BootstrapState extends State<_Bootstrap> {
       try {
         Supabase.instance.client;
       } catch (_) {
-        await Supabase.initialize(url: config.supabaseUrl, publishableKey: config.anonKey);
+        // التطبيق للمعلم: الخادم يحصر صلاحيات الجلسة بدور المعلم (D185 (7))
+        await Supabase.initialize(url: config.supabaseUrl, publishableKey: config.anonKey, headers: sessionRoleHeaders);
       }
     }
     return config;

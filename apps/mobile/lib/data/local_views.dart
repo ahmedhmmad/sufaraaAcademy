@@ -90,7 +90,7 @@ class LocalViews {
 
     final attendance = <String, Map<String, dynamic>>{
       for (final a in ((c['attendance'] as List?) ?? const []).cast<Map<String, dynamic>>())
-        if (a['work_date'] == date) a['student_id'] as String: {'status': a['status'], 'note': a['note'], 'version': a['version']},
+        if (a['work_date'] == date) a['student_id'] as String: {'status': a['status'], 'note': a['note'], 'version': a['version'], 'missed': a['missed'] ?? const []},
     };
     final works = ((c['work'] as List?) ?? const []).cast<Map<String, dynamic>>().where((w) => w['work_date'] == date).toList();
     final voided = <String>{};
@@ -106,6 +106,8 @@ class LocalViews {
             attendance[sid] = {
               'status': it['status'],
               'note': it.containsKey('note') ? it['note'] : prev?['note'],
+              // «لم يحفظ / لم يراجع» (D185): الغائب بلا شيء، وبلا مفتاح يبقى السابق (كالخادم)
+              'missed': it['status'] != 'present' ? const [] : it.containsKey('missed') ? it['missed'] : (prev?['missed'] ?? const []),
               'version': prev?['version'],
               'pending': o.isQueued,
             };

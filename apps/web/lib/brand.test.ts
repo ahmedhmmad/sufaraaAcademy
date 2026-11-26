@@ -24,5 +24,6 @@ describe('ألوان الهوية (BRAND) تطابق إعدادات Tailwind', (
     expect(BRAND.inkMuted).toBe(up(tw.ink.muted));
     expect(BRAND.line).toBe(up(tw.line.DEFAULT));
   });
+  it('لون الحالة bad', () => expect(BRAND.bad).toBe(up(tw.bad.fg)));
   it('ARGB لـ exceljs', () => expect(argb(BRAND.gold)).toBe('FFC9972B'));
 });

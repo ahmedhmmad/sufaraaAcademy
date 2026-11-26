@@ -9,6 +9,7 @@ import '../../core/providers.dart';
 import '../../core/quran.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../../widgets/pdf_preview.dart';
 
 final monthlyReportProvider = FutureProvider.family<Map<String, dynamic>, String>(
   (ref, id) => ref.watch(apiProvider).monthlyReport(id),
@@ -97,7 +98,8 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
   bool _exporting = false;
 
   /// تنزيل التقرير أو إرساله PDF على ورق الأكاديمية أو Excel، كالويب (D162)
-  Future<void> _export(Map<String, dynamic> d, {required bool pdf, bool save = true}) async {
+  /// [preview]: معاينة PDF داخل التطبيق بدل التنزيل ثم الفتح (D185 (5))، ومنها التنزيل والإرسال
+  Future<void> _export(Map<String, dynamic> d, {required bool pdf, bool save = true, bool preview = false}) async {
     final circle = d['circle'] as Map<String, dynamic>;
     final p = parseDate((d['report'] as Map)['period'])!;
     final m = '${p.year}-${p.month.toString().padLeft(2, '0')}';
@@ -105,7 +107,11 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
     try {
       final bytes = await ref.read(apiProvider).monthlyReportFile(circle['id'] as String, m, pdf: pdf);
       final name = 'التقرير الشهري - ${circle['name']} - $m.${pdf ? 'pdf' : 'xlsx'}';
-      if (save) {
+      if (preview) {
+        if (mounted) {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PdfPreviewScreen(bytes: bytes, name: name, title: 'التقرير الشهري')));
+        }
+      } else if (save) {
         final path = await downloadFile(bytes, name);
         if (path != null && mounted) showToast(context, 'حُفظ الملف');
       } else {
@@ -122,6 +128,8 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
   Widget _exportBar(Map<String, dynamic> d) {
     final off = _exporting;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OutlineBtn(label: 'معاينة التقرير', icon: Icons.visibility_outlined, onPressed: off ? null : () => _export(d, pdf: true, preview: true)),
+      const SizedBox(height: 6),
       Row(children: [
         Expanded(child: OutlineBtn(label: 'تنزيل PDF', icon: Icons.download_outlined, onPressed: off ? null : () => _export(d, pdf: true))),
         const SizedBox(width: 8),

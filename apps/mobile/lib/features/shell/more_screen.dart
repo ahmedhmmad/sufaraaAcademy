@@ -9,8 +9,8 @@ import '../home/home_screen.dart' show StudentAvatar;
 import 'account_screen.dart';
 import 'top_bar.dart';
 
-/// «المزيد» (D158): التقارير، ويومي، والمزامنة، وحسابي، وبطاقة الملف، والخروج؛
-/// والأرشيف وأمان الحساب والتوقيع (م-ج)؛ وسجل حضوري وحضور الطلاب والطلبات (م-د، spec/65).
+/// «المزيد» (D158): التقارير، والمزامنة، وحسابي، وبطاقة الملف، والخروج؛ وأمان الحساب والتوقيع (م-ج)؛ وحضور الطلاب والطلبات (م-د).
+/// D185: حُذفت «سجل حضوري» و«الأنشطة والتكريم» و«يومي»، والعناوين بلا نصوص فرعية.
 class MoreScreen extends ConsumerWidget {
   const MoreScreen({super.key});
 
@@ -20,42 +20,35 @@ class MoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider).value;
     final p = (me?['profile'] as Map?) ?? const {};
-    final roles = ((me?['memberships'] as List?) ?? const []).whereType<Map>().map((m) => _roles[m['role']] ?? '${m['role']}').toSet().join('، ');
+    // التطبيق للمعلم (D185 (7)): دور المعلم وحده
+    final roles = ((me?['memberships'] as List?) ?? const []).whereType<Map>().where((m) => m['role'] == 'teacher').map((m) => _roles[m['role']]!).toSet().join('، ');
     final queued = ref.watch(syncProvider).queued;
-    final links = <(IconData, String, String, String)>[
-      (Icons.bar_chart_rounded, 'التقارير', 'التقرير الشهري ورصد الاختبارات', '/reports'),
-      (Icons.event_available_outlined, 'سجل حضوري', 'حضورك هذا الشهر، وPDF على ورق الأكاديمية', '/my-attendance'),
-      (Icons.emoji_events_outlined, 'الإحصائيات', 'الأكثر اجتهاداً وتسميعاً وحفظاً، وPDF وExcel', '/leaderboard'),
-      (Icons.fact_check_outlined, 'حضور الطلاب', 'كشف الشهر لحلقتك، وPDF وExcel', '/student-attendance'),
-      (Icons.celebration_outlined, 'الأنشطة والتكريم', 'نشاط أو تكريم باعتماد المشرف', '/activities'),
-      (Icons.shopping_bag_outlined, 'الطلبات', 'الطلبات الإدارية واحتياجات الحلقة', '/requests'),
-      (Icons.shield_outlined, 'أمان الحساب والتوقيع', 'التحقق بخطوتين وإدارة توقيعك', '/security'),
-      (Icons.event_note_outlined, 'يومي', 'حلقات اليوم واختيار يوم سابق', '/today'),
-      (Icons.sync, 'المزامنة', queued == 0 ? 'كل ما سجّلته أُرسل' : '$queued عمليات بانتظار الإرسال', '/sync'),
-      (Icons.person_outline, 'حسابي', 'الدور وكلمة المرور ونسخة التطبيق', '/account'),
+    final links = <(IconData, String, String)>[
+      (Icons.bar_chart_rounded, 'التقارير', '/reports'),
+      (Icons.emoji_events_outlined, 'الإحصائيات', '/leaderboard'),
+      (Icons.fact_check_outlined, 'حضور الطلاب', '/student-attendance'),
+      (Icons.shopping_bag_outlined, 'الطلبات', '/requests'),
+      (Icons.shield_outlined, 'أمان الحساب والتوقيع', '/security'),
+      (Icons.sync, queued == 0 ? 'المزامنة' : 'المزامنة ($queued)', '/sync'),
+      (Icons.person_outline, 'حسابي', '/account'),
     ];
     return Scaffold(
       appBar: const TopBar(subtitle: 'حسابي'),
       body: ListView(padding: const EdgeInsets.fromLTRB(17, 18, 17, 28), children: [
-        const PageTitle(kicker: 'إدارة حسابك', title: 'المزيد', description: 'كل أدواتك في مكان واحد'),
+        const PageTitle(kicker: 'إدارة حسابك', title: 'المزيد'),
         SoftCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           child: Column(children: [
             for (var i = 0; i < links.length; i++)
               InkWell(
-                onTap: () => context.push(links[i].$4),
+                onTap: () => context.push(links[i].$3),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   decoration: BoxDecoration(border: i == links.length - 1 ? null : const Border(bottom: BorderSide(color: Brand.line))),
                   child: Row(children: [
                     IconTile(links[i].$1, gold: true),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(links[i].$2, style: const TextStyle(color: Brand.navy, fontSize: 15, fontWeight: FontWeight.w700)),
-                        Text(links[i].$3, style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
-                      ]),
-                    ),
+                    Expanded(child: Text(links[i].$2, style: const TextStyle(color: Brand.navy, fontSize: 15, fontWeight: FontWeight.w700))),
                     const Icon(Icons.chevron_left, color: Brand.inkMuted),
                   ]),
                 ),

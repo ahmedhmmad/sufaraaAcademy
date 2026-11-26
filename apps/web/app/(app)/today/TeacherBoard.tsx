@@ -32,16 +32,15 @@ interface Draft {
   autoRev: string;
 }
 const EMPTY: Draft = { newPages: '', newPos: EMPTY_POS, reviewPages: '', revPos: EMPTY_POS, note: '', autoNew: '', autoRev: '' };
-const QUICK = [0.25, 0.5, 1, 1.5, 2, 3];
+// D185: بلا أزرار ربع ونصف وصفحة ونصف؛ والكسور تُكتب في الحقل (D104)
+const QUICK = [1, 2, 3];
 type Tab = 'all' | 'done' | 'pending' | 'follow';
 
 const ATT_ON: Record<AttendanceStatus, string> = {
   present: 'border-ok-bd bg-ok-bg text-ok-fg',
-  late: 'border-warn-bd bg-warn-bg text-warn-fg',
   absent: 'border-bad-bd bg-bad-bg text-bad-fg',
-  excused: 'border-info-bd bg-info-bg text-info-fg',
 };
-const ATT_DOT: Record<AttendanceStatus, string> = { present: 'bg-ok-fg', late: 'bg-warn-fg', absent: 'bg-bad-fg', excused: 'bg-info-fg' };
+const ATT_DOT: Record<AttendanceStatus, string> = { present: 'bg-ok-fg', absent: 'bg-bad-fg' };
 const KIND_AR = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب', reading: 'قراءة', tathbeet: 'تثبيت' } as const;
 const doneRange = (s: DayStudent, kind: string) => {
   const w = s.work.filter((x) => x.kind === kind && x.start_idx != null);
@@ -67,15 +66,15 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
       const prev = sigs.current[s.student_id];
       sigs.current[s.student_id] = sig;
       if (prev === undefined || prev === sig || !gw.wanted(s.student_id)) continue;
-      if (s.attendance?.status === 'absent' || s.attendance?.status === 'excused') continue;
-      if (!s.work.some((w) => w.kind !== 'new_assignment') && !(isCourse && s.attendance)) continue;
+      if (s.attendance?.status === 'absent') continue;
+      if (!s.work.some((w) => w.kind !== 'new_assignment') && !(isCourse && s.attendance) && !s.attendance?.missed?.length) continue;
       void gw.queue(s.student_id, date);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [students]);
 
   // الغائب والمعذور لا يُرصد لهما شيء؛ تسجيل غيابهما هو إتمام أمرهما
-  const isDone = (s: DayStudent) => (isCourse ? s.attendance != null : s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || s.attendance?.status === 'excused');
+  const isDone = (s: DayStudent) => (isCourse ? s.attendance != null : s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || !!s.attendance?.missed?.length);
   const needsFollow = (s: DayStudent) => s.open_assignments.length > 0 || s.attendance?.status === 'absent';
   const counts = {
     all: students.length,
@@ -161,7 +160,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
 
       {bulkAttendance && !disabled && students.some((s) => !s.attendance) ? (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-gold-soft p-3">
-          <p className="text-sm font-bold text-navy">أسرع طريقة: سجّل الجميع حاضرين بضغطة واحدة، ثم غيّر حالة الغائب أو المتأخر فقط.</p>
+          <p className="text-sm font-bold text-navy">أسرع طريقة: سجّل الجميع حاضرين بضغطة واحدة، ثم غيّر حالة الغائب فقط.</p>
           <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance).map((s) => s.student_id)} dark />
         </section>
       ) : null}
@@ -306,9 +305,31 @@ function Drawer({
   const { busy, error, ready, run } = useAction();
   const attend = useAction();
   const p = student.progress;
-  const off = student.attendance?.status === 'absent' || student.attendance?.status === 'excused';
+  const off = student.attendance?.status === 'absent';
   const hasNew = student.work.some((w) => w.kind === 'new_memorization');
   const hasRev = student.work.some((w) => w.kind === 'review');
+  // «لم يحفظ / لم يراجع» (D185): يُحفظ فوراً مع الحضور، ويقفل الموضع والمقدار لذلك القسم
+  const missed = student.attendance?.missed ?? [];
+  const missNew = missed.includes('new_memorization');
+  const missRev = missed.includes('review');
+  function toggleMissed(k: 'new_memorization' | 'review') {
+    const next = missed.includes(k) ? missed.filter((x) => x !== k) : [...missed, k];
+    void attend.run(
+      () => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: student.student_id, status: 'present', missed: next }] }),
+      { onOk: () => onFlash(`${student.name}: ${next.includes(k) ? (k === 'review' ? 'لم يراجع' : 'لم يحفظ') : 'أُلغي ' + (k === 'review' ? '«لم يراجع»' : '«لم يحفظ»')}`) },
+    );
+  }
+  const missBtn = (k: 'new_memorization' | 'review', on: boolean) => (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={attend.busy || !attend.ready || disabled}
+      onClick={() => toggleMissed(k)}
+      className={`ms-auto rounded-lg border-[1.5px] px-2.5 py-1 text-xs font-bold transition disabled:opacity-60 ${on ? 'border-bad-bd bg-bad-bg text-bad-fg' : 'border-line bg-white text-ink-muted hover:bg-navy-50'}`}
+    >
+      {k === 'review' ? 'لم يراجع' : 'لم يحفظ'}
+    </button>
+  );
   const pct = p ? Math.min(100, Math.round((p.quarters_in_current_juz / p.juz_limit_quarters) * 100)) : 0;
 
   // عند اكتمال النطاق يُقترح عدد الصفحات من الآيات (ما لم يكتبه المعلم بنفسه)
@@ -332,6 +353,7 @@ function Drawer({
     const parts: { kind: string; quarters: number; start: number | null; end: number | null }[] = [];
     for (const [kind, raw, pos] of [['new_memorization', draft.newPages, draft.newPos], ['review', draft.reviewPages, draft.revPos]] as const) {
       if ((kind === 'new_memorization' && hasNew) || (kind === 'review' && hasRev)) continue; // سُجّل اليوم: يُعدَّل لا يُكرَّر
+      if ((kind === 'new_memorization' && missNew) || (kind === 'review' && missRev)) continue; // «لم يحفظ / لم يراجع»
       // الحفظ الجديد يُرصد حين تُدخل آية النهاية أو الصفحات؛ مجرد الآية المقترحة للبداية لا تُعدّ إدخالاً
       const touched = raw.trim() !== '' || pos.to.trim() !== '';
       if (!touched) continue;
@@ -347,6 +369,8 @@ function Drawer({
       }
       parts.push({ kind, quarters: q, start, end });
     }
+    // كلاهما مسجَّل أو «لم يحفظ/لم يراجع»: لا شيء يُحفظ، ويُنتقل للتالي
+    if (!parts.length && !draft.note.trim() && (hasNew || missNew) && (hasRev || missRev)) return onSaved(goNext, null);
     if (!parts.length && !draft.note.trim()) return setLocalError('أدخل مقدار الحفظ أو المراجعة أولاً');
     // لا حد للمقدار (D161 ق-3)، لكن 20 صفحة فأكثر غير معتاد: يؤكده المعلم
     const big = parts.filter((x) => x.quarters >= 80);
@@ -427,7 +451,7 @@ function Drawer({
         >
           <fieldset disabled={disabled}>
             <legend className="mb-1.5 text-xs font-bold text-ink-muted">حضور اليوم</legend>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(ATTENDANCE_AR) as AttendanceStatus[]).map((s) => {
                 const on = student.attendance?.status === s;
                 return (
@@ -451,7 +475,7 @@ function Drawer({
           {off ? (
             <div className="space-y-3">
               <div className="rounded-xl border border-warn-bd bg-warn-bg p-3 text-sm text-warn-fg">
-                الطالب {student.attendance?.status === 'absent' ? 'غائب' : 'معذور'}: لا يُسجَّل له حفظ ولا مراجعة، ويكفي تسجيل غيابه. لتسجيل أداء له غيّر حالته إلى حاضر أو متأخر.
+                الطالب غائب: لا يُسجَّل له حفظ ولا مراجعة، ويكفي تسجيل غيابه. لتسجيل أداء له غيّر حالته إلى حاضر.
               </div>
               {student.work.length ? <p className="text-xs text-bad-fg">يوجد أداء مسجَّل لهذا اليوم؛ ألغِه من شاشة الحلقة التفصيلية إن كان خطأ.</p> : null}
             </div>
@@ -459,26 +483,38 @@ function Drawer({
           <>
           {hasNew ? null : (
           <div className="rounded-xl bg-navy-50/70 p-3">
-            <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">{Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد</div>
+            <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">{Icon.book('h-4 w-4 text-gold-600')} الحفظ الجديد {missBtn('new_memorization', missNew)}</div>
+            {missNew ? (
+              <p className="mt-2 text-xs font-bold text-bad-fg">لم يحفظ اليوم: لا موضع ولا مقدار. ألغِ «لم يحفظ» لتسجيل حفظه.</p>
+            ) : (
+            <>
             {startHint ? <p className="mt-1 text-xs text-ink-muted">البداية مقترحة من سجله السابق ({startHint.after}): <b className="text-navy">{startHint.label}</b>. غيّرها إن شئت.</p> : null}
             <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onPos('new', v)} direction={student.progress?.direction} />
             <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 0.5 أو 1)</span></label>
             <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value, autoNew: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {draft.autoNew && draft.newPages === draft.autoNew ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             {chips('newPages')}
+            </>
+            )}
           </div>
           )}
 
           {hasRev ? null : (
           <div className="rounded-xl bg-navy-50/70 p-3">
             <div className="flex items-center gap-1.5 text-sm font-bold text-primary-container">
-              {Icon.chart('h-4 w-4 text-gold-600')} المراجعة <span className="text-xs font-normal text-ink-muted">(السورة والآيات اختيارية)</span>
+              {Icon.chart('h-4 w-4 text-gold-600')} المراجعة <span className="text-xs font-normal text-ink-muted">(السورة والآيات اختيارية)</span> {missBtn('review', missRev)}
             </div>
+            {missRev ? (
+              <p className="mt-2 text-xs font-bold text-bad-fg">لم يراجع اليوم: لا موضع ولا مقدار. ألغِ «لم يراجع» لتسجيل مراجعته.</p>
+            ) : (
+            <>
             <PosFields idp="r" value={draft.revPos} disabled={disabled} onChange={(v) => onPos('rev', v)} direction={student.progress?.direction} />
             <label htmlFor="d-rev" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 2)</span></label>
             <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value, autoRev: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {draft.autoRev && draft.reviewPages === draft.autoRev ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             {chips('reviewPages')}
+            </>
+            )}
           </div>
           )}
 

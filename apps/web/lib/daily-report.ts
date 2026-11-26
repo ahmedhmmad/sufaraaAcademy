@@ -1,6 +1,7 @@
 // صورة «تقرير الحلقة اليومي» (D180، spec/74): من بيانات صفحة اليوم إلى صفوف الجدول.
 // دالة نقية يختبرها daily-report.test.ts، ومثيلها في التطبيق apps/mobile/lib/core/daily_report.dart بالحالات نفسها.
 // في السطر العربي: النطاق «من … إلى …» لا بشرطة (الشرطة تنقلب)، والتاريخ بشُرَط مائلة.
+import { MISSED } from './guardian-message';
 import { formatQuarters } from './quarters';
 import { positionOf } from './quran';
 
@@ -14,7 +15,8 @@ export interface ReportWork {
 
 export interface ReportStudent {
   name: string;
-  attendance: { status: string; note: string | null } | null;
+  /** missed: «لم يحفظ» و«لم يراجع» لطالب حاضر (D185) */
+  attendance: { status: string; note: string | null; missed?: string[] } | null;
   work: ReportWork[];
   /** طريقة قياس برنامج الطالب (D128): الكتاب والصفحات تُعرض صفحاتٍ لا آيات */
   measure?: 'quran' | 'book' | 'pages' | null;
@@ -31,6 +33,9 @@ export interface ReportRow {
   missing: boolean;
   /** في الدورة: الحضور بدل أعمدة الحفظ */
   attendance: string;
+  /** «لم يحفظ» / «لم يراجع» (D185): الخلية بالأحمر في الصورة */
+  missedNew: boolean;
+  missedReview: boolean;
 }
 
 const ATTENDANCE: Record<string, string> = { present: 'حاضر', late: 'متأخر', absent: 'غائب', excused: 'معذور' };
@@ -62,7 +67,7 @@ export function reportRow(s: ReportStudent): ReportRow {
   const attendance = status ? ATTENDANCE[status] ?? '' : '';
   const notes = [...new Set([...s.work.map((w) => w.note), s.attendance?.note].map((n) => n?.trim()).filter((n): n is string => !!n))];
   if (status === 'late') notes.unshift('متأخر');
-  const base = { name: s.name, attendance: attendance || 'لم يُسجَّل', notes: join(notes) };
+  const base = { name: s.name, attendance: attendance || 'لم يُسجَّل', notes: join(notes), missedNew: false, missedReview: false };
   if (status === 'absent' || status === 'excused') return { ...base, memorized: attendance, review: '', assignment: '', missing: false };
 
   const of = (kinds: string[]) =>
@@ -72,11 +77,16 @@ export function reportRow(s: ReportStudent): ReportRow {
         .sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind))
         .map((w) => (PREFIX[w.kind] ?? '') + workText(w, s.measure)),
     );
-  const memorized = of(MEMORIZED_ORDER);
-  const review = of(['review']);
+  const done = of(MEMORIZED_ORDER);
+  const rev = of(['review']);
   const assignment = of(['new_assignment']);
+  // D185: «لم يحفظ» و«لم يراجع» حين لا عمل من نوعه
+  const missedNew = !done && !!s.attendance?.missed?.includes('new_memorization');
+  const missedReview = !rev && !!s.attendance?.missed?.includes('review');
+  const memorized = missedNew ? MISSED.new_memorization : done;
+  const review = missedReview ? MISSED.review : rev;
   const missing = !status || (!memorized && !review && !assignment && !notes.length);
-  return { ...base, memorized: missing && !memorized ? 'لم يُسجَّل' : memorized, review, assignment, missing };
+  return { ...base, memorized: missing && !memorized ? 'لم يُسجَّل' : memorized, review, assignment, missing, missedNew, missedReview };
 }
 
 /** الصفوف بترتيب الطلاب في بيانات اليوم (مرتبة بالاسم في القاعدة)، فلا يختلف الويب والتطبيق في ترتيب الهمزات */

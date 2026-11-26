@@ -169,12 +169,11 @@ void showQuickSheet(BuildContext context) {
   );
 }
 
-/// عنوان الصفحة في التصميم: سطر ذهبي صغير، ثم العنوان، ثم وصف
+/// عنوان الصفحة في التصميم: سطر ذهبي صغير، ثم العنوان (بلا نص وصفي تحته، D185)
 class PageTitle extends StatelessWidget {
-  const PageTitle({super.key, required this.kicker, required this.title, this.description});
+  const PageTitle({super.key, required this.kicker, required this.title});
   final String kicker;
   final String title;
-  final String? description;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -183,7 +182,6 @@ class PageTitle extends StatelessWidget {
           Text(kicker, style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700, fontSize: 12)),
           const SizedBox(height: 4),
           Text(title, style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: 25)),
-          if (description != null) Text(description!, style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
         ]),
       );
 }

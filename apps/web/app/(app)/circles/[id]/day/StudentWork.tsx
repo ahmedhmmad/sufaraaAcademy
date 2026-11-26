@@ -16,8 +16,9 @@ export interface WorkRecord {
   start_idx: number | null;
   end_idx: number | null;
 }
-export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
-export const ATTENDANCE_AR: Record<AttendanceStatus, string> = { present: 'حاضر', late: 'متأخر', absent: 'غائب', excused: 'معذور' };
+/** حضور الطالب حالتان (D185): المتأخر والمعذور القديمان حُوِّلا إلى حاضر */
+export type AttendanceStatus = 'present' | 'absent';
+export const ATTENDANCE_AR: Record<AttendanceStatus, string> = { present: 'حاضر', absent: 'غائب' };
 
 export interface DayStudent {
   student_id: string;
@@ -36,14 +37,16 @@ export interface DayStudent {
   /** برنامج الطالب من «برامج التحفيظ» (D128): اسمه وطريقة قياسه وكتابه */
   program_info?: { name: string; measure: 'quran' | 'book' | 'pages'; book_title: string | null; book_pages: number | null } | null;
   program_progress: { pages_done: number; total_pages: number; percent: number; last_page: number | null; sessions: number; completed_at: string | null } | null;
-  attendance: { status: AttendanceStatus; note: string | null } | null;
+  /** missed: «لم يحفظ» و«لم يراجع» لطالب حاضر (D185) */
+  attendance: { status: AttendanceStatus; note: string | null; missed?: ('new_memorization' | 'review')[] } | null;
   work: WorkRecord[];
   open_assignments: { id: string; work_date: string; quarters: number; note: string | null }[];
 }
 
 const KIND_AR: Record<WorkRecord['kind'], string> = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب جديد', reading: 'قراءة', tathbeet: 'تثبيت' };
 const KIND_TONE = { new_memorization: 'green', review: 'navy', new_assignment: 'gold', reading: 'navy', tathbeet: 'gold' } as const;
-const QUICK = [1, 2, 4, 6, 8, 12];
+// بالأرباع؛ D185: بلا ربع ونصف وصفحة ونصف، والكسور تُكتب في الحقل
+const QUICK = [4, 8, 12];
 const chipCls = 'h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-bold tabular-nums transition';
 const chipOn = 'border-gold bg-gold-soft text-navy';
 const chipOff = 'border-line bg-white text-ink-muted hover:bg-navy-50';
@@ -138,12 +141,10 @@ export function StudentWork({
   );
 }
 
-/** حضور الطالب في اليوم: مفتاح مقطّع بأربع حالات بألوان الحالات (DESIGN.md). لا يمنع تسجيل أعماله. */
+/** حضور الطالب في اليوم: مفتاح مقطّع بحالتين (D185) بألوان الحالات (DESIGN.md). لا يمنع تسجيل أعماله. */
 const ATT_STYLE: Record<AttendanceStatus, string> = {
   present: 'bg-ok-fg text-white border-ok-fg',
-  late: 'bg-warn-fg text-white border-warn-fg',
   absent: 'bg-bad-fg text-white border-bad-fg',
-  excused: 'bg-info-fg text-white border-info-fg',
 };
 function AttendanceButtons({ circleId, date, studentId, current, disabled }: { circleId: string; date: string; studentId: string; current: AttendanceStatus | null; disabled: boolean }) {
   const { busy, error, done, ready, run } = useAction();

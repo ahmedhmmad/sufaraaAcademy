@@ -2,10 +2,16 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { supabaseServerConfig } from './config';
 
-export function createUserClient(token: string): SupabaseClient {
+/** دور الجلسة من تطبيق المعلم (D185 (7)): `x-sufraa-role: teacher` يحصر الصلاحيات في القاعدة بدور المعلم؛ غيره يُهمل */
+export function sessionRoleHeader(request: Request): Record<string, string> {
+  return request.headers.get('x-sufraa-role') === 'teacher' ? { 'x-sufraa-role': 'teacher' } : {};
+}
+
+/** [request]: يمرَّر دور الجلسة منه إلى القاعدة (تطبيق المعلم) */
+export function createUserClient(token: string, request?: Request): SupabaseClient {
   const { url, anonKey } = supabaseServerConfig();
   return createClient(url, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
+    global: { headers: { Authorization: `Bearer ${token}`, ...(request ? sessionRoleHeader(request) : {}) } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

@@ -62,9 +62,11 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
     return r == r.roundToDouble() ? '${r.toInt()}' : '$r';
   }
 
-  Widget _top(String title, List<Map<String, dynamic>> rows, String field, String unit) {
+  /// [off]: البرامج المعطَّلة في كل مقارنة من الخادم (D185 (9))؛ لا تدخل تلك المقارنة
+  Widget _top(String title, List<Map<String, dynamic>> rows, String field, String unit, Map? off) {
     num v(Map r) => (r[field] as num?) ?? 0;
-    final sorted = [...rows]..sort((a, b) => v(b).compareTo(v(a)));
+    final blocked = ((off?[field] as List?) ?? const []).map((e) => '$e').toSet();
+    final sorted = [...rows.where((r) => r['program'] == null || !blocked.contains(r['program']))]..sort((a, b) => v(b).compareTo(v(a)));
     final list = sorted.where((r) => v(r) > 0).take(5).toList();
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -165,13 +167,14 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
           error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(leaderboardProvider)),
           data: (d) {
             final rows = ((d['rows'] as List?) ?? const []).cast<Map<String, dynamic>>();
+            final off = d['programs_off'] as Map?;
             return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _top('الأكثر اجتهاداً', rows, 'score', 'نقطة'),
-              _top('الأكثر تسميعاً', rows, 'sessions', 'تسميعة'),
-              _top('الأكثر حفظاً', rows, 'new_pages', 'صفحة'),
-              _top('الأكثر مراجعة', rows, 'review_pages', 'صفحة'),
-              _top('الأكثر قراءة عربية', rows, 'reading_pages', 'صفحة'),
-              _top('الأكثر تثبيتاً', rows, 'tathbeet_pages', 'صفحة'),
+              _top('الأكثر اجتهاداً', rows, 'score', 'نقطة', off),
+              _top('الأكثر تسميعاً', rows, 'sessions', 'تسميعة', off),
+              _top('الأكثر حفظاً', rows, 'new_pages', 'صفحة', off),
+              _top('الأكثر مراجعة', rows, 'review_pages', 'صفحة', off),
+              _top('الأكثر قراءة عربية', rows, 'reading_pages', 'صفحة', off),
+              _top('الأكثر تثبيتاً', rows, 'tathbeet_pages', 'صفحة', off),
             ]);
           },
         ),

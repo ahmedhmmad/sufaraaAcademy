@@ -24,6 +24,8 @@ export const BRAND = {
   line: '#E6E2D6',
   paper: '#FBFAF6',
   white: '#FFFFFF',
+  /** لون الحالة «خطأ/تقصير» (bad.fg): لمعنى الحالة فقط، مثل «لم يحفظ» في التقرير اليومي (D185) */
+  bad: '#B91C1C',
 } as const;
 
 /** #C9972B ← FFC9972B (صيغة ARGB في exceljs) */

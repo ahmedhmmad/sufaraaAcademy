@@ -11,6 +11,10 @@ const apiBase = String.fromEnvironment('API_BASE', defaultValue: 'https://app.su
 /// هو `academy.local` عمداً: معرّف داخلي لأسماء الدخول لا نطاق الموقع، وتغييره يكسر الدخول (deploy/README.md).
 const academyDomain = String.fromEnvironment('ACADEMY_DOMAIN', defaultValue: 'academy.local');
 
+/// التطبيق للمعلم فقط الآن (D167 (2)، D185 (7)): كل طلب للخادم يحمل دور الجلسة، فلا يرى من له دور آخر
+/// (مشرف، مدير...) إلا ما يراه بصفته معلماً. يرسله عميل Supabase ومسارات الويب (المزامنة والملفات).
+const sessionRoleHeaders = {'x-sufraa-role': 'teacher'};
+
 /// نسخة التطبيق للمقارنة مع min_app_version.
 const appVersion = '0.5.1';
 

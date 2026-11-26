@@ -169,40 +169,6 @@ class TeacherApi {
       _rpc<Object?>('send_message', {'p_conversation': conversationId, 'p_body': body});
 
 
-  // أنشطة الحلقة والتكريم (D141، spec/67 ر-ب): دوال الويب نفسها؛ الصلاحية والاعتماد في الخادم
-  Future<List<Map<String, dynamic>>> myCircles() async {
-    final rows = await _db.from('circles').select('id, name, type').eq('active', true).order('name');
-    return (rows as List).cast<Map<String, dynamic>>();
-  }
-
-  Future<List<Map<String, dynamic>>> circleStudents(String circleId) async {
-    try {
-      final rows = await _db
-          .from('enrollments')
-          .select('student_id, students(profiles(full_name))')
-          .eq('circle_id', circleId)
-          .eq('status', 'active');
-      final out = <Map<String, dynamic>>[
-        for (final r in (rows as List).cast<Map<String, dynamic>>())
-          {'student_id': r['student_id'], 'name': (((r['students'] as Map?)?['profiles']) as Map?)?['full_name'] ?? ''},
-      ];
-      out.sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
-      return out;
-    } catch (e) {
-      throw ApiError.from(e);
-    }
-  }
-
-  Future<List<dynamic>> listActivities(String circleId) async => (await _rpc<Object?>('list_activities', {'p_circle': circleId}) as List?) ?? const [];
-  Future<Map<String, dynamic>> getActivity(String id) => _rpc<Map<String, dynamic>>('get_activity', {'p_id': id});
-  Future<Map<String, dynamic>> saveActivity(Map<String, dynamic> p) => _rpc<Map<String, dynamic>>('save_activity', p);
-  Future<Object?> setActivityHonorees(String id, List<Map<String, String>> honorees, int version) =>
-      _rpc<Object?>('set_activity_honorees', {'p_id': id, 'p_honorees': honorees, 'p_expected': version});
-  Future<Object?> submitActivity(String id, int version) => _rpc<Object?>('submit_activity', {'p_id': id, 'p_expected': version});
-  Future<Object?> reportActivityDone(String id, String report, int attendees, int version) =>
-      _rpc<Object?>('report_activity_done', {'p_id': id, 'p_report': report, 'p_attendees': attendees, 'p_expected': version});
-  Future<Object?> markActivityNotDone(String id, String reason, int version) =>
-      _rpc<Object?>('mark_activity_not_done', {'p_id': id, 'p_reason': reason, 'p_expected': version});
   // التقارير
   Future<List<dynamic>> monthlyReports() async {
     final res = await _rpc<Object?>('list_monthly_reports');
@@ -220,6 +186,12 @@ class TeacherApi {
       _rpc<Map<String, dynamic>?>('guardian_monthly_status', {'p_student': studentId});
   Future<Map<String, dynamic>> queueGuardianMonthly(String studentId) =>
       _rpc<Map<String, dynamic>>('queue_guardian_monthly', {'p_student': studentId});
+
+  // الإنجاز اليومي لولي الأمر من شاشة التسجيل (D146، D185): حالة الحلقة ثم الإدراج بعد الحفظ
+  Future<Map<String, dynamic>> guardianWaStatus(String circleId) =>
+      _rpc<Map<String, dynamic>>('guardian_wa_status', {'p_circle': circleId});
+  Future<Object?> queueGuardianSummary(String studentId, String circleId, String date) =>
+      _rpc<Object?>('queue_guardian_summary', {'p_student': studentId, 'p_circle': circleId, 'p_work_date': date});
 
   // صفحة الطالب ونموذجه ونقله (D158 م-ب): نفس دوال الويب
   /// بداية الحفظ التالي من الخادم (D161): بعد آخر نطاق مسجَّل، أو بعد نطاق آخر تقرير مستورد
@@ -344,6 +316,7 @@ class TeacherApi {
       await _db.auth.refreshSession();
     }
     req.headers['authorization'] = 'Bearer ${_db.auth.currentSession!.accessToken}';
+    req.headers.addAll(sessionRoleHeaders); // D185 (7)
     try {
       return await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 90)));
     } catch (_) {
@@ -520,10 +493,8 @@ const workKinds = <String, String>{
   'reading': 'قراءة',
 };
 
-/// حالات حضور الطالب بأسمائها في التصميم.
+/// حالات حضور الطالب: حاضر وغائب فقط (D185؛ المتأخر والمعذور القديمان حُوِّلا إلى حاضر).
 const attendanceLabels = <String, String>{
   'present': 'حاضر',
-  'late': 'متأخر',
   'absent': 'غائب',
-  'excused': 'معذور',
 };

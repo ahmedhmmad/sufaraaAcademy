@@ -128,16 +128,17 @@ export async function drawReport(input: ReportImageInput): Promise<Blob> {
   field('التاريخ', date, W - PAD - half, fieldsTop + fieldH * 1.5, half);
 
   // الجدول: رأس ذهبي بنص كحلي غامق، وتظليل متناوب كحلي فاتح، وحدود كحلية رفيعة
-  const drawRow = (lines: string[][], y: number, h: number, bg: string, color: string, bold: boolean, size: number) => {
+  const drawRow = (lines: string[][], y: number, h: number, bg: string, color: string, bold: boolean, size: number, red: boolean[] = []) => {
     ctx.fillStyle = bg;
     ctx.fillRect(PAD, y, tableW, h);
-    ctx.font = font(size, bold);
-    ctx.fillStyle = color;
     ctx.textAlign = 'center';
     let right = W - PAD;
     lines.forEach((cell, i) => {
       const w = widths[i]!;
       const cx = right - w / 2;
+      // «لم يحفظ / لم يراجع» بالأحمر (D185)
+      ctx.font = font(size, bold || !!red[i]);
+      ctx.fillStyle = red[i] ? BRAND.bad : color;
       const top = y + h / 2 - ((cell.length - 1) * size * LINE) / 2;
       cell.forEach((ln, k) => ctx.fillText(ln, cx, top + k * size * LINE));
       right -= w;
@@ -148,7 +149,7 @@ export async function drawReport(input: ReportImageInput): Promise<Blob> {
   y += headLayout.h;
   input.rows.forEach((r, i) => {
     const l = rowLayouts[i]!;
-    drawRow(l.lines, y, l.h, i % 2 ? BRAND.navyLight : BRAND.white, r.missing ? BRAND.inkMuted : BRAND.ink, false, BODY);
+    drawRow(l.lines, y, l.h, i % 2 ? BRAND.navyLight : BRAND.white, r.missing ? BRAND.inkMuted : BRAND.ink, false, BODY, input.course ? [] : [false, r.missedNew, r.missedReview]);
     y += l.h;
   });
   ctx.strokeStyle = BRAND.navy;

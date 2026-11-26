@@ -199,7 +199,13 @@ class ReportCard extends StatelessWidget {
                 for (var i = 0; i < rows.length; i++)
                   TableRow(
                     decoration: BoxDecoration(color: i.isOdd ? Brand.navyLight : Brand.white),
-                    children: [for (final t in cells(rows[i])) cell(t, color: rows[i].missing ? Brand.inkMuted : Brand.ink)],
+                    children: [
+                      for (final (j, t) in cells(rows[i]).indexed)
+                        // «لم يحفظ / لم يراجع» بالأحمر (D185)
+                        !course && ((j == 1 && rows[i].missedNew) || (j == 2 && rows[i].missedReview))
+                            ? cell(t, bold: true, color: StatusColors.bad.fg)
+                            : cell(t, color: rows[i].missing ? Brand.inkMuted : Brand.ink),
+                    ],
                   ),
               ],
             ),

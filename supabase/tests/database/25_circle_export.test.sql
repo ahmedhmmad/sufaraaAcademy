@@ -137,7 +137,7 @@ select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->>
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'to_idx')::int from h), 20, 'إلى: آخر موضع حفظ (الملغى لا يُعدّ)');
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'new_quarters')::numeric from h), 10::numeric, 'صفحات الحفظ بالأرباع (الملغى لا يُعدّ)');
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'review_quarters')::numeric from h), 8::numeric, 'المراجعة');
-select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'attendance_days')::int from h), 3, 'أيام الحضور: حاضر ومتأخر');
+select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'attendance_days')::int from h), 4, 'أيام الحضور: المتأخر والمعذور يُحفظان حاضراً (D185)');
 select is((select pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'notes' from h), 'ممتاز ومتقن', 'الملاحظات من التقرير الشهري');
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000002') ->> 'memorized_juz')::int from h), 7, 'الحفظ بالكامل من بيانات الطالب');
 

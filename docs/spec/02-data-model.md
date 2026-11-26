@@ -254,3 +254,9 @@ erDiagram
 - `user_permission_denials` (user_id، permission، reason، created_by، created_at): سحب فردي يغلب الدور والمنحة.
 - `role_hidden_screens` (role، screen) و`user_screen_overrides` (user_id، screen، hidden): ظهور الشاشات؛ `screen` من `private.screen_codes()` (يطابق `apps/web/lib/screens.ts`). البذرة: (`secretary`، `students`) من D159.
 - العرض `private.role_permissions_eff` = المصفوفة ناقص المسحوب زائد الممنوح، وهو ما تقرؤه فحوص الصلاحية كلها.
+
+### D185 (2026-11-26)
+- `student_attendance.status` حالتان: `present | absent` (حُوِّل `late/excused` إلى `present`)، ومشغّل يحوّل قيم النسخة المثبتة.
+- `student_attendance.missed text[]` (افتراضي `{}`، ضمن `new_memorization, review`): «لم يحفظ / لم يراجع»؛ يُمسح بالغياب، ويُسقط منه النوع حين يُسجَّل له عمل.
+- `guardian_wa_queue.requested_by` يقبل null (الملخص الشهري التلقائي).
+- `app_settings`: `guardian_monthly_auto {enabled}` و`leaderboard_programs {off: {مقارنة: [برامج]}}`.

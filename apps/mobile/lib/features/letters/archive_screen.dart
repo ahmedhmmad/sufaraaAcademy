@@ -64,7 +64,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
         color: Brand.gold,
         onRefresh: () async => _refresh(),
         child: ListView(padding: const EdgeInsets.fromLTRB(17, 8, 17, 96), children: [
-          const PageTitle(kicker: 'التعاميم والكتب', title: 'الأرشيف', description: 'ما ورد إليك وما صدر منك ومسوداتك'),
+          const PageTitle(kicker: 'التعاميم والكتب', title: 'الأرشيف'),
           if (counts?['hierarchy_only'] == true)
             const Padding(
               padding: EdgeInsets.only(bottom: 12),

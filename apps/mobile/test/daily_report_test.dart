@@ -56,6 +56,13 @@ void main() {
     expect([empty.memorized, empty.missing], ['لم يُسجَّل', true]);
   });
 
+  test('«لم يحفظ» و«لم يراجع» (D185): نص الخلية والعلامة الحمراء، والعمل المسجَّل يغلب', () {
+    final r = reportRow(q, {'name': 'س', 'attendance': {'status': 'present', 'note': null, 'missed': ['new_memorization', 'review']}, 'work': []});
+    expect([r.memorized, r.review, r.missedNew, r.missedReview, r.missing], ['لم يحفظ', 'لم يراجع', true, true, false]);
+    final w2 = reportRow(q, {'name': 'س', 'attendance': {'status': 'present', 'note': null, 'missed': ['review']}, 'work': [w('review', 4)]});
+    expect([w2.review, w2.missedReview, w2.missedNew], ['صفحة', false, false]);
+  });
+
   test('دمج الملاحظات المكررة وبقاء ترتيب اليوم', () {
     final r = reportRow(q, {
       'name': 'س',

@@ -14,6 +14,8 @@ export interface GuardianPayload {
   /** ملاحظة الحضور (الدورات) */
   attendance_note?: string | null;
   work: { kind: string; quarters: number; start_idx: number | null; end_idx: number | null; note: string | null; book: string | null }[];
+  /** «لم يحفظ» و«لم يراجع» لطالب حاضر (D185) */
+  missed?: string[];
   /** نوع الرسالة: يومية بعد الحفظ (D146)، أو شهرية من زر «إرسال لولي الأمر» (D157) */
   kind?: 'daily' | 'monthly';
   monthly?: GuardianMonthly;
@@ -37,6 +39,8 @@ const KIND: Record<string, string> = {
 };
 const ORDER = ['new_memorization', 'tathbeet', 'review', 'reading'];
 const ATTENDANCE: Record<string, string> = { present: 'حاضر', late: 'متأخر' };
+/** D185: نص «لم يحفظ» و«لم يراجع» (مشترك مع صورة التقرير اليومي) */
+export const MISSED: Record<'new_memorization' | 'review', string> = { new_memorization: 'لم يحفظ', review: 'لم يراجع' };
 
 /** «من سورة البقرة آية 1 إلى آية 5» أو «من سورة البقرة آية 280 إلى سورة آل عمران آية 10» */
 export function rangeText(start: number | null, end: number | null): string | null {
@@ -100,6 +104,10 @@ export function guardianMessage(p: GuardianPayload): string {
     const range = rangeText(w.start_idx, w.end_idx);
     const what = w.kind === 'reading' && w.book ? `${w.book}: ${amount}` : range ? `${range} (${amount})` : amount;
     lines.push(`• ${label}: ${what}`);
+  }
+  // D185: «لم يحفظ / لم يراجع» بعد الأعمال، ولا يُكرَّر نوع سُجّل له عمل
+  for (const k of ['new_memorization', 'review'] as const) {
+    if (p.missed?.includes(k) && !work.some((w) => w.kind === k)) lines.push(`• ${KIND[k]}: ${MISSED[k]}`);
   }
   const notes = [...new Set([...work.map((w) => w.note), p.attendance_note].map((n) => n?.trim()).filter((n): n is string => !!n))];
   for (const n of notes) lines.push(`• ملاحظة المعلم: ${n}`);

@@ -41,8 +41,7 @@ export function ProgressSummary({ data, attendance }: { data: ProgressData; atte
       {att ? (
         <p>
           <span className="text-ink-muted">الحضور آخر {att.days} يوماً: </span>
-          <Badge tone="green">حاضر {att.present}</Badge> <Badge tone="gold">متأخر {att.late}</Badge> <Badge tone="red">غائب {att.absent}</Badge>{' '}
-          <Badge tone="gray">معذور {att.excused}</Badge>
+          <Badge tone="green">حاضر {att.present}</Badge> <Badge tone="red">غائب {att.absent}</Badge>
         </p>
       ) : null}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">

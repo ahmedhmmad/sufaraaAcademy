@@ -95,7 +95,7 @@ export default async function CircleDayPage({
 
   // تصفية القائمة الطويلة: الكل، أو من بقي، أو من يحتاج متابعة
   const needsFollow = (s: DayStudent) => !!s.progress?.juz_completion_pending || s.open_assignments.length > 0;
-  const pending = (s: DayStudent) => !s.attendance || (!isCourse && !s.work.length && s.attendance.status !== 'absent' && s.attendance.status !== 'excused');
+  const pending = (s: DayStudent) => !s.attendance || (!isCourse && !s.work.length && s.attendance.status !== 'absent');
   const FILTERS = [
     ['all', `الكل (${day.students.length})`],
     ['pending', `لم يكتمل (${day.students.filter(pending).length})`],
@@ -144,7 +144,7 @@ export default async function CircleDayPage({
 
       {/* نبض الحلقة: أعلى الصفحة ليظهر على الجوال أيضاً */}
       <p className="flex flex-wrap gap-x-5 gap-y-1 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink shadow-card">
-        <span>الحاضرون: <b className="tabular-nums text-ok-fg">{count('present') + count('late')}</b> من {day.students.length}</span>
+        <span>الحاضرون: <b className="tabular-nums text-ok-fg">{count('present')}</b> من {day.students.length}</span>
         <span>الغائبون: <b className="tabular-nums text-bad-fg">{count('absent')}</b></span>
         {unrecorded.length ? <span>لم يُسجَّل حضورهم: <b className="tabular-nums text-warn-fg">{unrecorded.length}</b></span> : null}
         {isCourse ? null : <span>سُجّل حفظهم: <b className="tabular-nums text-navy">{worked}</b> من {day.students.length}</span>}

@@ -13,8 +13,14 @@ class ReportRow {
     required this.notes,
     required this.missing,
     required this.attendance,
+    this.missedNew = false,
+    this.missedReview = false,
   });
   final String name;
+
+  /// «لم يحفظ» / «لم يراجع» (D185): الخلية بالأحمر في الصورة
+  final bool missedNew;
+  final bool missedReview;
 
   /// الحفظ المنجز (أو «غائب» و«معذور» و«لم يُسجَّل»)
   final String memorized;
@@ -30,6 +36,9 @@ class ReportRow {
 }
 
 const _attendance = {'present': 'حاضر', 'late': 'متأخر', 'absent': 'غائب', 'excused': 'معذور'};
+
+/// «لم يحفظ» و«لم يراجع» لطالب حاضر (D185)
+const missedLabels = {'new_memorization': 'لم يحفظ', 'review': 'لم يراجع'};
 const _prefix = {'new_memorization': '', 'tathbeet': 'تثبيت: ', 'reading': 'قراءة: '};
 const _memorizedOrder = ['new_memorization', 'tathbeet', 'reading'];
 
@@ -82,9 +91,15 @@ ReportRow reportRow(Quran q, Map s) {
     return _join(xs.map((w) => (_prefix[w['kind']] ?? '') + workText(q, w, measure)));
   }
 
-  final memorized = of(_memorizedOrder);
-  final review = of(['review']);
+  final done = of(_memorizedOrder);
+  final rev = of(['review']);
   final assignment = of(['new_assignment']);
+  // D185: «لم يحفظ» و«لم يراجع» حين لا عمل من نوعه
+  final missed = ((att?['missed'] as List?) ?? const []).cast<Object?>();
+  final missedNew = done.isEmpty && missed.contains('new_memorization');
+  final missedReview = rev.isEmpty && missed.contains('review');
+  final memorized = missedNew ? missedLabels['new_memorization']! : done;
+  final review = missedReview ? missedLabels['review']! : rev;
   final missing = status == null || (memorized.isEmpty && review.isEmpty && assignment.isEmpty && notes.isEmpty);
   return ReportRow(
     name: name,
@@ -94,6 +109,8 @@ ReportRow reportRow(Quran q, Map s) {
     notes: _join(notes),
     missing: missing,
     attendance: shownAttendance,
+    missedNew: missedNew,
+    missedReview: missedReview,
   );
 }
 

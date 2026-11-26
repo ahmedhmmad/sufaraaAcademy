@@ -10,7 +10,7 @@ import 'sync_screen.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
-/// الشريط السفلي (تصميم Figma الثاني، D158): الرئيسية، الأرشيف، الطلاب، المزيد.
+/// الشريط السفلي (تصميم Figma الثاني، D158؛ الترتيب D185): الرئيسية، الطلاب، الأرشيف، المزيد.
 /// وعند الفتح: تسجيل الجهاز ونبضته (D135)؛ الجهاز الملغى يُخرج المستخدم ويمحو مفتاحه.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.shell});
@@ -51,8 +51,8 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     final shell = widget.shell;
     const items = [
       (Icons.home_outlined, 'الرئيسية'),
-      (Icons.inventory_2_outlined, 'الأرشيف'),
       (Icons.people_outline, 'الطلاب'),
+      (Icons.inventory_2_outlined, 'الأرشيف'),
       (Icons.menu, 'المزيد'),
     ];
     return Scaffold(

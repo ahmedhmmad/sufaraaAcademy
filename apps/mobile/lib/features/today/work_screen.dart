@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/daily_report.dart' show missedLabels;
 import '../../core/errors.dart';
 import '../../core/next_start.dart';
 import '../../core/offline_actions.dart';
@@ -16,7 +17,7 @@ import '../home/home_screen.dart' show StudentAvatar;
 import 'circle_screen.dart';
 
 /// «تسجيل الحفظ» بتصميم Figma الثاني (D158، spec/65 ت-8). القواعد كلها في الخادم (D53، D54، D55، D104، D128)؛ الشاشة تعرض وترسل.
-/// - حضور اليوم بأربعة أزرار، ثم «الحفظ الجديد» و«المراجعة» يُحفظان معاً بضغطة واحدة.
+/// - حضور اليوم بزرين (حاضر، غائب: D185)، ثم «الحفظ الجديد» و«المراجعة» يُحفظان معاً بضغطة واحدة.
 /// - الواجب قسم مطوي؛ وبرنامج الكتاب قراءة من صفحة إلى صفحة، وبرنامج الصفحات تثبيت.
 /// - «السجل السابق» من الخادم (يحتاج اتصالاً)، ومنه «آخر ما سُجّل» و«الحفظ التالي يبدأ من».
 class WorkScreen extends ConsumerStatefulWidget {
@@ -83,6 +84,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   late final _single = _Section('reading', _changed); // الكتاب (من صفحة إلى صفحة) أو التثبيت (عدد الصفحات)
   final _note = TextEditingController();
   String? _att; // الحضور المختار في هذه الشاشة (null = كما هو مسجّل)
+  /// «لم يحفظ / لم يراجع» المختار هنا (D185؛ null = كما هو مسجّل)
+  List<String>? _missed;
+  /// إرسال الإنجاز اليومي لولي الأمر (D185): مفعّل عند فتح كل طالب
+  bool _sendGuardian = true;
+  /// حالة ملخص ولي الأمر للحلقة من الخادم (null = لم تصل، كأن لا اتصال)
+  Map<String, dynamic>? _gw;
   bool _fulfill = true;
   bool _busy = false;
   bool _history = false;
@@ -95,7 +102,26 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   void initState() {
     super.initState();
     _past = _loadPast();
+    _loadGuardian();
   }
+
+  Future<void> _loadGuardian() async {
+    try {
+      final g = await ref.read(apiProvider).guardianWaStatus(widget.circleId);
+      if (mounted) setState(() => _gw = g);
+    } catch (_) {} // بلا اتصال: يبقى الخيار ظاهراً ويُحاول بعد الحفظ
+  }
+
+  /// للطالب رقم واتساب لولي أمره ولم يسحب موافقته؛ null = لا نعرف (لا اتصال)
+  bool? get _guardianPhone {
+    final g = _gw;
+    if (g == null) return null;
+    final row = ((g['students'] as List?) ?? const []).cast<Map>().where((r) => r['student_id'] == widget.studentId).firstOrNull;
+    return row?['has_phone'] == true;
+  }
+
+  List<String> _missedOf(Map<String, dynamic> s) =>
+      _missed ?? (((s['attendance'] as Map?)?['missed'] as List?) ?? const []).map((e) => '$e').toList();
 
   @override
   void dispose() {
@@ -225,8 +251,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     }
     if (course) return out;
     final open = (s['open_assignments'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+    final missed = _missedOf(s);
     for (final sec in [_new, _review, _assignment]) {
-      if (!sec.touched) continue;
+      if (!sec.touched || missed.contains(sec.kind)) continue; // «لم يحفظ / لم يراجع»: لا موضع ولا مقدار
       final label = workKinds[sec.kind]!;
       final hasPos = sec.surah != null || sec.from.text.isNotEmpty || sec.to.text.isNotEmpty;
       final r = sec.range(_q);
@@ -274,14 +301,18 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         );
         if (ok != true) return;
       }
-      if (works.isNotEmpty && !const ['present', 'late'].contains(status)) {
+      if (works.isNotEmpty && status != 'present') {
         throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'student_absent_or_excused'));
       }
       final attChanged = status != recorded;
-      if (!attChanged && works.isEmpty) throw _FormError('اختر حضور اليوم أو مقدار الحفظ أو المراجعة');
+      final recordedMissed = (((student['attendance'] as Map?)?['missed'] as List?) ?? const []).map((e) => '$e').toList()..sort();
+      final missed = status == 'present' ? (_missedOf(student).toList()..sort()) : <String>[];
+      final missedChanged = missed.join(',') != recordedMissed.join(',');
+      if (!attChanged && !missedChanged && works.isEmpty) throw _FormError('اختر حضور اليوم أو مقدار الحفظ أو المراجعة');
       final before = (student['progress'] as Map?)?['current_juz'];
-      if (attChanged) {
-        await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)]);
+      if (attChanged || missedChanged) {
+        await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)],
+            missed: missedChanged ? missed : null);
       }
       for (final w in works) {
         await actions.createWork(
@@ -298,6 +329,13 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       }
       // إن وُجد اتصال: نرسل الآن لنعرض إتمام الجزء من الخادم
       await ref.read(syncProvider.notifier).syncNow().timeout(const Duration(seconds: 8), onTimeout: () {});
+      // الإنجاز اليومي لولي الأمر (D146، D185): بعد وصول السجل للخادم؛ بلا اتصال أو بلا رقم لا شيء
+      if (_sendGuardian && _guardianPhone != false && status == 'present' && (works.isNotEmpty || missed.isNotEmpty)
+          && ref.read(syncProvider).queued == 0) {
+        try {
+          await ref.read(apiProvider).queueGuardianSummary(widget.studentId, widget.circleId, date);
+        } catch (_) {}
+      }
       Object? after;
       try {
         final fresh = await ref.read(circleDayProvider(widget.circleId).future);
@@ -327,12 +365,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     }
   }
 
-  /// التالي في القائمة ممن لم يُسجَّل غائباً أو معذوراً
+  /// التالي في القائمة ممن لم يُسجَّل غائباً
   String? _nextStudent(List<Map<String, dynamic>> all) {
     final i = all.indexWhere((s) => s['student_id'] == widget.studentId);
     for (var j = i + 1; j < all.length; j++) {
       final st = (all[j]['attendance'] as Map?)?['status'];
-      if (st == null || st == 'present' || st == 'late') return all[j]['student_id'] as String;
+      if (st == null || st == 'present') return all[j]['student_id'] as String;
     }
     return null;
   }
@@ -345,6 +383,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     _note.clear();
     setState(() {
       _att = null;
+      _missed = null;
+      _sendGuardian = true;
       _past = _loadPast();
     });
   }
@@ -483,7 +523,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       if (!course) ...[
         const _Label('حضور اليوم'),
         Row(children: [
-          for (final k in const ['present', 'late', 'absent', 'excused'])
+          for (final k in attendanceLabels.keys)
             Expanded(
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(end: 6),
@@ -495,8 +535,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         const SizedBox(height: 16),
       ],
       if (measure == 'quran' && !course) ...[
-        _section(_new, 'الحفظ الجديد', Icons.menu_book_outlined, optionalPos: false, startHint: !_new.touched && _new.surah == _startHintPos?.surah && _new.from.text == _startHintPos?.from ? _startHint : null),
-        if (open.isNotEmpty)
+        _section(_new, 'الحفظ الجديد', Icons.menu_book_outlined,
+            optionalPos: false,
+            startHint: !_new.touched && _new.surah == _startHintPos?.surah && _new.from.text == _startHintPos?.from ? _startHint : null,
+            trailing: works.any((w) => w['kind'] == 'new_memorization') ? null : _missBtn(s, 'new_memorization'),
+            missed: _missedOf(s).contains('new_memorization')),
+        if (open.isNotEmpty && !_missedOf(s).contains('new_memorization'))
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: CardBox(
@@ -514,7 +558,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             ),
           ),
         const SizedBox(height: 12),
-        _section(_review, 'المراجعة', Icons.replay_outlined, optionalPos: true),
+        _section(_review, 'المراجعة', Icons.replay_outlined,
+            optionalPos: true,
+            trailing: works.any((w) => w['kind'] == 'review') ? null : _missBtn(s, 'review'),
+            missed: _missedOf(s).contains('review')),
         const SizedBox(height: 12),
         _Collapsible(
           title: 'الواجب',
@@ -542,6 +589,21 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         maxLength: 500,
         decoration: const InputDecoration(hintText: 'تنبيه على التجويد أو الوقف...'),
       ),
+      // إرسال الإنجاز اليومي لولي الأمر (D185): مفعّل افتراضياً، ويبقى زر الشهري في صفحة الطالب
+      if (_gw == null || _gw!['enabled'] == true)
+        Row(children: [
+          Expanded(
+            child: Text(
+              _guardianPhone == false ? 'إرسال الإنجاز اليومي لولي الأمر (لا رقم واتساب)' : 'إرسال الإنجاز اليومي لولي الأمر',
+              style: TextStyle(color: _guardianPhone == false ? Brand.inkMuted : Brand.navy, fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+          ),
+          Switch(
+            value: _sendGuardian && _guardianPhone != false,
+            activeThumbColor: Brand.gold,
+            onChanged: _guardianPhone == false ? null : (v) => setState(() => _sendGuardian = v),
+          ),
+        ]),
       if (_error != null) ...[const SizedBox(height: 8), _ErrorBox(_error!)],
       if (works.isNotEmpty) ...[
         const SizedBox(height: 18),
@@ -562,7 +624,30 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         },
       );
 
-  Widget _box({required String? title, required IconData icon, required Widget child, String? hint}) => Container(
+  /// زر «لم يحفظ» / «لم يراجع» (D185) في رأس القسم
+  Widget _missBtn(Map<String, dynamic> s, String kind) {
+    final on = _missedOf(s).contains(kind);
+    return InkWell(
+      onTap: () => setState(() {
+        final m = _missedOf(s).toList();
+        on ? m.remove(kind) : m.add(kind);
+        _missed = m;
+        _att ??= 'present';
+      }),
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: on ? StatusColors.bad.bg : Brand.white,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: on ? StatusColors.bad.bd : Brand.line, width: 1.5),
+        ),
+        child: Text(missedLabels[kind]!, style: TextStyle(color: on ? StatusColors.bad.fg : Brand.inkMuted, fontSize: 12, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+
+  Widget _box({required String? title, required IconData icon, required Widget child, String? hint, Widget? trailing}) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: Brand.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: Brand.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -575,6 +660,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 const SizedBox(width: 6),
                 Flexible(child: Text(hint, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.inkMuted, fontSize: 12))),
               ],
+              if (trailing != null) ...[const Spacer(), trailing],
             ]),
             const SizedBox(height: 10),
           ],
@@ -582,7 +668,17 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ]),
       );
 
-  Widget _section(_Section sec, String? title, IconData icon, {required bool optionalPos, String? startHint}) {
+  Widget _section(_Section sec, String? title, IconData icon, {required bool optionalPos, String? startHint, Widget? trailing, bool missed = false}) {
+    if (missed) {
+      // «لم يحفظ / لم يراجع» (D185): لا موضع ولا مقدار
+      return _box(
+        title: title,
+        icon: icon,
+        trailing: trailing,
+        child: Text('${missedLabels[sec.kind]} اليوم. ألغِ الاختيار لتسجيل ${sec.kind == 'review' ? 'مراجعته' : 'حفظه'}.',
+            style: TextStyle(color: StatusColors.bad.fg, fontSize: 13, fontWeight: FontWeight.w700)),
+      );
+    }
     final surahs = _q.surahs;
     DropdownMenuItem<int> item(Surah s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'));
     final r = sec.range(_q);
@@ -590,7 +686,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     return _box(
       title: title,
       icon: icon,
-      hint: optionalPos ? '(السورة والآيات اختيارية)' : null,
+      hint: optionalPos && trailing == null ? '(السورة والآيات اختيارية)' : null,
+      trailing: trailing,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (startHint != null)
           Padding(
@@ -685,7 +782,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   }
 
   Widget _amount(_Section sec) {
-    const chips = [(0.25, 'ربع صفحة'), (0.5, 'نصف صفحة'), (1.0, 'صفحة'), (1.5, 'صفحة ونصف'), (2.0, 'صفحتان'), (3.0, '3 صفحات')];
+    // D185: حُذفت أزرار ربع صفحة ونصف صفحة وصفحة ونصف؛ والكسور تُكتب في الحقل (D104)
+    const chips = [(1.0, 'صفحة'), (2.0, 'صفحتان'), (3.0, '3 صفحات')];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(
         controller: sec.pages,

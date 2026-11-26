@@ -11,7 +11,7 @@ import { getTemplate } from '@/lib/server/template';
 import { TemplateForm } from './TemplateForm';
 import { ContactsForm } from './ContactsForm';
 import { LetterFontForm } from './LetterFontForm';
-import { GuardianWaForm, type GuardianWaSettings } from './GuardianWaForm';
+import { GuardianMonthlyAutoForm, GuardianWaForm, type GuardianWaSettings } from './GuardianWaForm';
 import { HifzProgramsForm, type HifzProgram } from './HifzProgramsForm';
 import type { AcademyContacts } from '@/lib/contacts';
 
@@ -106,6 +106,9 @@ export default async function SettingsPage() {
       <Section title="ملخص ولي الأمر بواتساب" subtitle="رسالة واحدة لكل طالب بعد الحفظ بالمدة المحددة">
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
           <GuardianWaForm initial={((await supabase.rpc('guardian_wa_settings')).data as GuardianWaSettings | null) ?? { enabled: true, delay_minutes: 30, batch_max: 40 }} />
+          <div className="mt-4">
+            <GuardianMonthlyAutoForm initial={((await supabase.rpc('guardian_monthly_auto_settings')).data as { enabled?: boolean } | null)?.enabled !== false} />
+          </div>
         </div>
       </Section>
 

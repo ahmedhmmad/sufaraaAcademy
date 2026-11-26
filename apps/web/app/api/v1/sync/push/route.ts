@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   try {
     const token = readBearerToken(request);
     const body = await readJsonBody(request, syncPushBody);
-    const db = createUserClient(token);
+    const db = createUserClient(token, request); // تطبيق المعلم: دور الجلسة teacher (D185 (7))
     const { data: auth, error: authError } = await db.auth.getUser(token);
     if (authError || !auth.user) throw new AppError('unauthenticated');
     const userId = auth.user.id;

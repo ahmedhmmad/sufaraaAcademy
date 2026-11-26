@@ -71,7 +71,7 @@ class RequestsScreen extends ConsumerWidget {
           color: Brand.gold,
           onRefresh: () => ref.refresh(myRequestsProvider.future),
           child: ListView(padding: const EdgeInsets.fromLTRB(17, 8, 17, 96), children: [
-            const PageTitle(kicker: 'الطلبات الإدارية', title: 'طلباتي', description: 'احتياجات حلقتك ومركزك وحالة اعتمادها'),
+            const PageTitle(kicker: 'الطلبات الإدارية', title: 'طلباتي'),
             if (list.isEmpty) const Padding(padding: EdgeInsets.only(top: 40), child: AsyncBody.empty('لا طلبات بعد')),
             for (final r in list)
               Padding(

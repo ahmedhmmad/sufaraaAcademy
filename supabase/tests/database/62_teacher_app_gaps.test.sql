@@ -88,7 +88,7 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000005');
 set local role authenticated;
 select public.record_teacher_attendance();
 select is((public.record_student_attendance('c1000000-0000-0000-0000-00000000000a', jsonb_build_array(
-  jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000001', 'status', 'excused', 'base_version', 1))) -> 'items' -> 0 ->> 'version'), '2',
+  jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000001', 'status', 'absent', 'base_version', 1))) -> 'items' -> 0 ->> 'version'), '2',
   'تعديل بالإصدار الصحيح يرفعه');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
@@ -96,7 +96,7 @@ set local role authenticated;
 select is(pg_temp.err($$select public.record_student_attendance('c1000000-0000-0000-0000-00000000000a', jsonb_build_array(
   jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000001', 'status', 'present', 'base_version', 1)))$$),
   'stale_version', 'إصدار قديم يُرفض بدل الاستبدال الصامت');
-select is((select status from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000001'), 'excused', 'وتبقى حالة الآخر');
+select is((select status from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000001'), 'absent', 'وتبقى حالة الآخر');
 select is((public.record_student_attendance('c1000000-0000-0000-0000-00000000000a', jsonb_build_array(
   jsonb_build_object('student_id', '51000000-0000-0000-0000-000000000001', 'status', 'present'))) ->> 'count')::int, 1,
   'بلا إصدار: السلوك القديم (الويب) كما هو');

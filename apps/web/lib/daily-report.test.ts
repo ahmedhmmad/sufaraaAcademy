@@ -49,6 +49,17 @@ describe('daily report (D180)', () => {
     expect(reportRows([{ name: 'يوسف', attendance: null, work: [] }, { name: 'أحمد', attendance: null, work: [] }]).map((x) => x.name)).toEqual(['يوسف', 'أحمد']);
   });
 
+  it('«لم يحفظ» و«لم يراجع» (D185): نص الخلية والعلامة الحمراء، والعمل المسجَّل يغلب', () => {
+    const r = reportRow({ name: 'س', attendance: { status: 'present', note: null, missed: ['new_memorization', 'review'] }, work: [] });
+    expect([r.memorized, r.review, r.missedNew, r.missedReview, r.missing]).toEqual(['لم يحفظ', 'لم يراجع', true, true, false]);
+    const w = reportRow({
+      name: 'س',
+      attendance: { status: 'present', note: null, missed: ['review'] },
+      work: [{ kind: 'review', quarters: 4, note: null, start_idx: null, end_idx: null }],
+    });
+    expect([w.review, w.missedReview, w.missedNew]).toEqual(['صفحة', false, false]);
+  });
+
   it('formats the gregorian day and caption', () => {
     expect(reportDate('2026-11-26')).toEqual({ weekday: 'الخميس', date: '26/11/2026' });
     expect(reportCaption('حلقة الفجر', '2026-11-26')).toBe('تقرير الحلقة اليومي: حلقة الفجر، يوم الخميس 26/11/2026');

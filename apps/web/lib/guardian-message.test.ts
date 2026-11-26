@@ -52,6 +52,13 @@ describe('guardianMessage (D146)', () => {
     ],
   };
 
+  it('«لم يحفظ» و«لم يراجع» (D185) بعد الأعمال، والنوع المسجَّل لا يُكرَّر', () => {
+    const m = guardianMessage({ ...base, work: [], missed: ['new_memorization', 'review'] });
+    expect(m).toContain('• الحفظ الجديد: لم يحفظ');
+    expect(m).toContain('• المراجعة: لم يراجع');
+    expect(guardianMessage({ ...base, missed: ['review'] })).not.toContain('لم يراجع');
+  });
+
   it('يكتب الحضور ثم الحفظ الجديد بالآيات ثم المراجعة، وملاحظة المعلم مرة واحدة', () => {
     expect(guardianMessage(base)).toBe(
       [

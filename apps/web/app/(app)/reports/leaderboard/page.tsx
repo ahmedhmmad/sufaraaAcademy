@@ -3,6 +3,8 @@ import { TableExport } from '@/components/TableExport';
 import { can, centersWith } from '@/lib/me';
 import { roleScope } from '@/lib/server/role-scope';
 import { requireSession } from '@/lib/server/session';
+import { CATEGORIES, topOf, type ProgramsOff } from '@/lib/leaderboard';
+import { ProgramsForm } from './ProgramsForm';
 import { WeightsForm } from './WeightsForm';
 
 interface Row {
@@ -23,8 +25,11 @@ interface Row {
 const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const num = (n: number) => String(Math.round(Number(n) * 100) / 100);
 
-function Top({ title, rows, value, unit }: { title: string; rows: Row[]; value: (r: Row) => number; unit: string }) {
-  const top = [...rows].sort((a, b) => value(b) - value(a)).filter((r) => value(r) > 0).slice(0, 5);
+/** مقارنة: أعلى خمسة بلا البرامج المعطَّلة فيها (D185 (9)) */
+function Top({ cat, rows, off }: { cat: (typeof CATEGORIES)[number]; rows: Row[]; off: ProgramsOff | undefined }) {
+  const { title, unit } = cat;
+  const value = (r: Row) => r[cat.key];
+  const top = topOf(rows, cat.key, off);
   return (
     <Card title={title}>
       {top.length ? (
@@ -61,7 +66,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     supabase.rpc('get_leaderboard', { p_from: isDate(sp.from) ? sp.from : null, p_to: isDate(sp.to) ? sp.to : null, p_center: center, p_program: program, p_circle: circleParam }),
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
   ]);
-  const res = (data ?? null) as { from: string; to: string; weights: Record<string, number>; rows: Row[]; circles: { id: string; name: string }[] | null; circle: string | null } | null;
+  const res = (data ?? null) as { from: string; to: string; weights: Record<string, number>; rows: Row[]; circles: { id: string; name: string }[] | null; circle: string | null; programs_off?: ProgramsOff } | null;
   // D165: المعلم لوحته لحلقته (يختار من حلقاته)، والمشرف لمركزه، والإدارة للمراكز
   const circles = rs?.circles ?? res?.circles ?? null;
   // المشرف يختار من مراكزه فقط، والإدارة من كل المراكز
@@ -109,14 +114,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
       ) : (
         <>
           <div className="mt-4 grid gap-4 md:grid-cols-3">
-            <Top title="الأكثر اجتهاداً" rows={rows} value={(r) => r.score} unit="نقطة" />
-            <Top title="الأكثر تسميعاً" rows={rows} value={(r) => r.sessions} unit="تسميعة" />
-            <Top title="الأكثر حفظاً" rows={rows} value={(r) => r.new_pages} unit="صفحة" />
-          </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
-            <Top title="الأكثر مراجعة" rows={rows} value={(r) => r.review_pages} unit="صفحة" />
-            <Top title="الأكثر قراءة عربية" rows={rows} value={(r) => r.reading_pages} unit="صفحة" />
-            <Top title="الأكثر تثبيتاً" rows={rows} value={(r) => r.tathbeet_pages} unit="صفحة" />
+            {CATEGORIES.map((c) => <Top key={c.key} cat={c} rows={rows} off={res?.programs_off} />)}
           </div>
           <div className="mt-4">
             <Card title="الترتيب الكامل">
@@ -157,6 +155,12 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
                 <p className="mb-3 text-sm text-ink-muted">نقاط الطالب = مجموع (ما أنجزه × وزن البند). الصفحات بكسورها، ويتغير الترتيب فور الحفظ. الأبواب الأخرى (الحفظ، التسميع...) ترتَّب بقيمها الخام.</p>
                 <WeightsForm weights={res.weights} />
               </Card>
+              <div className="mt-4">
+                <Card title="البرامج المحتسبة في كل مقارنة">
+                  <p className="mb-3 text-sm text-ink-muted">أزل العلامة ليخرج البرنامج من تلك المقارنة (مثل القراءة العربية من «الأكثر حفظاً»)، ويبقى في غيرها وفي الترتيب الكامل. يسري على الويب والتطبيق والتصدير.</p>
+                  <ProgramsForm programs={[...programNames].map(([code, name]) => ({ code, name }))} initial={res.programs_off ?? {}} />
+                </Card>
+              </div>
             </div>
           ) : null}
         </>

@@ -35,7 +35,9 @@ class OfflineActions {
   }
 
   /// حضور طلاب (والملاحظة في الدورة). الإصدار المقروء من اللقطة لكل طالب: تعديل غيرك بعده يعود تعارضاً (ف-4).
-  Future<void> saveAttendance(String circleId, String date, List<({String studentId, String status, String? note, bool withNote})> items) async {
+  /// [missed]: «لم يحفظ / لم يراجع» (D185)؛ null يبقي المحفوظ.
+  Future<void> saveAttendance(String circleId, String date, List<({String studentId, String status, String? note, bool withNote})> items,
+      {List<String>? missed}) async {
     final store = await _store;
     final views = await _views;
     await store.enqueueAttendance(circleId, date, [
@@ -44,6 +46,7 @@ class OfflineActions {
           'student_id': i.studentId,
           'status': i.status,
           if (i.withNote) 'note': i.note,
+          'missed': ?missed,
           'base_version': ?views.attendanceVersion(circleId, date, i.studentId),
         },
     ]);

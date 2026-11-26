@@ -68,7 +68,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               PageTitle(
                 kicker: circles.length == 1 ? circles.values.first : 'حلقاتي',
                 title: 'طلابي',
-                description: 'تابع تقدم طلابك وخططهم اليومية',
               ),
               _Search(onChanged: (v) => setState(() => _q = v)),
               const SizedBox(height: 12),

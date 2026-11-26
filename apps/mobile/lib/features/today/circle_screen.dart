@@ -12,7 +12,6 @@ import '../../widgets/common.dart';
 
 StatusColor statusColor(String s) => switch (s) {
       'present' => StatusColors.ok,
-      'late' => StatusColors.warn,
       'absent' => StatusColors.bad,
       _ => StatusColors.info,
     };
@@ -194,7 +193,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     final type = circle['type'] as String? ?? 'hifz';
 
     if (d['attendance_required'] == true) {
-      return const AsyncBody.empty('أقرّ حضورك أولاً من «يومي» لتظهر أسماء الطلاب');
+      return const AsyncBody.empty('أقرّ حضورك أولاً من الرئيسية لتظهر أسماء الطلاب');
     }
     final counts = {for (final k in attendanceLabels.keys) k: students.where((s) => _statusOf(s) == k).length};
     final closed = d['closed'] == true;
@@ -328,7 +327,7 @@ class _StudentRow extends StatelessWidget {
     final name = student['name'] as String? ?? '';
     final works = isCourse && onBook == null ? 0 : (student['work'] as List?)?.length ?? 0;
     final String? note = isCourse ? ((student['attendance'] as Map?)?['note'] as String?) : null;
-    final canRecord = status == 'present' || status == 'late';
+    final canRecord = status == 'present';
     final pendingSync = (student['attendance'] as Map?)?['pending'] == true ||
         ((student['work'] as List?) ?? const []).any((w) => (w as Map)['pending'] == true);
     return Container(

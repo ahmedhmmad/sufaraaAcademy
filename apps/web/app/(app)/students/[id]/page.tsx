@@ -35,9 +35,7 @@ const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold'
 
 const ATT: Record<string, { label: string; tone: 'green' | 'gold' | 'red' | 'gray' }> = {
   present: { label: 'حاضر', tone: 'green' },
-  late: { label: 'متأخر', tone: 'gold' },
   absent: { label: 'غائب', tone: 'red' },
-  excused: { label: 'معذور', tone: 'gray' },
 };
 
 
@@ -345,7 +343,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
           icon="chart"
           accent="green"
         />
-        <Kpi label="الحضور (30 يوماً)" value={attPct === null ? '—' : `${attPct}%`} hint={att && attTotal ? `حاضر ${att.present} · متأخر ${att.late} · غائب ${att.absent} · معذور ${att.excused}` : 'لا حضور مسجَّل بعد'} icon="clock" accent="info" />
+        <Kpi label="الحضور (30 يوماً)" value={attPct === null ? '—' : `${attPct}%`} hint={att && attTotal ? `حاضر ${att.present} · غائب ${att.absent}` : 'لا حضور مسجَّل بعد'} icon="clock" accent="info" />
       </div>
       )}
 

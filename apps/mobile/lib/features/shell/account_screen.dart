@@ -30,7 +30,8 @@ class AccountScreen extends ConsumerWidget {
             error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(meProvider)),
             data: (m) {
               final p = m['profile'] as Map<String, dynamic>? ?? const {};
-              final memberships = ((m['memberships'] as List?) ?? const []).whereType<Map>().toList();
+              // التطبيق للمعلم (D185 (7)): عضويات المعلم وحدها
+              final memberships = ((m['memberships'] as List?) ?? const []).whereType<Map>().where((x) => x['role'] == 'teacher').toList();
               return ListView(padding: const EdgeInsets.all(16), children: [
                 CardBox(
                   child: Row(children: [

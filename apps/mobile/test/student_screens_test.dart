@@ -70,9 +70,14 @@ void main() {
     expect(find.text('الحفظ الجديد'), findsOneWidget);
     expect(find.text('المراجعة'), findsOneWidget);
     expect(find.text('حاضر'), findsOneWidget);
-    await t.tap(find.text('صفحة ونصف').first);
+    // D185: حالتان فقط، وبلا أزرار ربع ونصف وصفحة ونصف
+    expect(find.text('متأخر'), findsNothing);
+    expect(find.text('معذور'), findsNothing);
+    expect(find.text('ربع صفحة'), findsNothing);
+    expect(find.text('صفحة ونصف'), findsNothing);
+    await t.tap(find.text('صفحتان').first);
     await t.pump();
-    expect(find.widgetWithText(TextField, '1.5'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '2'), findsOneWidget);
     expect(find.text('ما يحفظه الطالب للقاء القادم'), findsOneWidget);
     expect(find.text('عدد الصفحات (مثل 0.5 أو 1)'), findsNWidgets(2));
     await t.tap(find.text('الواجب'));

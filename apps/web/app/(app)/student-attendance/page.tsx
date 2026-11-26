@@ -88,12 +88,12 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
           </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Kpi label="الطلاب" value={rows.length} />
-            <Kpi label="نسبة الحضور" value={overall === null ? '—' : `${overall}%`} tone={overall === null ? 'text-ink-muted' : overall >= 90 ? 'text-ok-fg' : overall >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint="حاضر ومتأخر من المرصود" />
+            <Kpi label="نسبة الحضور" value={overall === null ? '—' : `${overall}%`} tone={overall === null ? 'text-ink-muted' : overall >= 90 ? 'text-ok-fg' : overall >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint="الحاضرون من المرصود" />
             <Kpi label="الغياب" value={sum('absent')} tone="text-bad-fg" />
             <Kpi label="أيام الحلقة في الشهر" value={days.filter((d) => !d.cancelled).length} hint={days.some((d) => d.cancelled) ? `${days.filter((d) => d.cancelled).length} لم تنعقد` : undefined} />
           </div>
 
-          <Card title={`كشف ${month.label}`} action={<Legend items={['present', 'late', 'absent', 'excused']} />}>
+          <Card title={`كشف ${month.label}`} action={<Legend items={['present', 'absent']} />}>
             {rows.length && days.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-max border-separate border-spacing-0 text-sm">

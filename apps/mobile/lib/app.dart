@@ -5,7 +5,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'features/activities/activities_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/letters/archive_screen.dart';
@@ -111,17 +110,8 @@ final _router = GoRouter(
       builder: (_, s) => LetterScreen(id: s.pathParameters['id']!),
       routes: [GoRoute(path: 'edit', builder: (_, s) => LetterEditorScreen(id: s.pathParameters['id']!))],
     ),
-    // أنشطة الحلقة والتكريم (D141، spec/67 ر-ب)
-    GoRoute(path: '/activities', builder: (_, _) => const ActivitiesScreen()),
-    GoRoute(path: '/activities/new', builder: (_, _) => const ActivityFormScreen()),
-    GoRoute(
-      path: '/activities/:id',
-      builder: (_, s) => ActivityDetailScreen(id: s.pathParameters['id']!),
-      routes: [GoRoute(path: 'edit', builder: (_, s) => ActivityFormScreen(id: s.pathParameters['id']!))],
-    ),
     GoRoute(path: '/security', builder: (_, _) => const SecurityScreen()),
     // التقارير الجدولية والطلبات (D158 م-د)
-    GoRoute(path: '/my-attendance', builder: (_, _) => const ReportTableScreen(reportKey: 'teacher-attendance', title: 'سجل حضوري')),
     GoRoute(path: '/leaderboard', builder: (_, _) => const LeaderboardScreen()),
     GoRoute(path: '/student-attendance', builder: (_, _) => const ReportTableScreen(reportKey: 'student-attendance', title: 'حضور الطلاب')),
     GoRoute(path: '/requests', builder: (_, _) => const RequestsScreen()),
@@ -149,10 +139,11 @@ final _router = GoRouter(
       builder: (_, _, shell) => AppShell(shell: shell),
       branches: [
         StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, _) => const HomeScreen())]),
-        StatefulShellBranch(routes: [GoRoute(path: '/archive', builder: (_, _) => const ArchiveScreen(embedded: true))]),
+        // الترتيب (D185): الرئيسية، الطلاب، الأرشيف، المزيد
         StatefulShellBranch(routes: [
           GoRoute(path: '/students', builder: (_, s) => StudentsScreen(filter: s.uri.queryParameters['filter'])),
         ]),
+        StatefulShellBranch(routes: [GoRoute(path: '/archive', builder: (_, _) => const ArchiveScreen(embedded: true))]),
         StatefulShellBranch(routes: [GoRoute(path: '/more', builder: (_, _) => const MoreScreen())]),
       ],
     ),
