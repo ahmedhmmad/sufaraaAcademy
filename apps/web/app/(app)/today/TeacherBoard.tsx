@@ -32,8 +32,6 @@ interface Draft {
   autoRev: string;
 }
 const EMPTY: Draft = { newPages: '', newPos: EMPTY_POS, reviewPages: '', revPos: EMPTY_POS, note: '', autoNew: '', autoRev: '' };
-// D185: بلا أزرار ربع ونصف وصفحة ونصف؛ والكسور تُكتب في الحقل (D104)
-const QUICK = [1, 2, 3];
 type Tab = 'all' | 'done' | 'pending' | 'follow';
 
 const ATT_ON: Record<AttendanceStatus, string> = {
@@ -401,15 +399,6 @@ function Drawer({
     );
   }
 
-  const chips = (field: 'newPages' | 'reviewPages') => (
-    <div className="mt-1.5 flex flex-wrap gap-1.5">
-      {QUICK.map((q) => (
-        <button key={q} type="button" onClick={() => onDraft({ [field]: String(q) })} className={`h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-bold tabular-nums transition ${draft[field] === String(q) ? 'border-gold bg-gold-50 text-primary-container' : 'border-line text-ink-muted hover:bg-navy-50'}`}>
-          {formatQuarters(q * 4)}
-        </button>
-      ))}
-    </div>
-  );
 
   return (
     <div className="space-y-4">
@@ -493,7 +482,6 @@ function Drawer({
             <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 0.5 أو 1)</span></label>
             <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value, autoNew: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {draft.autoNew && draft.newPages === draft.autoNew ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
-            {chips('newPages')}
             </>
             )}
           </div>
@@ -512,7 +500,6 @@ function Drawer({
             <label htmlFor="d-rev" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 2)</span></label>
             <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value, autoRev: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
             {draft.autoRev && draft.reviewPages === draft.autoRev ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
-            {chips('reviewPages')}
             </>
             )}
           </div>

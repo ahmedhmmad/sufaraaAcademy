@@ -781,44 +781,13 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     );
   }
 
-  Widget _amount(_Section sec) {
-    // D185: حُذفت أزرار ربع صفحة ونصف صفحة وصفحة ونصف؛ والكسور تُكتب في الحقل (D104)
-    const chips = [(1.0, 'صفحة'), (2.0, 'صفحتان'), (3.0, '3 صفحات')];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(
+  /// المقدار بالكتابة فقط (D185: حُذفت أزرار المقدار كلها بطلب المالك)
+  Widget _amount(_Section sec) => TextField(
         controller: sec.pages,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,٫]'))],
         decoration: const InputDecoration(labelText: 'عدد الصفحات (مثل 0.5 أو 1)'),
-      ),
-      const SizedBox(height: 9),
-      GridView.count(
-        crossAxisCount: 3,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 6,
-        crossAxisSpacing: 6,
-        childAspectRatio: 2.6,
-        children: [
-          for (final (v, label) in chips)
-            InkWell(
-              onTap: () => sec.pages.text = formatPages(v),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: sec.amount == v ? Brand.goldSoft : Brand.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: sec.amount == v ? Brand.gold : Brand.line),
-                ),
-                child: Text(label,
-                    style: TextStyle(color: sec.amount == v ? Brand.goldText : Brand.navy, fontSize: 12, fontWeight: FontWeight.w700)),
-              ),
-            ),
-        ],
-      ),
-    ]);
-  }
+      );
 
   Widget _numField(TextEditingController c, String label) => TextField(
         controller: c,

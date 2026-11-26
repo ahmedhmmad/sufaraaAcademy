@@ -45,11 +45,6 @@ export interface DayStudent {
 
 const KIND_AR: Record<WorkRecord['kind'], string> = { new_memorization: 'حفظ جديد', review: 'مراجعة', new_assignment: 'واجب جديد', reading: 'قراءة', tathbeet: 'تثبيت' };
 const KIND_TONE = { new_memorization: 'green', review: 'navy', new_assignment: 'gold', reading: 'navy', tathbeet: 'gold' } as const;
-// بالأرباع؛ D185: بلا ربع ونصف وصفحة ونصف، والكسور تُكتب في الحقل
-const QUICK = [4, 8, 12];
-const chipCls = 'h-10 rounded-xl border-[1.5px] px-3.5 text-sm font-bold tabular-nums transition';
-const chipOn = 'border-gold bg-gold-soft text-navy';
-const chipOff = 'border-line bg-white text-ink-muted hover:bg-navy-50';
 
 export function StudentWork({
   circleId,
@@ -360,13 +355,6 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
           <input id={`tp-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={`${inputCls} max-w-48`} dir="ltr" placeholder="0.5" />
         </Field>
       )}
-      {!reading ? (
-        <div className="flex flex-wrap gap-2">
-          {QUICK.map((q) => (
-            <button key={q} type="button" aria-pressed={pages === String(q / 4)} className={`${chipCls} ${pages === String(q / 4) ? chipOn : chipOff}`} onClick={() => setPages(String(q / 4))}>{formatQuarters(q)}</button>
-          ))}
-        </div>
-      ) : null}
       <Field label="ملاحظة (اختياري)" htmlFor={`pn-${sid}`}>
         <input id={`pn-${sid}`} name="note" className={inputCls} maxLength={1000} />
       </Field>
