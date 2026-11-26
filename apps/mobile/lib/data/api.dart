@@ -223,6 +223,25 @@ class TeacherApi {
 
   // صفحة الطالب ونموذجه ونقله (D158 م-ب): نفس دوال الويب
   /// بداية الحفظ التالي من الخادم (D161): بعد آخر نطاق مسجَّل، أو بعد نطاق آخر تقرير مستورد
+  /// ملاحظات الطالب في آخر 6 تقارير شهرية للحلقة، الأحدث أولاً (D106، كـ reportStarts في الويب): منها نطاق البداية المقترحة
+  Future<List<String?>> reportNotes(String circleId, String studentId) async {
+    try {
+      final reports = (await _db.from('monthly_reports').select('id, period').eq('circle_id', circleId).order('period', ascending: false).limit(6))
+          .cast<Map<String, dynamic>>();
+      if (reports.isEmpty) return const [];
+      final rows = (await _db
+              .from('monthly_report_rows')
+              .select('report_id, teacher_notes')
+              .eq('student_id', studentId)
+              .inFilter('report_id', [for (final r in reports) r['id']]))
+          .cast<Map<String, dynamic>>();
+      final byReport = {for (final r in rows) r['report_id']: r['teacher_notes'] as String?};
+      return [for (final r in reports) if (byReport.containsKey(r['id'])) byReport[r['id']]];
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
   Future<Map<String, dynamic>> nextWorkStart(String studentId) =>
       _rpc<Map<String, dynamic>>('next_work_start', {'p_student': studentId});
 

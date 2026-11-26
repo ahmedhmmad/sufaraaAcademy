@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../../core/next_start.dart';
 import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
 import '../../core/quran.dart';
@@ -111,8 +112,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   /// يملأ بداية «الحفظ الجديد» بعد آخر آية مسجلة في اتجاه الطالب، أو بأول جزئه الحالي بلا سجل (D161 ب-1، ب-2)
   /// السجل السابق بعد وصوله (لحساب البداية)
   List<Map<String, dynamic>> _pastData = const [];
-  /// البداية من الخادم لمن لا نطاق مسجَّلاً له (نطاق تقرير مستورد)
+  /// البداية من الخادم حين يكون له أساس (آخر موضع يدوي أو رصد أو نطاق مستورد، D173)؛ لا بدايته الافتراضية (الفاتحة 1)
   int? _serverStart;
+  /// البداية من نطاق آخر تقرير شهري في الملاحظات (D106)، كالويب
+  ReportStart? _reportStart;
+  /// «البداية مقترحة من سجله السابق (إلى النساء 176): المائدة 1» ما دامت البداية من التقرير ولم يغيّرها المعلم
+  String? _startHint;
+  /// موضع ذلك الاقتراح: تختفي العبارة إن غيّر المعلم السورة أو الآية
+  ({int surah, String from})? _startHintPos;
   /// آخر بداية مقترحة طُبّقت: لا تُعاد فوق تعديل المعلم إلا إن تغيّر مصدرها (وصول السجل السابق)
   int? _appliedStart;
   void _prefill(Map<String, dynamic> s, List<Map<String, dynamic>> past) {
@@ -125,10 +132,17 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         : hist.isNotEmpty
             ? (hist.first['end_idx'] as num).toInt()
             : null;
-    // بلا نطاق مسجَّل: بداية الخادم (بعد آخر تقرير مستورد)، وإلا أول الجزء الحالي
-    final start = lastEnd == null && _serverStart != null
-        ? _q.positionOf(_serverStart!)
-        : _q.startAfter(lastEnd, p?['direction'] as String?, ((p?['current_juz'] ?? p?['start_juz']) as num?)?.toInt());
+    // ترتيب الويب (TeacherBoard.startFor): بعد آخر نطاق مسجَّل، ثم موضع الخادم إن كان له أساس، ثم نطاق آخر تقرير شهري (D106)،
+    // ثم أول الجزء الحالي في اتجاه الطالب
+    final rs = _reportStart;
+    final fromReport = lastEnd == null && _serverStart == null && rs != null;
+    final start = lastEnd != null
+        ? _q.startAfter(lastEnd, p?['direction'] as String?, null)
+        : _serverStart != null
+            ? _q.positionOf(_serverStart!)
+            : rs != null
+                ? QuranPos(_q.surahs[rs.surah - 1], rs.ayah)
+                : _q.startAfter(null, p?['direction'] as String?, ((p?['current_juz'] ?? p?['start_juz']) as num?)?.toInt());
     final key = start == null ? null : _q.index(start.surah.number, start.ayah);
     if (start == null || key == _appliedStart) return;
     _appliedStart = key;
@@ -139,6 +153,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         _new.surah = start.surah.number;
         _new.from.text = '${start.ayah}';
         _new.prefilled = true;
+        _startHintPos = (surah: start.surah.number, from: '${start.ayah}');
+        _startHint = fromReport ? 'البداية مقترحة من سجله السابق (${rs.after}): ${start.surah.name} ${start.ayah}. غيّرها إن شئت.' : null;
       });
     });
   }
@@ -149,12 +165,19 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       final items = (page['items'] as List).cast<Map<String, dynamic>>();
       int? server;
       try {
-        server = ((await ref.read(apiProvider).nextWorkStart(widget.studentId))['start_idx'] as num?)?.toInt();
+        final r = await ref.read(apiProvider).nextWorkStart(widget.studentId);
+        // بلا أساس (لا موضع ولا رصد ولا نطاق مستورد) يعيد الخادم أول المصحف أو أول جزء البداية: لا يُقدَّم على نطاق التقرير
+        if (r['last_end_idx'] != null) server = (r['start_idx'] as num?)?.toInt();
+      } catch (_) {}
+      ReportStart? report;
+      try {
+        report = latestReportStart(_q, await ref.read(apiProvider).reportNotes(widget.circleId, widget.studentId));
       } catch (_) {}
       if (mounted) {
         setState(() {
           _pastData = items;
           _serverStart = server;
+          _reportStart = report;
         });
       }
       return items;
@@ -472,7 +495,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         const SizedBox(height: 16),
       ],
       if (measure == 'quran' && !course) ...[
-        _section(_new, 'الحفظ الجديد', Icons.menu_book_outlined, optionalPos: false),
+        _section(_new, 'الحفظ الجديد', Icons.menu_book_outlined, optionalPos: false, startHint: !_new.touched && _new.surah == _startHintPos?.surah && _new.from.text == _startHintPos?.from ? _startHint : null),
         if (open.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -559,7 +582,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ]),
       );
 
-  Widget _section(_Section sec, String? title, IconData icon, {required bool optionalPos}) {
+  Widget _section(_Section sec, String? title, IconData icon, {required bool optionalPos, String? startHint}) {
     final surahs = _q.surahs;
     DropdownMenuItem<int> item(Surah s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'));
     final r = sec.range(_q);
@@ -569,6 +592,11 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       icon: icon,
       hint: optionalPos ? '(السورة والآيات اختيارية)' : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (startHint != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(startHint, style: const TextStyle(color: Brand.inkMuted, fontSize: 13, height: 1.5)),
+          ),
         // D161 (بطلب المالك): «السورة · من الآية · إلى الآية»؛ وحين يمتد إلى سورة أخرى تُعطَّل «إلى الآية» الأولى (حتى آخر سورتها)،
         // وتظهر سورة النهاية تلقائياً بحسب اتجاه الطالب مع آية النهاية، و«×» يلغي الامتداد ويعيد تفعيل الأولى
         DropdownButtonFormField<int>(
