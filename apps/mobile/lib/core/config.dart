@@ -16,7 +16,7 @@ const academyDomain = String.fromEnvironment('ACADEMY_DOMAIN', defaultValue: 'ac
 const sessionRoleHeaders = {'x-sufraa-role': 'teacher'};
 
 /// نسخة التطبيق للمقارنة مع min_app_version.
-const appVersion = '1.2.2';
+const appVersion = '1.3.1';
 
 /// إعداد العميل من GET /api/v1/config (D1): التطبيق لا يضمّن عنوان Supabase، ويحفظ آخر قيمة.
 class AppConfig {
