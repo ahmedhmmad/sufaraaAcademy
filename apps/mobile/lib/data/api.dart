@@ -234,6 +234,17 @@ class TeacherApi {
   Future<Object?> enrollStudent(String studentId, String circleId, String? program) =>
       _rpc<Object?>('enroll_student', {'p_student': studentId, 'p_circle': circleId, 'p_client_op_id': newOpId(), 'p_program': program});
 
+  /// D186: مراكز المعلم التي يفتتح فيها حلقة تحفيظ وبرامج الكتالوج لكلٍّ منها ([] = لا صلاحية circles.teacher_open)
+  Future<List<Map<String, dynamic>>> openCircleOptions() async =>
+      ((await _rpc<Object?>('teacher_open_circle_options') as List?) ?? const []).cast<Map<String, dynamic>>();
+
+  /// D186: افتتاح حلقة تحفيظ يكون المعلم معلمها الرئيسي؛ المعاملات من openCircleArgs (core/open_circle.dart)
+  Future<Map<String, dynamic>> openCircle(Map<String, dynamic> args) => _rpc<Map<String, dynamic>>('teacher_open_circle', args);
+
+  /// D186: طالب مركز المعلم غير المسجَّل برقم الهوية (البصمة في خادم التطبيق، D82)
+  Future<Map<String, dynamic>> findStudent(String circleId, String nationalId) =>
+      _http('POST', '/circles/$circleId/find-student', {'national_id': nationalId});
+
   Future<List<dynamic>> transferDestinations(String enrollmentId) async =>
       (await _rpc<Object?>('transfer_destinations', {'p_enrollment': enrollmentId}) as List?) ?? const [];
   Future<Map<String, dynamic>> requestTransfer(String enrollmentId, String toCircle, String? program, String reason) =>
@@ -417,7 +428,7 @@ class TeacherApi {
 
   Future<List<Map<String, dynamic>>> hifzPrograms() async {
     try {
-      final rows = await _db.from('hifz_programs').select('code, name').isFilter('course_program_id', null).order('position');
+      final rows = await _db.from('hifz_programs').select('code, name, active').isFilter('course_program_id', null).order('position');
       return (rows as List).cast<Map<String, dynamic>>();
     } catch (e) {
       throw ApiError.from(e);

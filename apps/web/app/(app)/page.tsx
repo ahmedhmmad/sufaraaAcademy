@@ -190,6 +190,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         review={review}
         pending={pending}
         summaries={summaries}
+        openCircle={can(me, 'circles.teacher_open')}
       />
     );
   }

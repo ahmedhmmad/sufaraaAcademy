@@ -10,6 +10,8 @@ import '../../core/quran.dart';
 import '../../core/texts.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
+import 'existing_student_enroll.dart';
 import 'student_screen.dart' show appStudentProvider;
 
 /// نموذج المعلم لإضافة طالب في حلقته أو تعديله (D147، D148، D153؛ نقلٌ لـ TeacherStudentForm في الويب، D158 م-ب):
@@ -45,7 +47,7 @@ class StudentFormScreen extends ConsumerWidget {
         loading: () => const AsyncBody.loading(),
         error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(formOptionsProvider)),
         data: (o) {
-          if (student == null) return _Form(options: o);
+          if (student == null) return _AddStudent(options: o);
           return student.when(
             loading: () => const AsyncBody.loading(),
             error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(appStudentProvider(studentId!))),
@@ -54,6 +56,60 @@ class StudentFormScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+}
+
+/// «إضافة طالب» (D147 + D186): طالب جديد بالنموذج، أو طالب مسجَّل سابقاً في المركز بلا حلقة (بالهوية).
+/// وبلا حلقة: افتتاح حلقة تحفيظ أولاً لمن له الصلاحية.
+class _AddStudent extends ConsumerStatefulWidget {
+  const _AddStudent({required this.options});
+  final Map<String, dynamic> options;
+
+  @override
+  ConsumerState<_AddStudent> createState() => _AddStudentState();
+}
+
+class _AddStudentState extends ConsumerState<_AddStudent> {
+  bool _existing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final circles = (widget.options['circles'] as List).cast<Map<String, dynamic>>();
+    if (circles.isEmpty) {
+      final canOpen = ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false;
+      return ListView(padding: const EdgeInsets.all(17), children: [
+        const Text('ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w700, fontSize: 16)),
+        const SizedBox(height: 16),
+        if (canOpen) PrimaryButton(label: 'افتتاح حلقة تحفيظ', icon: Icons.add_circle_outline, onPressed: () => context.pushReplacement('/open-circle')),
+      ]);
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(17, 8, 17, 4),
+        child: SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('طالب جديد'), icon: Icon(Icons.person_add_alt)),
+            ButtonSegment(value: true, label: Text('طالب مسجَّل سابقاً'), icon: Icon(Icons.badge_outlined)),
+          ],
+          selected: {_existing},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => _existing = v.first),
+          style: SegmentedButton.styleFrom(
+            selectedBackgroundColor: Brand.navy,
+            selectedForegroundColor: Brand.white,
+            foregroundColor: Brand.navy,
+            side: const BorderSide(color: Brand.line),
+          ),
+        ),
+      ),
+      Expanded(
+        child: _existing
+            ? ListView(padding: const EdgeInsets.fromLTRB(17, 12, 17, 28), children: [
+                ExistingStudentEnroll(circles: circles, hifzPrograms: (widget.options['hifz_programs'] as List).cast<Map<String, dynamic>>()),
+              ])
+            : _Form(options: widget.options),
+      ),
+    ]);
   }
 }
 

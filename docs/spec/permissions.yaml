@@ -36,6 +36,8 @@ permissions:
   - {code: staff.read,                AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: G, CSup: C, grants_since: {HS: 110, CS: 110}}  # مضافة في المرحلة 1: قراءة الطاقم دون إدارتهم
   - {code: staff.manage,              AD: G, GS: G, SE: G, CSup: C, HS: "G h", CS: "G c", grants_since: {CSup: 101, HS: 110, CS: 110}}
   - {code: circles.manage,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, grants_since: {CSup: 101}}
+  # D186: المعلم يفتتح حلقة تحفيظ في مراكزه ويُعيَّن معلمها الرئيسي (لا circles.manage: لا يعدّل حلقات غيره ولا يفتح دورات)
+  - {code: circles.teacher_open,      since: 186, T: C}
   - {code: courses.manage,            AD: G, GS: G, SE: G, CS: G, CSup: C, grants_since: {CSup: 101}}
   - {code: circles.read,              AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
   - {code: students.manage,           AD: G, GS: G, SE: G, CSup: C, HS: "G h", CS: "G c", grants_since: {CSup: 101, HS: 110, CS: 110}}

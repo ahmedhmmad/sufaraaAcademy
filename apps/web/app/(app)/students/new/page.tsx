@@ -1,8 +1,9 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { PageHeader } from '@/components/ui';
+import { btnPrimary, Card, PageHeader } from '@/components/ui';
 import { can, centersWith, isAttendanceManager, screenHidden, studentsView } from '@/lib/me';
 import { loadTeacherFormOptions } from '@/lib/server/teacher-student-form';
-import { TeacherStudentForm } from '../TeacherStudentForm';
+import { TeacherAddStudent } from '../TeacherAddStudent';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
@@ -14,11 +15,23 @@ export default async function NewStudentPage() {
   // المعلم وحده (D147): يضيف طالباً في حلقته بنموذجه
   if ((me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || studentsView(me) === 'own') {
     const opts = await loadTeacherFormOptions(supabase, me.profile.id);
-    if (!opts.circles.length) notFound();
+    // D186: بلا حلقة يفتتح حلقته أولاً إن كانت له الصلاحية
+    if (!opts.circles.length) {
+      if (!can(me, 'circles.teacher_open')) notFound();
+      return (
+        <>
+          <PageHeader title="إضافة طالب" />
+          <Card>
+            <p className="mb-4 text-ink">ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.</p>
+            <Link href="/circles/open" className={btnPrimary}>افتتاح حلقة تحفيظ</Link>
+          </Card>
+        </>
+      );
+    }
     return (
       <>
         <PageHeader title="إضافة طالب" />
-        <TeacherStudentForm {...opts} />
+        <TeacherAddStudent {...opts} />
       </>
     );
   }

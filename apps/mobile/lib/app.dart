@@ -26,6 +26,7 @@ import 'features/shell/password_screen.dart';
 import 'features/shell/security_screen.dart';
 import 'features/shell/shell.dart';
 import 'features/shell/sync_screen.dart';
+import 'features/circles/open_circle_screen.dart';
 import 'features/students/student_form_screen.dart';
 import 'features/students/student_progress_screen.dart';
 import 'features/students/student_screen.dart';
@@ -85,6 +86,7 @@ final _router = GoRouter(
     GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
     // الطالب (D158 م-ب): الإضافة، والصفحة ببطاقاتها، وسجل التقدم، والتعديل، والنقل
     GoRoute(path: '/student/new', builder: (_, _) => const StudentFormScreen()),
+    GoRoute(path: '/open-circle', builder: (_, _) => const OpenCircleScreen()),
     GoRoute(
       path: '/student/:id',
       builder: (_, s) => StudentScreen(studentId: s.pathParameters['id']!, name: (s.extra as Map<String, String?>?)?['name']),

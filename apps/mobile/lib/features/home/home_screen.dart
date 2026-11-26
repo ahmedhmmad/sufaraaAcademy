@@ -10,6 +10,7 @@ import '../../core/sync.dart';
 import '../../core/texts.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
 import '../shell/top_bar.dart';
 
 /// رئيسية المعلم بتصميم Figma الثاني (D158) وقواعد الويب (D149، D151، D153):
@@ -79,6 +80,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           else if (h == null && !home.isLoading)
             const _Strip(icon: Icons.cloud_off_outlined, text: 'أرقام الحلقة تظهر عند الاتصال بالإنترنت. الإقرار ورصد الطلاب يعملان دون اتصال.')
           else if (h != null) ...[
+            // D186: بلا حلقة يفتتح حلقة تحفيظ لمن له الصلاحية
+            if ((((h['home'] as Map?)?['circles'] as List?) ?? const []).isEmpty && (ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false)) ...[
+              CardBox(
+                color: Brand.goldSoft,
+                stripe: Brand.gold,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const Text('ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  PrimaryButton(label: 'افتتاح حلقة تحفيظ', icon: Icons.add_circle_outline, onPressed: () => context.push('/open-circle')),
+                ]),
+              ),
+              const SizedBox(height: 16),
+            ],
             _Stats(h),
             const SizedBox(height: 16),
             _MyProgress(h),

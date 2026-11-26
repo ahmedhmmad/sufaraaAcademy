@@ -27,6 +27,7 @@ const OUT_BY_PHASE = {
   155: 'supabase/migrations/20261123000302_seed_permissions_d155.sql',
   173: 'supabase/migrations/20261125000501_seed_permissions_d173.sql',
   174: 'supabase/migrations/20261125000702_seed_permissions_d174.sql',
+  186: 'supabase/migrations/20261126000501_seed_permissions_d186.sql',
 };
 
 // أدوار ترث عمود دور آخر كاملاً (D155): «مدير الأكاديمية» صلاحياته صلاحيات المشرف العام نفسها،

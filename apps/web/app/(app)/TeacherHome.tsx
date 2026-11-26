@@ -96,6 +96,7 @@ export function TeacherHome({
   review,
   pending,
   summaries,
+  openCircle = false,
 }: {
   name: string;
   gender: string | null;
@@ -112,6 +113,8 @@ export function TeacherHome({
   pending: { title: string; link: string }[];
   /** رسالة «الإنجاز اليومي» لكل حلقة اليوم */
   summaries: { circle: string; text: string }[];
+  /** D186: له أن يفتتح حلقة تحفيظ (circles.teacher_open) */
+  openCircle?: boolean;
 }) {
   const today = data.circles.filter((c) => c.today);
   // حلقة واحدة اليوم: الدخول إليها مباشرة؛ وأكثر من حلقة: «يومي» وفيه اختيارها
@@ -163,6 +166,12 @@ export function TeacherHome({
           </p>
         </div>
       </section>
+      {openCircle && data.circles.length === 0 ? (
+        <section aria-label="افتتاح حلقة" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold bg-gold-soft p-5">
+          <p className="font-bold text-navy">ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.</p>
+          <Link href="/circles/open" className="rounded-xl bg-gold-gradient px-5 py-2.5 text-sm font-bold text-navy shadow-card">افتتاح حلقة تحفيظ</Link>
+        </section>
+      ) : null}
 
       <section aria-label="الخطوة التالية" className="flex flex-wrap items-center gap-4 rounded-[18px] border border-gold-200 bg-gradient-to-l from-white to-gold-soft p-5 shadow-card sm:gap-5 sm:px-7 sm:py-6">
         <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[17px] bg-gold-200 text-gold-700 sm:h-16 sm:w-16">{Icon.book('h-7 w-7')}</span>
