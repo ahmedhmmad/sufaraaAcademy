@@ -233,7 +233,8 @@ class _Signature extends ConsumerStatefulWidget {
 class _SignatureState extends ConsumerState<_Signature> {
   final _strokes = <List<Offset>>[];
   final _password = TextEditingController();
-  Size _padSize = const Size(600, 220);
+  // أطول من قبل (D185: «المساحة غير كافية من الأعلى والأسفل»)
+  Size _padSize = const Size(600, 340);
   bool _drawing = false;
   bool _busy = false;
   String? _error;
@@ -272,7 +273,7 @@ class _SignatureState extends ConsumerState<_Signature> {
 
   /// الرسم صورة PNG بخلفية شفافة وحبر كحلي (كـ DrawPad في الويب)
   Future<Uint8List> _png() async {
-    const w = 600.0, h = 220.0;
+    const w = 600.0, h = 340.0;
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec, const Rect.fromLTWH(0, 0, w, h));
     canvas.scale(w / _padSize.width, h / _padSize.height);
@@ -410,7 +411,7 @@ class _SignatureState extends ConsumerState<_Signature> {
                   )
                 else
                 LayoutBuilder(builder: (_, c) {
-                  _padSize = Size(c.maxWidth, c.maxWidth * 220 / 600);
+                  _padSize = Size(c.maxWidth, c.maxWidth * 340 / 600);
                   return GestureDetector(
                     onPanStart: (d) => setState(() => _strokes.add([d.localPosition])),
                     onPanUpdate: (d) => setState(() => _strokes.last.add(d.localPosition)),

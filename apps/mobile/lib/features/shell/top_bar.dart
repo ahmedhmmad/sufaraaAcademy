@@ -24,15 +24,18 @@ class TopBar extends ConsumerWidget implements PreferredSizeWidget {
       padding: EdgeInsetsDirectional.fromSTEB(18, MediaQuery.paddingOf(context).top + 12, 18, 12),
       decoration: const BoxDecoration(color: Brand.white, border: Border(bottom: BorderSide(color: Brand.line))),
       child: Row(children: [
+        // شعار الأكاديمية بدل أيقونة الكتاب (D185)
         Container(
-          width: 42,
-          height: 42,
+          width: 44,
+          height: 44,
+          padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            color: Brand.navy,
-            borderRadius: BorderRadius.circular(14),
+            color: Brand.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: Brand.gold, width: 1.5),
             boxShadow: [BoxShadow(color: Brand.navy.withValues(alpha: 0.18), blurRadius: 18, offset: const Offset(0, 7))],
           ),
-          child: const Icon(Icons.menu_book_rounded, color: Brand.goldLight, size: 21),
+          child: ClipOval(child: Image.asset('assets/logo-224.webp', fit: BoxFit.contain)),
         ),
         const SizedBox(width: 10),
         Expanded(

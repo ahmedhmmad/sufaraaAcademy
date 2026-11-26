@@ -128,7 +128,8 @@ class _Welcome extends StatelessWidget {
       final label = switch (status) {
         'excused' => 'معذور اليوم',
         'absent' => 'سُجّلت غائباً اليوم',
-        _ => 'سُجّل حضورك الساعة ${_centerTime(att['entered_at'] as String?, home)}'.trim(),
+        // بلا وقت معروف (لقطة قديمة): «سُجّل حضورك» دون كلمة «الساعة» معلّقة
+        _ => switch (_centerTime(att['entered_at'] as String?, home)) { '' => 'سُجّل حضورك', final t => 'سُجّل حضورك الساعة $t' },
       };
       final color = status == 'absent' ? StatusColors.bad : StatusColors.ok;
       // بعرض البطاقة ومتوسَّط كزر «سجّل حضورك» قبله (D185)

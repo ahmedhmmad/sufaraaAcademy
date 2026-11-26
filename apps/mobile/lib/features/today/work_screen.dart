@@ -347,7 +347,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             as Map?)?['current_juz'];
       } catch (_) {}
       if (!mounted) return;
-      if (before is num && after is num && after != before) await _celebrate(before.toInt(), after.toInt());
+      // التهنئة لإتمام جزء فقط: الانتقال إلى الجزء التالي في اتجاه الطالب. القفزة (مثل 2 ← 22) تصحيح من الخادم
+      // لنسخة قديمة على الجهاز (إعادة الحساب من الموضع، D174/D185) لا إتمام، فلا تهنئة
+      final dir = (student['progress'] as Map?)?['direction'] as String?;
+      if (before is num && after is num && after - before == (dir == 'desc' ? -1 : 1)) await _celebrate(before.toInt(), after.toInt());
       if (!mounted) return;
       final synced = ref.read(syncProvider).queued == 0;
       showToast(context, synced ? 'تم حفظ سجل ${student['name']} بنجاح' : 'حُفظ سجل ${student['name']} على الجهاز، ويُرسل عند الاتصال');
