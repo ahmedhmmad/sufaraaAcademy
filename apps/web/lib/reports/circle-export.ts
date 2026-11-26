@@ -26,6 +26,17 @@ export interface CircleExportRow {
   reading_to?: number | null;
   program_pages?: number;
   program_percent?: number | null;
+  /** حال الطالب في الحلقة هذا الشهر (D189): كيف دخلها وكيف خرج منها، والمكان (اسم الحلقة أو المركز) */
+  membership?: Membership | null;
+}
+
+export type MemberIn = 'continuing' | 'joined' | 'new' | 'from_circle' | 'from_center' | 'returning';
+export type MemberOut = 'transferred' | 'left';
+export interface Membership { in: MemberIn | null; from: string | null; out: MemberOut | null; to: string | null }
+/** ملخص حركة الحلقة في الشهر (D189) */
+export interface Movement {
+  start: number; new: number; from_circle: number; from_center: number; returning: number;
+  transferred: number; left: number; end: number; prev: number; retained: number; studied_elsewhere: number;
 }
 
 export interface CircleExport {
@@ -53,6 +64,7 @@ export interface CircleExport {
   rows: CircleExportRow[];
   /** فعاليات الشهر المنفَّذة أو التي لم تُنفَّذ (D141): لقطة التقرير المعتمد أو الحالية */
   activities?: MonthActivity[];
+  movement?: Movement | null;
 }
 
 const DASH = '—';
@@ -183,7 +195,7 @@ export function hifzCells(r: CircleExportRow, workingDays: number | null = null)
   const measure = r.program_info?.measure ?? (r.program === 'arabic_reading' ? 'book' : r.program === 'tathbeet' ? 'pages' : 'quran');
   const pct = r.program_percent == null ? null : Math.round(r.program_percent * 10) / 10;
   const attendance = r.attendance_days;
-  const base = { name: r.name, program, attendance, notes: r.notes ?? '' };
+  const base = { name: nameWithMark(r), program, attendance, notes: r.notes ?? '' };
   if (measure === 'book') {
     return { ...base, from: r.reading_from ? `صفحة ${r.reading_from}` : DASH, to: r.reading_to ? `صفحة ${r.reading_to}` : DASH, pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من الكتاب` };
   }
@@ -241,7 +253,7 @@ export function rowIssues(notes: string | null | undefined): string[] {
 /** صف الدورة بقيم العرض */
 export function courseCells(r: CircleExportRow) {
   return {
-    name: r.name,
+    name: nameWithMark(r),
     birth: formatDate(r.birth_date),
     attendance: r.attendance_days,
     absence: r.absence_days,
@@ -312,4 +324,76 @@ export function activityCells(a: MonthActivity, maxNote = 0) {
 /** المكرَّمون في فعاليات الشهر المنفَّذة: الطالب وسبب تكريمه والفعالية */
 export function honoreeRows(list: MonthActivity[] = []) {
   return list.filter((a) => a.status === 'done').flatMap((a) => a.honorees.map((h) => ({ name: h.name, reason: h.reason, activity: a.title })));
+}
+
+// ── أحوال الطلاب وتشكّل الحلقة (D189، spec/81) ──
+// رمز بعد الاسم (بقرار المالك: لا عمود جديد، فقالب D80 لا يتغير) ومفتاح للرموز المستعملة أسفل الجدول.
+// المستمر (ومنه الطالب القديم في الأكاديمية الذي بدأ تسجيله هنا هذا الشهر) بلا رمز.
+export const MARKS: { key: MemberIn | MemberOut; symbol: string; label: string }[] = [
+  { key: 'new', symbol: '★', label: 'جديد في الأكاديمية' },
+  { key: 'from_circle', symbol: '▲', label: 'منتقل من حلقة أخرى في المركز' },
+  { key: 'from_center', symbol: '◆', label: 'منتقل من مركز آخر' },
+  { key: 'returning', symbol: '↻', label: 'عائد إلى الحلقة بعد انقطاع' },
+  { key: 'transferred', symbol: '▼', label: 'انتقل منها' },
+  { key: 'left', symbol: '✕', label: 'انقطع عنها' },
+];
+const SYMBOL = new Map(MARKS.map((m) => [m.key, m.symbol]));
+
+/** رموز حال الطالب: الدخول ثم الخروج («★▼» جديد انتقل في الشهر نفسه)، أو نص فارغ */
+export function memberMark(r: Pick<CircleExportRow, 'membership'>): string {
+  const m = r.membership;
+  if (!m) return '';
+  return (m.in ? SYMBOL.get(m.in) ?? '' : '') + (m.out ? SYMBOL.get(m.out) ?? '' : '');
+}
+
+export function nameWithMark(r: Pick<CircleExportRow, 'name' | 'membership'>): string {
+  const mark = memberMark(r);
+  return mark ? `${r.name} ${mark}` : r.name;
+}
+
+/** مفتاح الرموز المستعملة في هذا التقرير فقط: «★ جديد في الأكاديمية · ▼ انتقل منها» (فارغ إن لم يُستعمل رمز) */
+export function marksLegend(d: Pick<CircleExport, 'rows'>): string {
+  const used = new Set(d.rows.flatMap((r) => [r.membership?.in, r.membership?.out]));
+  return MARKS.filter((m) => used.has(m.key)).map((m) => `${m.symbol} ${m.label}`).join(' · ');
+}
+
+/** سطر تشكّل الحلقة: «في أول الشهر 12 · جدد 2 · … · في آخر الشهر 14 · الثبات 92% (11 من 12)»، وnull إن لم يُحسب */
+export function movementLine(d: Pick<CircleExport, 'movement'>): string | null {
+  const m = d.movement;
+  if (!m) return null;
+  const parts = [`في أول الشهر ${m.start}`];
+  const add = (n: number, label: string) => { if (n) parts.push(`${label} ${n}`); };
+  add(m.new, 'جدد');
+  add(m.from_circle, 'منتقلون من حلقات المركز');
+  add(m.from_center, 'منتقلون من مراكز أخرى');
+  add(m.returning, 'عائدون');
+  add(m.transferred, 'انتقلوا منها');
+  add(m.left, 'انقطعوا');
+  parts.push(`في آخر الشهر ${m.end}`);
+  if (m.prev) parts.push(`الثبات ${Math.round((m.retained / m.prev) * 100)}% (${m.retained} من ${m.prev})`);
+  if (m.studied_elsewhere) parts.push(`سبق لهم الدراسة في حلقات أخرى ${m.studied_elsewhere}`);
+  return parts.join(' · ');
+}
+
+/** من أين جاء المنتقلون وإلى أين ذهبوا: «فلان من حلقة الفجر · فلان إلى مركز ب» (null إن لم يكن نقل) */
+export function moversLine(d: Pick<CircleExport, 'rows'>): string | null {
+  const out: string[] = [];
+  for (const r of d.rows) {
+    const m = r.membership;
+    if (m?.from && (m.in === 'from_circle' || m.in === 'from_center')) out.push(`${r.name} من ${m.from}`);
+    if (m?.to && m.out === 'transferred') out.push(`${r.name} إلى ${m.to}`);
+  }
+  return out.length ? out.join(' · ') : null;
+}
+
+/** أسطر أسفل جدول الطلاب في Excel و PDF وسجل المتابعة: مفتاح الرموز، وتشكّل الحلقة، والمنتقلون (الفارغ لا يظهر) */
+export function membershipFields(d: Pick<CircleExport, 'rows' | 'movement'>): HeaderField[] {
+  const out: HeaderField[] = [];
+  const legend = marksLegend(d);
+  if (legend) out.push({ label: 'مفتاح الرموز', value: legend });
+  const move = movementLine(d);
+  if (move) out.push({ label: 'تشكّل الحلقة', value: move });
+  const movers = moversLine(d);
+  if (movers) out.push({ label: 'المنتقلون', value: movers });
+  return out;
 }

@@ -2,6 +2,7 @@ import { enforceCircleRoute } from '@/lib/server/circle-route';
 import { ArchiveCircle } from './ArchiveCircle';
 import { CourseSheet } from './CourseSheet';
 import { HifzSheet } from './HifzSheet';
+import { MembershipNotes } from './MembershipNotes';
 import { TransferRequestButton, type TransferTarget } from './TransferRequest';
 import type { CircleExport } from '@/lib/reports/circle-export';
 import { DeleteCircle } from './DeleteCircle';
@@ -209,8 +210,16 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         const sheetMonth = /^\d{4}-\d{2}$/.test(monthParam ?? '') ? (monthParam as string) : new Date().toISOString().slice(0, 7);
         const { data: sheet, error: sheetErr } = await supabase.rpc('get_circle_month_export', { p_circle: id, p_period: `${sheetMonth}-01` });
         if (sheetErr || !sheet) return <Empty>لا يمكن عرض سجل المتابعة: {sheetErr?.message ?? 'لا بيانات'}</Empty>;
-        if (circle.type !== 'course') return <HifzSheet d={sheet as CircleExport} circleId={id} month={sheetMonth} />;
-        return <CourseSheet d={sheet as CircleExport} circleId={id} month={sheetMonth} editable={manage || can(me, 'recitation.write', centerId)} />;
+        return (
+          <>
+            {circle.type !== 'course' ? (
+              <HifzSheet d={sheet as CircleExport} circleId={id} month={sheetMonth} />
+            ) : (
+              <CourseSheet d={sheet as CircleExport} circleId={id} month={sheetMonth} editable={manage || can(me, 'recitation.write', centerId)} />
+            )}
+            <MembershipNotes d={sheet as CircleExport} />
+          </>
+        );
       })() : null}
 
       {tab === 'activities' ? await (async () => {

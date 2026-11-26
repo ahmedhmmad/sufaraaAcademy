@@ -9,6 +9,7 @@ import {
   footerFields,
   headerFields,
   hifzCells,
+  membershipFields,
   paginate,
   reportTitle,
   type CircleExport,
@@ -122,7 +123,10 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
   // الصفحة الأولى تحمل الترويسة فتتسع لصفوف أقل؛ والأخيرة تترك مكاناً للتوقيعات (والواتساب في الدورة)
   // سطر ترويسة إضافي (الدروس المنجزة أو عدد اللقاءات، D108) يأخذ مكان صف في الصفحة الأولى
   const extraLines = Math.max(0, Math.max(right.length, left.length) - (course ? 4 : 3));
-  const pages = paginate(d.rows, { first: (course ? 17 : 16) - extraLines, rest: course ? 21 : 19, lastReserve: course ? 4 : 3 });
+  // أحوال الطلاب وتشكّل الحلقة (D189) فوق التوقيعات في الصفحة الأخيرة: كل سطر بمكان صف (والطويل بصفين)
+  const notes = membershipFields(d);
+  const noteRows = notes.reduce((n, f) => n + (f.value.length > 110 ? 2 : 1), 0);
+  const pages = paginate(d.rows, { first: (course ? 17 : 16) - extraLines, rest: course ? 21 : 19, lastReserve: (course ? 4 : 3) + noteRows });
   // صفحات «الأنشطة والفعاليات» و«المكرَّمون» بعد جدول الطلاب (D141)، إن كانت في الشهر فعاليات
   const extra = activityPages(d);
   const total = pages.length + extra.length;
@@ -183,6 +187,16 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
               {rows.length ? (course ? <CourseTable rows={rows} offset={offset} book={courseHasBook(d)} /> : <HifzTable rows={rows} offset={offset} workingDays={d.working_days} />) : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
               {last ? (
                 <div className="mt-auto pt-3 font-bold">
+                  {notes.length ? (
+                    <div className="mb-3 space-y-1 border-t-2 border-gold pt-1.5 text-[10px] leading-5">
+                      {notes.map((f) => (
+                        <p key={f.label}>
+                          <span className="text-gold-700">{f.label} : </span>
+                          <span className="text-navy">{f.value}</span>
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
                   {foot.map((f) => (
                     <p key={f.label} className="mb-3">
                       <span className="text-gold-700">{f.label} : </span>

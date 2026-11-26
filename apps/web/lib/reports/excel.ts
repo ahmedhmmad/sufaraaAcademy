@@ -4,7 +4,7 @@
 // خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
-import { activityCells, courseCells, courseHasBook, footerFields, headerFields, hifzCells, honoreeRows, reportTitle, type CircleExport } from './circle-export';
+import { activityCells, courseCells, courseHasBook, footerFields, headerFields, hifzCells, honoreeRows, membershipFields, reportTitle, type CircleExport } from './circle-export';
 import { polishWorkbook } from './xlsx-polish';
 
 const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
@@ -175,13 +175,22 @@ export function buildCircleWorkbook(d: CircleExport): ExcelJS.Workbook {
   ];
   const top = header(ws, d);
   const end = d.circle.type === 'course' ? courseTable(ws, d, top) : hifzTable(ws, d, top);
+  // أحوال الطلاب وتشكّل الحلقة (D189) تحت الجدول مباشرة، ثم الترويسة السفلية
+  const notes = membershipFields(d);
+  notes.forEach((f, i) => {
+    const r = end + 1 + i;
+    put(ws, `A${r}:${d.circle.type === 'course' ? 'L' : 'M'}${r}`, field(f.label, f.value), { font: { bold: true, size: 14 }, alignment: { ...RIGHT, wrapText: true } });
+    // سطر ثانٍ إن طال النص عن عرض الجدول تقريباً
+    ws.getRow(r).height = f.value.length > 90 ? 44 : 22;
+  });
+  const afterNotes = end + notes.length;
   const foot = footerFields(d);
   foot.forEach((f, i) => {
-    const r = end + 1 + i;
+    const r = afterNotes + 1 + i;
     put(ws, `B${r}:${d.circle.type === 'course' ? 'L' : 'M'}${r}`, field(f.label, f.value), { font: { bold: true, size: 14 }, alignment: RIGHT });
     ws.getRow(r).height = 22;
   });
-  activitiesTable(ws, d, end + foot.length + 2);
+  activitiesTable(ws, d, afterNotes + foot.length + 2);
   return polishWorkbook(wb);
 }
 
