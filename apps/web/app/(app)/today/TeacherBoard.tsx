@@ -481,7 +481,6 @@ function Drawer({
             <PosFields idp="n" value={draft.newPos} disabled={disabled} onChange={(v) => onPos('new', v)} direction={student.progress?.direction} />
             <label htmlFor="d-new" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 0.5 أو 1)</span></label>
             <input id="d-new" value={draft.newPages} onChange={(e) => onDraft({ newPages: e.target.value, autoNew: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
-            {draft.autoNew && draft.newPages === draft.autoNew ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             </>
             )}
           </div>
@@ -499,7 +498,6 @@ function Drawer({
             <PosFields idp="r" value={draft.revPos} disabled={disabled} onChange={(v) => onPos('rev', v)} direction={student.progress?.direction} />
             <label htmlFor="d-rev" className="mt-3 block text-xs font-bold text-ink-muted">عدد الصفحات <span className="font-normal">(مثل 2)</span></label>
             <input id="d-rev" value={draft.reviewPages} onChange={(e) => onDraft({ reviewPages: e.target.value, autoRev: '' })} inputMode="decimal" dir="ltr" disabled={disabled} className={`${inputCls} mt-1.5 w-full`} />
-            {draft.autoRev && draft.reviewPages === draft.autoRev ? <p className="mt-1 text-xs text-ink-muted">مقترح من الآيات؛ عدّله إن لزم.</p> : null}
             </>
             )}
           </div>

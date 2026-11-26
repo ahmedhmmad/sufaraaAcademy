@@ -6,7 +6,15 @@ import 'package:sufaraa_app/core/quran.dart';
 // نفس حالات apps/web/lib/quran.test.ts (D53، والفجوة 50 §4-ح).
 void main() {
   final asset = File('assets/quran-surahs.json').readAsStringSync();
-  final q = Quran.parse(asset);
+  final pages = File('assets/quran-pages.json').readAsStringSync();
+  final q = Quran.parse(asset, pages: pages);
+
+  test('صفحات الآيات مطابقة لملف الويب، والمقدار من صفحة كل آية (D185)', () {
+    expect(pages, File('../web/lib/quran-pages.json').readAsStringSync());
+    expect(q.suggestQuarters(1, 148), 84); // الجزء الأول 21 صفحة
+    expect(q.suggestQuarters(q.index(2, 1)!, q.index(2, 5)!), 4); // الصفحة الثانية كاملة
+    expect(q.suggestQuarters(1, 6236), 604 * 4);
+  });
 
   test('الأصل مطابق لملف الويب', () {
     expect(asset, File('../web/lib/quran-surahs.json').readAsStringSync());

@@ -24,20 +24,24 @@ class QuranPos {
 }
 
 class Quran {
-  Quran._(this.surahs, this.totalAyahs, this._bounds);
+  Quran._(this.surahs, this.totalAyahs, this._pageOf, this._onPage);
 
   final List<Surah> surahs;
   final int totalAyahs;
-  final List<double> _bounds;
+
+  /// صفحة كل آية في مصحف المدينة من ref.quran_ayahs (D174)، وعدد آيات كل صفحة؛ فارغة إن لم يُحمَّل الملف
+  final List<int> _pageOf;
+  final List<int> _onPage;
 
   static Quran? _instance;
   static Quran get instance => _instance!;
 
   static Future<void> load() async {
-    _instance = parse(await rootBundle.loadString('assets/quran-surahs.json'));
+    _instance = parse(await rootBundle.loadString('assets/quran-surahs.json'), pages: await rootBundle.loadString('assets/quran-pages.json'));
   }
 
-  static Quran parse(String json) {
+  /// [pages]: assets/quran-pages.json (صفحة كل آية، نسخة من apps/web/lib/quran-pages.json)
+  static Quran parse(String json, {String? pages}) {
     final rows = (jsonDecode(json) as List).cast<List>();
     var acc = 1;
     final surahs = <Surah>[];
@@ -46,13 +50,12 @@ class Quran {
       surahs.add(Surah(i + 1, r[0] as String, r[1] as int, acc, r[2] as int, r[3] as int));
       acc += r[1] as int;
     }
-    // حدود السور على محور الصفحات المتصل (0..604)
-    final bounds = <double>[
-      for (var i = 0; i < surahs.length; i++)
-        i > 0 && surahs[i - 1].endPage == surahs[i].startPage ? surahs[i].startPage - 0.5 : surahs[i].startPage - 1.0,
-      604,
-    ];
-    return Quran._(surahs, acc - 1, bounds);
+    final pageOf = pages == null ? <int>[] : (jsonDecode(pages) as List).cast<int>();
+    final onPage = List<int>.filled(605, 0);
+    for (final pg in pageOf) {
+      onPage[pg]++;
+    }
+    return Quran._(surahs, acc - 1, pageOf, onPage);
   }
 
   int? index(int surah, int ayah) {
@@ -77,20 +80,27 @@ class Quran {
     return QuranPos(surahs[lo], idx - surahs[lo].first + 1);
   }
 
-  /// مقدار النطاق بالأرباع تقديراً (كما suggestQuarters في الويب).
+  /// صفحات نطاق [from, to]: لكل صفحة حصة آيات النطاق منها (كحساب الإنجاز في الخادم، D174)
+  double _pagesOf(int from, int to) {
+    var pages = 0.0;
+    for (var i = from; i <= to; i++) {
+      pages += 1 / _onPage[_pageOf[i - 1]];
+    }
+    return pages;
+  }
+
+  /// مقدار النطاق بالأرباع من صفحة كل آية في مصحف المدينة (D185؛ كـ suggestQuarters في الويب)
   int? suggestQuarters(int start, int end) {
     final a = positionOf(start);
     final b = positionOf(end);
-    if (a == null || b == null) return null;
-    double at(Surah s, int ayah) =>
-        _bounds[s.number - 1] + (ayah / s.count) * (_bounds[s.number] - _bounds[s.number - 1]);
+    if (a == null || b == null || _pageOf.length != totalAyahs) return null;
     final double pages;
     if (end >= start) {
-      pages = at(b.surah, b.ayah) - at(a.surah, a.ayah - 1);
+      pages = _pagesOf(start, end);
     } else {
       // «تصاعدي» العابر إلى سورة قبله (D161): باقي البداية، والسور بينهما، وأول النهاية
       if (a.surah.number == b.surah.number) return null;
-      pages = at(a.surah, a.surah.count) - at(a.surah, a.ayah - 1) + (_bounds[a.surah.number - 1] - _bounds[b.surah.number]) + (at(b.surah, b.ayah) - at(b.surah, 0));
+      pages = _pagesOf(start, a.surah.first + a.surah.count - 1) + _pagesOf(b.surah.first + b.surah.count, a.surah.first - 1) + _pagesOf(b.surah.first, end);
     }
     final q = _jsRound(pages * 4);
     return q < 1 ? 1 : q;

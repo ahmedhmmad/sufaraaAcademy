@@ -48,6 +48,8 @@ class _Section {
   double? get amount => double.tryParse(pages.text.trim().replaceAll('٫', '.').replaceAll(',', '.'));
   /// بداية مقترحة ملأها التطبيق (D161 ب-2): لا تُعدّ إدخالاً حتى تُكتب آية النهاية أو الصفحات (كالويب)
   bool prefilled = false;
+  /// آخر عدد صفحات ملأه التطبيق من الآيات (D185): يُحدَّث مع النطاق ما لم يكتب المعلم غيره
+  String? auto;
   bool get touched => to.text.isNotEmpty || pages.text.trim().isNotEmpty || (!prefilled && (surah != null || from.text.isNotEmpty));
 
   ({int start, int end})? range(Quran q) {
@@ -62,6 +64,7 @@ class _Section {
 
   void clear() {
     prefilled = false;
+    auto = null;
     surah = null;
     endSurah = null;
     extend = false;
@@ -284,7 +287,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     try {
       final recorded = (student['attendance'] as Map?)?['status'] as String?;
       final status = _status(student) ?? 'present';
-      final works = _works(student, course);
+      // الغائب: ما كُتب قبل اختيار «غائب» لا يُرسل (الأقسام مخفية له)
+      final works = status == 'absent' ? const <({String kind, double quarters, int? start, int? end, String? fulfills})>[] : _works(student, course);
       // لا حد للمقدار (D161 ق-3)، لكن 20 صفحة فأكثر غير معتاد: يؤكده المعلم
       final big = works.where((w) => w.quarters >= 80).toList();
       if (big.isNotEmpty) {
@@ -534,7 +538,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         if ((s['attendance'] as Map?)?['pending'] == true) const PendingTag(),
         const SizedBox(height: 16),
       ],
-      if (measure == 'quran' && !course) ...[
+      // الغائب (D55، D185): لا سور ولا آيات ولا مقدار، ويكفي تسجيل غيابه (كالويب)
+      if (!course && status == 'absent')
+        CardBox(
+          color: StatusColors.warn.bg,
+          child: Text('الطالب غائب: لا يُسجَّل له حفظ ولا مراجعة، ويكفي حفظ غيابه. لتسجيل أداء له اختر «حاضر».',
+              style: TextStyle(color: StatusColors.warn.fg, fontSize: 13, fontWeight: FontWeight.w700)),
+        )
+      else if (measure == 'quran' && !course) ...[
         _section(_new, 'الحفظ الجديد', Icons.menu_book_outlined,
             optionalPos: false,
             startHint: !_new.touched && _new.surah == _startHintPos?.surah && _new.from.text == _startHintPos?.from ? _startHint : null,
@@ -682,7 +693,16 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final surahs = _q.surahs;
     DropdownMenuItem<int> item(Surah s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'));
     final r = sec.range(_q);
-    final suggested = r == null ? null : (_q.suggestQuarters(r.start, r.end) ?? 0) / 4;
+    // D185: عدد الصفحات يُملأ مباشرة من صفحات الآيات في مصحف المدينة (لا «مقترح» يُضغط)، ما لم يكتب المعلم غيره
+    final q = r == null ? null : _q.suggestQuarters(r.start, r.end);
+    final auto = q == null || q <= 0 ? null : formatPages(q / 4);
+    if (auto != null && sec.pages.text != auto && (sec.pages.text.trim().isEmpty || sec.pages.text == sec.auto)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !(sec.pages.text.trim().isEmpty || sec.pages.text == sec.auto)) return;
+        sec.auto = auto;
+        sec.pages.text = auto;
+      });
+    }
     return _box(
       title: title,
       icon: icon,
@@ -769,14 +789,6 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           ),
         const SizedBox(height: 9),
         _amount(sec),
-        if (suggested != null && suggested > 0 && sec.amount != suggested)
-          Row(children: [
-            Expanded(
-              child: Text('المقترح من الآيات: ${formatPages(suggested)} صفحة',
-                  style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w500)),
-            ),
-            TextButton(onPressed: () => sec.pages.text = formatPages(suggested), child: const Text('استخدام المقترح')),
-          ]),
       ]),
     );
   }

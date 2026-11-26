@@ -30,9 +30,14 @@ export async function GET(request: NextRequest) {
     ? [sessionCookieFromToken(token, user, AUTH_COOKIE_NAME)]
     : (await nextCookies()).getAll().filter((c) => c.name === AUTH_COOKIE_NAME || c.name.startsWith(`${AUTH_COOKIE_NAME}.`));
   try {
+    const t0 = Date.now();
     const { pdf, name } = await withSlot(user.id, () => renderPrintPdf(renderOrigin(request.url), path, cookies));
+    // مدة الإنشاء في سجل الخادم (D185: ملاحظة بطء المعاينة) بلا بيانات شخصية: نوع الصفحة والمدة فقط
+    const ms = Date.now() - t0;
+    console.info(`pdf ${path.split('/')[1] ?? ''} ${ms}ms`);
     return new NextResponse(Buffer.from(pdf), {
       headers: {
+        'server-timing': `render;dur=${ms}`,
         'content-type': 'application/pdf',
         'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(`${name}.pdf`)}`,
         'cache-control': 'private, no-store',

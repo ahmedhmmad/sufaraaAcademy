@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors.dart';
 import '../../core/providers.dart';
 import '../../core/texts.dart';
+import '../../data/outbox_op.dart' show ymd;
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import '../home/home_screen.dart' show StudentAvatar;
@@ -230,19 +231,26 @@ class _StudentCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 7),
-          Expanded(flex: 5, child: GuardianButton(studentId: s['student_id'] as String, initial: s['guardian'] as Map<String, dynamic>?)),
+          // تبويب الطلاب: الإنجاز اليومي لولي الأمر (D185)؛ وصفحة الطالب ترسل الشهري
+          Expanded(
+            flex: 5,
+            child: GuardianButton(studentId: s['student_id'] as String, initial: s['guardian'] as Map<String, dynamic>?, dailyCircle: s['circle_id'] as String?),
+          ),
         ]),
       ]),
     );
   }
 }
 
-/// «إرسال لولي الأمر» (D157): ملخص الشهر من رقم الأكاديمية عبر الطابور، فيصل مع دورة المؤقّت التالية (خلال 5 دقائق).
-/// معطَّل بسببه إن أُوقف الإرسال في الإعدادات، أو لا رقم لولي الأمر، أو ينتظر إرسالاً سابقاً. لا يظهر لطالب لا يملكه المعلم.
+/// «إرسال لولي الأمر» من رقم الأكاديمية عبر الطابور، فيصل مع دورة المؤقّت التالية (خلال 5 دقائق):
+/// ملخص الشهر (D157، صفحة الطالب)، أو إنجاز اليوم حين يُمرَّر [dailyCircle] (D185، تبويب الطلاب).
+/// لا يرسل إن أُوقف الإرسال في الإعدادات أو لا رقم لولي الأمر أو ينتظر إرسالاً سابقاً، ويبيّن السبب؛
+/// والضغط عليه لا يفتح صفحة الطالب أبداً. لا يظهر لطالب لا يملكه المعلم.
 class GuardianButton extends ConsumerStatefulWidget {
-  const GuardianButton({super.key, required this.studentId, required this.initial});
+  const GuardianButton({super.key, required this.studentId, required this.initial, this.dailyCircle});
   final String studentId;
   final Map<String, dynamic>? initial;
+  final String? dailyCircle;
 
   @override
   ConsumerState<GuardianButton> createState() => _GuardianButtonState();
@@ -261,6 +269,12 @@ class _GuardianButtonState extends ConsumerState<GuardianButton> {
   Future<void> _send() async {
     setState(() => _busy = true);
     try {
+      final daily = widget.dailyCircle;
+      if (daily != null) {
+        await ref.read(apiProvider).queueGuardianSummary(widget.studentId, daily, ymd(DateTime.now()));
+        if (mounted) showToast(context, 'سيُرسل إنجاز اليوم لولي الأمر من رقم الأكاديمية (إن سُجّل له حضور أو حفظ اليوم)');
+        return;
+      }
       final r = await ref.read(apiProvider).queueGuardianMonthly(widget.studentId);
       setState(() => _s = {..._s!, 'last': {'status': r['status'], 'due_at': r['due_at'], 'sent_at': null, 'error': null}});
       if (mounted) showToast(context, 'سيُرسل ملخص الشهر لولي الأمر خلال دقائق من رقم الأكاديمية');
@@ -275,7 +289,9 @@ class _GuardianButtonState extends ConsumerState<GuardianButton> {
   Widget build(BuildContext context) {
     final s = _s;
     if (s == null) return const SizedBox.shrink();
-    final last = s['last'] as Map<String, dynamic>?;
+    final daily = widget.dailyCircle != null;
+    // حالة «آخر إرسال» للشهري؛ واليومي يُدرج متى ضُغط (الطابور يدمج الإرسالين في رسالة واحدة)
+    final last = daily ? null : s['last'] as Map<String, dynamic>?;
     final waiting = last?['status'] == 'pending' || last?['status'] == 'sending';
     final enabled = s['enabled'] == true && s['has_phone'] == true && !waiting && !_busy;
     final note = s['enabled'] != true
@@ -293,7 +309,8 @@ class _GuardianButtonState extends ConsumerState<GuardianButton> {
       Opacity(
         opacity: enabled ? 1 : 0.55,
         child: OutlinedButton.icon(
-          onPressed: enabled ? _send : null,
+          // دائماً يلتقط الضغطة (المعطَّل كان يمررها للبطاقة فتُفتح صفحة الطالب)
+          onPressed: _busy ? () {} : enabled ? _send : () => showToast(context, note ?? 'لا يمكن الإرسال الآن', error: true),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(40),
             foregroundColor: StatusColors.ok.fg,

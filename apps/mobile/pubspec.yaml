@@ -1,7 +1,7 @@
 name: sufaraa_app
 description: "تطبيق أكاديمية سفراء القرآن (المعلم أولاً، D132 وD135)"
 publish_to: 'none'
-version: 0.5.1+23
+version: 1.2.1+3004
 
 environment:
   sdk: ^3.13.5
@@ -45,6 +45,7 @@ flutter:
     # نسختان من ملفات الويب (M6 وD53)؛ test/*_test.dart يفشل إن اختلفتا عن apps/web/lib
     - assets/error-dictionary.json
     - assets/quran-surahs.json
+    - assets/quran-pages.json
     # شعار صورة «تقرير الحلقة اليومي» (D180)، نسخة من apps/web/public/logo-224.webp
     - assets/logo-224.webp
     # خط Tajawal مضمَّناً (D180، D132-م): google_fonts يستعمله من هنا بدل التنزيل، فيعمل دون اتصال (رخصة OFL.txt)

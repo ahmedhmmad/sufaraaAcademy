@@ -40,7 +40,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider).value;
-    final profile = (me?['profile'] as Map?) ?? const {};
+    // قبل وصول me() من الخادم: آخر اسم محفوظ على الجهاز، فلا ينتظر الترحيب الشبكة
+    final profile = (me?['profile'] as Map?) ?? ref.watch(cachedProfileProvider).value ?? const {};
     final day = ref.watch(teacherDayProvider);
     final home = ref.watch(appHomeProvider);
     final h = home.value;
@@ -130,15 +131,17 @@ class _Welcome extends StatelessWidget {
         _ => 'سُجّل حضورك الساعة ${_centerTime(att['entered_at'] as String?, home)}'.trim(),
       };
       final color = status == 'absent' ? StatusColors.bad : StatusColors.ok;
+      // بعرض البطاقة ومتوسَّط كزر «سجّل حضورك» قبله (D185)
       attendance = Container(
         height: 48,
+        width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
           color: color.fg.withValues(alpha: 0.35),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: color.bd.withValues(alpha: 0.7), width: 2),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           const Icon(Icons.check, color: Brand.white, size: 20),
           const SizedBox(width: 8),
           Flexible(child: Text(label, style: const TextStyle(color: Brand.white, fontWeight: FontWeight.w800, fontSize: 15))),

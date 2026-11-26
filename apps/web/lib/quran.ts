@@ -1,3 +1,4 @@
+import pageData from './quran-pages.json';
 import data from './quran-surahs.json';
 
 // السور وعدد آياتها (مصدر واحد مع ref.surahs في migration 20261030000002). الفهرس العام للآية: 1..6236.
@@ -39,19 +40,31 @@ export function positionOf(idx: number): { surah: Surah; ayah: number } | null {
   return { surah, ayah: idx - surah.first + 1 };
 }
 
-// حدود السور على محور الصفحات المتصل (0..604): السورة التي تبدأ في صفحة تنتهي فيها سابقتها تبدأ من منتصفها
-const BOUNDS: number[] = SURAHS.map((s, i) => (i > 0 && SURAHS[i - 1]!.endPage === s.startPage ? s.startPage - 0.5 : s.startPage - 1)).concat(604);
 
-/** مقدار نطاق الآيات بالأرباع تقديراً: نسبة الآيات من امتداد السورة على الصفحات (دقيق للسورة الكاملة، وتقريبي بين الآيات) */
+/** صفحة كل آية في مصحف المدينة (604 صفحات) من ref.quran_ayahs (D174، AlQuran Cloud)، وعدد آيات كل صفحة */
+const PAGE_OF = pageData as number[];
+const AYAHS_ON_PAGE: number[] = new Array(605).fill(0);
+for (const p of PAGE_OF) AYAHS_ON_PAGE[p]!++;
+
+/** صفحات نطاق آيات [from, to]: لكل صفحة حصة آيات النطاق منها (كحساب الإنجاز في الخادم، D174) */
+function pagesOfRange(from: number, to: number): number {
+  let pages = 0;
+  for (let i = from; i <= to; i++) pages += 1 / AYAHS_ON_PAGE[PAGE_OF[i - 1]!]!;
+  return pages;
+}
+
+/** مقدار نطاق الآيات بالأرباع من صفحة كل آية في مصحف المدينة (D185: بيانات دقيقة، لا تقدير بالسورة) */
 export function suggestQuarters(start: number, end: number): number | null {
   const a = positionOf(start);
   const b = positionOf(end);
   if (!a || !b) return null;
-  const at = (s: Surah, ayah: number) => BOUNDS[s.number - 1]! + (ayah / s.count) * (BOUNDS[s.number]! - BOUNDS[s.number - 1]!);
-  if (end >= start) return Math.max(1, Math.round((at(b.surah, b.ayah) - at(a.surah, a.ayah - 1)) * 4));
-  // «تصاعدي» العابر إلى سورة قبله (D161): باقي سورة البداية، والسور بينهما كاملة، وأول سورة النهاية
-  if (a.surah.number === b.surah.number) return null;
-  const pages = at(a.surah, a.surah.count) - at(a.surah, a.ayah - 1) + (BOUNDS[a.surah.number - 1]! - BOUNDS[b.surah.number]!) + (at(b.surah, b.ayah) - at(b.surah, 0));
+  let pages: number;
+  if (end >= start) pages = pagesOfRange(start, end);
+  else {
+    // «تصاعدي» العابر إلى سورة قبله (D161): باقي سورة البداية، والسور بينهما كاملة، وأول سورة النهاية
+    if (a.surah.number === b.surah.number) return null;
+    pages = pagesOfRange(start, a.surah.first + a.surah.count - 1) + pagesOfRange(b.surah.first + b.surah.count, a.surah.first - 1) + pagesOfRange(b.surah.first, end);
+  }
   return Math.max(1, Math.round(pages * 4));
 }
 

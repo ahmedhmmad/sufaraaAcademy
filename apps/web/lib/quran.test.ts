@@ -77,4 +77,10 @@ describe('الموضع التالي في اتجاه الطالب (D161، أمث�
     expect(suggestQuarters(at(100, 11), at(97, 1))).toBeGreaterThan(0);
     expect(parsePos({ surah: '78', from: '30', to: '10', endSurah: '' })).toEqual({ error: 'آية النهاية لا تسبق آية البداية' });
   });
+
+  it('المقدار من صفحة كل آية في مصحف المدينة (D185): الجزء الأول 21 صفحة، والصفحة الثانية من البقرة كاملة صفحة واحدة', () => {
+    expect(suggestQuarters(JUZ_START[0], JUZ_START[1] - 1)).toBe(84);
+    expect(suggestQuarters(quranIndex(2, 1)!, quranIndex(2, 5)!)).toBe(4);
+    expect(suggestQuarters(1, TOTAL_AYAHS)).toBe(604 * 4);
+  });
 });

@@ -82,7 +82,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('يحتاج مراجعة 1'), findsOneWidget);
     expect(find.text('موقوف في الإعدادات'), findsOneWidget);
-    expect(find.text('سيُرسل خلال دقائق'), findsOneWidget);
+    // تبويب الطلاب يرسل الإنجاز اليومي (D185)، فلا حالة «آخر إرسال» للشهري فيه
+    expect(find.text('سيُرسل خلال دقائق'), findsNothing);
     await t.tap(find.text('يحتاج مراجعة 1'));
     await t.pumpAndSettle();
     expect(find.text('آمال حمدي محارب'), findsOneWidget);

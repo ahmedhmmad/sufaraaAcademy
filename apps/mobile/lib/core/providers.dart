@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/api.dart';
@@ -30,9 +33,31 @@ Future<void> signOut(WidgetRef ref) async {
 final authStateProvider = StreamProvider<AuthState>((ref) => ref.watch(supabaseProvider).auth.onAuthStateChange);
 
 /// me(): الملف والصلاحيات للعرض فقط (M9)، والفرض في الخادم.
-final meProvider = FutureProvider<Map<String, dynamic>>((ref) {
+final meProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   ref.watch(authStateProvider);
-  return ref.watch(apiProvider).me();
+  final me = await ref.watch(apiProvider).me();
+  // الاسم والجنس للترحيب فور فتح التطبيق في المرة التالية (D185: كان الترحيب ينتظر الشبكة)
+  final p = me['profile'] as Map?;
+  final uid = p?['id'] as String?;
+  if (uid != null) {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('profile:$uid', jsonEncode({'full_name': p?['full_name'], 'gender': p?['gender']}));
+    } catch (_) {}
+  }
+  return me;
+});
+
+/// آخر اسم وجنس محفوظين للمستخدم الداخل: يظهر بهما الترحيب قبل وصول me() من الخادم
+final cachedProfileProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
+  final uid = ref.watch(supabaseProvider).auth.currentUser?.id;
+  if (uid == null) return null;
+  try {
+    final s = (await SharedPreferences.getInstance()).getString('profile:$uid');
+    return s == null ? null : (jsonDecode(s) as Map).cast<String, dynamic>();
+  } catch (_) {
+    return null;
+  }
 });
 
 /// يوم المعلم للتاريخ المختار (null = اليوم بتوقيت المركز، يحدده الخادم).
