@@ -6,6 +6,7 @@ import { Section, TabBar } from '@/components/PageKit';
 import { centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { ImportClient } from './ImportClient';
+import { StudentsFormImport, type Batch } from './StudentsFormImport';
 import { WorkImportClient, type ImportJob } from './WorkImportClient';
 
 /**
@@ -41,7 +42,18 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
     jobs = (data ?? []).map((j) => ({ ...j, center_name: names.get(j.center_id) ?? '—' })) as ImportJob[];
   }
 
-  const TABS = [...(canAccounts ? [['accounts', 'المعلمون والطلاب']] : []), ...(canWorkImport ? [['records', 'السجلات السابقة']] : [])] as [string, string][];
+  // D182: استيراد بيانات الطلاب من ملف النموذج، وسجل دفعاته
+  const canForm = pick(students).length > 0;
+  let batches: Batch[] = [];
+  if (canForm) {
+    const { data } = await supabase.from('student_import_batches').select('id, file_name, total_rows, summary, created_at, created_by').order('created_at', { ascending: false }).limit(20);
+    const ids = [...new Set((data ?? []).map((b) => b.created_by).filter((x): x is string => !!x))];
+    const { data: who } = ids.length ? await supabase.from('profiles').select('id, full_name').in('id', ids) : { data: [] };
+    const nm = new Map((who ?? []).map((w) => [w.id, w.full_name]));
+    batches = (data ?? []).map((b) => ({ ...b, by: nm.get(b.created_by ?? '') ?? '—' })) as Batch[];
+  }
+
+  const TABS = [...(canAccounts ? [['accounts', 'المعلمون والطلاب']] : []), ...(canForm ? [['form', 'بيانات الطلاب (نموذج)']] : []), ...(canWorkImport ? [['records', 'السجلات السابقة']] : [])] as [string, string][];
   const tab = TABS.some(([k]) => k === tabParam) ? (tabParam as string) : TABS[0]![0];
 
   const steps: [string, string, string | null][] = [
@@ -86,6 +98,12 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
         <Section title="المعلمون والطلاب" subtitle="نزّل القالب، واملأه، وارفعه؛ ثم راجع الأخطاء قبل الإنشاء">
           <Notice>كلمات المرور المؤقتة تُولَّد لكل حساب وتظهر مرة واحدة في نهاية الاستيراد، ولا تُرسل بأي وسيلة. نزّل ملف النتائج واحفظه، وسلّم كل كلمة لصاحبها مباشرة.</Notice>
           <ImportClient studentCenters={pick(students)} teacherCenters={pick(staff)} />
+        </Section>
+      ) : null}
+
+      {tab === 'form' ? (
+        <Section title="بيانات الطلاب من ملف النموذج" subtitle="إضافة الجديد وتحديث المتغيّر وترك غير المتغيّر، بمعاينة قبل التأكيد وسجل لكل استيراد">
+          <StudentsFormImport centers={pick(students)} history={batches} />
         </Section>
       ) : null}
 
