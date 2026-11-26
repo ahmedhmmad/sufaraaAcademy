@@ -1,7 +1,7 @@
 -- D182 (spec/75): استيراد بيانات الطلاب من النموذج: مطابقة بالاسم+الميلاد+المركز، تخطيط بلا كتابة، إضافة/تحديث/تخطٍّ،
 -- الفارغ لا يمسح، الإعادة بلا تغيير (idempotent)، الهوية المكررة تنبيه لا تعارض، لا حذف أبداً، رفض بلا صلاحية، سجل دفعات.
 begin;
-select plan(28);
+select plan(29);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -140,6 +140,18 @@ create temp table plan3 as select private.students_form_run(jsonb_build_array(
 select pg_temp.as_owner();
 select is(pg_temp.row((select res from plan3), 2) ->> 'student_id', '51000000-0000-0000-0000-000000000006', 'الاسم الأول والأخير + ميلاد متساوٍ: الطالب نفسه');
 select is(pg_temp.row((select res from plan3), 3) ->> 'status', 'error', 'يشبه قائماً بلا ميلاد يحسم: للمراجعة');
+
+-- ٨) الاسم نفسه (من ثلاث كلمات) بميلاد مختلف بخطأ إدخال: للمراجعة لا حساب جديد (D183)
+insert into public.profiles (id, full_name, username, account_kind, gender, birth_date) values
+  ('a0000000-0000-0000-0000-000000000018', 'أنس خليل أحمد داود', '400000012', 'student', 'm', '2019-10-24');
+insert into public.students (id, profile_id, home_center_id, joined_at) values
+  ('51000000-0000-0000-0000-000000000008', 'a0000000-0000-0000-0000-000000000018', 'c0000000-0000-0000-0000-00000000000a', current_date);
+select pg_temp.as_user('a0000000-0000-0000-0000-000000000001');
+create temp table plan4 as select private.students_form_run(jsonb_build_array(
+  jsonb_build_object('row', 2, 'source_rows', jsonb_build_array(2), 'center_id', 'c0000000-0000-0000-0000-00000000000a', 'full_name', 'أنس خليل أحمد  داود', 'birth_date', '2019-01-24',
+    'ahkam', '[]'::jsonb, 'other_courses', false, 'warnings', '[]'::jsonb)), false, repeat('5', 64), 'z.xlsx', 1) as res;
+select pg_temp.as_owner();
+select is(pg_temp.row((select res from plan4), 2) ->> 'status', 'error', 'الاسم نفسه بميلاد مختلف: للمراجعة');
 
 select * from finish();
 rollback;
