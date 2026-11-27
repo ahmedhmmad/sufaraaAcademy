@@ -36,3 +36,36 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
+
+  ios-altserver:
+    name: Sufaraa iOS - AltServer (unsigned IPA)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: apps/mobile
+    environment:
+      flutter: '3.47.7'
+      xcode: '26.6'
+      cocoapods: default
+    scripts:
+      - name: Install Flutter dependencies
+        script: flutter pub get --enforce-lockfile
+      - name: Build iOS for physical devices without signing
+        script: flutter build ios --release --no-codesign --no-pub
+      - name: Package the unsigned IPA for AltServer
+        script: |
+          set -eu
+          app_bundle=build/ios/iphoneos/Runner.app
+          package_dir=build/ios/altserver
+          ipa="$package_dir/Sufaraa-unsigned.ipa"
+
+          if [ ! -f "$app_bundle/Info.plist" ]; then
+            echo "Missing built app bundle at $app_bundle." >&2
+            exit 1
+          fi
+
+          mkdir -p "$package_dir/Payload"
+          ditto --norsrc "$app_bundle" "$package_dir/Payload/Runner.app"
+          ditto -c -k --norsrc --keepParent "$package_dir/Payload" "$ipa"
+    artifacts:
+      - apps/mobile/build/ios/altserver/Sufaraa-unsigned.ipa
+      - /tmp/xcodebuild_logs/*.log
