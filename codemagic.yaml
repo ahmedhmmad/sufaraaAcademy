@@ -1,0 +1,38 @@
+workflows:
+  ios-testflight:
+    name: Sufaraa iOS - TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: apps/mobile
+    integrations:
+      app_store_connect: Sufaraa TestFlight
+    environment:
+      flutter: '3.47.7'
+      xcode: '26.6'
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.sufaraaalquran.app
+    scripts:
+      - name: Install Flutter dependencies
+        script: flutter pub get --enforce-lockfile
+      - name: Configure iOS signing
+        script: xcode-project use-profiles
+      - name: Build the signed iOS app
+        script: |
+          set -eu
+          flutter build ipa --release --no-pub \
+            --build-number="$PROJECT_BUILD_NUMBER" \
+            --export-options-plist="$HOME/export_options.plist"
+
+          set -- build/ios/ipa/*.ipa
+          if [ ! -f "$1" ]; then
+            echo 'The iOS build did not export an IPA.' >&2
+            exit 1
+          fi
+    artifacts:
+      - apps/mobile/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration

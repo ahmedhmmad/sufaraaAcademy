@@ -10,6 +10,7 @@ import '../../core/identity.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../../widgets/privacy_policy_link.dart';
 
 /// الدخول باسم المستخدم أو البريد أو الجوال (spec/11، و51 §2). لا استعادة ذاتية ولا بريد (D31).
 class LoginScreen extends ConsumerStatefulWidget {
@@ -317,6 +318,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 18),
                 const Text('نسيت كلمة المرور؟ تواصل مع مشرف المركز',
                     textAlign: TextAlign.center, style: TextStyle(color: Brand.inkMuted)),
+                const PrivacyPolicyLink(),
               ]),
             ),
           ),

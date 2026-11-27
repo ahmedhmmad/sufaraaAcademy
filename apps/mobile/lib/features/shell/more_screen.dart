@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
+import '../../widgets/privacy_policy_link.dart';
 import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
 import '../home/home_screen.dart' show StudentAvatar;
 import 'account_screen.dart';
@@ -85,6 +86,7 @@ class MoreScreen extends ConsumerWidget {
           ),
           child: const Text('تسجيل الخروج', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
+        const PrivacyPolicyLink(),
       ]),
     );
   }
