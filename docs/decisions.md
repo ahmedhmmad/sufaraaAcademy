@@ -247,6 +247,9 @@
 ## 3. سجل التغييرات
 
 - 2026-11-28 — **D198 (العمل المتوازي بين الـagents)**: قسم «العمل المتوازي» في `CLAUDE.md`، وقفل `flock` في أول `deploy/release.sh`. لا تغيير في سلوك التطبيق.
+
+- 2026-11-28 — **spec/85 (خطة للاعتماد)**: إصدار كتاب أو تعميم من الموقع بمحتوى ملف Word أو Excel أو PDF (زر «استيراد من ملف» في المحرّر يحوّل المحتوى إلى علامات المحرّر). خمسة أسئلة للمالك (شكل الناتج، وحدود الجدول، والجدول العريض، وحد الصور، وحفظ الملف الأصلي). لا كود قبل الاعتماد.
+
 - 2026-11-28 — **D156 (التزام)**: إصلاحات المالية (`20261123000201_finance_fixes.sql`، وتعديلات Donations وPayroll وRewardsAdvances، وخطة [spec/63](spec/63-finance-system-plan.md)) كانت منشورة على الإنتاج من نسخة عمل غير ملتزمة (الهجرة مطبَّقة)؛ التُزمت الآن كما هي منشورة حتى لا يُسقطها النشر التالي من git. لا تغيير في السلوك، وق-1 إلى ق-14 ما زالت مفتوحة.
 
 - 2026-11-28 — **D197 (سجل التعديلات)**: الخطة [spec/84](spec/84-audit-log-page-plan.md) وإجابات المالك واعتمادها؛ الهجرة `20261128000014_audit_log_page.sql` (`audit.audit_values` و`audit.log_as` و`audit.clean_values` و`audit.redact_entity_values` و`audit.purge_values_before`، و`private.audit_row` بالقيم، وtrigger `trg_sufraa_audit` على `auth.audit_log_entries`، و`log_login_failed` للخادم وحده، و`audit_log_page` و`audit_log_actors` و`audit_log_exported`، وشاشة «audit»)؛ واختبارها pgTAP `101`؛ والويب: صفحة `/audit-log` ورابطها في «الأدوات»، و`/api/v1/audit-log/export`، و`/api/v1/auth/login-failed` مع نموذج الدخول، و`lib/audit-labels.ts` و`lib/audit-filters.ts` واختبار التسميات، و`AuditLink` في صفحات الطالب والموظف والحلقة. تعديل spec/08 و02 و05 و06 و09 و16.
