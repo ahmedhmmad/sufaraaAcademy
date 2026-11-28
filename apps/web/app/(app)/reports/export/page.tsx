@@ -1,4 +1,5 @@
 import { PdfDownload } from '@/components/PdfDownload';
+import { TableExport } from '@/components/TableExport';
 import { MonthSelect } from '@/components/MonthSelect';
 import { KindTag } from '@/components/CircleKind';
 import { Card, Empty, PageHeader, Table, td } from '@/components/ui';
@@ -51,7 +52,7 @@ export default async function ReportExportPage({ searchParams }: { searchParams:
           </button>
         </form>
         {list.length ? (
-          <Table head={['الحلقة أو الدورة', 'المركز', 'المحفظ / المعلم', 'تصدير']}>
+          <Table head={['الحلقة أو الدورة', 'المركز', 'المحفظ / المعلم', 'تصدير', 'كشف بيانات الطلاب']}>
             {list.map((c) => (
               <tr key={c.id}>
                 <td className={td}>
@@ -72,6 +73,9 @@ export default async function ReportExportPage({ searchParams }: { searchParams:
                     </a>
                     <PdfDownload path={`/report-print/${c.id}?m=${m}`} label="تنزيل PDF" className={`${link} bg-navy text-white disabled:opacity-60`} />
                   </div>
+                </td>
+                <td className={td}>
+                  <TableExport report="students-roster" params={{ circle: c.id }} />
                 </td>
               </tr>
             ))}

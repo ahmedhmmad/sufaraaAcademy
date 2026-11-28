@@ -260,3 +260,4 @@ erDiagram
 - `student_attendance.missed text[]` (افتراضي `{}`، ضمن `new_memorization, review`): «لم يحفظ / لم يراجع»؛ يُمسح بالغياب، ويُسقط منه النوع حين يُسجَّل له عمل.
 - `guardian_wa_queue.requested_by` يقبل null (الملخص الشهري التلقائي).
 - `app_settings`: `guardian_monthly_auto {enabled}` و`leaderboard_programs {off: {مقارنة: [برامج]}}`.
+- 2026-11-28 (D194): لا جداول جديدة؛ دالتان لكشف طلاب الحلقة (`circle_students_roster`، `admin_fetch_circle_national_ids`) وحدث تدقيق `national_id_bulk_read`.

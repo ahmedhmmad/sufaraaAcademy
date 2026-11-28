@@ -8,6 +8,9 @@ import { can, isAttendanceManager, type MeFull } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { rate, slashDate, type ReportSection, type TableReport } from '@/lib/reports/table-report';
 import { UUID_RE } from '@/lib/uuid';
+import { formatAyah, formatMemorized, formatPhone } from '@/lib/reports/circle-export';
+import { createAdminClient } from './admin-client';
+import { decryptPii } from './pii';
 import { inScope, roleScope } from './role-scope';
 import { loadTeacherRegister } from './teacher-attendance';
 
@@ -204,9 +207,88 @@ const metrics: Loader = async (supabase, me, sp) => {
   };
 };
 
+// ---- كشف بيانات طلاب الحلقة (D194، spec/82) ----
+interface RosterRow {
+  profile_id: string;
+  name: string;
+  program: string | null;
+  national_id_last4: string | null;
+  birth_date: string | null;
+  guardian_phone: string | null;
+  memorized_juz: number | null;
+  completed_quran: boolean;
+  joined_at: string | null;
+  direction: 'asc' | 'desc' | null;
+  last_idx: number | null;
+  plan_quarters: number | null;
+  ahkam_courses: string[];
+  other_courses: boolean;
+  enrolled_courses: string[];
+}
+
+/** الهويات المشفرة للحلقة دفعة واحدة (قراءة جماعية مسجَّلة)، فُكّت في الخادم؛ وإن تعذّر الفك يبقى آخر 4 أرقام */
+async function rosterNationalIds(supabase: SupabaseClient, actorId: string, circle: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  try {
+    const { data, error } = await createAdminClient().rpc('admin_fetch_circle_national_ids', { p_actor: actorId, p_circle: circle });
+    if (error) throw new Error(error.message);
+    for (const r of (data ?? []) as { person: string; token: string }[]) out.set(r.person, decryptPii(r.token));
+  } catch (e) {
+    console.error('[national-id] تعذّر فك هويات الحلقة', e instanceof Error ? e.message : e);
+  }
+  void supabase;
+  return out;
+}
+
+const studentsRoster: Loader = async (supabase, me, sp) => {
+  if (!sp.circle || !UUID_RE.test(sp.circle)) return null;
+  const { data: circle } = await supabase.from('circles').select('id, name, type, centers(name)').eq('id', sp.circle).maybeSingle();
+  if (!circle) return null;
+  const { data, error } = await supabase.rpc('circle_students_roster', { p_circle: circle.id });
+  if (error) {
+    if (error.message === 'forbidden') return null;
+    throw new Error(error.message);
+  }
+  const rows = (data ?? []) as RosterRow[];
+  const ids = await rosterNationalIds(supabase, me.profile.id, circle.id);
+  const headers = ['م', 'الاسم', 'البرنامج\nالفرعي', 'رقم الهوية', 'تاريخ\nالميلاد', 'رقم\nولي الأمر', 'عدد\nالأجزاء', 'تاريخ\nالالتحاق', 'اتجاه\nالحفظ', 'آخر\nسورة', 'خطة\nالشهر', 'الدورات'];
+  const courses = (r: RosterRow) => [...r.ahkam_courses, ...(r.other_courses ? ['أخرى'] : []), ...r.enrolled_courses].join('، ') || '—';
+  const centers = circle.centers as unknown as { name: string } | null;
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    title: 'كشف بيانات الطلاب',
+    file: `كشف-بيانات-الطلاب-${circle.name}`.replace(/[\/:*?"<>|]+/g, '-'),
+    meta: [['الحلقة', circle.name], ...(centers?.name ? [['المركز', centers.name] as [string, string]] : []), ['عدد الطلاب', String(rows.length)], ['التاريخ', slashDate(today)]],
+    note: 'بيانات سرية: تتضمن رقم الهوية ورقم ولي الأمر، فلا تُتداول خارج الأكاديمية.',
+    landscape: true,
+    sections: [
+      {
+        headers,
+        textCols: [1, 11],
+        rows: rows.map((r, i) => [
+          i + 1,
+          r.name,
+          r.program ?? '—',
+          ids.get(r.profile_id) ?? r.national_id_last4 ?? '—',
+          slashDate(r.birth_date),
+          formatPhone(r.guardian_phone),
+          formatMemorized({ memorized_juz: r.memorized_juz, completed_quran: r.completed_quran }),
+          slashDate(r.joined_at),
+          r.direction === 'desc' ? 'من الناس إلى الفاتحة' : r.direction === 'asc' ? 'من الفاتحة إلى الناس' : '—',
+          r.last_idx == null ? '—' : formatAyah(r.last_idx),
+          r.plan_quarters == null ? '—' : formatQuarters(r.plan_quarters),
+          courses(r),
+        ]),
+        empty: 'لا طلاب نشطين في هذه الحلقة.',
+      },
+    ],
+  };
+};
+
 export const REPORT_TABLES: Record<string, Loader> = {
   'teacher-attendance': teacherAttendance,
   'student-attendance': studentAttendance,
   leaderboard,
   metrics,
+  'students-roster': studentsRoster,
 };

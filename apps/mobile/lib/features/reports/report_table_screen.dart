@@ -33,7 +33,9 @@ class _ReportTableScreenState extends ConsumerState<ReportTableScreen> {
   String? _circle;
   bool _busy = false;
 
-  bool get _needsCircle => widget.reportKey == 'student-attendance';
+  bool get _needsCircle => widget.reportKey == 'student-attendance' || _isRoster;
+  /// كشف بيانات الطلاب (D194): بلا شهر، بحلقة واحدة
+  bool get _isRoster => widget.reportKey == 'students-roster';
   String get _m => '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
   Map<String, String> get _params => {'circle': ?_circle, 'm': _m};
 
@@ -75,7 +77,7 @@ class _ReportTableScreenState extends ConsumerState<ReportTableScreen> {
         title: Text(widget.title, style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 6, 14, 28), children: [
-        Row(children: [
+        if (!_isRoster) Row(children: [
           IconButton(
             tooltip: 'الشهر السابق',
             onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),

@@ -116,6 +116,7 @@ final _router = GoRouter(
     // التقارير الجدولية والطلبات (D158 م-د)
     GoRoute(path: '/leaderboard', builder: (_, _) => const LeaderboardScreen()),
     GoRoute(path: '/student-attendance', builder: (_, _) => const ReportTableScreen(reportKey: 'student-attendance', title: 'حضور الطلاب')),
+    GoRoute(path: '/students-roster', builder: (_, _) => const ReportTableScreen(reportKey: 'students-roster', title: 'كشف بيانات الطلاب')),
     GoRoute(path: '/requests', builder: (_, _) => const RequestsScreen()),
     GoRoute(path: '/requests/new', builder: (_, _) => const RequestFormScreen()),
     GoRoute(

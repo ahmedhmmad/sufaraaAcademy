@@ -32,6 +32,7 @@ class MoreScreen extends ConsumerWidget {
       (Icons.bar_chart_rounded, 'التقارير', '/reports'),
       (Icons.emoji_events_outlined, 'الإحصائيات', '/leaderboard'),
       (Icons.fact_check_outlined, 'حضور الطلاب', '/student-attendance'),
+      (Icons.badge_outlined, 'كشف بيانات الطلاب', '/students-roster'),
       (Icons.shopping_bag_outlined, 'الطلبات', '/requests'),
       (Icons.shield_outlined, 'أمان الحساب والتوقيع', '/security'),
       (Icons.sync, queued == 0 ? 'المزامنة' : 'المزامنة ($queued)', '/sync'),

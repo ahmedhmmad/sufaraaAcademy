@@ -28,6 +28,7 @@ import { AssignTeacher, EnrollMany } from './Members';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm, type SlotTimes } from './ScheduleForm';
 import { StudentsSheet } from './StudentsSheet';
+import { TableExport } from '@/components/TableExport';
 
 interface Named {
   full_name: string;
@@ -279,6 +280,13 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
           ) : (
             <Empty>لا طلاب مسجلون.</Empty>
           )}
+        </Section>
+      ) : null}
+
+      {/* كشف بيانات طلاب الحلقة (D194، spec/82): لكل من يقرأ تقاريرها؛ والصلاحية في القاعدة */}
+      {tab === 'students' && enrollments?.length && ((teachers ?? []).some((t) => t.user_id === me.profile.id) || can(me, 'reports.export', centerId)) ? (
+        <Section title="كشف بيانات الطلاب" subtitle="الاسم والبرنامج والهوية والميلاد وولي الأمر والأجزاء والالتحاق والاتجاه وآخر سورة وخطة الشهر والدورات">
+          <TableExport report="students-roster" params={{ circle: id }} />
         </Section>
       ) : null}
 
