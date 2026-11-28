@@ -11,8 +11,9 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { getRoleTitles } from '@/lib/server/role-titles';
+import { getPendingActions } from '@/lib/server/pending-actions';
 import { AttendanceCard } from './AttendanceCard';
-import { CenterOverview } from './CenterOverview';
+import { CenterOverview, loadCenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
 import { TeacherHome, type TeacherHomeData } from './TeacherHome';
 
@@ -90,19 +91,17 @@ const WEEK_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red
 
 async function StaffDashboard({ session }: { session: Session }) {
   const { supabase, me } = session;
-  const RT = await getRoleTitles(supabase);
   const now = new Date();
   const dow = isoDow(now);
   const dateIso = isoDate(now);
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
-  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r);
 
   // المعلم وحده (لا مشرف ولا إدارة): شاشته الرئيسية (D149، spec/62)
   if (isTeacher && !isAttendanceManager(me)) {
     const [home, td, pend, alerts, progress, overview] = await Promise.all([
       supabase.rpc('teacher_home'),
       supabase.rpc('list_teacher_day'),
-      supabase.rpc('my_pending_actions'),
+      getPendingActions(supabase),
       supabase.rpc('teacher_plan_alerts'),
       supabase.rpc('teacher_plan_progress'),
       // «النشطون هذا الشهر» من دالة «طلابي» نفسها (D150): رقم واحد في الشاشتين
@@ -110,69 +109,14 @@ async function StaffDashboard({ session }: { session: Session }) {
     ]);
     for (const r of [home, progress, overview]) if (r.error) throw new Error(r.error.message);
     const homeData = home.data as TeacherHomeData;
-    const circleIds = homeData.circles.map((c) => c.id);
-    // موعد الحلقة القادمة بتوقيت مركز كل حلقة
-    let next: string | null = null;
-    if (circleIds.length) {
-      const dayBefore = isoDate(new Date(now.getTime() - 86_400_000));
-      const [slots, off, zones] = await checkedAll([
-        supabase.from('circle_schedule_slots').select('circle_id, weekday, valid_from, valid_to, start_time, end_time').in('circle_id', circleIds).or(`valid_to.is.null,valid_to.gte.${dayBefore}`),
-        supabase.from('circle_cancellations').select('circle_id, work_date').in('circle_id', circleIds).gte('work_date', dayBefore),
-        supabase.from('circles').select('id, centers(timezone)').in('id', circleIds),
-      ]);
-      const tz = new Map((zones.data ?? []).map((c) => [c.id as string, (c.centers as unknown as { timezone: string } | null)?.timezone ?? 'UTC']));
-      const found = nextSession((slots.data ?? []) as SessionSlot[], (off.data ?? []) as { circle_id: string; work_date: string }[], tz, now);
-      next = found ? sessionLabel(found) : null;
-    }
     const planned = ((progress.data as { students: { plan_quarters: number | null; done_quarters: number }[] }).students ?? []).filter((r) => Number(r.plan_quarters) > 0);
     const tday = (td.data ?? null) as TeacherDay | null;
-    // وقت الحضور بمنطقة مركز سجله، لا الخادم ولا جهاز المعلم (D151)
-    let timeZone = 'UTC';
-    if (tday?.attendance) {
-      const [center] = await checkedAll([supabase.from('centers').select('timezone').eq('id', tday.attendance.center_id).maybeSingle()]);
-      timeZone = center.data?.timezone ?? timeZone;
-    }
-    // رسالة «الإنجاز اليومي» لكل حلقة اليوم (D153، spec/64 §3)؛ وإن لم تنعقد حلقة اليوم فلحلقاته كلها
     const workDate = tday?.date ?? homeData.date;
-    const sumCircles = homeData.circles.some((c) => c.today) ? homeData.circles.filter((c) => c.today) : homeData.circles;
-    let summaries: { circle: string; text: string }[] = [];
-    if (sumCircles.length) {
-      const ids = sumCircles.map((c) => c.id);
-      const [info, enr, sa, sw, acts] = await checkedAll([
-        supabase.from('circles').select('id, name, type, gender, centers(name)').in('id', ids),
-        supabase.from('enrollments').select('circle_id, student_id').in('circle_id', ids).eq('status', 'active').limit(10000),
-        supabase.from('student_attendance').select('circle_id, status').in('circle_id', ids).eq('work_date', workDate).limit(10000),
-        supabase.from('student_work').select('circle_id, kind, quarters').in('circle_id', ids).eq('work_date', workDate).is('voided_at', null).limit(10000),
-        supabase.from('circle_activities').select('id, circle_id, kind, title').in('circle_id', ids).eq('date', workDate).in('status', ['approved', 'done_teacher', 'done']),
-      ]);
-      const actRows = (acts.data ?? []) as { id: string; circle_id: string; kind: string; title: string }[];
-      const honorRows = actRows.some((a) => a.kind === 'honor')
-        ? (((await supabase.from('activity_honorees').select('activity_id').in('activity_id', actRows.filter((a) => a.kind === 'honor').map((a) => a.id))).data ?? []) as { activity_id: string }[])
-        : [];
-      const sum = (cid: string, kind: string) =>
-        ((sw.data ?? []) as { circle_id: string; kind: string; quarters: number }[]).filter((w) => w.circle_id === cid && w.kind === kind).reduce((n, w) => n + Number(w.quarters), 0);
-      summaries = ((info.data ?? []) as unknown as { id: string; name: string; type: string; gender: 'm' | 'f' | 'mixed'; centers: { name: string } | null }[])
-        .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
-        .map((c) => ({
-          circle: c.name,
-          text: dailySummaryText({
-            date: workDate,
-            type: c.type === 'course' ? 'course' : 'hifz',
-            circle: c.name,
-            circleGender: c.gender,
-            center: c.centers?.name ?? '',
-            teacher: me.profile.full_name,
-            teacherGender: me.profile.gender,
-            enrolled: new Set(((enr.data ?? []) as { circle_id: string; student_id: string }[]).filter((e) => e.circle_id === c.id).map((e) => e.student_id)).size,
-            present: ((sa.data ?? []) as { circle_id: string; status: string }[]).filter((a) => a.circle_id === c.id && (a.status === 'present' || a.status === 'late')).length,
-            newQuarters: sum(c.id, 'new_memorization'),
-            reviewQuarters: sum(c.id, 'review'),
-            readingQuarters: sum(c.id, 'reading'),
-            activities: actRows.filter((a) => a.circle_id === c.id && a.kind !== 'honor').map((a) => a.title),
-            honors: actRows.filter((a) => a.circle_id === c.id && a.kind === 'honor').map((a) => ({ title: a.title, count: honorRows.filter((h) => h.activity_id === a.id).length })),
-          }),
-        }));
-    }
+    const [next, timeZone, summaries] = await Promise.all([
+      loadTeacherNextSession(supabase, homeData, now),
+      loadTeacherAttendanceTimezone(supabase, tday?.attendance),
+      loadTeacherSummaries(supabase, homeData, workDate, me.profile),
+    ]);
     // طلاب تحتاج خطتهم إلى مراجعة (D147): بند يفتح «طلابي» مفلترة
     const review = ((alerts.data ?? []) as { alert: string | null; student_id: string; name: string }[]).filter((a) => a.alert).map((a) => ({ id: a.student_id, name: a.name }));
     const pending = ((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link }));
@@ -195,58 +139,41 @@ async function StaffDashboard({ session }: { session: Session }) {
     );
   }
 
-  // إقرار الحضور وجدول الأسبوع للمعلم نفسه
-  let day: TeacherDay | null = null;
-  let week: WeekRow[] = [];
-  if (isTeacher) {
-    const { data: d } = await supabase.rpc('list_teacher_day');
-    day = (d ?? null) as TeacherDay | null;
-    const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
-    const { data: w } = await supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: from, p_to: dateIso });
-    week = (w ?? []) as WeekRow[];
-  }
-
-  const [students, scheduled, attendedToday, workToday, attRows, pendingJuzCount, scoringCount, scoredCount, scheduledExams] = await checkedAll([
-    count(supabase, 'students', (q) => q.eq('status', 'active')),
-    count(supabase, 'circle_schedule_slots', (q) => q.eq('weekday', dow).is('valid_to', null)),
-    count(supabase, 'teacher_attendance', (q) => q.eq('work_date', dateIso).in('status', ['present', 'excused'])),
-    count(supabase, 'student_work', (q) => q.eq('work_date', dateIso).is('voided_at', null)),
-    supabase.from('student_attendance').select('status').eq('work_date', dateIso).limit(10000),
-    count(supabase, 'student_progress', (q) => q.eq('juz_completion_pending', true)),
-    count(supabase, 'exams', (q) => q.eq('status', 'scoring')),
-    count(supabase, 'exams', (q) => q.eq('status', 'scored')),
-    count(supabase, 'exams', (q) => q.eq('status', 'scheduled')),
-  ]);
-  const att = (attRows.data ?? []) as { status: string }[];
-  const attPct = pctOf(att.filter((a) => a.status === 'present' || a.status === 'late').length, att.length);
-
-  // حلقات اليوم (حسب الجداول) وأسماء معلميها وأعداد طلابها وما سُجّل اليوم
-  const { data: slots } = await supabase.from('circle_schedule_slots').select('circle_id').eq('weekday', dow).is('valid_to', null).throwOnError();
-  const circleIds = [...new Set((slots ?? []).map((s) => s.circle_id as string))];
-  let circles: CircleToday[] = [];
-  const enrolled = new Map<string, number>();
-  const worked = new Map<string, Set<string>>();
-  if (circleIds.length) {
-    const [{ data: c }, { data: e }, { data: w }] = await checkedAll([
-      supabase.from('circles').select('id, name, type, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name))').in('id', circleIds).eq('active', true).order('name'),
-      supabase.from('enrollments').select('circle_id').in('circle_id', circleIds).eq('status', 'active'),
-      supabase.from('student_work').select('circle_id, student_id').in('circle_id', circleIds).eq('work_date', dateIso).is('voided_at', null),
-    ]);
-    circles = (c ?? []) as unknown as CircleToday[];
-    for (const r of e ?? []) enrolled.set(r.circle_id, (enrolled.get(r.circle_id) ?? 0) + 1);
-    for (const r of w ?? []) worked.set(r.circle_id, (worked.get(r.circle_id) ?? new Set()).add(r.student_id));
-  }
-
-  const [{ data: pendingJuz }, { data: liveExams }] = await checkedAll([
-    supabase.from('student_progress').select('student_id, current_juz, quarters_in_current_juz, juz_limit_quarters, students(id, profiles!students_profile_id_fkey(full_name))').eq('juz_completion_pending', true).limit(4),
-    supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']).order('created_at', { ascending: false }).limit(3),
-  ]);
-
-  const tasks = pendingJuz?.length || liveExams?.length;
   // 10-1 (D97): لوحة المراكز للإدارة ومشرف المركز (النطاق من القاعدة)
   const manager = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor');
+  const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
+  const [
+    [students, attendedToday, workToday, attRows, pendingJuzCount, scoringCount, scoredCount, scheduledExams, { data: pendingJuz }, { data: liveExams }],
+    { scheduled, circles, enrolled, worked },
+    { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT,
+  ] = await Promise.all([
+    checkedAll([
+      count(supabase, 'students', (q) => q.eq('status', 'active')),
+      count(supabase, 'teacher_attendance', (q) => q.eq('work_date', dateIso).in('status', ['present', 'excused'])),
+      count(supabase, 'student_work', (q) => q.eq('work_date', dateIso).is('voided_at', null)),
+      supabase.from('student_attendance').select('status').eq('work_date', dateIso).limit(10000),
+      count(supabase, 'student_progress', (q) => q.eq('juz_completion_pending', true)),
+      count(supabase, 'exams', (q) => q.eq('status', 'scoring')),
+      count(supabase, 'exams', (q) => q.eq('status', 'scored')),
+      count(supabase, 'exams', (q) => q.eq('status', 'scheduled')),
+      supabase.from('student_progress').select('student_id, current_juz, quarters_in_current_juz, juz_limit_quarters, students(id, profiles!students_profile_id_fkey(full_name))').eq('juz_completion_pending', true).limit(4),
+      supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']).order('created_at', { ascending: false }).limit(3),
+    ]),
+    loadCirclesToday(supabase, dow, dateIso),
+    isTeacher ? supabase.rpc('list_teacher_day') : { data: null },
+    isTeacher ? supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: from, p_to: dateIso }) : { data: null },
+    getPendingActions(supabase),
+    manager ? loadCenterOverview(supabase) : [],
+    getTemplate(),
+    getRoleTitles(supabase),
+  ]);
+  const day = dayData as TeacherDay | null;
+  const week = (weekData ?? []) as WeekRow[];
+  const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r);
+  const att = (attRows.data ?? []) as { status: string }[];
+  const attPct = pctOf(att.filter((a) => a.status === 'present' || a.status === 'late').length, att.length);
+  const tasks = pendingJuz?.length || liveExams?.length;
   // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
-  const { data: pendingRaw } = await supabase.rpc('my_pending_actions');
   const pending = (pendingRaw ?? []) as { kind: string; title: string; detail: string; link: string }[];
   const overview = manager ? (
     <>
@@ -260,12 +187,12 @@ async function StaffDashboard({ session }: { session: Session }) {
           </span>
         </Link>
       ) : null}
-      <CenterOverview supabase={supabase} />
+      <CenterOverview rows={centers} />
     </>
   ) : null;
 
   // قالب Figma: نفس البيانات بشكل آخر (D60)
-  if ((await getTemplate()) === 'figma') {
+  if (template === 'figma') {
     const weekCard = isTeacher ? (
       <Card title="سجل الحضور الأسبوعي">
         <div className="grid grid-cols-7 gap-1.5">
@@ -285,12 +212,10 @@ async function StaffDashboard({ session }: { session: Session }) {
       </Card>
     ) : null;
     // spec/32: المراكز بطاقةً بنمط القالب لا جدولاً ملحقاً
-    let centersCard: { id: string; name: string; students: number; newQuarters: number; attPct: number | null }[] | null = null;
-    if (manager) {
-      const { data: ov } = await supabase.rpc('center_overview');
-      const rows = ((ov as { centers?: { id: string; name: string; students: number; new_quarters: number; att_total: number; att_present: number }[] } | null)?.centers ?? []);
-      centersCard = rows.map((r) => ({ id: r.id, name: r.name, students: r.students, newQuarters: r.new_quarters, attPct: r.att_total ? Math.round((r.att_present / r.att_total) * 100) : null }));
-    }
+    const centersCard = manager ? centers.map((r) => ({
+      id: r.id, name: r.name, students: r.students, newQuarters: r.new_quarters,
+      attPct: r.att_total ? Math.round((r.att_present / r.att_total) * 100) : null,
+    })) : null;
     return (
       <FigmaHome
         name={me.profile.full_name}
@@ -519,6 +444,90 @@ async function StaffDashboard({ session }: { session: Session }) {
 interface Progress {
   progress: { current_juz: number; quarters_in_current_juz: number; juz_limit_quarters: number; total_new_quarters: number; total_review_quarters: number } | null;
   open_assignments: { id: string; quarters: number; note: string | null }[];
+}
+
+async function loadTeacherNextSession(supabase: Supabase, homeData: TeacherHomeData, now: Date) {
+  const circleIds = homeData.circles.map((c) => c.id);
+  // موعد الحلقة القادمة بتوقيت مركز كل حلقة
+  if (!circleIds.length) return null;
+  const dayBefore = isoDate(new Date(now.getTime() - 86_400_000));
+  const [slots, off, zones] = await checkedAll([
+    supabase.from('circle_schedule_slots').select('circle_id, weekday, valid_from, valid_to, start_time, end_time').in('circle_id', circleIds).or(`valid_to.is.null,valid_to.gte.${dayBefore}`),
+    supabase.from('circle_cancellations').select('circle_id, work_date').in('circle_id', circleIds).gte('work_date', dayBefore),
+    supabase.from('circles').select('id, centers(timezone)').in('id', circleIds),
+  ]);
+  const tz = new Map((zones.data ?? []).map((c) => [c.id as string, (c.centers as unknown as { timezone: string } | null)?.timezone ?? 'UTC']));
+  const found = nextSession((slots.data ?? []) as SessionSlot[], (off.data ?? []) as { circle_id: string; work_date: string }[], tz, now);
+  return found ? sessionLabel(found) : null;
+}
+
+// وقت الحضور بمنطقة مركز سجله، لا الخادم ولا جهاز المعلم (D151)
+async function loadTeacherAttendanceTimezone(supabase: Supabase, attendance: TeacherDay['attendance'] | undefined) {
+  if (!attendance) return 'UTC';
+  const [center] = await checkedAll([supabase.from('centers').select('timezone').eq('id', attendance.center_id).maybeSingle()]);
+  return center.data?.timezone ?? 'UTC';
+}
+
+async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeData, workDate: string, profile: Session['me']['profile']) {
+  // رسالة «الإنجاز اليومي» لكل حلقة اليوم (D153، spec/64 §3)؛ وإن لم تنعقد حلقة اليوم فلحلقاته كلها
+  const sumCircles = homeData.circles.some((c) => c.today) ? homeData.circles.filter((c) => c.today) : homeData.circles;
+  if (!sumCircles.length) return [];
+  const ids = sumCircles.map((c) => c.id);
+  const [info, enr, sa, sw, acts] = await checkedAll([
+    supabase.from('circles').select('id, name, type, gender, centers(name)').in('id', ids),
+    supabase.from('enrollments').select('circle_id, student_id').in('circle_id', ids).eq('status', 'active').limit(10000),
+    supabase.from('student_attendance').select('circle_id, status').in('circle_id', ids).eq('work_date', workDate).limit(10000),
+    supabase.from('student_work').select('circle_id, kind, quarters').in('circle_id', ids).eq('work_date', workDate).is('voided_at', null).limit(10000),
+    supabase.from('circle_activities').select('id, circle_id, kind, title').in('circle_id', ids).eq('date', workDate).in('status', ['approved', 'done_teacher', 'done']),
+  ]);
+  const actRows = (acts.data ?? []) as { id: string; circle_id: string; kind: string; title: string }[];
+  const honorRows = actRows.some((a) => a.kind === 'honor')
+    ? (((await supabase.from('activity_honorees').select('activity_id').in('activity_id', actRows.filter((a) => a.kind === 'honor').map((a) => a.id))).data ?? []) as { activity_id: string }[])
+    : [];
+  const sum = (cid: string, kind: string) =>
+    ((sw.data ?? []) as { circle_id: string; kind: string; quarters: number }[]).filter((w) => w.circle_id === cid && w.kind === kind).reduce((n, w) => n + Number(w.quarters), 0);
+  return ((info.data ?? []) as unknown as { id: string; name: string; type: string; gender: 'm' | 'f' | 'mixed'; centers: { name: string } | null }[])
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+    .map((c) => ({
+      circle: c.name,
+      text: dailySummaryText({
+        date: workDate,
+        type: c.type === 'course' ? 'course' : 'hifz',
+        circle: c.name,
+        circleGender: c.gender,
+        center: c.centers?.name ?? '',
+        teacher: profile.full_name,
+        teacherGender: profile.gender,
+        enrolled: new Set(((enr.data ?? []) as { circle_id: string; student_id: string }[]).filter((e) => e.circle_id === c.id).map((e) => e.student_id)).size,
+        present: ((sa.data ?? []) as { circle_id: string; status: string }[]).filter((a) => a.circle_id === c.id && (a.status === 'present' || a.status === 'late')).length,
+        newQuarters: sum(c.id, 'new_memorization'),
+        reviewQuarters: sum(c.id, 'review'),
+        readingQuarters: sum(c.id, 'reading'),
+        activities: actRows.filter((a) => a.circle_id === c.id && a.kind !== 'honor').map((a) => a.title),
+        honors: actRows.filter((a) => a.circle_id === c.id && a.kind === 'honor').map((a) => ({ title: a.title, count: honorRows.filter((h) => h.activity_id === a.id).length })),
+      }),
+    }));
+}
+
+// حلقات اليوم (حسب الجداول) وأسماء معلميها وأعداد طلابها وما سُجّل اليوم
+async function loadCirclesToday(supabase: Supabase, dow: number, dateIso: string) {
+  const { data: slots, count: scheduled } = await supabase.from('circle_schedule_slots')
+    .select('circle_id', { count: 'exact' }).eq('weekday', dow).is('valid_to', null).throwOnError();
+  const circleIds = [...new Set((slots ?? []).map((s) => s.circle_id as string))];
+  let circles: CircleToday[] = [];
+  const enrolled = new Map<string, number>();
+  const worked = new Map<string, Set<string>>();
+  if (circleIds.length) {
+    const [{ data: c }, { data: e }, { data: w }] = await checkedAll([
+      supabase.from('circles').select('id, name, type, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name))').in('id', circleIds).eq('active', true).order('name'),
+      supabase.from('enrollments').select('circle_id').in('circle_id', circleIds).eq('status', 'active'),
+      supabase.from('student_work').select('circle_id, student_id').in('circle_id', circleIds).eq('work_date', dateIso).is('voided_at', null),
+    ]);
+    circles = (c ?? []) as unknown as CircleToday[];
+    for (const r of e ?? []) enrolled.set(r.circle_id, (enrolled.get(r.circle_id) ?? 0) + 1);
+    for (const r of w ?? []) worked.set(r.circle_id, (worked.get(r.circle_id) ?? new Set()).add(r.student_id));
+  }
+  return { scheduled: scheduled ?? 0, circles, enrolled, worked };
 }
 
 async function FamilyDashboard({ session }: { session: Session }) {
