@@ -75,6 +75,8 @@ class _EditorState extends ConsumerState<_Editor> {
   Map<String, dynamic>? get _counts => ref.watch(lettersCountsProvider).value;
   bool get _hierarchyOnly => _counts?['hierarchy_only'] == true;
   bool get _canCircular => _counts?['can_circular'] != false;
+  // D202: نص بتنسيق متقدم يبقى كما هو ويُعدَّل من الموقع، وتُعدَّل هنا بقية الحقول
+  late final bool _richBody = _l != null && hasRichFormatting((_l!['body'] as List? ?? const []).cast<Map<String, dynamic>>());
 
   @override
   void dispose() {
@@ -85,7 +87,7 @@ class _EditorState extends ConsumerState<_Editor> {
   }
 
   Future<void> _save() async {
-    final blocks = parseLetterBody(_body.text);
+    final blocks = _richBody ? (_l!['body'] as List).cast<Map<String, dynamic>>() : parseLetterBody(_body.text);
     if (_title.text.trim().length < 2) return setState(() => _error = 'اكتب العنوان');
     if (blocks.isEmpty) return setState(() => _error = 'اكتب نص الكتاب');
     if (_signer == null) return setState(() => _error = 'اختر الموقّع');
@@ -150,8 +152,10 @@ class _EditorState extends ConsumerState<_Editor> {
         _f('التحية', TextField(controller: _greeting)),
         _f(
           'نص الكتاب',
-          TextField(controller: _body, minLines: 6, maxLines: 14),
-          hint: 'سطر لكل فقرة. «أولًا: …» أو «## » عنوان، و«- » بند مرقّم، و«• » بند نقطي، و«>> » سطر في الوسط، و**عريض** و__تسطير__.',
+          TextField(controller: _body, minLines: 6, maxLines: 14, readOnly: _richBody),
+          hint: _richBody
+              ? 'في هذا النص تنسيق متقدم (حجم الخط أو اللون أو دمج الخلايا…) فيُعدَّل من الموقع ليبقى تنسيقه؛ وتُعدَّل هنا بقية الحقول.'
+              : 'سطر لكل فقرة. «أولًا: …» أو «## » عنوان، و«- » بند مرقّم، و«• » بند نقطي، و«>> » سطر في الوسط، و**عريض** و__تسطير__.',
         ),
         _f('الختام', TextField(controller: _closing, minLines: 2, maxLines: 4)),
         // D161 ب-6: من يكتب بالتسلسل هو المُصدِر نفسه، فلا «جهة إصدار»

@@ -14,8 +14,10 @@ describe('مخطط محرّر الكتاب', () => {
     expect(docToBlocks(node.toJSON() as DocNode)).toEqual(docToBlocks(blocksToDoc(blocks)));
   });
   it('لا تنسيقات خارج ما يقبله الكتاب', () => {
-    expect(Object.keys(schema.marks).sort()).toEqual(['bold', 'underline']);
+    expect(Object.keys(schema.marks).sort()).toEqual(['bold', 'italic', 'strike', 'textStyle', 'underline']);
+    expect(Object.keys(schema.nodes)).not.toContain('codeBlock');
     expect(Object.keys(schema.nodes)).not.toContain('blockquote');
     expect(Object.keys(schema.nodes)).not.toContain('hardBreak');
+    expect(Object.keys(schema.nodes)).toEqual(expect.arrayContaining(['pageBreak', 'horizontalRule', 'letterImage', 'table']));
   });
 });

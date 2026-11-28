@@ -280,3 +280,7 @@ erDiagram
 
 ## إضافة 2026-11-28 (D199): حدود نص الكتاب
 - لا جدول جديد للاستيراد من ملف (الملف لا يُحفظ). `private.letter_body_ok`: كتلة `tbl` حتى 300 صف و15 عموداً (كانت 50×10). `private.add_letter_image`: حتى 20 صورة للكتاب (كانت 5؛ `letter_images.n` يقبل 1–20 أصلاً). الهجرة `20261128000201_letter_import_limits.sql`.
+
+## إضافة 2026-11-29 (D202): حقول التنسيق في `letters.body`
+- لا جدول جديد. كتل `letters.body` تقبل حقولاً اختيارية: في `h`/`p`/`li`/`ul`: `r` (قطع `{x, b, u, i, s, z, c, hl}`، 400 على الأكثر ونصها ≤ 4000)، و`align` (center|right|left|justify)، و`ind` (0–4)، و`lh` (1|1.15|1.5|2)، و`lv` (1–3، للعنوان)؛ وكتلتا `hr` و`pb` (`x` فارغ)؛ وفي `tbl`: `m` (`[r, c, rs, cs]`)، و`hd: 0`، و`cs` (`{r, c, a, bg, runs}`، ونص runs ≤ 500).
+- `private.letter_body_ok` يتحقق من كل كتلة بـ`private.letter_block_ok` (مفاتيح معروفة فقط) و`private.letter_runs_ok`. الهجرة `20261129000101_letter_rich_format.sql`.

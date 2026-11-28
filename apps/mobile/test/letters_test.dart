@@ -36,4 +36,21 @@ void main() {
     expect(b[5]['n'], 2);
     expect(letterBodyText(b), text);
   });
+
+  test('D202: الكتاب بتنسيق متقدم يُعرف فيبقى نصه كما هو، والقديم لا', () {
+    expect(hasRichFormatting(parseLetterBody('>> **عنوان**\n- بند\n| أ | ب |')), isFalse);
+    for (final b in <Map<String, dynamic>>[
+      {'t': 'p', 'x': 'س', 'r': [{'x': 'س', 'z': 16}]},
+      {'t': 'p', 'x': 'س', 'align': 'right'},
+      {'t': 'li', 'x': 'س', 'ind': 1},
+      {'t': 'h', 'x': 'س', 'lv': 1},
+      {'t': 'hr', 'x': ''},
+      {'t': 'pb', 'x': ''},
+      {'t': 'tbl', 'rows': [['أ', '']], 'm': [[0, 0, 1, 2]]},
+      {'t': 'tbl', 'rows': [['أ']], 'hd': 0},
+    ]) {
+      expect(hasRichFormatting([b]), isTrue, reason: '$b');
+    }
+    expect(letterBodyText([{'t': 'p', 'x': 'أ'}, {'t': 'hr', 'x': ''}, {'t': 'p', 'x': 'ب'}]), 'أ\n\nب');
+  });
 }

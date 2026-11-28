@@ -75,7 +75,7 @@ describe('المحرّر المباشر: الكتل ↔ مستند المحرّ�
     ]);
   });
 
-  it('اللصق: القوائم المتداخلة تُسطَّح، والخلية المدموجة تُفرد، والجدول الفارغ لا يُحفظ', () => {
+  it('اللصق: القائمة المتداخلة بمستواها، والخلية المدموجة دمجٌ، والجدول الفارغ لا يُحفظ', () => {
     const cell = (text: string, colspan?: number): DocNode => ({ type: 'tableCell', ...(colspan ? { attrs: { colspan } } : {}), content: [{ type: 'paragraph', ...(text ? { content: [{ type: 'text', text }] } : {}) }] });
     const doc: DocNode = {
       type: 'doc',
@@ -90,8 +90,8 @@ describe('المحرّر المباشر: الكتل ↔ مستند المحرّ�
     };
     expect(docToBlocks(doc)).toEqual([
       { t: 'ul', x: 'أب' },
-      { t: 'li', x: 'ابن' },
-      { t: 'tbl', rows: [['دمج', '', 'ج'], ['1', '2', '3']] },
+      { t: 'li', x: 'ابن', ind: 1 },
+      { t: 'tbl', rows: [['دمج', '', 'ج'], ['1', '2', '3']], m: [[0, 0, 1, 2]], hd: 0 },
     ]);
   });
 
