@@ -205,11 +205,12 @@ function PayLines({ data }: { data: PayrollData }) {
 }
 
 // ---------------------------------------------------------------- استيراد ملف الرواتب
-interface Preview { rows: { row: number; status: 'match' | 'other_center' | 'not_found'; other_centers: string | null; existing: boolean; start_month: string | null }[]; missing: { name: string; center: string }[] }
+interface Preview { rows: { row: number; status: 'match' | 'other_center' | 'not_found' | 'ambiguous'; other_centers: string | null; existing: boolean; start_month: string | null }[]; missing: { name: string; center: string }[] }
 const PSTATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'red' }> = {
   match: { label: 'مطابق', tone: 'green' },
   other_center: { label: 'في مركز آخر', tone: 'gold' },
   not_found: { label: 'غير موجود في الموقع', tone: 'red' },
+  ambiguous: { label: 'الاسم لأكثر من شخص: يُحفظ دون ربط بحساب', tone: 'gold' },
 };
 
 function ImportPayLines({ data }: { data: PayrollData }) {

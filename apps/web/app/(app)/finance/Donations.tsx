@@ -22,6 +22,8 @@ export function Donations({ donations, accounts, canRecord }: { donations: Donat
   const [desc, setDesc] = useState('');
   const [est, setEst] = useState('');
   const [purpose, setPurpose] = useState('');
+  // مفتاح العملية: إعادة الإرسال نفسها لا تسجّل تبرعاً ثانياً، ويتجدد بعد كل تسجيل ناجح
+  const [op, setOp] = useState(() => crypto.randomUUID());
   const t = treasuries.find((a) => a.id === treasury);
   const valid = (anon || donor.trim().length >= 2) && t && (kind === 'cash' ? Number(amount) > 0 : desc.trim().length >= 2);
 
@@ -75,9 +77,9 @@ export function Donations({ donations, accounts, canRecord }: { donations: Donat
                 () =>
                   rpc('record_donation', {
                     p_kind: kind, p_donor: donor, p_phone: phone, p_anonymous: anon, p_amount: kind === 'cash' ? Number(amount) : null, p_currency: t!.currency,
-                    p_treasury: kind === 'cash' ? treasury : null, p_description: desc, p_estimated: est ? Number(est) : null, p_purpose: purpose, p_date: null,
+                    p_treasury: kind === 'cash' ? treasury : null, p_description: desc, p_estimated: est ? Number(est) : null, p_purpose: purpose, p_date: null, p_client_op_id: op,
                   }),
-                { success: 'سُجّل التبرع', onOk: () => { setDonor(''); setPhone(''); setAmount(''); setDesc(''); setEst(''); setPurpose(''); } },
+                { success: 'سُجّل التبرع', onOk: () => { setOp(crypto.randomUUID()); setDonor(''); setPhone(''); setAmount(''); setDesc(''); setEst(''); setPurpose(''); } },
               )
             }
           >

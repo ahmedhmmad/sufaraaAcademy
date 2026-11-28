@@ -117,7 +117,7 @@ export function Advances({ data, accounts }: { data: RA; accounts: Account[] }) 
         <ul className="divide-y divide-line rounded-xl border border-line text-sm">
           {data.advances.map((a) => (
             <li key={a.id} className="px-3 py-2">
-              <b className="text-navy">{a.name}</b> · <span dir="ltr">{a.amount} {a.currency}</span> · {a.installments} قسط · المتبقي <span dir="ltr">{a.remaining}</span>
+              <b className="text-navy">{a.name}</b> · <span dir="ltr">{a.amount} {a.currency}</span> · {a.installments} قسط · {a.status === 'cancelled' ? 'ملغاة' : <>المتبقي <span dir="ltr">{a.remaining}</span></>}
             </li>
           ))}
         </ul>
