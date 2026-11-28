@@ -121,9 +121,8 @@ export function letterBodyHtml(blocks: LetterBlock[], images: Map<number, Letter
       const [head, ...rest] = b.rows;
       const width = Math.max(...b.rows.map((r) => r.length));
       const pad = (r: string[]) => [...r, ...Array(width - r.length).fill('')];
-      // الجدول الكثير الأعمدة بخط أصغر ليتسع لعرض الصفحة (spec/85 ق-3)
-      const dense = width > 11 ? ' lt-dense2' : width > 7 ? ' lt-dense' : '';
-      out += `<table class="lt-tbl${dense}"><thead><tr>${pad(head ?? []).map((c) => `<th>${inlineHtml(c)}</th>`).join('')}</tr></thead><tbody>${rest
+      // خط الجدول يُحسب عند الرسم (LETTER_TABLE_FIT_JS): أكبر خط يتسع به لعرض الصفحة
+      out += `<table class="lt-tbl"><thead><tr>${pad(head ?? []).map((c) => `<th>${inlineHtml(c)}</th>`).join('')}</tr></thead><tbody>${rest
         .map((r) => `<tr>${pad(r).map((c) => `<td>${inlineHtml(c)}</td>`).join('')}</tr>`)
         .join('')}</tbody></table>`;
     } else if (b.t === 'img') {
@@ -137,16 +136,55 @@ export function letterBodyHtml(blocks: LetterBlock[], images: Map<number, Letter
   return out;
 }
 
+/**
+ * ملاءمة جداول نص الكتاب لعرض الصفحة (ملاحظة المالك 2026-11-28، على نهج D134): كل خلية بسطر واحد بلا التفاف،
+ * والرأس سطران على الأكثر، بأكبر خط يتسع به الجدول لعرض الصفحة: يبدأ من خط الجدول (0.9 من خط الكتاب) وينزل ربع بكسل حتى 7px،
+ * وإن لم يتسع حتى عندها التفّت خلاياه (lt-wrap) فلا يتجاوز الصفحة أبداً. كل جدول بخطه (الجدول القليل الأعمدة لا يصغر بسبب غيره).
+ * نص JS عادي يُضمَّن في ورقة الـPDF (Chromium عبر Playwright) ويُشغَّل في المعاينة؛ width: عرض المنطقة الآمنة بالبكسل (يُقاس من أب الجدول إن غاب).
+ */
+export const LETTER_TABLE_FIT_JS = `function sufraaFitTables(root, width) {
+  var MIN = 7, STEP = 0.25;
+  var tables = Array.prototype.slice.call(root.querySelectorAll('table.lt-tbl'));
+  function lines(el) {
+    var r = document.createRange(); r.selectNodeContents(el);
+    var tops = {}, n = 0, rects = r.getClientRects();
+    for (var i = 0; i < rects.length; i++) if (rects[i].width > 0) { var k = Math.round(rects[i].top); if (!tops[k]) { tops[k] = 1; n++; } }
+    return n;
+  }
+  function fits(t, w) {
+    if (t.getBoundingClientRect().width > w + 0.5) return false;
+    var ths = t.querySelectorAll('th');
+    for (var i = 0; i < ths.length; i++) if (lines(ths[i]) > 2) return false;
+    return true;
+  }
+  // الجداول التالية مخفية أثناء القياس: جدول عريض لم يُضبط بعد يمطّ الخلية الحاوية فيُفسد قياس غيره
+  tables.forEach(function (t) { t.style.fontSize = ''; t.classList.remove('lt-wrap'); t.style.display = 'none'; });
+  tables.forEach(function (t) {
+    t.style.display = '';
+    var w = width || t.parentElement.clientWidth;
+    var max = parseFloat(getComputedStyle(t).fontSize);
+    for (var s = max; s >= MIN; s -= STEP) { t.style.fontSize = s + 'px'; if (fits(t, w)) return; }
+    t.style.fontSize = MIN + 'px';
+    t.classList.add('lt-wrap');
+  });
+  // الجداول المتشابهة (العدد نفسه من الأعمدة، ككشوف المراكز) بخط واحد: أصغر ما احتاجه أحدها، فلا تختلف بين جدول وآخر
+  var group = {};
+  tables.forEach(function (t) { var k = t.rows[0] ? t.rows[0].cells.length : 0; var s = parseFloat(t.style.fontSize); if (!(k in group) || s < group[k]) group[k] = s; });
+  tables.forEach(function (t) { var k = t.rows[0] ? t.rows[0].cells.length : 0; t.style.fontSize = group[k] + 'px'; });
+}`;
+
+/** عرض المنطقة الآمنة في ورقة الكتاب: A4 ناقص هامشي 18mm (letter-render) */
+export const LETTER_CONTENT_WIDTH_PX = ((210 - 36) * 96) / 25.4;
+
 /** أنماط الكتل الجديدة (الهوية البصرية): تُضاف إلى ورقة الـPDF والمعاينة */
 export function letterBodyCss(c: { navy: string; gold: string; navyLight: string; inkMuted: string }): string {
   return `
 .lt-center { text-align: center !important; }
 ul { margin: 0 0 1.5mm; padding-inline-start: 8mm; list-style: disc; }
-table.lt-tbl { width: 100%; border-collapse: collapse; margin: 1.5mm 0 2.5mm; font-size: 0.9em; }
-table.lt-tbl th { background: ${c.gold}; color: ${c.navy}; font-weight: 700; border: 0.3mm solid ${c.navy}; padding: 1mm 2mm; text-align: center; }
-table.lt-tbl td { border: 0.3mm solid ${c.navy}; padding: 1mm 2mm; text-align: center; color: ${c.navy}; }
-table.lt-tbl.lt-dense { font-size: 0.78em; } table.lt-tbl.lt-dense2 { font-size: 0.66em; }
-table.lt-tbl.lt-dense th, table.lt-tbl.lt-dense td, table.lt-tbl.lt-dense2 th, table.lt-tbl.lt-dense2 td { padding: 0.6mm 0.8mm; }
+table.lt-tbl { width: 100%; border-collapse: collapse; margin: 1.5mm 0 2.5mm; font-size: 0.9em; line-height: 1.35; table-layout: auto; }
+table.lt-tbl th { background: ${c.gold}; color: ${c.navy}; font-weight: 800; border: 0.3mm solid ${c.navy}; padding: 0.3em 0.35em; text-align: center; vertical-align: middle; line-height: 1.2; }
+table.lt-tbl td { border: 0.3mm solid ${c.navy}; padding: 0.3em 0.35em; text-align: center; vertical-align: middle; color: ${c.navy}; font-weight: 700; white-space: nowrap; }
+table.lt-tbl.lt-wrap td { white-space: normal; }
 table.lt-tbl thead { display: table-header-group; }
 table.lt-tbl tbody tr:nth-child(even) td { background: ${c.navyLight}; } table.lt-tbl tr { break-inside: avoid; }
 figure.lt-img { margin: 2mm auto 3mm; text-align: center; break-inside: avoid; }
