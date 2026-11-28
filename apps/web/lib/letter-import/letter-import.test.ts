@@ -104,6 +104,15 @@ describe('Word (.docx)', () => {
     expect(r.warnings.join(' ')).toContain('صيغة غير مدعومة');
   });
 
+  it('سطر عنوان مدمج فوق جدول Word يصير عنوانه', async () => {
+    const cell = (t: string, span = 1) => `<w:tc>${span > 1 ? `<w:tcPr><w:gridSpan w:val="${span}"/></w:tcPr>` : ''}<w:p>${run(t)}</w:p></w:tc>`;
+    const r = await importFile(
+      await docx(`<w:tbl><w:tr>${cell('كشف العاملين', 2)}</w:tr><w:tr>${cell('الاسم')}${cell('المركز')}</w:tr><w:tr>${cell('أحمد')}${cell('أ')}</w:tr></w:tbl>`),
+      'x.docx',
+    );
+    expect(r.blocks).toEqual([{ t: 'tbl', title: 'كشف العاملين', heading: true, rows: [['الاسم', 'المركز'], ['أحمد', 'أ']] }]);
+  });
+
   it('نص فيه HTML يبقى نصاً مهرَّباً حتى الرسم', async () => {
     const r = await importFile(await docx(para(run('&lt;script&gt;alert(1)&lt;/script&gt;'))), 'x.docx');
     const blocks = parseLetterBody(letterBodyText(finalizeImport(r.blocks, new Map(), new Map()).blocks));
@@ -136,6 +145,58 @@ describe('Excel (.xlsx) وCSV', () => {
       { t: 'tbl', title: 'الطلاب', heading: true, rows: [['الاسم', 'التاريخ', 'النسبة', 'المبلغ', 'المجموع'], ['أحمد', '18/11/2026', '87.5%', '1,234.50', '2469']] },
       { t: 'tbl', title: 'المراكز', heading: true, rows: [['المركز', 'العدد'], ['الرمال', '12'], ['المجموع', '']] },
     ]);
+  });
+
+  // ملاحظة المالك 2026-11-28 («رواتب مراكز غزة»): عدة جداول في ورقة واحدة، لكل منها عنوان مدمج على عرضه
+  // ثم رؤوس عريضة ثم البيانات ثم سطر مجموع بخلية واحدة وأسطر فارغة، وفي آخرها جدول إجمالي صغير
+  it('ورقة فيها عدة جداول: العنوان فوق جدوله، والرؤوس رأسه، والمجموع يبقى فيه', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('ورقة1');
+    const head = ['اسم المركز', 'القسم', 'الاسم', 'هوية', 'المكافأة'];
+    const block = (title: string, center: string, people: string[], total: number) => {
+      const t = ws.addRow([title]);
+      ws.mergeCells(t.number, 1, t.number, 5);
+      t.getCell(1).font = { bold: true };
+      const h = ws.addRow(head);
+      h.eachCell((c) => (c.font = { bold: true }));
+      people.forEach((p, i) => ws.addRow([center, 'قسم التحفيظ', p, `‏‪40000000${i}‬‏`, 300]));
+      ws.addRow([center, 'عام', 'إكرام للمركز', null, 50]);
+      ws.addRow([null, null, null, null, total]).getCell(5).font = { bold: true };
+      ws.addRow([]);
+    };
+    block('كشف العاملين بمركز أ', 'مركز أ', ['ب', 'ج'], 650);
+    block('كشف العاملين بمركز د', 'مركز د', ['هـ'], 350);
+    ws.addRow([]);
+    const s = ws.addRow([null, 'إجمالي الرواتب']);
+    ws.mergeCells(s.number, 2, s.number, 3);
+    ws.addRow([null, 'المركز', 'الإجمالي']);
+    ws.addRow([null, 'مركز أ', 650]);
+    ws.addRow([null, 'المجموع', 1000]);
+    const r = await importFile(Buffer.from(await wb.xlsx.writeBuffer()), 'x.xlsx');
+    expect(r.blocks).toEqual([
+      {
+        t: 'tbl',
+        title: 'كشف العاملين بمركز أ',
+        heading: true,
+        rows: [head, ['مركز أ', 'قسم التحفيظ', 'ب', '400000000', '300'], ['مركز أ', 'قسم التحفيظ', 'ج', '400000001', '300'], ['مركز أ', 'عام', 'إكرام للمركز', '', '50'], ['', '', '', '', '650']],
+      },
+      { t: 'tbl', title: 'كشف العاملين بمركز د', heading: true, rows: [head, ['مركز د', 'قسم التحفيظ', 'هـ', '400000000', '300'], ['مركز د', 'عام', 'إكرام للمركز', '', '50'], ['', '', '', '', '350']] },
+      { t: 'tbl', title: 'إجمالي الرواتب', heading: true, rows: [['المركز', 'الإجمالي'], ['مركز أ', '650'], ['المجموع', '1000']] },
+    ]);
+  });
+
+  it('رأس مكرر بلا عنوان يبدأ جدولاً جديداً، والسطر الفارغ داخل الجدول لا يقسمه', async () => {
+    const csv = 'الاسم,المركز\nأحمد,أ\n\nمحمد,أ\nالاسم,المركز\nعلي,ب\n';
+    const r = await importFile(Buffer.from(csv, 'utf8'), 'x.csv');
+    expect(r.blocks).toEqual([
+      { t: 'tbl', rows: [['الاسم', 'المركز'], ['أحمد', 'أ'], ['محمد', 'أ']] },
+      { t: 'tbl', rows: [['الاسم', 'المركز'], ['علي', 'ب']] },
+    ]);
+  });
+
+  it('عمود واحد يبقى جدولاً لا عناوين', async () => {
+    const r = await importFile(Buffer.from('الأسماء\nأحمد\nمحمد\n', 'utf8'), 'x.csv');
+    expect(r.blocks).toEqual([{ t: 'tbl', rows: [['الأسماء'], ['أحمد'], ['محمد']] }]);
   });
 
   it('تنسيق الأرقام', () => {
