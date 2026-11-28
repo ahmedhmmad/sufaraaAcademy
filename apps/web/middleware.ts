@@ -1,8 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME } from '@/lib/supabase/cookie';
-import { isLandingHost } from '@/lib/landing-host';
+import { isLandingHost, landingHosts } from '@/lib/landing-host';
 import { loginDestination } from '@/lib/login-destination';
+
+function isPublicCatalog(path: string) {
+  return /^\/elrean\/catalog(?:\/C[0-9]{2,3})?$/.test(path);
+}
 
 /**
  * عنوان إعادة التوجيه من أصل الطلب الحقيقي (خلف وكيل nginx يرى Next المضيف الداخلي localhost:3000).
@@ -17,19 +21,29 @@ function publicUrl(request: NextRequest, pathname: string): URL {
 // يجدد جلسة Supabase في الكوكيز، ويحوّل غير المسجلين إلى /login.
 // مسارات /api تفحص التوكن بنفسها، فلا يشملها الوسيط.
 export async function middleware(request: NextRequest) {
-  // صفحة الهبوط (D99): النطاق الرئيسي يعرض صفحة الهبوط على «/»، وكل مسار آخر فيه يُحوَّل إلى نطاق التطبيق.
+  // النطاق العام يعرض صفحة الهبوط والكتالوج. مسارات الحساب والإدارة على نطاق التطبيق.
   const reqHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
   const appUrl = process.env.PUBLIC_APP_URL;
   if (appUrl && isLandingHost(reqHost, appUrl)) {
     const p = request.nextUrl.pathname;
     // إعادة الكتابة «/» ← /landing في next.config (beforeFiles): إعادة الكتابة من الوسيط خلف الوكيل
     // تُعامَل وجهةً خارجية (https://localhost:3000) فتفشل.
-    if (p === '/' || p === '/landing') return NextResponse.next({ request });
+    if (p === '/' || p === '/landing' || isPublicCatalog(p)) return NextResponse.next({ request });
     // الوجهة ثابتة (أصل التطبيق) والمسار يُسند حقلاً فلا إعادة توجيه مفتوحة
     const dest = new URL(appUrl);
     dest.pathname = p;
     dest.search = request.nextUrl.search;
     return NextResponse.redirect(dest);
+  }
+  const [landingHost] = landingHosts(appUrl);
+  if (appUrl && landingHost && isPublicCatalog(request.nextUrl.pathname)) {
+    const destination = new URL(appUrl);
+    if (reqHost?.toLowerCase() === destination.host) {
+      destination.hostname = landingHost;
+      destination.pathname = request.nextUrl.pathname;
+      destination.search = request.nextUrl.search;
+      return NextResponse.redirect(destination);
+    }
   }
 
   // العنوان الأصلي لصفحات الحلقة والدورة (D109): next.config يعيد كتابة /courses إلى /circles فلا تعرف الصفحة الأصل
@@ -55,8 +69,7 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   // سياسة الخصوصية وحذف الحساب عامة (D177): يقرؤها المتجر وأولياء الأمور بلا دخول
-  const publicCatalog = /^\/elrean\/catalog(?:\/C[0-9]{2,3})?$/.test(path);
-  const isPublic = publicCatalog || path === '/login' || path === '/landing' || path.startsWith('/verify/') || path === '/privacy' || path === '/delete-account';
+  const isPublic = isPublicCatalog(path) || path === '/login' || path === '/landing' || path.startsWith('/verify/') || path === '/privacy' || path === '/delete-account';
 
   if (!user && !isPublic) {
     const login = publicUrl(request, '/login');

@@ -1,6 +1,7 @@
+import { LearningHeading } from '@/components/learning/LearningWorkspace';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { PageHeader, Card, Empty } from '@/components/ui';
+import { Card, Empty } from '@/components/ui';
 import { SetUp } from '@/components/UpTarget';
 import { requireSession } from '@/lib/server/session';
 import { can } from '@/lib/me';
@@ -20,7 +21,7 @@ export default async function ManageSchedulePage({ searchParams }: { searchParam
   return (
     <div className="space-y-4">
       <SetUp href={group ? '/elrean/schedule/manage' : '/elrean/schedule'} label={group ? 'مجموعات التعلّم' : 'مواعيد التعلّم'} />
-      <PageHeader title={group ? group.name : 'إدارة مواعيد المجموعات'} subtitle={group?.center} />
+      <LearningHeading title={group ? group.name : 'إدارة مواعيد المجموعات'} subtitle={group?.center} />
       {group ? <ManageGroupSchedule key={group.id} circle={group.id} data={schedule} /> : (
         <Card title="المجموعات المتاحة للجدولة">
           {schedule.circles.length ? <ul className="grid gap-3 md:grid-cols-2">
