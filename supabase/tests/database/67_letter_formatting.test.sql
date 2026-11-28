@@ -1,4 +1,4 @@
--- D143: تنسيق نص الكتاب والصور داخله: الكتل الجديدة مقبولة والخاطئة مرفوضة، والصور للمسودة ممن يحرّرها (5 على الأكثر)،
+-- D143: تنسيق نص الكتاب والصور داخله: الكتل الجديدة مقبولة والخاطئة مرفوضة، والصور للمسودة ممن يحرّرها (20 على الأكثر منذ spec/85)،
 -- ولا إصدار وفي النص صورة بلا ملف، ولا رفع بعد الإصدار، وبيانات الرسم تحمل الصور، ومن لا يرى الكتاب لا يرى صوره.
 begin;
 select plan(11);
@@ -35,10 +35,10 @@ select is(pg_temp.err($$ select public.save_letter(null, 'circular', 'خطأ', n
 -- لا إصدار وفي النص صورة بلا ملف
 select is(pg_temp.err($$ select public.letter_begin_issue((select id from l)) $$), 'validation_failed', 'لا إصدار وصورة النص غير مرفوعة');
 
--- الصور للمسودة ممن يحرّرها، 5 على الأكثر، وأصغر رقم غير مستعمل
+-- الصور للمسودة ممن يحرّرها، 20 على الأكثر (spec/85)، وأصغر رقم غير مستعمل
 select is((public.add_letter_image((select id from l), 'k1.png', 'a.png', 10, 'image/png') ->> 'n')::int, 1, 'الصورة الأولى رقمها 1');
-select public.add_letter_image((select id from l), 'k' || g || '.png', 'a.png', 10, 'image/png') from generate_series(2, 5) g;
-select is(pg_temp.err($$ select public.add_letter_image((select id from l), 'k6.png', 'a.png', 10, 'image/png') $$), 'validation_failed', 'السادسة مرفوضة');
+select public.add_letter_image((select id from l), 'k' || g || '.png', 'a.png', 10, 'image/png') from generate_series(2, 20) g;
+select is(pg_temp.err($$ select public.add_letter_image((select id from l), 'k21.png', 'a.png', 10, 'image/png') $$), 'validation_failed', 'الحادية والعشرون مرفوضة');
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 select is(jsonb_array_length(public.letter_images((select id from l))), 0, 'من لا يرى الكتاب لا يرى صوره');
 select ok(not public.can_attach_letter_image((select id from l)), 'ولا يرفع إليه');
@@ -47,7 +47,7 @@ select ok(not public.can_attach_letter_image((select id from l)), 'ولا يرف
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 select lives_ok($$ select public.letter_begin_issue((select id from l)) $$, 'الإصدار بعد رفع الصورة');
 reset role;
-select is(jsonb_array_length(private.letter_render_data((select id from l)) -> 'images'), 5, 'بيانات الرسم تحمل الصور');
+select is(jsonb_array_length(private.letter_render_data((select id from l)) -> 'images'), 20, 'بيانات الرسم تحمل الصور');
 
 select * from finish();
 rollback;

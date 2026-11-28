@@ -6,7 +6,7 @@ const config: NextConfig = {
   // محلياً على ويندوز يفشل التجميع بسبب صلاحية الروابط الرمزية (EPERM)، فلا نفعّله افتراضياً.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   // مولّد الشهادات (Chromium الخفي، D91): يُحمَّل من node_modules وقت التشغيل ويُضمَّن في الحزمة المستقلة
-  serverExternalPackages: ['playwright-core'],
+  serverExternalPackages: ['playwright-core', 'pdfjs-dist'],
   poweredByHeader: false,
   // على الـ VPS بلا نطاق إضافي: واجهات Supabase تُخدَم من أصل التطبيق نفسه (بلا CORS ولا شهادة ثانية). تُقرأ وقت البناء.
   async rewrites() {
