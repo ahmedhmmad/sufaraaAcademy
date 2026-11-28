@@ -5,6 +5,8 @@ import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/co
 import { rpc } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
+import { EMPTY_POS, formatRange, parsePos, suggestQuarters, type PosInput } from '@/lib/quran';
+import { PosFields } from '../../../today/PosFields';
 
 export interface WorkRecord {
   id: string;
@@ -216,7 +218,7 @@ export function WorkRow({ w }: { w: WorkRecord }) {
     <li className="py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
-          <Badge tone={KIND_TONE[w.kind]}>{KIND_AR[w.kind]}</Badge> {w.kind === 'reading' && w.start_idx ? `من صفحة ${w.start_idx} إلى ${w.end_idx}` : formatQuarters(w.quarters)}
+          <Badge tone={KIND_TONE[w.kind]}>{KIND_AR[w.kind]}</Badge> {w.kind === 'reading' && w.start_idx ? `من صفحة ${w.start_idx} إلى ${w.end_idx}` : `${formatQuarters(w.quarters)}${w.kind === 'tathbeet' && w.start_idx != null && w.end_idx != null ? ` · ${formatRange(w.start_idx, w.end_idx)}` : ''}`}
           {w.fulfills_id ? <span className="text-xs text-ink-muted"> (إنجاز واجب)</span> : null}
           {w.note ? <span className="text-ink-muted">: {w.note}</span> : null}
         </span>
@@ -315,6 +317,8 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
   const [from, setFrom] = useState(suggested);
   const [to, setTo] = useState('');
   const [pages, setPages] = useState('');
+  const [pos, setPos] = useState<PosInput>(EMPTY_POS);
+  const [autoPages, setAutoPages] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const sid = student.student_id;
 
@@ -334,8 +338,30 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
     } else {
       const q = pagesToQuarters(pages);
       if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.5 أو 1.3 أو 3)');
-      const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }), { success: 'تم تسجيل التثبيت ✓' });
-      if (ok !== null) setPages('');
+      // الموضع اختياري كالمراجعة: إن بدأ المعلم بإدخاله وجب إكماله
+      let start: number | null = null;
+      let end: number | null = null;
+      if (pos.surah || pos.from.trim() || pos.to.trim()) {
+        const r = parsePos(pos);
+        if ('error' in r) return setLocalError(`التثبيت: ${r.error}`);
+        start = r.start;
+        end = r.end;
+      }
+      const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_start_idx: start, p_end_idx: end, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }), { success: 'تم تسجيل التثبيت ✓' });
+      if (ok !== null) { setPages(''); setPos(EMPTY_POS); setAutoPages(''); }
+    }
+  }
+
+  // عند اكتمال النطاق يُقترح عدد الصفحات من الآيات (ما لم يكتبه المعلم بنفسه)، كالحفظ والمراجعة
+  function onPos(v: PosInput) {
+    setPos(v);
+    const r = parsePos(v);
+    if (!('error' in r)) {
+      const q = suggestQuarters(r.start, r.end);
+      if (q !== null && (pages.trim() === '' || pages === autoPages)) {
+        setPages(String(q / 4));
+        setAutoPages(String(q / 4));
+      }
     }
   }
 
@@ -351,9 +377,13 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
           </Field>
         </div>
       ) : (
-        <Field label="المقدار (صفحات، الكسور مقبولة)" htmlFor={`tp-${sid}`}>
-          <input id={`tp-${sid}`} value={pages} onChange={(e) => setPages(e.target.value)} inputMode="decimal" className={`${inputCls} max-w-48`} dir="ltr" placeholder="0.5" />
-        </Field>
+        <div>
+          <p className="text-sm font-bold text-primary-container">التثبيت <span className="text-xs font-normal text-ink-muted">(السورة والآيات اختيارية)</span></p>
+          <PosFields idp={`tt-${sid}`} value={pos} disabled={false} onChange={onPos} direction={student.progress?.direction} />
+          <Field label="عدد الصفحات (الكسور مقبولة)" htmlFor={`tp-${sid}`}>
+            <input id={`tp-${sid}`} value={pages} onChange={(e) => { setPages(e.target.value); setAutoPages(''); }} inputMode="decimal" className={`${inputCls} mt-1.5 max-w-48`} dir="ltr" placeholder="0.5" />
+          </Field>
+        </div>
       )}
       <Field label="ملاحظة (اختياري)" htmlFor={`pn-${sid}`}>
         <input id={`pn-${sid}`} name="note" className={inputCls} maxLength={1000} />
