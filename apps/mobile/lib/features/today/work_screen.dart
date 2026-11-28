@@ -84,7 +84,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   late final _new = _Section('new_memorization', _changed);
   late final _review = _Section('review', _changed);
   late final _assignment = _Section('new_assignment', _changed);
-  late final _single = _Section('reading', _changed); // الكتاب (من صفحة إلى صفحة) أو التثبيت (عدد الصفحات)
+  late final _single = _Section('reading', _changed); // الكتاب (من صفحة إلى صفحة)
+  late final _tath = _Section('tathbeet', _changed); // التثبيت: موضع اختياري وعدد صفحات كالمراجعة
   final _note = TextEditingController();
   String? _att; // الحضور المختار في هذه الشاشة (null = كما هو مسجّل)
   /// «لم يحفظ / لم يراجع» المختار هنا (D185؛ null = كما هو مسجّل)
@@ -128,7 +129,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   @override
   void dispose() {
-    for (final s in [_new, _review, _assignment, _single]) {
+    for (final s in [_new, _review, _assignment, _single, _tath]) {
       s.dispose();
     }
     _note.dispose();
@@ -245,11 +246,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       return out;
     }
     if (measure == 'pages') {
-      if (!_single.touched) return out;
-      final p = _single.amount;
-      if (p == null || p <= 0) throw _FormError('التثبيت: اكتب عدد الصفحات أكبر من صفر');
+      if (!_tath.touched) return out;
+      final hasPos = _tath.surah != null || _tath.from.text.isNotEmpty || _tath.to.text.isNotEmpty;
+      final r = _tath.range(_q);
+      if (hasPos && r == null) throw _FormError('التثبيت: أكمل الموضع (السورة وآية البداية والنهاية)، والنهاية لا تسبق البداية');
+      final p = _tath.amount;
+      if (p == null || p <= 0) throw _FormError('التثبيت: اختر عدد الصفحات');
       _checkNotDuplicate(s, 'tathbeet');
-      out.add((kind: 'tathbeet', quarters: p * 4, start: null, end: null, fulfills: null));
+      out.add((kind: 'tathbeet', quarters: p * 4, start: r?.start, end: r?.end, fulfills: null));
       return out;
     }
     if (course) return out;
@@ -384,7 +388,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   void _reset() {
     _appliedStart = null;
-    for (final s in [_new, _review, _assignment, _single]) {
+    for (final s in [_new, _review, _assignment, _single, _tath]) {
       s.clear();
     }
     _note.clear();
@@ -594,7 +598,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           ]),
         )
       else if (measure == 'pages')
-        _box(title: 'التثبيت', icon: Icons.verified_outlined, child: _amount(_single)),
+        _section(_tath, 'التثبيت', Icons.verified_outlined, optionalPos: true),
       const SizedBox(height: 16),
       const _Label('ملاحظة المعلم (اختيارية)'),
       TextField(

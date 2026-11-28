@@ -1,6 +1,6 @@
 -- D104: القراءة العربية (42 صفحة) والتثبيت (كسور حرة) وتقدم كل برنامج تلقائياً
 begin;
-select plan(11);
+select plan(13);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -48,6 +48,8 @@ select is((select pages_done from public.student_program_progress where student_
 select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'tathbeet', 1.2)$$), 'no_error', 'تثبيت بكسر حر (0.3 صفحة)');
 select is((select pages_done from public.student_program_progress where student_id = '51000000-0000-0000-0000-000000000002' and program = 'tathbeet'), 0.3::numeric, 'صفحات التثبيت 0.3');
 select is((select percent from public.student_program_progress where student_id = '51000000-0000-0000-0000-000000000002' and program = 'tathbeet'), 0.05::numeric, 'نسبتها من القرآن 0.3 / 604');
+select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'tathbeet', 4, current_date - 1, 1, 7)$$), 'no_error', 'تثبيت بموضع (الفاتحة) كالمراجعة');
+select is(pg_temp.err($$select public.create_work('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'tathbeet', 4, current_date - 2, 1, null)$$), 'validation_failed', 'موضع ناقص (بداية بلا نهاية) مرفوض');
 
 select * from finish();
 rollback;
