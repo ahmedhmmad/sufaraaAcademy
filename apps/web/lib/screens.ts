@@ -22,6 +22,7 @@ export const SCREENS: readonly Screen[] = [
   { code: 'import', label: 'الاستيراد من Excel', group: 'الأدوات', prefixes: ['/import'] },
   { code: 'sync', label: 'مرفوضات التطبيق', group: 'الأدوات', prefixes: ['/sync-rejections'] },
   { code: 'settings', label: 'الإعدادات', group: 'الأدوات', prefixes: ['/settings'] },
+  { code: 'audit', label: 'سجل التعديلات', group: 'الأدوات', prefixes: ['/audit-log'] },
 ];
 
 /** مسارات لا تُخفى أبداً (شاشة الصلاحيات نفسها، فلا يُقفل المدير عنها) */

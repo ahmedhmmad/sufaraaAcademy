@@ -21,6 +21,7 @@ import { formatQuarters } from '@/lib/quarters';
 import { DELIVERY_MODE, WEEKDAYS_ORDERED } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
+import { AuditLink } from '@/components/AuditLink';
 import { RenameCircle } from './RenameCircle';
 import { CirclePrograms } from './CirclePrograms';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
@@ -183,6 +184,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                 التقييم والنتائج
               </Link>
             ) : null}
+            <AuditLink subject={id} show={can(me, 'audit.read')} />
           </div>
         }
       />

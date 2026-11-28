@@ -191,6 +191,7 @@ erDiagram
 | `private.admin_intents` | انظر الخطة 3.4 | U(actor_id, idempotency_key, attempt) |
 | `private.counters` | `scope`، و `year`، و `value` | PK(scope, year) |
 | `audit.audit_log` (مقسَّم شهرياً) | `id bigserial`، و `at`، و `actor_id`، و `action`، و `entity_type`، و `entity_id`، و `center_id`، و `changed_fields text[]`، و `meta jsonb` (بلا قيم حساسة)، و `prev_hash`، و `row_hash` | للإضافة فقط |
+| `audit.audit_values` (D197) | `audit_id PK` (= `audit_log.id`)، و `at`، و `old jsonb`، و `new jsonb` (منقّاة: الأسرار محجوبة والطويل مقتطع)، و `redacted_at` | خارج سلسلة الهاش؛ للإضافة فقط إلا الحجب والاحتفاظ |
 | `audit.audit_partition_seals` | `partition`، و `period`، و `last_hash`، و `row_count`، و `sealed_at` | دائم |
 | `audit.audit_retention_log` | `partition`، و `period`، و `seal_hash`، و `action` CK(archived, dropped)، و `archive_uri`، و `at` | دائم |
 | `legal_holds` | `scope_type`، و `scope_id`، و `period_from`، و `period_to`، و `reason`، و `by`، و `released_at` | — |

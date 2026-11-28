@@ -13,6 +13,7 @@ import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { readNationalId } from '@/lib/server/national-id';
 import { requireSession } from '@/lib/server/session';
+import { AuditLink } from '@/components/AuditLink';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { FigmaStaffEdit, type StaffEditValues } from '@/components/FigmaStaffEdit';
 import { HonorificField } from '@/components/HonorificField';
@@ -215,6 +216,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
       <EntityHero
         back={{ href: '/staff', label: 'كل الطاقم' }}
         title={p.full_name}
+        actions={can(me, 'audit.read') ? <AuditLink subject={id} show /> : undefined}
         avatar={p.full_name.trim().charAt(0)}
         meta={
           <>

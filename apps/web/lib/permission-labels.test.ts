@@ -6,7 +6,8 @@ import { SCREENS, screenOfPath } from './screens';
 
 const yaml = readFileSync(resolve(__dirname, '../../../docs/spec/permissions.yaml'), 'utf8');
 const codes = [...yaml.matchAll(/code:\s*"?([a-z_.:]+)"?/g)].map((m) => m[1] as string);
-const migration = readFileSync(resolve(__dirname, '../../../supabase/migrations/20261123000701_permissions_system.sql'), 'utf8');
+// آخر تعريف لـ private.screen_codes() (D197 أضاف «audit»)
+const migration = readFileSync(resolve(__dirname, '../../../supabase/migrations/20261128000014_audit_log_page.sql'), 'utf8');
 
 describe('أسماء الصلاحيات (D160)', () => {
   it('لكل صلاحية في permissions.yaml اسم عربي ومجموعة', () => {
@@ -35,5 +36,6 @@ describe('كتالوج الشاشات (D160)', () => {
     expect(screenOfPath('/settings/permissions')).toBeNull();
     expect(screenOfPath('/')).toBeNull();
     expect(screenOfPath('/studentsx')).toBeNull();
+    expect(screenOfPath('/audit-log')).toBe('audit');
   });
 });
