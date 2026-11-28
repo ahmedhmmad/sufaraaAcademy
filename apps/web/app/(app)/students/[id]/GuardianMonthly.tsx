@@ -54,7 +54,7 @@ export function GuardianMonthlyButton({ studentId, initial }: { studentId: strin
         }
         className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gold-gradient px-4 text-sm font-extrabold text-navy-900 shadow-sm transition active:scale-[0.99] disabled:opacity-55"
       >
-        {busy ? 'جارٍ الإرسال…' : 'إرسال لولي الأمر'}
+        {busy ? 'جارٍ الإرسال…' : 'إرسال التقرير الشهري لولي الأمر'}
       </button>
       {error ? <p className="mt-1 text-xs text-bad-fg">{error}</p> : note ? <p className="mt-1 text-xs text-ink-muted">{note}</p> : null}
     </div>

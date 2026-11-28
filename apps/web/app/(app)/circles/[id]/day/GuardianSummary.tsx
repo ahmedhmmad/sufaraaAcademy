@@ -69,12 +69,12 @@ export function GuardianSummaryBox({ studentId, date, gw, disabled }: { studentI
     gw.errors[studentId] ??
     (row?.status === 'pending' || row?.status === 'sending'
       ? minutes
-        ? `سيُرسل الملخص بعد ${minutes} دقيقة`
-        : 'يُرسل الملخص الآن'
+        ? `سيُرسل التقرير اليومي بعد ${minutes} دقيقة`
+        : 'يُرسل التقرير اليومي الآن'
       : row?.status === 'sent' && row.sent_at && row.work_date === date
-        ? `أُرسل الملخص الساعة ${time(row.sent_at)}`
+        ? `أُرسل التقرير اليومي الساعة ${time(row.sent_at)}`
         : row?.status === 'failed' && row.work_date === date
-          ? 'تعذّر إرسال الملخص'
+          ? 'تعذّر إرسال التقرير اليومي'
           : null);
   return (
     <div className="mt-4 border-t border-line-soft pt-3">
@@ -86,7 +86,7 @@ export function GuardianSummaryBox({ studentId, date, gw, disabled }: { studentI
           disabled={!hasPhone || disabled}
           onChange={(e) => gw.setFor(studentId, e.target.checked)}
         />
-        إرسال الإنجاز اليومي لولي الأمر
+        إرسال التقرير اليومي لولي الأمر
         {hasPhone ? null : <span className="text-xs font-normal">لا رقم واتساب</span>}
       </label>
       {line ? <p className={`mt-1 text-xs ${gw.errors[studentId] || row?.status === 'failed' ? 'text-bad-fg' : 'text-gold-700'}`}>{line}</p> : null}

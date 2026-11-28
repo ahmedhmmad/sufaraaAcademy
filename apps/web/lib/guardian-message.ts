@@ -8,6 +8,8 @@ export interface GuardianPayload {
   gender: string | null;
   circle: string;
   circle_type: string;
+  /** اسم المركز (D195) */
+  center?: string | null;
   teacher: string | null;
   work_date: string;
   attendance: string | null;
@@ -23,8 +25,15 @@ export interface GuardianPayload {
 
 export interface GuardianMonthly {
   current_juz: number | null;
+  /** عدد الأجزاء المحفوظة من خريطة المصحف (D195) */
+  memorized_juz?: number;
   total_new_quarters: number;
   month_new_quarters: number;
+  month_review_quarters?: number;
+  /** أيام حضوره من أيام انعقاد الحلقة المسجَّلة هذا الشهر (D195) */
+  present_days?: number;
+  recorded_days?: number;
+  teacher_notes?: string | null;
   attendance: { present: number; late: number; absent: number; excused: number };
   plan_kind: string | null;
   plan_quarters: number | null;
@@ -55,62 +64,78 @@ export function rangeText(start: number | null, end: number | null): string | nu
 }
 
 const PLAN_KIND: Record<string, string> = { new_memorization: 'حفظ', reading: 'قراءة', tathbeet: 'تثبيت' };
+const ACADEMY = 'أكاديمية سفراء القرآن';
+/** «مركز النور / أكاديمية سفراء القرآن» (من دفتر المعلم)؛ بلا مركز: الأكاديمية وحدها */
+const footer = (center: string | null | undefined) => (center ? `مركز ${center} / ${ACADEMY}` : ACADEMY);
+const guardianLine = (p: GuardianPayload) => `ولي أمر ${p.gender === 'f' ? 'الطالبة' : 'الطالب'}: ${p.student}`;
+const EMPTY = 'لا يوجد';
 
-/** الرسالة الشهرية (D157): بيانات بطاقة «إنجاز الطالب» لشهر يوم الطلب. الحضور عدداً لا نسبة (معادلة النسبة تنتظر المالك، D153-ن). */
+/** الرسالة الشهرية (D157، D195): «التقرير الشهري للطالب — بطاقة إنجاز الطالب» بمكوّنات دفتر المعلم. */
 export function guardianMonthlyMessage(p: GuardianPayload): string {
   const m = p.monthly!;
   const month = new Date(`${p.work_date}T00:00:00Z`).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const a = m.attendance;
-  const att = [a.present ? `حاضر ${a.present}` : null, a.late ? `متأخر ${a.late}` : null, a.absent ? `غائب ${a.absent}` : null, a.excused ? `معذور ${a.excused}` : null].filter(Boolean);
   const lines = [
+    '*التقرير الشهري للطالب*',
+    'بطاقة إنجاز الطالب',
     'السلام عليكم ورحمة الله وبركاته',
-    `ولي أمر ${p.gender === 'f' ? 'الطالبة' : 'الطالب'}: ${p.student}`,
-    `التقرير الشهري — ${p.circle} — ${month}:`,
+    guardianLine(p),
+    `تقرير أداء الطالب خلال شهر ${month}`,
   ];
   if (p.circle_type !== 'course') {
-    if (m.current_juz) lines.push(`• الجزء الحالي: ${m.current_juz}`);
-    lines.push(`• الحفظ الكلي: ${formatQuarters(m.total_new_quarters)}`);
-    lines.push(`• حفظ الشهر: ${formatQuarters(m.month_new_quarters)}`);
+    lines.push(`الجزء الحالي: ${m.current_juz ?? '—'}`);
+    lines.push(`عدد الأجزاء المحفوظة: ${m.memorized_juz ?? 0}`);
+    lines.push(`مجموع حفظ الشهر: ${formatQuarters(m.month_new_quarters)}`);
+    lines.push(`مجموع مراجعة الشهر: ${formatQuarters(m.month_review_quarters ?? 0)}`);
   }
-  lines.push(`• الحضور: ${att.length ? att.join('، ') : 'لم يُسجَّل بعد'}`);
+  lines.push(`عدد أيام الحضور: ${m.recorded_days ? `${m.present_days ?? 0} من ${m.recorded_days}` : 'لم يُسجَّل بعد'}`);
   if (m.plan_quarters && m.plan_quarters > 0) {
     const done = Number(m.plan_done ?? 0);
     const pct = Math.round((done / m.plan_quarters) * 100);
     const kind = PLAN_KIND[m.plan_kind ?? 'new_memorization'] ?? 'حفظ';
-    lines.push(`• خطة الشهر (${kind}): ${formatQuarters(m.plan_quarters)}، أُنجز منها ${formatQuarters(done)} (${pct}%)`);
+    lines.push(`خطة الشهر (${kind}): ${formatQuarters(m.plan_quarters)}، أُنجز منها ${formatQuarters(done)} (${pct}%)`);
   }
-  lines.push(`${p.teacher ? `المعلم: ${p.teacher} — ` : ''}أكاديمية سفراء القرآن`);
+  lines.push(`ملاحظات المعلم: ${m.teacher_notes?.trim() || EMPTY}`);
+  if (p.teacher) lines.push(`المعلم: ${p.teacher}`);
+  lines.push(footer(p.center));
   return lines.join('\n');
 }
 
 /** نص الرسالة بحسب نوعها */
 export const guardianText = (p: GuardianPayload) => (p.kind === 'monthly' && p.monthly ? guardianMonthlyMessage(p) : guardianMessage(p));
 
+/** الرسالة اليومية (D146، D195): «التقرير اليومي للطالب» — بلا سطر «تقرير الحلقة ليوم…» ولا اسم المعلم؛ اليوم والتاريخ في الذيل. */
 export function guardianMessage(p: GuardianPayload): string {
   const d = new Date(`${p.work_date}T00:00:00Z`);
   const weekday = d.toLocaleDateString('ar-EG', { weekday: 'long', timeZone: 'UTC' });
   const date = p.work_date.replace(/-/g, '/');
-  const lines = [
-    'السلام عليكم ورحمة الله وبركاته',
-    `ولي أمر ${p.gender === 'f' ? 'الطالبة' : 'الطالب'}: ${p.student}`,
-    `تقرير ${p.circle} ليوم ${weekday} ${date}:`,
-  ];
-  if (p.attendance && ATTENDANCE[p.attendance]) lines.push(`• الحضور: ${ATTENDANCE[p.attendance]}`);
-  const work = [...p.work].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-  for (const w of work) {
-    const label = KIND[w.kind];
-    if (!label) continue;
+  const work = [...p.work].filter((w) => w.kind !== 'new_assignment').sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  const text = (w: GuardianPayload['work'][number]) => {
     const amount = formatQuarters(w.quarters);
     const range = rangeText(w.start_idx, w.end_idx);
-    const what = w.kind === 'reading' && w.book ? `${w.book}: ${amount}` : range ? `${range} (${amount})` : amount;
-    lines.push(`• ${label}: ${what}`);
+    return w.kind === 'reading' && w.book ? `${w.book}: ${amount}` : range ? `${range} (${amount})` : amount;
+  };
+  const of = (kind: string) => work.filter((w) => w.kind === kind).map(text).join('، ');
+  const missed = (k: 'new_memorization' | 'review') => (p.missed?.includes(k) ? MISSED[k] : '');
+  const assignment = p.work.filter((w) => w.kind === 'new_assignment').map((w) => (w.quarters || w.start_idx != null ? text(w) : '')).filter(Boolean).join('، ');
+  const lines = [
+    '*التقرير اليومي للطالب*',
+    'السلام عليكم ورحمة الله وبركاته',
+    guardianLine(p),
+    'تقرير أداء الطالب اليومي',
+    `الحضور: ${p.attendance && ATTENDANCE[p.attendance] ? ATTENDANCE[p.attendance] : EMPTY}`,
+  ];
+  if (p.circle_type !== 'course') {
+    lines.push(`الحفظ المنجز: ${of('new_memorization') || missed('new_memorization') || EMPTY}`);
+    lines.push(`المراجعة: ${of('review') || missed('review') || EMPTY}`);
+    lines.push(`الواجب: ${assignment || EMPTY}`);
   }
-  // D185: «لم يحفظ / لم يراجع» بعد الأعمال، ولا يُكرَّر نوع سُجّل له عمل
-  for (const k of ['new_memorization', 'review'] as const) {
-    if (p.missed?.includes(k) && !work.some((w) => w.kind === k)) lines.push(`• ${KIND[k]}: ${MISSED[k]}`);
+  for (const k of ['tathbeet', 'reading']) {
+    const v = of(k);
+    if (v) lines.push(`${KIND[k]}: ${v}`);
   }
-  const notes = [...new Set([...work.map((w) => w.note), p.attendance_note].map((n) => n?.trim()).filter((n): n is string => !!n))];
-  for (const n of notes) lines.push(`• ملاحظة المعلم: ${n}`);
-  lines.push(`${p.teacher ? `المعلم: ${p.teacher} — ` : ''}أكاديمية سفراء القرآن`);
+  const notes = [...new Set([...p.work.map((w) => w.note), p.attendance_note].map((n) => n?.trim()).filter((n): n is string => !!n))];
+  lines.push(`ملاحظات المعلم: ${notes.join('، ') || EMPTY}`);
+  lines.push(footer(p.center));
+  lines.push(`${weekday} ${date}`);
   return lines.join('\n');
 }

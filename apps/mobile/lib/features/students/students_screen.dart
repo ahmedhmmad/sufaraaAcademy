@@ -272,12 +272,12 @@ class _GuardianButtonState extends ConsumerState<GuardianButton> {
       final daily = widget.dailyCircle;
       if (daily != null) {
         await ref.read(apiProvider).queueGuardianSummary(widget.studentId, daily, ymd(DateTime.now()));
-        if (mounted) showToast(context, 'سيُرسل إنجاز اليوم لولي الأمر من رقم الأكاديمية (إن سُجّل له حضور أو حفظ اليوم)');
+        if (mounted) showToast(context, 'سيُرسل التقرير اليومي لولي الأمر من رقم الأكاديمية (إن سُجّل له حضور أو حفظ اليوم)');
         return;
       }
       final r = await ref.read(apiProvider).queueGuardianMonthly(widget.studentId);
       setState(() => _s = {..._s!, 'last': {'status': r['status'], 'due_at': r['due_at'], 'sent_at': null, 'error': null}});
-      if (mounted) showToast(context, 'سيُرسل ملخص الشهر لولي الأمر خلال دقائق من رقم الأكاديمية');
+      if (mounted) showToast(context, 'سيُرسل التقرير الشهري لولي الأمر خلال دقائق من رقم الأكاديمية');
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     } finally {
@@ -322,7 +322,7 @@ class _GuardianButtonState extends ConsumerState<GuardianButton> {
           icon: _busy
               ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: StatusColors.ok.fg))
               : const Icon(Icons.chat_outlined, size: 16),
-          label: const Text('إرسال لولي الأمر', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          label: Text(daily ? 'إرسال التقرير اليومي' : 'إرسال التقرير الشهري', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         ),
       ),
       if (note != null)

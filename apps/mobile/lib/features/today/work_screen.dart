@@ -608,7 +608,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         Row(children: [
           Expanded(
             child: Text(
-              _guardianPhone == false ? 'إرسال الإنجاز اليومي لولي الأمر (لا رقم واتساب)' : 'إرسال الإنجاز اليومي لولي الأمر',
+              _guardianPhone == false ? 'إرسال التقرير اليومي لولي الأمر (لا رقم واتساب)' : 'إرسال التقرير اليومي لولي الأمر',
               style: TextStyle(color: _guardianPhone == false ? Brand.inkMuted : Brand.navy, fontWeight: FontWeight.w700, fontSize: 14),
             ),
           ),
