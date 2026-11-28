@@ -2,6 +2,9 @@
 # نشر إصدار من الويب (يعمل على الخادم كـ root): بناء ثم تبديل رمزي ثم إعادة التشغيل مع التراجع عند الفشل.
 #   bash release.sh /path/to/sufraa-source.tar.gz
 set -euo pipefail
+# D198: نشر واحد في كل مرة؛ نشر ثانٍ أثناء نشر جارٍ يفشل فوراً بدل أن يتداخل معه
+exec 9>/var/lock/sufaraa-release.lock
+flock -n 9 || { echo "نشر آخر جارٍ على الخادم؛ أعد المحاولة بعد انتهائه"; exit 1; }
 TARBALL="${1:?المسار إلى أرشيف الكود}"
 ROOT=/opt/sufraa
 TS=$(date +%Y%m%d%H%M%S)
