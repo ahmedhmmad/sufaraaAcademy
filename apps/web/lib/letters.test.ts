@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inlineHtml, letterBodyHtml, letterBodyText, parseLetterBody } from './letters';
+import { inlineHtml, LETTER_TABLE_FIT_JS, letterBodyHtml, letterBodyText, parseLetterBody } from './letters';
 
 describe('نص الكتاب الرسمي (D124)', () => {
   it('الأقسام والبنود والفقرات كما في التعميم المرفق', () => {
@@ -51,5 +51,15 @@ describe('تنسيق نص الكتاب والصور (D143)', () => {
     expect(html).toContain('class="lt-img lt-half"');
     expect(html).toContain('<figcaption>حفل التكريم</figcaption>');
     expect(letterBodyHtml([{ t: 'img', n: 3 }])).toContain('صورة 3 غير مرفوعة');
+  });
+});
+
+describe('ملاءمة جداول الكتاب لعرض الصفحة (متابعة D199)', () => {
+  it('الدالة نص JS صالح يُضمَّن في الورقة، والجدول بلا تصغير ثابت', () => {
+    const fit = new Function(`${LETTER_TABLE_FIT_JS}; return sufraaFitTables;`)();
+    expect(typeof fit).toBe('function');
+    const html = letterBodyHtml(parseLetterBody(`| ${Array.from({ length: 15 }, (_, i) => `ع${i}`).join(' | ')} |\n| ${Array(15).fill('س').join(' | ')} |`));
+    expect(html).toContain('<table class="lt-tbl">');
+    expect(html).not.toContain('lt-dense');
   });
 });

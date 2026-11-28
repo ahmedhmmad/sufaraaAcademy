@@ -3,11 +3,11 @@
 // محرّر نص الكتاب والتعميم والمحضر (D143، spec/56): أزرار تنسيق فوق الصندوق النصي نفسه، ومعاينة حيّة بالشكل المطبوع،
 // وصور داخل النص (20 على الأكثر، spec/85) تُرفع للمسودة المحفوظة وتوضع في مكان المؤشر. الأزرار تضع علامات صغيرة في النص
 // (**عريض** و__تسطير__ و«>> » للتوسيط…) فيبقى الصندوق كما يعرفه الكاتب، والكتب القديمة كما هي.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { btnGhost, inputCls, Notice } from '@/components/ui';
 import { BRAND } from '@/lib/brand';
 import { rpc } from '@/lib/client-api';
-import { LETTER_LIMITS, letterBodyCss, letterBodyHtml, parseLetterBody, type LetterImageSrc } from '@/lib/letters';
+import { LETTER_LIMITS, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, parseLetterBody, type LetterImageSrc } from '@/lib/letters';
 import { ImportFromFile, type UploadedImage } from './ImportFromFile';
 
 interface LetterImage {
@@ -119,6 +119,11 @@ export function BodyEditor({ value, onChange, letterId, label, hint, minutes }: 
 
   const srcs = new Map<number, LetterImageSrc>(images.map((i) => [i.n, { src: `/api/v1/letter-images/${i.id}`, width: i.width, caption: i.caption }]));
   const html = letterBodyHtml(parseLetterBody(value), srcs);
+  // جداول المعاينة بالملاءمة نفسها التي في الـPDF (سطر واحد لكل خلية بأكبر خط يتسع لعرض المعاينة)
+  const previewRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (previewRef.current) fitPreviewTables(previewRef.current);
+  }, [html]);
   const tool = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-line bg-white px-2.5 text-sm font-bold text-navy hover:bg-navy-50';
 
   return (
@@ -172,7 +177,7 @@ export function BodyEditor({ value, onChange, letterId, label, hint, minutes }: 
           <style>{PREVIEW_CSS}</style>
           <p className="mb-2 text-xs font-bold text-gold-700">المعاينة كما سيُطبع</p>
           {/* النص مهرَّب في letterBodyHtml قبل التنسيق */}
-          <div className="lt-preview" dangerouslySetInnerHTML={{ __html: html || '<p style="color:#5B6478">يظهر النص هنا…</p>' }} />
+          <div ref={previewRef} className="lt-preview" dangerouslySetInnerHTML={{ __html: html || '<p style="color:#5B6478">يظهر النص هنا…</p>' }} />
         </div>
       </div>
       <p className="text-xs text-ink-muted">{hint}</p>
@@ -207,4 +212,11 @@ export function BodyEditor({ value, onChange, letterId, label, hint, minutes }: 
       {err ? <Notice kind="error">{err}</Notice> : null}
     </div>
   );
+}
+
+/** دالة الملاءمة من نصها المشترك مع ورقة الـPDF (مصدر واحد) */
+let fitFn: ((root: ParentNode, width?: number) => void) | null = null;
+function fitPreviewTables(root: HTMLElement) {
+  fitFn ??= new Function(`${LETTER_TABLE_FIT_JS}; return sufraaFitTables;`)() as (root: ParentNode, width?: number) => void;
+  fitFn(root);
 }

@@ -11,7 +11,7 @@ import { CONTACT_ICON_D } from '@/lib/contact-icons';
 import { hijriLine } from '@/lib/date-line';
 import { readCertFile } from './cert-files';
 import { readArchiveFile } from './archive-files';
-import { letterBodyCss, letterBodyHtml, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
+import { LETTER_CONTENT_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
 
 export interface MinutesMeta {
   meeting_date?: string | null;
@@ -193,6 +193,8 @@ table.sigs .sc { font-size: 6.5pt; color: ${BRAND.inkMuted}; line-height: 1.2; m
 ${d.preview ? `<div class="draftmark">مسودة للمعاينة — غير معتمدة</div>` : ''}
 ${barcodePage && !d.preview ? `<div class="verify" style="top: ${(barcodePage - 1) * 297 + 259}mm">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi></div>` : ''}
 ${footerHtml(contacts)}
+<script>${LETTER_TABLE_FIT_JS}
+(function () { var f = function () { sufraaFitTables(document, ${LETTER_CONTENT_WIDTH_PX}); }; f(); if (document.fonts) document.fonts.ready.then(f); })();</script>
 </body></html>`;
 }
 
