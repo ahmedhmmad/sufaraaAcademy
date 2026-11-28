@@ -6,6 +6,7 @@ import { meetingProvidersConfigured } from '@/lib/server/learning-meeting';
 import { UUID_RE } from '@/lib/uuid';
 
 export type ScheduleResult = { ok: boolean; text: string };
+type SlotBookingPolicy = { provider: keyof ReturnType<typeof meetingProvidersConfigured>; before_link: boolean };
 
 const messages: Record<string, string> = {
   learning_forbidden: 'يتطلب هذا الإجراء صلاحية على الطالب أو الحلقة.',
@@ -33,10 +34,11 @@ export async function scheduleAction(_state: ScheduleResult, form: FormData): Pr
   const response = async () => {
     if ((operation === 'book' || operation === 'cancel_booking' || operation === 'remind') && (!validSlot || !validStudent)) return null;
     if (operation === 'book') {
-      const { data: provider, error } = await supabase.rpc('learning_slot_provider', { p_slot: slot, p_student: student });
+      const { data, error } = await supabase.rpc('learning_slot_booking_policy', { p_slot: slot, p_student: student });
       if (error) return { error, data: null };
+      const policy = data as SlotBookingPolicy | null;
       const configured = meetingProvidersConfigured();
-      if (typeof provider !== 'string' || !Object.hasOwn(configured, provider) || !configured[provider as keyof typeof configured]) {
+      if (policy && !policy.before_link && !configured[policy.provider]) {
         return { error: { message: 'learning_provider_unavailable' }, data: null };
       }
       return supabase.rpc('learning_book', { p_slot: slot, p_student: student });

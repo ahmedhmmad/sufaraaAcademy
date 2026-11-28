@@ -10,7 +10,7 @@ import { meetingProviderName, type MeetingProvider } from '@/lib/learning-meetin
 
 type Slot = { id: string; course: string; start: string; end: string; capacity: number; cancelled: boolean; url: string | null; provider: MeetingProvider; meeting_state: string };
 type Teaching = Slot & { has_link: boolean; students: { id: string; name: string }[] };
-type Learning = Slot & { student_id: string; student: string; teacher: string; booked: boolean; spots: number; host_linked: boolean; has_link: boolean };
+type Learning = Slot & { student_id: string; student: string; teacher: string; booked: boolean; spots: number; host_linked: boolean; has_link: boolean; before_link: boolean };
 export type Schedule = { circles: { id: string; name: string }[]; teaching: Teaching[]; learning: Learning[]; host_linked: boolean; provider: MeetingProvider };
 export type WhatsAppPreference = { enabled: boolean; has_phone: boolean };
 
@@ -60,7 +60,7 @@ export function LearningSchedule({ data, preference, configured }: { data: Sched
         <Card title="إتاحة أوقات للحجز">
           <p className="mb-3 text-sm text-ink-muted">{configured[data.provider] && data.host_linked
             ? `ينشئ النظام رابط ${meetingProviderName[data.provider]} تلقائيًا بعد أول حجز.`
-            : `يمكن حفظ الأوقات الآن. يُفتح الحجز عند اكتمال ربط حسابك بـ${meetingProviderName[data.provider]}.`}</p>
+            : `يمكن نشر الأوقات الآن. تضيف المنصة رابط اللقاء تلقائيًا بعد ربط حسابك بـ${meetingProviderName[data.provider]}.`}</p>
           <ActionForm operation="publish" label="نشر الأوقات" primary>
             <input type="hidden" name="timezone" value={timezone} />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -108,11 +108,15 @@ export function LearningSchedule({ data, preference, configured }: { data: Sched
             {item.cancelled ? <p className="text-sm text-ink-muted">الموعد ملغى</p> : item.booked ? (
               <div className="space-y-2">
                 {item.url ? <a href={item.url} target="_blank" rel="noreferrer" className="text-sm font-bold text-navy underline">الانضمام عبر {meetingProviderName[item.provider]}</a>
-                  : <p className="text-sm">{item.meeting_state === 'review' ? 'الحجز مؤكد. تراجع الإدارة رابط اللقاء.' : 'الحجز مؤكد. يظهر رابط الانضمام قبل الحصة بـ15 دقيقة بعد تجهيزه.'}</p>}
+                  : <p className="text-sm">{item.meeting_state === 'review' ? 'الحجز مؤكد. تراجع الإدارة رابط اللقاء.'
+                    : item.before_link && !item.has_link ? 'الحجز مؤكد. يُضاف رابط اللقاء تلقائيًا بعد ربط حساب المعلم، ويظهر هنا قبل الحصة بـ15 دقيقة.'
+                    : 'الحجز مؤكد. يظهر رابط الانضمام قبل الحصة بـ15 دقيقة بعد تجهيزه.'}</p>}
                 <ActionForm operation="cancel_booking" slot={item.id} student={item.student_id} label="إلغاء الحجز" />
               </div>
-            ) : configured[item.provider] && item.host_linked
-              ? <ActionForm operation="book" slot={item.id} student={item.student_id} label={`حجز موعد · ${item.spots} متاح`} />
+            ) : item.before_link || (configured[item.provider] && item.host_linked)
+              ? <ActionForm operation="book" slot={item.id} student={item.student_id} label={`حجز موعد · ${item.spots} متاح`}>
+                {item.before_link && !item.has_link && <p className="text-sm text-ink-muted">يُضاف رابط اللقاء تلقائيًا بعد ربط حساب المعلم.</p>}
+              </ActionForm>
               : <p className="text-sm text-ink-muted">يُفتح الحجز بعد اكتمال ربط المعلم بـ{meetingProviderName[item.provider]}.</p>}
           </Card>
         ))}

@@ -1,6 +1,6 @@
 begin;
 set search_path=public,extensions;
-select plan(38);
+select plan(49);
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims',json_build_object('sub',p,'aal','aal2','role','authenticated')::text,true);
 $$;
@@ -139,6 +139,42 @@ reset role;
 select is((select count(*) from private.learning_bookings where slot_id=(select id from moved_slot) and cancelled_at is null),1::bigint,'reschedule keeps existing booking');
 select is((select due_at from private.learning_whatsapp_jobs where scope_id=(select id from moved_slot) and kind='student_hour'),
   now()+interval '4 hours','reschedule moves the reminder to one hour before the new start');
+
+insert into private.learning_deferred_link_circles(circle_id) values ('97000000-0000-0000-0000-000000000007');
+select pg_temp.login('97000000-0000-0000-0000-000000000005');
+set local role authenticated;
+select is(public.learning_slot_booking_policy(pg_temp.slot(8),'97000000-0000-0000-0000-000000000013')->>'before_link',
+  'true','booking policy exposes the permission before the host is linked');
+select lives_ok($$select pg_temp.book(8,'97000000-0000-0000-0000-000000000013')$$,'parent books with no Zoom host');
+select ok(exists(select 1 from jsonb_array_elements(public.learning_schedule()->'learning') s
+  where s->>'id'=pg_temp.slot(8)::text and (s->>'booked')::boolean and (s->>'before_link')::boolean
+    and s->>'url' is null),'schedule confirms the booking while waiting for the link');
+reset role;
+select is(public.admin_learning_meeting_claim('zoom'),null::jsonb,'room creation waits for a host');
+update private.learning_whatsapp_jobs set due_at=now() where scope_id=pg_temp.slot(8) and kind='teacher_hour';
+select is(public.admin_learning_whatsapp_claim(),null::jsonb,'an unlinked reserved lesson does not send a reminder');
+select is((select status from private.learning_whatsapp_jobs where scope_id=pg_temp.slot(8) and kind='teacher_hour'),
+  'pending','the reminder stays queued while the link is missing');
+select pg_temp.login('97000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select lives_ok($$select public.learning_reschedule_slot(pg_temp.slot(8),(now()+interval '9 hours') at time zone 'UTC',
+  'UTC',90,now()+interval '8 hours',now()+interval '10 hours')$$,'admin can move a booking waiting for its link');
+select public.learning_set_meeting_provider('google_meet');
+reset role;
+create temporary table deferred_room_job as select public.admin_learning_meeting_claim('google_meet') as job;
+select is((select job->>'id' from deferred_room_job),pg_temp.slot(9)::text,'selected linked provider picks up the rescheduled booking');
+select public.admin_learning_meeting_finish(pg_temp.slot(9),(select (job->>'attempt')::uuid from deferred_room_job),
+  'ready','https://meet.google.com/abc-defg-hij','spaces/deferred');
+select is((select s.meeting_provider||':'||s.meeting_state from private.learning_slots s where s.id=pg_temp.slot(9)),
+  'google_meet:ready','the link is saved on the same reserved slot');
+select is(public.admin_learning_meeting_claim('google_meet'),null::jsonb,'the reserved slot does not get a second meeting');
+update private.learning_slots set starts_at=now()+interval '10 minutes',ends_at=now()+interval '70 minutes' where id=pg_temp.slot(9);
+select pg_temp.login('97000000-0000-0000-0000-000000000005');
+set local role authenticated;
+select ok(exists(select 1 from jsonb_array_elements(public.learning_schedule()->'learning') s
+  where (s->>'booked')::boolean and s->>'url'='https://meet.google.com/abc-defg-hij'),
+  'the existing booking exposes the link within the join window');
+reset role;
 
 select * from finish();
 rollback;
