@@ -1,13 +1,22 @@
 import type { Metadata } from 'next';
-import { PublicCourseListing } from '@/components/learning/PublicLearning';
+import { PublicLanding } from '@/components/learning/PublicLanding';
 import { publishedLearningCourses } from '@/lib/server/learning-catalog';
 
-export const metadata: Metadata = {
+const arabicMetadata: Metadata = {
   title: { absolute: 'أكاديمية سفراء القرآن' },
   description: 'أكاديمية سفراء القرآن لتعليم القرآن الكريم وعلومه',
 };
 
-export default async function LandingPage({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
+type LandingPageProps = { searchParams: Promise<{ lang?: string }> };
+
+export async function generateMetadata({ searchParams }: LandingPageProps): Promise<Metadata> {
+  return (await searchParams).lang === 'en' ? {
+    title: { absolute: 'Sufaraa Al-Quran Academy' },
+    description: 'Explore courses in Quran recitation, Tajweed, and Quranic studies.',
+  } : arabicMetadata;
+}
+
+export default async function LandingPage({ searchParams }: LandingPageProps) {
   const [{ lang }, courses] = await Promise.all([searchParams, publishedLearningCourses().catch(() => null)]);
-  return <PublicCourseListing courses={courses ?? []} english={lang === 'en'} landing unavailable={courses === null} />;
+  return <PublicLanding courses={courses ?? []} english={lang === 'en'} unavailable={courses === null} />;
 }
