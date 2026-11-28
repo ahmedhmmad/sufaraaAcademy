@@ -48,6 +48,8 @@ export default async function SettingsPage() {
     { href: '/evaluation-templates', title: 'قوالب التقييم', text: 'معايير الاختبارات وأوزانها ودرجة النجاح وخصم الأخطاء والتنبيهات', icon: 'exams', show: can(me, 'evaluation_templates.manage') },
     { href: '/certificates/settings', title: 'الشهادات', text: 'قوالب الشهادات وأنواعها، والموقّعون وصور توقيعاتهم', icon: 'star', show: can(me, 'certificates.approve') },
     { href: '/settings/data-quality', title: 'جودة البيانات ونقطة الانطلاق', text: 'ما يحتاج إكمالاً قبل يناير: حلقات بلا جدول أو معلم، وطلاب بلا موضع، وتقارير فيها أخطاء، وتطبيق نقطة الانطلاق', icon: 'clipboard', show: true },
+    // D196: لمدير النظام وحده (لا تُمنح من شاشة الصلاحيات)
+    { href: '/settings/purge', title: 'حذف البيانات بين تاريخين', text: 'حذف نهائي لما أُدخل في مدة تختارها: حضور الطلاب أو المعلمين، أو أعمال التسميع، أو سجلات التسجيل، بعد معاينة ونسخة Excel', icon: 'alert', show: me.global_roles.includes('admin') },
     { href: '/import', title: 'الاستيراد من Excel', text: 'المعلمون والطلاب (مع حلقاتهم)، وأعمال الطلاب، وحضور المعلمين', icon: 'import', show: can(me, 'users.create_student') || can(me, 'users.create_staff') },
   ];
 
