@@ -141,14 +141,20 @@ export function letterBodyHtml(blocks: LetterBlock[], images: Map<number, Letter
  * والرأس سطران على الأكثر، بأكبر خط يتسع به الجدول لعرض الصفحة: يبدأ من خط الجدول (0.9 من خط الكتاب) وينزل ربع بكسل حتى 7px،
  * وإن لم يتسع حتى عندها التفّت خلاياه (lt-wrap) فلا يتجاوز الصفحة أبداً. كل جدول بخطه (الجدول القليل الأعمدة لا يصغر بسبب غيره).
  * نص JS عادي يُضمَّن في ورقة الـPDF (Chromium عبر Playwright) ويُشغَّل في المعاينة؛ width: عرض المنطقة الآمنة بالبكسل (يُقاس من أب الجدول إن غاب).
+ * يُقاس كل جدول بعرض الصفحة نفسه (width ثابت أثناء القياس): نافذة Playwright عرضها 1280px لا عرض A4، فكان الجدول بعرض 100% منها
+ * أعرض من الصفحة دائماً فينزل كل جدول إلى أصغر خط (ملاحظة المالك 2026-11-29 على معاينة كشف الرواتب).
  */
 export const LETTER_TABLE_FIT_JS = `function sufraaFitTables(root, width) {
   var MIN = 7, STEP = 0.25;
   var tables = Array.prototype.slice.call(root.querySelectorAll('table.lt-tbl'));
+  // عدد الأسطر: مواضع رؤوس المقاطع، وما تقارب منها (أقل من نصف الخط) سطر واحد (خطان مختلفان في سطر لا يُعدّان سطرين)
   function lines(el) {
     var r = document.createRange(); r.selectNodeContents(el);
-    var tops = {}, n = 0, rects = r.getClientRects();
-    for (var i = 0; i < rects.length; i++) if (rects[i].width > 0) { var k = Math.round(rects[i].top); if (!tops[k]) { tops[k] = 1; n++; } }
+    var rects = r.getClientRects(), tops = [], half = parseFloat(getComputedStyle(el).fontSize) / 2;
+    for (var i = 0; i < rects.length; i++) if (rects[i].width > 0) tops.push(rects[i].top);
+    tops.sort(function (a, b) { return a - b; });
+    var n = tops.length ? 1 : 0;
+    for (var j = 1; j < tops.length; j++) if (tops[j] - tops[j - 1] > half) n++;
     return n;
   }
   function fits(t, w) {
@@ -163,9 +169,11 @@ export const LETTER_TABLE_FIT_JS = `function sufraaFitTables(root, width) {
     t.style.display = '';
     var w = width || t.parentElement.clientWidth;
     var max = parseFloat(getComputedStyle(t).fontSize);
-    for (var s = max; s >= MIN; s -= STEP) { t.style.fontSize = s + 'px'; if (fits(t, w)) return; }
-    t.style.fontSize = MIN + 'px';
-    t.classList.add('lt-wrap');
+    t.style.width = w + 'px';
+    var s = max;
+    for (; s >= MIN; s -= STEP) { t.style.fontSize = s + 'px'; if (fits(t, w)) break; }
+    if (s < MIN) { t.style.fontSize = MIN + 'px'; t.classList.add('lt-wrap'); }
+    t.style.width = '';
   });
   // الجداول المتشابهة (العدد نفسه من الأعمدة، ككشوف المراكز) بخط واحد: أصغر ما احتاجه أحدها، فلا تختلف بين جدول وآخر
   var group = {};
