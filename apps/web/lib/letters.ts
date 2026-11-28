@@ -7,6 +7,9 @@ export type LetterBlock =
   | { t: 'tbl'; rows: string[][] }
   | { t: 'img'; n: number };
 
+/** حدود النص (D143، ورُفعت مع الاستيراد من ملف spec/85): الجدول 300 صف و15 عموداً والخلية 500 حرف، و20 صورة للكتاب، و300 كتلة، والفقرة 4000 حرف */
+export const LETTER_LIMITS = { rows: 300, cols: 15, cell: 500, images: 20, blocks: 300, text: 4000 } as const;
+
 const ORDINALS = /^(أولاً|أولًا|اولا|ثانياً|ثانيًا|ثالثاً|ثالثًا|رابعاً|رابعًا|خامساً|خامسًا|سادساً|سادسًا|سابعاً|سابعًا|ثامناً|ثامنًا|تاسعاً|تاسعًا|عاشراً|عاشرًا)\s*[:：]/;
 const IMG = /^\[\s*صورة\s*([0-9٠-٩]+)\s*\]$/;
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
@@ -15,7 +18,7 @@ const cells = (l: string) => {
   const parts = l.split('|').map((c) => c.trim());
   if (l.trim().startsWith('|')) parts.shift();
   if (l.trim().endsWith('|')) parts.pop();
-  return parts.slice(0, 10);
+  return parts.slice(0, LETTER_LIMITS.cols);
 };
 
 export function parseLetterBody(text: string): LetterBlock[] {
@@ -32,7 +35,7 @@ export function parseLetterBody(text: string): LetterBlock[] {
         i++;
       }
       i--;
-      if (rows.length) out.push({ t: 'tbl', rows: rows.slice(0, 50) });
+      if (rows.length) out.push({ t: 'tbl', rows: rows.slice(0, LETTER_LIMITS.rows) });
       continue;
     }
     const img = IMG.exec(l);
@@ -68,8 +71,9 @@ export function parseLetterBody(text: string): LetterBlock[] {
 
 export function letterBodyText(blocks: LetterBlock[]): string {
   return blocks
-    .map((b) => {
-      if (b.t === 'tbl') return b.rows.map((r) => `| ${r.join(' | ')} |`).join('\n');
+    .map((b, i) => {
+      // جدولان متتاليان يفصلهما سطر فارغ، وإلا قُرئا جدولاً واحداً
+      if (b.t === 'tbl') return (blocks[i - 1]?.t === 'tbl' ? '\n' : '') + b.rows.map((r) => `| ${r.join(' | ')} |`).join('\n');
       if (b.t === 'img') return `[صورة ${b.n}]`;
       if (b.t === 'li') return `- ${b.x}`;
       if (b.t === 'ul') return `• ${b.x}`;
@@ -117,7 +121,9 @@ export function letterBodyHtml(blocks: LetterBlock[], images: Map<number, Letter
       const [head, ...rest] = b.rows;
       const width = Math.max(...b.rows.map((r) => r.length));
       const pad = (r: string[]) => [...r, ...Array(width - r.length).fill('')];
-      out += `<table class="lt-tbl"><thead><tr>${pad(head ?? []).map((c) => `<th>${inlineHtml(c)}</th>`).join('')}</tr></thead><tbody>${rest
+      // الجدول الكثير الأعمدة بخط أصغر ليتسع لعرض الصفحة (spec/85 ق-3)
+      const dense = width > 11 ? ' lt-dense2' : width > 7 ? ' lt-dense' : '';
+      out += `<table class="lt-tbl${dense}"><thead><tr>${pad(head ?? []).map((c) => `<th>${inlineHtml(c)}</th>`).join('')}</tr></thead><tbody>${rest
         .map((r) => `<tr>${pad(r).map((c) => `<td>${inlineHtml(c)}</td>`).join('')}</tr>`)
         .join('')}</tbody></table>`;
     } else if (b.t === 'img') {
@@ -139,6 +145,9 @@ ul { margin: 0 0 1.5mm; padding-inline-start: 8mm; list-style: disc; }
 table.lt-tbl { width: 100%; border-collapse: collapse; margin: 1.5mm 0 2.5mm; font-size: 0.9em; }
 table.lt-tbl th { background: ${c.gold}; color: ${c.navy}; font-weight: 700; border: 0.3mm solid ${c.navy}; padding: 1mm 2mm; text-align: center; }
 table.lt-tbl td { border: 0.3mm solid ${c.navy}; padding: 1mm 2mm; text-align: center; color: ${c.navy}; }
+table.lt-tbl.lt-dense { font-size: 0.78em; } table.lt-tbl.lt-dense2 { font-size: 0.66em; }
+table.lt-tbl.lt-dense th, table.lt-tbl.lt-dense td, table.lt-tbl.lt-dense2 th, table.lt-tbl.lt-dense2 td { padding: 0.6mm 0.8mm; }
+table.lt-tbl thead { display: table-header-group; }
 table.lt-tbl tbody tr:nth-child(even) td { background: ${c.navyLight}; } table.lt-tbl tr { break-inside: avoid; }
 figure.lt-img { margin: 2mm auto 3mm; text-align: center; break-inside: avoid; }
 figure.lt-img img { max-width: 100%; max-height: 120mm; object-fit: contain; display: block; margin: 0 auto; }

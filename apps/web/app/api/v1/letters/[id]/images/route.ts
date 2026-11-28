@@ -1,4 +1,4 @@
-// رفع صورة داخل نص الكتاب أو التعميم أو المحضر (D143): للمسودة ممن يحرّرها، 5 صور على الأكثر، والملف على قرص الخادم.
+// رفع صورة داخل نص الكتاب أو التعميم أو المحضر (D143): للمسودة ممن يحرّرها، 20 صورة على الأكثر (spec/85)، والملف على قرص الخادم.
 // تُضمَّن في PDF المختوم عند الإصدار، ولا تُرفع ولا تُحذف بعده.
 import { NextResponse } from 'next/server';
 import { createSupabaseServer } from '@/lib/supabase/server';
@@ -39,7 +39,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (error) {
     await removeArchiveFile(key);
     const status = error.message === 'forbidden' ? 403 : error.message === 'validation_failed' ? 400 : error.message === 'not_found' ? 404 : 500;
-    return fail(status, error.message, error.message === 'validation_failed' ? 'تعذّر حفظ الصورة (الحد 5 صور للكتاب)' : 'تعذّر حفظ الصورة');
+    return fail(status, error.message, error.message === 'validation_failed' ? 'تعذّر حفظ الصورة (الحد 20 صورة للكتاب)' : 'تعذّر حفظ الصورة');
   }
   return NextResponse.json(data, { status: 201 });
 }

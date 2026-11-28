@@ -277,3 +277,6 @@ erDiagram
 - `private.subscription_confirmation_emails` يحفظ مستلم التأكيد والدورة ووقت التفعيل ومسار البوابة واللغة وحالة الإرسال. `(subscription_id, period_start)` فريد لكل فترة مؤكدة.
 - `private.subscription_confirmation_attempts` يحفظ وقت حجز كل محاولة وانتهائها. يسمح القيد بمحاولة جارية واحدة لكل رسالة، وتُستخدم أوقات الحجز لحدود الخطة المجانية. تُقرأ البيانات من دوال العامل المخصصة فقط.
 - 2026-11-28 (D194): لا جداول جديدة؛ دالتان لكشف طلاب الحلقة (`circle_students_roster`، `admin_fetch_circle_national_ids`) وحدث تدقيق `national_id_bulk_read`.
+
+## إضافة 2026-11-28 (D199): حدود نص الكتاب
+- لا جدول جديد للاستيراد من ملف (الملف لا يُحفظ). `private.letter_body_ok`: كتلة `tbl` حتى 300 صف و15 عموداً (كانت 50×10). `private.add_letter_image`: حتى 20 صورة للكتاب (كانت 5؛ `letter_images.n` يقبل 1–20 أصلاً). الهجرة `20261128000201_letter_import_limits.sql`.

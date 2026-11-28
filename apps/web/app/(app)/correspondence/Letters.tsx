@@ -180,7 +180,7 @@ function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCirc
         letterId={letter?.id ?? null}
         minutes={minutes}
         label={minutes ? 'المناقشات' : `نص ${noun}`}
-        hint="سطر لكل فقرة. «أولًا: …» أو «## » عنوان، و«- » أو «1. » بند مرقّم، و«• » بند نقطي، و«>> » سطر في الوسط، و**عريض** و__تسطير__، و«[صورة 1]» مكان الصورة. استعمل الأزرار ولا تحتاج حفظ العلامات."
+        hint="سطر لكل فقرة. «أولًا: …» أو «## » عنوان، و«- » أو «1. » بند مرقّم، و«• » بند نقطي، و«>> » سطر في الوسط، و**عريض** و__تسطير__، و«[صورة 1]» مكان الصورة. استعمل الأزرار ولا تحتاج حفظ العلامات، و«استيراد من ملف» يضع محتوى ملف Word أو Excel أو PDF جاهز."
       />
       <Field label="الختام" htmlFor="lt-c" hint={minutes ? 'مثل: وانتهى الاجتماع في تمام الساعة السادسة مساءً' : undefined}>
         <textarea id="lt-c" rows={2} value={closing} onChange={(e) => setClosing(e.target.value)} className={inputCls} />

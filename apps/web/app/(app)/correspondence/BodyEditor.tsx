@@ -1,13 +1,14 @@
 'use client';
 
 // محرّر نص الكتاب والتعميم والمحضر (D143، spec/56): أزرار تنسيق فوق الصندوق النصي نفسه، ومعاينة حيّة بالشكل المطبوع،
-// وصور داخل النص (5 على الأكثر) تُرفع للمسودة المحفوظة وتوضع في مكان المؤشر. الأزرار تضع علامات صغيرة في النص
+// وصور داخل النص (20 على الأكثر، spec/85) تُرفع للمسودة المحفوظة وتوضع في مكان المؤشر. الأزرار تضع علامات صغيرة في النص
 // (**عريض** و__تسطير__ و«>> » للتوسيط…) فيبقى الصندوق كما يعرفه الكاتب، والكتب القديمة كما هي.
 import { useEffect, useRef, useState } from 'react';
 import { btnGhost, inputCls, Notice } from '@/components/ui';
 import { BRAND } from '@/lib/brand';
 import { rpc } from '@/lib/client-api';
-import { letterBodyCss, letterBodyHtml, parseLetterBody, type LetterImageSrc } from '@/lib/letters';
+import { LETTER_LIMITS, letterBodyCss, letterBodyHtml, parseLetterBody, type LetterImageSrc } from '@/lib/letters';
+import { ImportFromFile, type UploadedImage } from './ImportFromFile';
 
 interface LetterImage {
   id: string;
@@ -108,6 +109,14 @@ export function BodyEditor({ value, onChange, letterId, label, hint, minutes }: 
     setImages((x) => x.filter((i) => i.id !== img.id));
   }
 
+  /** محتوى ملف مستورد (spec/85): عند المؤشر أو بدل النص كله، وصوره المرفوعة تُضاف إلى البطاقات */
+  function imported(text: string, mode: 'insert' | 'replace', added: UploadedImage[]) {
+    if (added.length) setImages((x) => [...x, ...added].sort((p, q) => p.n - q.n));
+    if (!text) return;
+    if (mode === 'replace') onChange(text);
+    else insertLine(text);
+  }
+
   const srcs = new Map<number, LetterImageSrc>(images.map((i) => [i.n, { src: `/api/v1/letter-images/${i.id}`, width: i.width, caption: i.caption }]));
   const html = letterBodyHtml(parseLetterBody(value), srcs);
   const tool = 'inline-flex h-9 min-w-9 items-center justify-center rounded-lg border border-line bg-white px-2.5 text-sm font-bold text-navy hover:bg-navy-50';
@@ -140,13 +149,14 @@ export function BodyEditor({ value, onChange, letterId, label, hint, minutes }: 
           جدول
         </button>
         {letterId ? (
-          <label className={`${tool} cursor-pointer ${images.length >= 5 || uploading ? 'pointer-events-none opacity-50' : ''}`}>
+          <label className={`${tool} cursor-pointer ${images.length >= LETTER_LIMITS.images || uploading ? 'pointer-events-none opacity-50' : ''}`}>
             {uploading ? 'جارٍ الرفع…' : 'إدراج صورة'}
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={images.length >= 5 || uploading} onChange={(e) => void upload(e.target.files?.[0])} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={images.length >= LETTER_LIMITS.images || uploading} onChange={(e) => void upload(e.target.files?.[0])} />
           </label>
         ) : (
           <span className="self-center text-xs text-ink-muted">احفظ المسودة أولاً لإدراج الصور</span>
         )}
+        <ImportFromFile letterId={letterId} imagesCount={images.length} bodyBlocks={parseLetterBody(value).length} className={tool} onInsert={imported} />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <textarea
