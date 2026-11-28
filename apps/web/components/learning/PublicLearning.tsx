@@ -9,13 +9,13 @@ export const publicCatalogPath = '/elrean/catalog';
 export const learningGoldAction = 'inline-flex min-h-12 w-fit items-center justify-center gap-3 rounded-xl bg-gold px-5 py-2.5 font-extrabold text-navy-900 hover:bg-gold-300';
 const shell = 'mx-auto w-full max-w-[1230px] px-5 sm:px-8';
 
-const formats = {
+export const formats = {
   live: ['لقاءات مباشرة', 'Live sessions'],
   self: ['تعلّم ذاتي', 'Self-paced'],
   mixed: ['تعلّم ذاتي ولقاءات مباشرة', 'Self-paced and live'],
 } as const;
 
-const languages = {
+export const languages = {
   ar: ['العربية', 'Arabic'],
   en: ['الإنجليزية', 'English'],
   both: ['العربية والإنجليزية', 'Arabic and English'],
@@ -85,27 +85,24 @@ function CourseArt({ fatiha }: { fatiha: boolean }) {
   );
 }
 
-export function PublicCourseListing({ courses, english, landing = false, unavailable = false }: {
-  courses: CatalogCourse[]; english: boolean; landing?: boolean; unavailable?: boolean;
+export function PublicCourseListing({ courses, english, unavailable = false }: {
+  courses: CatalogCourse[]; english: boolean; unavailable?: boolean;
 }) {
   const featured = courses.find((course) => course.code === 'C01') ?? courses[0];
   const otherCourses = courses.filter((course) => course.code !== featured?.code);
   const display = featured && coursePresentation(featured, english);
 
   return (
-    <PublicFrame english={english} languagePath={landing ? '/landing' : publicCatalogPath}>
+    <PublicFrame english={english} languagePath={publicCatalogPath}>
       <section className={styles.hero}>
         <div className={styles.ornament} aria-hidden="true"><span /><span /><span /></div>
         <div className={`${shell} relative z-10 py-14 sm:py-20 lg:py-24`}>
           <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.18] sm:text-6xl lg:text-7xl">
-            {landing
-              ? english ? <>Your journey with the Quran<br /><em>starts with one step</em></> : <>رحلتك مع القرآن<br /><em>تبدأ بخطوة</em></>
-              : english ? 'Course catalogue' : 'كتالوج الدورات'}
+            {english ? 'Course catalogue' : 'كتالوج الدورات'}
           </h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-navy-50 sm:text-xl">
             {english ? 'Explore Quran learning programmes from Sufaraa Al-Quran Academy.' : 'تعرّف على برامج أكاديمية سفراء القرآن لتعليم التلاوة والتجويد وعلوم القرآن.'}
           </p>
-          {landing && <Link className={`${learningGoldAction} mt-8`} href="#courses">{english ? 'Explore courses' : 'استكشف الدورات'} <LearningIcon name="arrow" /></Link>}
         </div>
       </section>
       <section id="courses" aria-labelledby="learning-course-list-title" className={`${shell} scroll-mt-6 py-12 sm:py-20`}>
