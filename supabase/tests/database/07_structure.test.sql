@@ -1,6 +1,6 @@
 -- المرحلة 2: الهيكل الإداري. عزل المراكز، ونطاقات O/S/K، وقواعد التسجيل، وRPC، وعمليات Admin على الطلاب (AC-2.x)
 begin;
-select plan(67);
+select plan(73);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -61,6 +61,28 @@ insert into public.enrollments (student_id, circle_id) values
   ('51000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-00000000000c');
 
 -- ======================= الرؤية والعزل =======================
+select pg_temp.login('a0000000-0000-0000-0000-000000000001', 'aal2');
+set local role authenticated;
+select is((select count(*) from public.students where status = 'active'
+  and home_center_id in ('c0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000b')),
+  4::bigint, 'القراءة العامة تشمل الطلاب النشطين في المركزين');
+select is((select count(*) from public.enrollments where status = 'active'
+  and center_id in ('c0000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000b')),
+  2::bigint, 'القراءة العامة تشمل تسجيلات المركزين');
+select set_config('request.headers', '{"x-sufraa-role":"teacher"}', true);
+select is((select count(*) from public.students), 0::bigint, 'جلسة المعلم لمدير بلا حلقات لا تكشف الطلاب');
+select is((select count(*) from public.enrollments), 0::bigint, 'جلسة المعلم لمدير بلا حلقات لا تكشف التسجيلات');
+select set_config('request.headers', '{}', true);
+
+reset role;
+insert into public.user_permission_denials (user_id, permission, created_by) values
+  ('a0000000-0000-0000-0000-000000000001', 'students.read', 'a0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select is((select count(*) from public.students), 0::bigint, 'السحب الفردي يحجب القراءة العامة للطلاب');
+select is((select count(*) from public.enrollments), 0::bigint, 'السحب الفردي يحجب القراءة العامة للتسجيلات');
+reset role;
+delete from public.user_permission_denials where user_id = 'a0000000-0000-0000-0000-000000000001' and permission = 'students.read';
+
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
 select results_eq($$select name from public.circles order by name$$, $$values ('حلقة أ1')$$, 'المعلم يرى حلقته فقط (O)');
