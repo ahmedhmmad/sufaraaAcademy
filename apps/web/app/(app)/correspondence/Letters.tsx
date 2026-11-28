@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, Empty, Field, inputCls, Notice } from '@/components/ui';
 import { letterWhatsapp, rpc, type Result } from '@/lib/client-api';
-import { LETTER_DEFAULTS, letterBodyText, parseLetterBody, type LetterBlock } from '@/lib/letters';
-import { BodyEditor } from './BodyEditor';
+import dynamic from 'next/dynamic';
+import { LETTER_DEFAULTS, LETTER_LIMITS, type LetterBlock } from '@/lib/letters';
 import { useAction } from '@/lib/use-action';
 import { withHonorific } from '@/lib/honorific';
 import { arabicIncludes } from '@/lib/arabic';
@@ -130,6 +130,12 @@ function cleanMeta(m: MinutesMeta): MinutesMeta {
 }
 
 // ---------------------------------------------------------------- المحرّر
+// محرّر النص المباشر (spec/86) يُحمَّل في المتصفح فقط وعند فتح المحرّر
+const BodyEditor = dynamic(() => import('./BodyEditor').then((m) => m.BodyEditor), {
+  ssr: false,
+  loading: () => <div className="h-96 animate-pulse rounded-xl border border-line bg-navy-50" aria-label="جارٍ تحميل المحرّر" />,
+});
+
 // D161 ب-6، ب-7: من يكتب بالتسلسل هو المُصدِر (بلا «جهة إصدار»)، والتعميم لمن يملك circulars.send
 function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCircular = true }: { letter: LetterFull | null; group: LetterGroup; options: SignerOption[]; onDone: () => void; hierarchyOnly?: boolean; canCircular?: boolean }) {
   const { busy, error, ready, run } = useAction();
@@ -139,7 +145,7 @@ function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCirc
   const [subject, setSubject] = useState(letter?.subject ?? '');
   const [addressee, setAddressee] = useState(letter?.addressee ?? '');
   const [greeting, setGreeting] = useState(letter?.greeting ?? LETTER_DEFAULTS.greeting);
-  const [body, setBody] = useState(letter ? letterBodyText(letter.body) : '');
+  const [blocks, setBlocks] = useState<LetterBlock[]>(letter?.body ?? []);
   const [closing, setClosing] = useState(letter?.closing ?? (minutes ? '' : LETTER_DEFAULTS.closing));
   const [issuer, setIssuer] = useState(letter?.issuer_line ?? LETTER_DEFAULTS.issuer_line);
   const [meta, setMeta] = useState<MinutesMeta>(letter?.meta && Object.keys(letter.meta).length ? letter.meta : { meeting_date: today(), attendees: [], absentees: [], agenda: [], decisions: [] });
@@ -147,10 +153,9 @@ function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCirc
     letter?.signers.map((s) => ({ user_id: s.user_id, title: s.title, honorific: s.honorific ?? '' })) ??
       (minutes ? [{ user_id: '', title: 'رئيس الاجتماع', honorific: '' }, { user_id: '', title: 'مقرّر الاجتماع', honorific: '' }] : [{ user_id: '', title: '', honorific: '' }]),
   );
-  const blocks = parseLetterBody(body);
   const setSigner = (i: number, p: Partial<{ user_id: string; title: string; honorific: string }>) => setSigners(signers.map((s, k) => (k === i ? { ...s, ...p } : s)));
   const ready2 =
-    title.trim().length >= 2 && blocks.length > 0 && signers.some((s) => s.user_id) && signers.every((s) => !s.user_id || s.title.trim().length >= 2) && (!minutes || !!meta.meeting_date);
+    title.trim().length >= 2 && blocks.length > 0 && blocks.length <= LETTER_LIMITS.blocks && signers.some((s) => s.user_id) && signers.every((s) => !s.user_id || s.title.trim().length >= 2) && (!minutes || !!meta.meeting_date);
   const noun = minutes ? 'المحضر' : 'الكتاب';
   return (
     <div className="space-y-3 rounded-2xl border border-gold bg-gold-soft p-4">
@@ -175,12 +180,12 @@ function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCirc
       </div>
       {minutes ? <MinutesFields meta={meta} setMeta={setMeta} options={options} /> : null}
       <BodyEditor
-        value={body}
-        onChange={setBody}
+        value={blocks}
+        onChange={setBlocks}
         letterId={letter?.id ?? null}
         minutes={minutes}
         label={minutes ? 'المناقشات' : `نص ${noun}`}
-        hint="سطر لكل فقرة. «أولًا: …» أو «## » عنوان، و«- » أو «1. » بند مرقّم، و«• » بند نقطي، و«>> » سطر في الوسط، و**عريض** و__تسطير__، و«[صورة 1]» مكان الصورة. استعمل الأزرار ولا تحتاج حفظ العلامات، و«استيراد من ملف» يضع محتوى ملف Word أو Excel أو PDF جاهز."
+        hint="اكتب ونسّق مباشرة كما في Word: حدّد الكلمات ثم اضغط زر التنسيق أو Ctrl+B للعريض وCtrl+U للتسطير وCtrl+E للتوسيط. «استيراد من ملف» يضع محتوى ملف Word أو Excel أو PDF جاهز، واللصق من Word يُبقي الفقرات والقوائم والجداول."
       />
       <Field label="الختام" htmlFor="lt-c" hint={minutes ? 'مثل: وانتهى الاجتماع في تمام الساعة السادسة مساءً' : undefined}>
         <textarea id="lt-c" rows={2} value={closing} onChange={(e) => setClosing(e.target.value)} className={inputCls} />
