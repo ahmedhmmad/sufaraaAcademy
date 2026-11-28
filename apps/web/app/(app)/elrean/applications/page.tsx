@@ -1,5 +1,6 @@
+import { LearningHeading } from '@/components/learning/LearningWorkspace';
 import Link from 'next/link';
-import { Badge, Card, Empty, PageHeader } from '@/components/ui';
+import { Badge, Card, Empty } from '@/components/ui';
 import { applicationFee, applicationStatus, type LearningApplication } from '@/lib/learning-applications';
 import { requireSession } from '@/lib/server/session';
 import { ApplicationForm } from './ApplicationForm';
@@ -11,7 +12,7 @@ export default async function MyApplicationsPage() {
   const applications = (data ?? []) as (LearningApplication & { can_cancel: boolean })[];
   return (
     <div className="space-y-4">
-      <PageHeader title="طلبات التحاقي" actions={<Link href="/elrean/catalog" className="text-sm font-bold text-navy underline">كتالوج الدورات</Link>} />
+      <LearningHeading title="طلبات التحاقي" actions={<Link href="/elrean/catalog" className="text-sm font-bold text-navy underline">كتالوج الدورات</Link>} />
       {!applications.length ? <Empty>لا توجد طلبات التحاق لهذا الحساب.</Empty> : (
         <div className="grid gap-4 md:grid-cols-2">
           {applications.map((app) => (

@@ -1,6 +1,7 @@
+import { LearningHeading } from '@/components/learning/LearningWorkspace';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Card, Empty, PageHeader } from '@/components/ui';
+import { Badge, Card, Empty } from '@/components/ui';
 import { SetUp } from '@/components/UpTarget';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
@@ -17,7 +18,7 @@ export default async function ManageCatalogPage({ searchParams }: { searchParams
   return (
     <div className="space-y-4">
       <SetUp href="/elrean" label="التعلّم الإلكتروني" />
-      <PageHeader title="إدارة كتالوج الدورات"
+      <LearningHeading title="إدارة كتالوج الدورات"
         actions={<Link href="/elrean/catalog" className="text-sm font-bold text-navy underline">عرض الكتالوج العام</Link>} />
       {!selected ? <Empty>لا توجد دورات مرمّزة ونشطة في سجل البرامج.</Empty> : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(14rem,1fr)_minmax(0,3fr)]">

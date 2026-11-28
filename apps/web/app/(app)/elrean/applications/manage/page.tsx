@@ -1,6 +1,7 @@
+import { LearningHeading } from '@/components/learning/LearningWorkspace';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, btnDanger, btnPrimary, Card, Empty, inputCls, PageHeader } from '@/components/ui';
+import { Badge, btnDanger, btnPrimary, Card, Empty, inputCls } from '@/components/ui';
 import { SetUp } from '@/components/UpTarget';
 import { applicationFee, applicationStatus, type LearningApplication } from '@/lib/learning-applications';
 import { can } from '@/lib/me';
@@ -24,12 +25,12 @@ export default async function ManageApplicationsPage({ searchParams }: { searchP
   return (
     <div className="space-y-4">
       <SetUp href={student ? `/students/${student}?tab=info` : '/elrean'} label={student ? 'ملف الطالب' : 'التعلّم الإلكتروني'} />
-      <PageHeader title="مراجعة طلبات الالتحاق" actions={student
+      <LearningHeading title="مراجعة طلبات الالتحاق" actions={student
         ? <Link href="/elrean/applications/manage" className="text-sm font-bold text-navy underline">عرض طلبات جميع الطلاب</Link>
         : undefined} />
-      <nav aria-label="حالة الطلبات" className="flex gap-4">
-        <Link className="text-sm font-bold text-navy underline" aria-current={status === 'open' ? 'page' : undefined} href={statusLink('open')}>الطلبات المفتوحة</Link>
-        <Link className="text-sm font-bold text-navy underline" aria-current={status === 'closed' ? 'page' : undefined} href={statusLink('closed')}>الطلبات المغلقة</Link>
+      <nav aria-label="حالة الطلبات" className="inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
+        <Link className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-extrabold text-navy hover:bg-navy-50 aria-[current=page]:bg-gold-soft" aria-current={status === 'open' ? 'page' : undefined} href={statusLink('open')}>الطلبات المفتوحة</Link>
+        <Link className="inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-extrabold text-navy hover:bg-navy-50 aria-[current=page]:bg-gold-soft" aria-current={status === 'closed' ? 'page' : undefined} href={statusLink('closed')}>الطلبات المغلقة</Link>
       </nav>
       {!applications.length && <Empty>{status === 'open' ? 'لا توجد طلبات بانتظار المراجعة أو التفعيل.' : 'لا توجد طلبات مغلقة.'}</Empty>}
       {applications.map((app) => (
