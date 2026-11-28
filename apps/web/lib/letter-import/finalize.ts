@@ -10,10 +10,38 @@ export interface TableChoice {
   cols: number[];
 }
 
-/** الاختيار الافتراضي للجدول: مضمَّن، وأول 15 عموداً */
-export function defaultChoice(rows: string[][]): TableChoice {
-  const width = Math.max(0, ...rows.map((r) => r.length));
-  return { include: true, cols: Array.from({ length: Math.min(width, LETTER_LIMITS.cols) }, (_, i) => i) };
+/**
+ * عمود قيمته واحدة في كل صفوف البيانات (ملاحظة المالك 2026-11-28: «اسم المركز» مكرر في كشف المركز وعنوانه يذكره):
+ * صفّان فأكثر فيهما القيمة نفسها، والباقي فارغ (سطر المجموع)، **وعنوان الجدول يذكرها** (أكثر كلماتها فيه)؛
+ * فعمود «النظام: شهرياً» في كل الصفوف يبقى لأنه معلومة لا يذكرها العنوان.
+ */
+const words = (s: string) =>
+  s
+    .replace(/[()（）\[\]«»"'،,.:؛-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w)
+    .map((w) => w.replace(/^(?:ب?ال|لل|ل|ب)(?=\S{3})/, ''));
+
+export function constantCols(rows: string[][], title?: string): number[] {
+  if (!title) return [];
+  const inTitle = new Set(words(title));
+  const width = tableWidth(rows);
+  const data = rows.slice(1);
+  return Array.from({ length: width }, (_, c) => c).filter((c) => {
+    const vals = data.map((r) => (r[c] ?? '').trim()).filter((v) => v);
+    if (vals.length < 2 || !vals.every((v) => v === vals[0])) return false;
+    const w = words(vals[0]!);
+    return w.length > 0 && w.filter((x) => inTitle.has(x)).length * 2 >= w.length;
+  });
+}
+
+/** الاختيار الافتراضي للجدول: مضمَّن، وأول 15 عموداً بلا العمود المكرر الذي يذكره العنوان (يُعيده الكاتب إن شاء)، وعمود واحد على الأقل */
+export function defaultChoice(rows: string[][], title?: string): TableChoice {
+  const width = tableWidth(rows);
+  const same = new Set(constantCols(rows, title));
+  let cols = Array.from({ length: width }, (_, i) => i).filter((c) => !same.has(c));
+  if (!cols.length) cols = Array.from({ length: width }, (_, i) => i);
+  return { include: true, cols: cols.slice(0, LETTER_LIMITS.cols) };
 }
 
 export const tableWidth = (rows: string[][]) => Math.max(0, ...rows.map((r) => r.length));

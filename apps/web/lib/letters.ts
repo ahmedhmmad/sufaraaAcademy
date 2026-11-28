@@ -182,8 +182,8 @@ export function letterBodyCss(c: { navy: string; gold: string; navyLight: string
 .lt-center { text-align: center !important; }
 ul { margin: 0 0 1.5mm; padding-inline-start: 8mm; list-style: disc; }
 table.lt-tbl { width: 100%; border-collapse: collapse; margin: 1.5mm 0 2.5mm; font-size: 0.9em; line-height: 1.35; table-layout: auto; }
-table.lt-tbl th { background: ${c.gold}; color: ${c.navy}; font-weight: 800; border: 0.3mm solid ${c.navy}; padding: 0.3em 0.35em; text-align: center; vertical-align: middle; line-height: 1.2; }
-table.lt-tbl td { border: 0.3mm solid ${c.navy}; padding: 0.3em 0.35em; text-align: center; vertical-align: middle; color: ${c.navy}; font-weight: 700; white-space: nowrap; }
+table.lt-tbl th { background: ${c.gold}; color: ${c.navy}; font-weight: 700; border: 0.3mm solid ${c.navy}; padding: 0.3em 0.35em; text-align: center; vertical-align: middle; line-height: 1.2; }
+table.lt-tbl td { border: 0.3mm solid ${c.navy}; padding: 0.3em 0.35em; text-align: center; vertical-align: middle; color: ${c.navy}; font-weight: 400; white-space: nowrap; }
 table.lt-tbl.lt-wrap td { white-space: normal; }
 table.lt-tbl thead { display: table-header-group; }
 table.lt-tbl tbody tr:nth-child(even) td { background: ${c.navyLight}; } table.lt-tbl tr { break-inside: avoid; }

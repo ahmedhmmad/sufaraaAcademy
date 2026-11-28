@@ -5,7 +5,7 @@
 import { useRef, useState } from 'react';
 import { btnGhost, btnPrimary, Notice } from '@/components/ui';
 import { LETTER_LIMITS, letterBodyText } from '@/lib/letters';
-import { defaultChoice, finalizeImport, tableWidth, type TableChoice } from '@/lib/letter-import/finalize';
+import { constantCols, defaultChoice, finalizeImport, tableWidth, type TableChoice } from '@/lib/letter-import/finalize';
 import type { ImportResult } from '@/lib/letter-import/types';
 
 export interface UploadedImage {
@@ -72,7 +72,7 @@ export function ImportFromFile({
         return;
       }
       const ch = new Map<number, TableChoice>();
-      body.blocks.forEach((b, i) => b.t === 'tbl' && ch.set(i, defaultChoice(b.rows)));
+      body.blocks.forEach((b, i) => b.t === 'tbl' && ch.set(i, defaultChoice(b.rows, b.title)));
       setChoices(ch);
       setFile(f.name);
       setMode(bodyBlocks ? 'insert' : 'replace');
@@ -179,7 +179,7 @@ export function ImportFromFile({
             <div className="space-y-2">
               <p className="text-sm font-bold text-gold-700">الجداول :</p>
               {tables.map(({ i, b }, n) => {
-                const c = choices.get(i) ?? defaultChoice(b.rows);
+                const c = choices.get(i) ?? defaultChoice(b.rows, b.title);
                 const width = tableWidth(b.rows);
                 const head = b.rows[0] ?? [];
                 return (
@@ -191,10 +191,13 @@ export function ImportFromFile({
                         ({b.rows.length} صف × {width} عمود)
                       </span>
                     </label>
-                    {c.include && width > LETTER_LIMITS.cols ? (
+                    {c.include && width > 1 ? (
                       <div className="space-y-1.5">
                         <p className={`text-xs ${c.cols.length > LETTER_LIMITS.cols ? 'font-bold text-bad-fg' : 'text-ink-muted'}`}>
-                          الجدول أعرض من صفحة الكتاب: اختر {LETTER_LIMITS.cols} عموداً على الأكثر (المختار {c.cols.length})
+                          {width > LETTER_LIMITS.cols
+                            ? `الجدول أعرض من صفحة الكتاب: اختر ${LETTER_LIMITS.cols} عموداً على الأكثر (المختار ${c.cols.length})`
+                            : 'الأعمدة (اضغط العمود لإخفائه أو إظهاره):'}
+                          {constantCols(b.rows, b.title).length ? ' أُخفي افتراضياً العمود المكرر الذي يذكره عنوان الجدول.' : ''}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {Array.from({ length: width }, (_, col) => {

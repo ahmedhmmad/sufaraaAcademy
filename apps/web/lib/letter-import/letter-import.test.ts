@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { LETTER_LIMITS, letterBodyHtml, letterBodyText, parseLetterBody } from '@/lib/letters';
-import { finalizeImport, splitText } from './finalize';
+import { constantCols, defaultChoice, finalizeImport, splitText } from './finalize';
 import { detectKind, importFile } from './index';
 import { toBlocks, toLines } from './pdf';
 import { cleanText, ImportError } from './types';
@@ -318,5 +318,23 @@ describe('الاختيار والحدود', () => {
     const out = finalizeImport(many, new Map(), new Map(), 4);
     expect(out.blocks).toHaveLength(4);
     expect(out.warnings.join(' ')).toContain('حد الكتاب');
+  });
+});
+
+describe('العمود المكرر الذي يذكره العنوان (ملاحظة المالك 2026-11-28)', () => {
+  const rows = [
+    ['اسم المركز', 'الاسم', 'النظام', 'المكافأة'],
+    ['فاطمة أم الدرداء (نساء)', 'أ', 'شهريًا', '800'],
+    ['فاطمة أم الدرداء (نساء)', 'ب', 'شهريًا', '600'],
+    ['', '', '', '1400'],
+  ];
+  const title = 'كشف العاملين بمركز فاطمة أم الدرداء للنساء';
+  it('اسم المركز يُخفى افتراضياً، و«النظام» المتكرر يبقى (معلومة لا يذكرها العنوان)، وسطر المجموع الفارغ لا يمنع', () => {
+    expect(constantCols(rows, title)).toEqual([0]);
+    expect(defaultChoice(rows, title).cols).toEqual([1, 2, 3]);
+  });
+  it('بلا عنوان أو بصف بيانات واحد: لا يُخفى شيء', () => {
+    expect(defaultChoice(rows).cols).toEqual([0, 1, 2, 3]);
+    expect(constantCols(rows.slice(0, 2), title)).toEqual([]);
   });
 });
