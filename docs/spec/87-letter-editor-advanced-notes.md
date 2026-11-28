@@ -1,6 +1,6 @@
 # 87 — التنسيق المتقدم في محرّر الكتاب: ملاحظات الإغلاق (D202)
 
-> الخطة: [87-letter-editor-advanced-plan.md](87-letter-editor-advanced-plan.md). نُفِّذت بأمر المالك (2026-11-29). غير منشورة.
+> الخطة: [87-letter-editor-advanced-plan.md](87-letter-editor-advanced-plan.md). نُفِّذت بأمر المالك (2026-11-29). منشورة (الإصدار 20261128232944).
 
 ## ما نُفِّذ
 - **الويب**:
