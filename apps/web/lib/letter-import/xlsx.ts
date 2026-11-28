@@ -3,6 +3,7 @@
 // ألوان الخلايا وخطوطها لا تُنقل: الجدول برأس ذهبي ونص كحلي (الهوية البصرية).
 import ExcelJS from 'exceljs';
 import { cleanText, IMPORT_LIMITS, ImportError, type ImportBlock, type ImportResult } from './types';
+import { splitSections, type GridRow, type Section } from './sections';
 import { openZip } from './zip';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -57,12 +58,24 @@ export function cellText(cell: ExcelJS.Cell): string {
   return String(v);
 }
 
-/** يحذف الصفوف والأعمدة الفارغة تماماً */
-export function trimGrid(grid: string[][]): string[][] {
-  const rows = grid.filter((r) => r.some((c) => c));
-  const width = Math.max(0, ...rows.map((r) => r.length));
-  const keep = Array.from({ length: width }, (_, c) => rows.some((r) => r[c])).map((k, i) => (k ? i : -1)).filter((i) => i >= 0);
-  return rows.map((r) => keep.map((i) => r[i] ?? ''));
+/** أقسام الورقة ← كتل: كل جدول بعنوانه (أو باسم الورقة إن تعددت الأوراق ولا عنوان)، والعنوان بلا جدول عنوانٌ */
+function sectionBlocks(sections: Section[], sheet: string | null): ImportBlock[] {
+  return sections.flatMap((s): ImportBlock[] => {
+    const title = s.title || sheet || undefined;
+    if (!s.rows.length) return s.title ? [{ t: 'h', x: s.title }] : [];
+    return [title ? { t: 'tbl', rows: s.rows, title, heading: true } : { t: 'tbl', rows: s.rows }];
+  });
+}
+
+/** الخلايا المدمجة: الخلية الرئيسية ← عدد الأعمدة */
+function mergeSpans(ws: ExcelJS.Worksheet): Map<string, number> {
+  const spans = new Map<string, number>();
+  for (const m of (ws.model as { merges?: string[] }).merges ?? []) {
+    const [a, b] = m.split(':');
+    if (!a || !b) continue;
+    spans.set(a, ws.getCell(b).fullAddress.col - ws.getCell(a).fullAddress.col + 1);
+  }
+  return spans;
 }
 
 export async function importXlsx(buf: Buffer): Promise<ImportResult> {
@@ -74,7 +87,7 @@ export async function importXlsx(buf: Buffer): Promise<ImportResult> {
     throw new ImportError('ليس ملف Excel سليماً');
   }
   const warnings: string[] = [];
-  const tables: { name: string; rows: string[][] }[] = [];
+  const sheets: { name: string; sections: Section[] }[] = [];
   wb.eachSheet((ws) => {
     if (ws.state && ws.state !== 'visible') return;
     const lastRow = ws.rowCount;
@@ -82,24 +95,39 @@ export async function importXlsx(buf: Buffer): Promise<ImportResult> {
     if (ws.columnCount > IMPORT_LIMITS.sheetCols) warnings.push(`الورقة «${ws.name}»: قُرئ أول ${IMPORT_LIMITS.sheetCols} عموداً`);
     const hiddenCols = new Set<number>();
     for (let c = 1; c <= lastCol; c++) if (ws.getColumn(c).hidden) hiddenCols.add(c);
-    const grid: string[][] = [];
+    const spans = mergeSpans(ws);
+    // الأسطر الفارغة تبقى: تفصل بين جداول الورقة
+    const grid: GridRow[] = [];
+    let filledRows = 0;
     for (let r = 1; r <= lastRow; r++) {
       const row = ws.getRow(r);
       if (row.hidden) continue;
-      const out: string[] = [];
-      for (let c = 1; c <= lastCol; c++) if (!hiddenCols.has(c)) out.push(cleanText(cellText(row.getCell(c))).trim());
-      if (out.some((x) => x)) grid.push(out);
-      if (grid.length > IMPORT_LIMITS.sheetRows) break;
+      const cells: string[] = [];
+      let span = false;
+      let bold = true;
+      for (let c = 1; c <= lastCol; c++) {
+        if (hiddenCols.has(c)) continue;
+        const cell = row.getCell(c);
+        const text = cleanText(cellText(cell)).trim();
+        cells.push(text);
+        if (text) {
+          if ((spans.get(cell.address) ?? 1) > 1) span = true;
+          if (!cell.font?.bold) bold = false;
+        }
+      }
+      const n = cells.filter((x) => x).length;
+      grid.push({ cells, span: span && n === 1, bold: bold && n > 0 });
+      if (n && ++filledRows > IMPORT_LIMITS.sheetRows) {
+        grid.pop();
+        warnings.push(`الورقة «${ws.name}»: قُرئ أول ${IMPORT_LIMITS.sheetRows} صف`);
+        break;
+      }
     }
-    if (grid.length > IMPORT_LIMITS.sheetRows) {
-      grid.length = IMPORT_LIMITS.sheetRows;
-      warnings.push(`الورقة «${ws.name}»: قُرئ أول ${IMPORT_LIMITS.sheetRows} صف`);
-    }
-    const rows = trimGrid(grid);
-    if (rows.length) tables.push({ name: cleanText(ws.name).trim(), rows });
+    const sections = splitSections(grid);
+    if (sections.length) sheets.push({ name: cleanText(ws.name).trim(), sections });
   });
-  if (!tables.length) warnings.push('لا بيانات في أوراق الملف الظاهرة');
-  const blocks: ImportBlock[] = tables.map((t) => ({ t: 'tbl', rows: t.rows, title: t.name, heading: tables.length > 1 }));
+  if (!sheets.length) warnings.push('لا بيانات في أوراق الملف الظاهرة');
+  const blocks = sheets.flatMap((s) => sectionBlocks(s.sections, sheets.length > 1 ? s.name : null));
   return { kind: 'xlsx', blocks, images: [], warnings };
 }
 
@@ -162,7 +190,7 @@ export function importCsv(buf: Buffer): ImportResult {
     grid.length = IMPORT_LIMITS.sheetRows;
     warnings.push(`قُرئ أول ${IMPORT_LIMITS.sheetRows} صف`);
   }
-  const rows = trimGrid(grid);
-  if (!rows.length) warnings.push('لا بيانات في الملف');
-  return { kind: 'csv', blocks: rows.length ? [{ t: 'tbl', rows }] : [], images: [], warnings };
+  const blocks = sectionBlocks(splitSections(grid.map((cells) => ({ cells }))), null);
+  if (!blocks.length) warnings.push('لا بيانات في الملف');
+  return { kind: 'csv', blocks, images: [], warnings };
 }

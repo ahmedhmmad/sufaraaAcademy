@@ -208,7 +208,13 @@ function table(tbl: XNode, ctx: Ctx): ImportBlock | null {
     }
     if (row.some((c) => c)) rows.push(row);
   }
-  return rows.length ? { t: 'tbl', rows } : null;
+  // سطر عنوان فوق الجدول (خلية واحدة مدمجة على عرضه) يصير عنوانه، وسطر الرؤوس بعده رأسَ الجدول
+  const titles: string[] = [];
+  while (rows.length > 1 && rows[0]!.length > 1 && rows[0]!.filter((c) => c).length === 1 && rows[1]!.filter((c) => c).length >= 2) {
+    titles.push(rows.shift()!.find((c) => c)!);
+  }
+  if (!rows.length) return null;
+  return titles.length ? { t: 'tbl', rows, title: titles.join(' — '), heading: true } : { t: 'tbl', rows };
 }
 
 async function body(x: XNode, ctx: Ctx, out: ImportBlock[]) {
