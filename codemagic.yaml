@@ -56,7 +56,7 @@ workflows:
           set -eu
           app_bundle=build/ios/iphoneos/Runner.app
           package_dir=build/ios/altserver
-          ipa="$package_dir/Sufaraa-unsigned.ipa"
+          ipa="$CM_BUILD_DIR/Sufaraa-unsigned.ipa"
 
           if [ ! -f "$app_bundle/Info.plist" ]; then
             echo "Missing built app bundle at $app_bundle." >&2
@@ -66,6 +66,8 @@ workflows:
           mkdir -p "$package_dir/Payload"
           ditto --norsrc "$app_bundle" "$package_dir/Payload/Runner.app"
           ditto -c -k --norsrc --keepParent "$package_dir/Payload" "$ipa"
+          test -s "$ipa"
+          ls -lh "$ipa"
     artifacts:
-      - apps/mobile/build/ios/altserver/Sufaraa-unsigned.ipa
+      - $CM_BUILD_DIR/Sufaraa-unsigned.ipa
       - /tmp/xcodebuild_logs/*.log
