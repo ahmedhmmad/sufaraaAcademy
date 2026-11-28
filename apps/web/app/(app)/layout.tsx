@@ -5,6 +5,7 @@ import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { getRoleTitles } from '@/lib/server/role-titles';
+import { getPendingActions } from '@/lib/server/pending-actions';
 import { can, isAttendanceManager, isPermissionsManager, screenHidden, studentsView } from '@/lib/me';
 import { SCREENS, screenOfPath } from '@/lib/screens';
 import { requireSession } from '@/lib/server/session';
@@ -12,8 +13,17 @@ import { getTemplate } from '@/lib/server/template';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { me, supabase } = await requireSession();
-  const RT = await getRoleTitles(supabase);
-  const template = await getTemplate();
+  const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
+  const [{ data: unreadRaw }, { data: notifRaw }, { data: pendingRaw }, { data: centers }, RT, template] = await Promise.all([
+    supabase.rpc('unread_message_count'),
+    supabase.rpc('unread_notification_count'),
+    isStaffUser ? getPendingActions(supabase) : { data: [] },
+    !me.global_roles.length && me.memberships.length
+      ? supabase.from('centers').select('name').in('id', me.memberships.map((m) => m.center_id))
+      : { data: [] },
+    getRoleTitles(supabase),
+    getTemplate(),
+  ]);
 
   // القائمة للعرض فقط؛ كل صفحة ودالة تفحص الصلاحية في قاعدة البيانات بنفسها.
   // الأقسام المتقاربة مدموجة: عنصر واحد في القائمة وتبويبات داخله.
@@ -36,7 +46,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const teacherCenters = [...new Set(me.memberships.filter((m) => m.role === 'teacher').map((m) => m.center_id))];
 
   // spec/32 (D98): القائمة بحسب العمل: المراكز والحلقات، ثم التقييم والإنجاز، ثم الإدارة، ثم الأدوات، ثم حسابي
-  const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
   const canPrograms = me.effective_permissions.some((p) => p.permission === 'circles.manage' && p.center_id === null);
   const canExportReports = isTeacher || can(me, 'reports.export');
   const canMonthlyReports = isTeacher || can(me, 'recitation.write') || can(me, 'circles.manage');
@@ -70,11 +79,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     evaluation.push({ href: canMonthlyReports ? '/reports/monthly' : canExportReports ? '/reports/export' : '/reports/metrics', label: 'التقارير', icon: 'chart', match: ['/reports'] });
   }
 
-  const [{ data: unreadRaw }, { data: notifRaw }, { data: pendingRaw }] = await Promise.all([
-    supabase.rpc('unread_message_count'),
-    supabase.rpc('unread_notification_count'),
-    isStaffUser ? supabase.rpc('my_pending_actions') : Promise.resolve({ data: [] }),
-  ]);
   const unread = typeof unreadRaw === 'number' ? unreadRaw : 0;
   const notifications = typeof notifRaw === 'number' ? notifRaw : 0;
   const pendingCount = Array.isArray(pendingRaw) ? pendingRaw.length : 0;
@@ -165,14 +169,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ];
 
   // المركز الحالي في الشريط العلوي: كل المراكز لمن له دور عام، وإلا مركز عضويته (ومعه العدد إن تعددت)
-  let centerLabel = 'كل المراكز';
-  if (!me.global_roles.length && me.memberships.length) {
-    const { data: centers } = await supabase.from('centers').select('id, name').in('id', me.memberships.map((m) => m.center_id));
-    const names = (centers ?? []).map((c) => c.name);
-    centerLabel = names.length > 1 ? `${names[0]} (+${names.length - 1})` : names[0] ?? 'مركزي';
-  } else if (!me.global_roles.length) {
-    centerLabel = 'مركزي';
-  }
+  const names = (centers ?? []).map((c) => c.name);
+  const centerLabel = me.global_roles.length
+    ? 'كل المراكز'
+    : names.length > 1 ? `${names[0]} (+${names.length - 1})` : names[0] ?? 'مركزي';
   const now = new Date();
   const dateLine = `${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} | ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`;
 

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Badge, Card, Empty, PageHeader } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
+import { getPendingActions } from '@/lib/server/pending-actions';
 
 interface Item {
   kind: string;
@@ -25,7 +26,7 @@ const KIND: Record<string, { label: string; tone: 'navy' | 'gold' | 'info' | 'gr
 /** spec/32 ب-1 (D98): كل ما ينتظر قرارك في مكان واحد. القرار نفسه في صفحة كل بند بفحوصها المعتادة. */
 export default async function PendingPage() {
   const { supabase } = await requireSession();
-  const { data, error } = await supabase.rpc('my_pending_actions');
+  const { data, error } = await getPendingActions(supabase);
   // لا يُعرض «لا شيء ينتظرك» عند فشل القراءة
   if (error) throw new Error(error.message);
   const items = (data ?? []) as Item[];

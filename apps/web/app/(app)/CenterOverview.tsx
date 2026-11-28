@@ -21,10 +21,12 @@ interface Row {
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '—');
 
 /** 10-1 (D97): لوحة الإدارة ومشرف المركز: سطر لكل مركز في نطاق صلاحيته لهذا الشهر */
-export async function CenterOverview({ supabase }: { supabase: Supabase }) {
+export async function loadCenterOverview(supabase: Supabase): Promise<Row[]> {
   const { data, error } = await supabase.rpc('center_overview');
-  if (error || !data) return null;
-  const rows = (data as { centers: Row[] }).centers;
+  return error ? [] : (data as { centers?: Row[] } | null)?.centers ?? [];
+}
+
+export function CenterOverview({ rows }: { rows: Row[] }) {
   if (!rows.length) return null;
   const sum = (k: keyof Row) => rows.reduce((s, r) => s + (r[k] as number), 0);
   return (
