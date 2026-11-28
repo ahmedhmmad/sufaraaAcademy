@@ -6,6 +6,7 @@ import { buttonClass, inputClass } from '@/components/AuthShell';
 import { useHydrated } from '@/components/useHydrated';
 import { resolveLoginIdentifier } from '@/lib/identity';
 import { ACADEMY_DOMAIN, createSupabaseBrowser } from '@/lib/supabase/client';
+import type { loginDestination } from '@/lib/login-destination';
 
 // رسالة واحدة للاسم الخاطئ وكلمة المرور الخاطئة والحساب غير الموجود (لا تعداد للحسابات)
 const GENERIC_ERROR = 'بيانات الدخول غير صحيحة';
@@ -41,7 +42,7 @@ function Progress({ stage, slow }: { stage: Exclude<Stage, 'idle'>; slow: boolea
   );
 }
 
-export function LoginForm() {
+export function LoginForm({ target }: { target: ReturnType<typeof loginDestination> }) {
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -70,6 +71,15 @@ export function LoginForm() {
     if (signInError) {
       setStage('idle');
       const status = signInError.status ?? 0;
+      // D197: محاولة فاشلة إلى «سجل التعديلات» (بلا انتظار ولا أثر على النموذج)
+      if (status >= 400 && status < 500) {
+        void fetch('/api/v1/auth/login-failed', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ identifier: identifier.trim(), reason: status === 429 ? 'rate_limited' : 'invalid' }),
+          keepalive: true,
+        }).catch(() => undefined);
+      }
       if (status === 429) setError('محاولات كثيرة، أعد المحاولة لاحقاً');
       else if (status === 0 || status >= 500) setError('تعذر الاتصال بالخادم، أعد المحاولة بعد قليل');
       else setError(GENERIC_ERROR);
@@ -77,7 +87,7 @@ export function LoginForm() {
     }
     // يبقى المؤشر ظاهراً حتى تُفتح الصفحة (الصفحة تُستبدل عند وصولها)
     setStage('opening');
-    router.replace('/');
+    router.replace(target);
     router.refresh();
   }
 

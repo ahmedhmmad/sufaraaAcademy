@@ -14,6 +14,7 @@ import { formatQuarters } from '@/lib/quarters';
 import { formatRange } from '@/lib/quran';
 import { readNationalId } from '@/lib/server/national-id';
 import { requireSession } from '@/lib/server/session';
+import { AuditLink } from '@/components/AuditLink';
 import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { AccountActions } from '@/components/AccountActions';
@@ -116,7 +117,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
-      .select('id, status, version, start_date, end_date, program, circles(id, name, type, programs, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name)))')
+      .select('id, center_id, status, version, start_date, end_date, program, circles(id, name, type, programs, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name)))')
       .eq('student_id', id)
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
@@ -255,10 +256,15 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
         back={screenHidden(me, 'students') ? { href: '/centers', label: 'المراكز' } : { href: '/students', label: 'كل الطلاب' }}
         title={profile.full_name}
         actions={
-          transferBtn ? (
-            <Link href={transferBtn.href} className="inline-flex h-10 items-center rounded-xl bg-gold-gradient px-4 text-sm font-extrabold text-navy-900 shadow-card transition hover:opacity-90">
-              {transferBtn.label}
-            </Link>
+          transferBtn || can(me, 'audit.read') ? (
+            <div className="flex flex-wrap gap-2">
+              {transferBtn ? (
+                <Link href={transferBtn.href} className="inline-flex h-10 items-center rounded-xl bg-gold-gradient px-4 text-sm font-extrabold text-navy-900 shadow-card transition hover:opacity-90">
+                  {transferBtn.label}
+                </Link>
+              ) : null}
+              <AuditLink subject={id} show={can(me, 'audit.read')} />
+            </div>
           ) : undefined
         }
         avatar={profile.full_name.trim().charAt(0)}
@@ -551,6 +557,16 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
             ) : null}
 
             <Section title="التسجيل في الحلقات">
+              {can(me, 'settings.manage') ? (
+                <Link href={`/elrean/applications/manage?student=${id}`} className="mb-3 me-4 inline-block text-sm font-bold text-navy hover:underline">
+                  طلبات الالتحاق بالدورات
+                </Link>
+              ) : null}
+              {enrollments?.some((e) => can(me, 'enrollments.manage', e.center_id as string)) ? (
+                <Link href={`/students/${id}/learning-subscriptions`} className="inline-block pb-3 text-sm font-bold text-navy hover:underline">
+                  اشتراكات التعلّم
+                </Link>
+              ) : null}
               {enrollments?.length ? (
                 <Table head={['الحلقة', 'البرنامج', 'من', 'إلى', 'الحالة', '']}>
                   {enrollments.map((e) => {

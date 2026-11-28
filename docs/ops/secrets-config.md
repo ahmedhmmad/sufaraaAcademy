@@ -15,7 +15,11 @@
 | `HANDOVER_PRIVATE_KEY` (X25519) | خادم Next.js | **نعم** | المفتاح العام في `/config` |
 | `PII_ENCRYPTION_KEY` | القاعدة (عبر `app.pii_key` يُضبط في جلسة الدالة من env الخادم) | **نعم** | **فقده = فقد أرقام الهوية**. نسخة في مدير كلمات المرور لدى شخصين |
 | `FCM_SERVICE_ACCOUNT` | خادم Next.js | **نعم** | — |
-| ~~`SMTP_*`~~ | — | — | **لا يُستخدم** (D31): النظام لا يرسل بريداً |
+| ~~`SMTP_*`~~ | Auth | — | غير مُعد لبريد الدخول والاستعادة (D31) |
+| `SENDPULSE_API_KEY`، `SENDPULSE_FROM_EMAIL`، `SENDPULSE_FROM_NAME`، `SUBSCRIPTION_EMAIL_CRON_SECRET` | خادم Next.js | المفتاح ورمز المؤقّت | D188. `deploy/install-subscription-email.sh --prepare` يتحقق من المفتاح من الخادم ويحفظ الإعداد في `/etc/sufaraa/sendpulse.env` (ملف `600` للمالك `root`). يحفظ رمز المؤقّت في ملف الترويسة الخاص ويضيف `EnvironmentFile` لخدمة `sufraa-web`. بعد نشر الهجرتين والعامل، يُختبر إرسال واحد عبر العامل وتُراجع نتيجة التسليم في SendPulse، ثم يُفعّل المؤقّت باستخدام `--enable`. عنوان المرسل موثّق في SendPulse. |
+| `LEARNING_TEAMS_TENANT_ID`، `LEARNING_TEAMS_CLIENT_ID`، `LEARNING_TEAMS_CLIENT_SECRET` | خادم Next.js | اعتماد Microsoft Graph | D187. يجهز مسؤول جهة Microsoft تطبيق Entra بصلاحية التطبيق `OnlineMeetings.ReadWrite.All` المفوّضة إداريًا، ويطبّق سياسة وصول التطبيق على حسابات المعلمين المضيفين. يُحفظ الاعتماد في ملف بيئة خدمة الويب مملوك لـ`root`، وتُربط معرّفات Entra بالمعلمين في `private.learning_teams_hosts`. يستخدم عامل الحصص اعتماد SendWhats القائم ورمز مؤقّت تأكيد الاشتراك لمساره المحلي. |
+| `LEARNING_GOOGLE_SERVICE_EMAIL`، `LEARNING_GOOGLE_PRIVATE_KEY` | خادم Next.js | اعتماد Google Meet | يُفعّل Google Meet API في مشروع الأكاديمية. يفوّض مسؤول Workspace حساب الخدمة باستخدام نطاق `https://www.googleapis.com/auth/meetings.space.created` فقط. يحفظ المفتاح في ملف بيئة مقروء للمالك `root`، ويمكن تمثيل الأسطر داخل المفتاح بصيغة `\\n`. يربط مسؤول الأكاديمية بريد المضيف المرخّص من `/elrean/settings`. |
+| `LEARNING_ZOOM_ACCOUNT_ID`، `LEARNING_ZOOM_CLIENT_ID`، `LEARNING_ZOOM_CLIENT_SECRET` | خادم Next.js | اعتماد Zoom Server-to-Server OAuth | يفعّل مسؤول حساب Zoom تطبيق الخادم ويمنحه نطاق `meeting:write:meeting:admin`. يربط مسؤول الأكاديمية بريد المضيف المرخص من شاشة إعدادات اللقاءات. |
 | `SENTRY_DSN` | الكل | لا | — |
 | `AGE_RECIPIENT_*` (عامة)، و `B2/R2` keys (كتابة فقط) | CI للنسخ | **نعم** للمفاتيح | — |
 | `TURNSTILE_SECRET` | Auth | **نعم** | — |

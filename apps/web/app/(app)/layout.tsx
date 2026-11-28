@@ -58,6 +58,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
 
   const evaluation: NavGroup['items'] = [];
+  if (isTeacher || !isStaffUser || can(me, 'settings.manage')) evaluation.push({ href: '/elrean', label: 'التعلّم الإلكتروني', icon: 'chart', match: ['/elrean'] });
   if (isStaffUser) evaluation.push({ href: '/exams', label: 'الاختبارات', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
   else {
     evaluation.push({ href: '/exams', label: 'نتائج الاختبارات', icon: 'exams', match: ['/exams'] });
@@ -90,6 +91,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (canImport) tools.push({ href: '/import', label: 'استيراد من Excel', icon: 'import', match: ['/import'] });
   if (isStaffUser && can(me, 'sync.review')) tools.push({ href: '/sync-rejections', label: 'مرفوضات التطبيق', icon: 'alert', match: ['/sync-rejections'] });
   if (can(me, 'settings.manage')) tools.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
+  // D197: سجل التعديلات لمن يملك audit.read
+  if (isStaffUser && can(me, 'audit.read')) tools.push({ href: '/audit-log', label: 'سجل التعديلات', icon: 'clipboard', match: ['/audit-log'] });
   // D160: الصلاحيات (الأدوار والشاشات والمستخدمون) لمدير النظام ومدير الأكاديمية
   if (isPermissionsManager(me)) tools.push({ href: '/settings/permissions', label: 'الصلاحيات', icon: 'shield', match: ['/settings/permissions'] });
 

@@ -1,5 +1,18 @@
 # 05: عقود الـ API (v0، تُجمَّد إلى v1 عند بوابة كل مرحلة)
 
+**كتالوج التعلّم** — يعيد `learning_catalog()` عروض البرامج النشطة المنشورة للزائر. تُستخدم `learning_catalog_admin()` و`learning_catalog_save(p_program,p_version,p_action,p_offer)` بصلاحية إدارة الإعدادات لحفظ المسوّدة ونشرها أو إيقاف نشرها. يرفض الحفظ الإصدار القديم.
+
+**طلبات الالتحاق** — يستخدم الحساب `learning_application_options()` لاختيار الطالب المرتبط و`learning_submit_application` لحفظ الطلب والسعر المعروض. تعرض `my_learning_applications()` الطلبات للطالب ووليه، ويستطيع مُقدّم الطلب إلغاءه قبل التفعيل. تعرض `learning_admin_applications(p_student,p_status)` قائمة المراجعة، وتتحقق `learning_review_application` من الصلاحية والانتقال المناسب قبل اعتماد المجموعة أو الرفض أو التفعيل.
+
+**طابور بريد التعلّم (D188)** — مسار `POST /api/v1/internal/subscription-confirmations` مخصص لمؤقّت الخادم ويحمل `x-cron-secret`. يعيد `{accepted}`، أو 403 عند رفض التفويض، أو 503 عند تعطل التهيئة أو طلب SendPulse تأجيل الإرسال. تستخدم الخدمة وحدها `admin_claim_subscription_confirmation()` و`admin_finish_subscription_confirmation(p_attempt, p_status, p_provider_id, p_http_status)`. تضيف معاملة تفعيل الاشتراك التأكيد باستدعاء `private.queue_subscription_confirmation` داخل قاعدة البيانات.
+
+**تفعيل اشتراك التعلّم (D188)** — تستدعي صفحة اشتراكات التعلّم في ملف الطالب `activate_learning_subscription(p_student, p_enrollment, p_start, p_kind, p_reference, p_email, p_language)` بصلاحيات الجلسة. تعيد الدالة معرّف الفترة، بما في ذلك عند تكرار الطلب بنفس التفاصيل. يعرض `student_learning_subscription_admin(p_student)` سجل الفترات وحالة قبول البريد لمَن يملك إدارة التسجيل في مركز الحلقة. يستخدم الطالب وولي الأمر المرتبط `my_learning_subscriptions()` عبر صفحة `/learn/my-courses`.
+
+**الحجز وتذكيرات اللقاءات (D187–D188)** — تستخدم صفحة `/elrean/schedule` دوال `learning_schedule` و`learning_publish_slots` و`learning_book` و`learning_manage_slot` و`learning_manual_reminder` و`learning_whatsapp_preference`. تستخدم `/elrean/settings` الدالتين `learning_teams_settings` و`learning_teams_link_host` بصلاحية إدارة الإعدادات. تعيد خدمة الخادم المحمية `POST /api/v1/internal/learning-sessions` حالة تجهيز Teams وحالات المحاولات على SendWhats. تستعمل خدمة الخادم وحدها دوال حجز محاولات المزوّدين وتسجيل نتائجها.
+تستخدم إعدادات المزوّدين `learning_meeting_settings` و`learning_set_meeting_provider` و`learning_link_meeting_host` بصلاحية إدارة الإعدادات. يثبت المزوّد على الموعد عند نشره. يضيف العامل حالتي `google` و`zoom` إلى نتيجة مساره المحمي، ويستخدم `admin_learning_meeting_claim` و`admin_learning_meeting_finish` على الخادم.
+
+تستخدم `/elrean/schedule/manage` دالتي `learning_admin_schedule` و`learning_admin_publish_slots` لعرض المجموعات وإدخال الأوقات التي أكّدها المعلم. تستخدم واجهة المعلم والإدارة `learning_reschedule_slot` وتُرسل بداية ونهاية الموعد المعروض لمنع تعديل نسخة قديمة.
+
 ## 1. اصطلاحات مشتركة
 - **الاستدعاء**: `POST /rest/v1/rpc/<fn>` بجسم JSON بأسماء المعاملات، وترويسة `Authorization: Bearer <jwt>`.
 - **التكرار**: كل RPC تكتب بيانات تقبل `p_client_op_id uuid`. إذا تكرر المعرف لنفس المستخدم، تُرجع نفس النتيجة دون تنفيذ ثانٍ.

@@ -47,6 +47,9 @@ export default function LandingPage() {
         >
           تسجيل الدخول
         </a>
+        <a href={`${appUrl}/elrean/catalog`} className="mt-5 block text-sm font-bold text-navy underline underline-offset-4">
+          كتالوج دورات التعلّم
+        </a>
       </section>
 
       <p className="relative mt-8 text-sm text-ink-muted" dir="ltr">

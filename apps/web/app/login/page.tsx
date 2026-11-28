@@ -1,15 +1,18 @@
 import { AuthShell } from '@/components/AuthShell';
 import { appDownload } from '@/lib/server/app-download';
 import { LoginForm } from './LoginForm';
+import { loginDestination } from '@/lib/login-destination';
 
 // يُقرأ الملف المنشور عند كل طلب: نشر إصدار جديد من التطبيق لا يحتاج إعادة بناء الويب (D172)
 export const dynamic = 'force-dynamic';
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ continue?: string }> }) {
   const app = appDownload();
+  const next = (await searchParams).continue;
+  const target = loginDestination(next);
   return (
     <AuthShell title="تسجيل الدخول" subtitle="أكاديمية سفراء القرآن">
-      <LoginForm />
+      <LoginForm target={target} />
       {app ? (
         <div className="mt-6 border-t border-line pt-5 text-center">
           <a

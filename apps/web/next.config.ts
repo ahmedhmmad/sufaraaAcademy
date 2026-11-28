@@ -32,6 +32,9 @@ const config: NextConfig = {
   // D85: الطلبيات عنصر مستقل (كانت تبويب «الاحتياجات» في المراسلات)
   async redirects() {
     return [
+      { source: '/learn', destination: '/elrean', permanent: true },
+      { source: '/learn/schedule', destination: '/elrean/schedule', permanent: true },
+      { source: '/learn/my-courses', destination: '/elrean/my-courses', permanent: true },
       { source: '/correspondence/needs', destination: '/requests', permanent: false },
       { source: '/correspondence/needs/:id', destination: '/requests/:id', permanent: false },
     ];

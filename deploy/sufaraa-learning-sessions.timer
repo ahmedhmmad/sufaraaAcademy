@@ -1,0 +1,10 @@
+[Unit]
+Description=Process Sufaraa learning notifications and Teams rooms
+
+[Timer]
+OnActiveSec=30s
+OnUnitActiveSec=1min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

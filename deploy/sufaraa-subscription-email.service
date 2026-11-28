@@ -1,0 +1,7 @@
+[Unit]
+Description=Sufaraa SendPulse subscription confirmations
+After=network-online.target sufraa-web.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/curl -fsS --max-time 60 -X POST -H @/etc/sufaraa/subscription-email-cron.header http://127.0.0.1:3000/api/v1/internal/subscription-confirmations

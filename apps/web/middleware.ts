@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME } from '@/lib/supabase/cookie';
 import { isLandingHost } from '@/lib/landing-host';
+import { loginDestination } from '@/lib/login-destination';
 
 /**
  * عنوان إعادة التوجيه من أصل الطلب الحقيقي (خلف وكيل nginx يرى Next المضيف الداخلي localhost:3000).
@@ -54,13 +55,23 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   // سياسة الخصوصية وحذف الحساب عامة (D177): يقرؤها المتجر وأولياء الأمور بلا دخول
-  const isPublic = path === '/login' || path === '/landing' || path.startsWith('/verify/') || path === '/privacy' || path === '/delete-account';
+  const publicCatalog = /^\/elrean\/catalog(?:\/C[0-9]{2,3})?$/.test(path);
+  const isPublic = publicCatalog || path === '/login' || path === '/landing' || path.startsWith('/verify/') || path === '/privacy' || path === '/delete-account';
 
   if (!user && !isPublic) {
-    return NextResponse.redirect(publicUrl(request, '/login'));
+    const login = publicUrl(request, '/login');
+    if (path === '/elrean/my-courses') login.searchParams.set('continue', 'my-courses');
+    if (path === '/elrean/schedule') login.searchParams.set('continue', 'schedule');
+    if (path === '/elrean/applications') login.searchParams.set('continue', 'applications');
+    const application = /^\/elrean\/apply\/(C[0-9]{2,3})$/.exec(path);
+    if (application) login.searchParams.set('continue', `apply-${application[1]}`);
+    if (path === '/elrean' || path === '/elrean/settings') login.searchParams.set('continue', path === '/elrean' ? 'elrean' : 'elrean-settings');
+    return NextResponse.redirect(login);
   }
   if (user && path === '/login') {
-    return NextResponse.redirect(publicUrl(request, '/'));
+    const next = request.nextUrl.searchParams.get('continue');
+    const target = loginDestination(next);
+    return NextResponse.redirect(publicUrl(request, target));
   }
   return response;
 }
