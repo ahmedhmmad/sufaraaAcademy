@@ -29,7 +29,7 @@ insert into l select (public.save_letter(null, 'circular', 'تعميم منسّ�
   '[{"user_id":"a0000000-0000-0000-0000-000000000001","title":"مدير الأكاديمية"}]', null) ->> 'id')::uuid;
 select ok((select id from l) is not null, 'الكتل الجديدة (توسيط، نقطي، جدول، صورة) مقبولة');
 select is(pg_temp.err($$ select public.save_letter(null, 'circular', 'خطأ', null, null, null, '[{"t":"script","x":"x"}]', null, null, '[]', null) $$), 'validation_failed', 'نوع كتلة مجهول مرفوض');
-select is(pg_temp.err($$ select public.save_letter(null, 'circular', 'خطأ', null, null, null, '[{"t":"p","x":"x","align":"left"}]', null, null, '[]', null) $$), 'validation_failed', 'محاذاة غير التوسيط مرفوضة');
+select is(pg_temp.err($$ select public.save_letter(null, 'circular', 'خطأ', null, null, null, '[{"t":"p","x":"x","align":"top"}]', null, null, '[]', null) $), 'validation_failed', 'محاذاة غير معروفة مرفوضة (D202 أضاف يمين ويسار وضبط)');
 select is(pg_temp.err($$ select public.save_letter(null, 'circular', 'خطأ', null, null, null, '[{"t":"tbl","rows":[]}]', null, null, '[]', null) $$), 'validation_failed', 'جدول بلا صفوف مرفوض');
 
 -- لا إصدار وفي النص صورة بلا ملف

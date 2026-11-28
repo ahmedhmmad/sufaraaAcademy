@@ -77,4 +77,104 @@ export const EdIcon = {
       <path d="M4.5 7h15M10 11v6M14 11v6M6.5 7l1 12.5h9l1-12.5M9.5 7V4.5h5V7" />
     </Svg>
   ),
+  italic: (
+    <Svg>
+      <path d="M10 5h8M6 19h8M14.5 5 9.5 19" />
+    </Svg>
+  ),
+  strike: (
+    <Svg>
+      <path d="M4 12h16M16.5 7.5C16 5.8 14.3 5 12 5c-2.8 0-4.5 1.3-4.5 3.2 0 1.3.8 2.3 2.5 2.8M8 16.5c.5 1.7 2.2 2.5 4.3 2.5 2.8 0 4.5-1.3 4.5-3.3 0-.9-.3-1.7-1-2.2" />
+    </Svg>
+  ),
+  alignRight: (
+    <Svg>
+      <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />
+    </Svg>
+  ),
+  alignLeft: (
+    <Svg>
+      <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />
+    </Svg>
+  ),
+  justify: (
+    <Svg>
+      <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+    </Svg>
+  ),
+  // في اتجاه RTL: الإزاحة تزيد المسافة من اليمين
+  indent: (
+    <Svg>
+      <path d="M4 6h16M4 10h10M4 14h10M4 18h16M20 9.5 17 12l3 2.5" />
+    </Svg>
+  ),
+  outdent: (
+    <Svg>
+      <path d="M4 6h16M4 10h10M4 14h10M4 18h16M17 9.5l3 2.5-3 2.5" />
+    </Svg>
+  ),
+  color: (
+    <Svg>
+      <path d="m7 16 5-12 5 12M8.7 12h6.6" />
+    </Svg>
+  ),
+  highlight: (
+    <Svg>
+      <path d="m9 15 6-6 3 3-6 6H9zM13.5 10.5l3 3M4 20h16" />
+    </Svg>
+  ),
+  clear: (
+    <Svg>
+      <path d="M6 5h12M12 5l-3 14M4 4l16 16" />
+    </Svg>
+  ),
+  painter: (
+    <Svg>
+      <rect x="4" y="3.5" width="13" height="5" rx="1.5" />
+      <path d="M17 6h2.5v5H11v3M10 14h2v6.5h-2z" />
+    </Svg>
+  ),
+  hr: (
+    <Svg>
+      <path d="M3.5 12h17M7 7h10M7 17h10" strokeDasharray="0" />
+    </Svg>
+  ),
+  pageBreak: (
+    <Svg>
+      <path d="M6 3.5v5h12v-5M6 20.5v-5h12v5M3 12h3M9 12h2M13 12h2M18 12h3" />
+    </Svg>
+  ),
+  symbol: (
+    <Svg>
+      <path d="M8 19h3.5v-2.2A6 6 0 1 1 12.5 17v2H16" />
+    </Svg>
+  ),
+  search: (
+    <Svg>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m20 20-4.5-4.5" />
+    </Svg>
+  ),
+  expand: (
+    <Svg>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    </Svg>
+  ),
+  collapse: (
+    <Svg>
+      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+    </Svg>
+  ),
+  merge: (
+    <Svg>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="M8 12h8M10 10l-2 2 2 2M14 10l2 2-2 2" />
+    </Svg>
+  ),
+  split: (
+    <Svg>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="M12 5.5v13" />
+    </Svg>
+  ),
 };

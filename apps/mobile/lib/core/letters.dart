@@ -72,8 +72,17 @@ String letterBodyText(List<LetterBlock> blocks) => blocks.map((b) {
       if (t == 'li') return '- ${b['x']}';
       if (t == 'ul') return '• ${b['x']}';
       if (t == 'h') return _ordinals.hasMatch('${b['x']}') ? '${b['x']}' : '## ${b['x']}';
+      if (t == 'hr' || t == 'pb') return '';
       return b['align'] == 'center' ? '>> ${b['x']}' : '${b['x']}';
     }).join('\n');
+
+/// التنسيق المتقدم (D202): حجم الخط واللون والمحاذاة والإزاحة ودمج الخلايا… لا يحفظه المحرّر النصي في التطبيق،
+/// فالكتاب الذي فيه يُعرض هنا ونصه يُعدَّل من الموقع (وإلا ضاع تنسيقه عند الحفظ).
+bool hasRichFormatting(List<LetterBlock> blocks) => blocks.any((b) =>
+    const ['r', 'ind', 'lh', 'lv', 'm', 'hd', 'cs'].any(b.containsKey) ||
+    (b['align'] != null && b['align'] != 'center') ||
+    b['t'] == 'hr' ||
+    b['t'] == 'pb');
 
 /// القيم الافتراضية للكتاب الجديد (letters.ts LETTER_DEFAULTS)
 const letterDefaults = (

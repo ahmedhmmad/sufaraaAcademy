@@ -301,16 +301,21 @@ class _Paper extends StatelessWidget {
         if (s('greeting') != null) Padding(padding: const EdgeInsets.only(top: 6, bottom: 8), child: Text(s('greeting')!, style: const TextStyle(color: Brand.ink))),
         for (final b in blocks)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            // D202: الإزاحة والقوائم المتداخلة
+            padding: EdgeInsetsDirectional.only(bottom: 8, start: 16.0 * ((b['ind'] as num?)?.toInt() ?? 0)),
             child: switch (b['t']) {
-              'h' => Text.rich(inline('${b['x']}'), style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: 16)),
-              'li' => Text.rich(TextSpan(children: [TextSpan(text: '${++n}. ', style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w800)), inline('${b['x']}')]),
-                  style: const TextStyle(color: Brand.ink, height: 1.7)),
-              'ul' => Text.rich(TextSpan(children: [const TextSpan(text: '•  ', style: TextStyle(color: Brand.gold)), inline('${b['x']}')]),
-                  style: const TextStyle(color: Brand.ink, height: 1.7)),
+              'h' => Text.rich(text(b), textAlign: align(b, TextAlign.start),
+                  style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: b['lv'] == 1 ? 21 : b['lv'] == 2 ? 18 : 16)),
+              'li' => Text.rich(TextSpan(children: [TextSpan(text: '${++n}. ', style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w800)), text(b)]),
+                  style: TextStyle(color: Brand.ink, height: lineHeight(b))),
+              'ul' => Text.rich(TextSpan(children: [const TextSpan(text: '•  ', style: TextStyle(color: Brand.gold)), text(b)]),
+                  style: TextStyle(color: Brand.ink, height: lineHeight(b))),
               'tbl' => _LetterTable(rows: (b['rows'] as List).map((r) => (r as List).map((c) => '$c').toList()).toList()),
               'img' => Text('[صورة ${b['n']}: تظهر في ملف PDF]', style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
-              _ => Text.rich(inline('${b['x']}'), textAlign: b['align'] == 'center' ? TextAlign.center : TextAlign.justify, style: const TextStyle(color: Brand.ink, height: 1.7)),
+              'hr' => const Divider(color: Brand.navy, thickness: 1.2),
+              // فاصل الصفحة للـPDF فقط
+              'pb' => const SizedBox.shrink(),
+              _ => Text.rich(text(b), textAlign: align(b, TextAlign.justify), style: TextStyle(color: Brand.ink, height: lineHeight(b))),
             },
           ),
         if (s('closing') != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(s('closing')!, style: const TextStyle(color: Brand.ink, height: 1.7))),
@@ -329,6 +334,43 @@ class _Paper extends StatelessWidget {
         ],
       ]),
     );
+  }
+
+  static const _colors = {'navy': Brand.navy, 'gold': Brand.goldText, 'goldBright': Brand.gold, 'ink': Brand.ink, 'muted': Brand.inkMuted};
+  static const _highlights = {'goldSoft': Brand.goldSoft, 'goldLight': Brand.goldLight, 'navyLight': Brand.navyLight};
+
+  static TextAlign align(Map<String, dynamic> b, TextAlign fallback) => switch (b['align']) {
+        'center' => TextAlign.center,
+        'right' => TextAlign.right,
+        'left' => TextAlign.left,
+        'justify' => TextAlign.justify,
+        _ => fallback,
+      };
+
+  static double lineHeight(Map<String, dynamic> b) => ((b['lh'] as num?)?.toDouble() ?? 1.4) + 0.3;
+
+  /// نص الكتلة: القطع المنسَّقة r إن وُجدت (D202: مائل وشطب وحجم ولون وتظليل من ألوان الهوية)، وإلا x بعريضه وتسطيره
+  static TextSpan text(Map<String, dynamic> b) {
+    final runs = b['r'];
+    if (runs is! List || runs.isEmpty) return inline('${b['x']}');
+    return TextSpan(children: [
+      for (final r in runs.cast<Map<String, dynamic>>())
+        TextSpan(
+          text: '${r['x']}',
+          style: TextStyle(
+            fontWeight: r['b'] == 1 ? FontWeight.w800 : null,
+            fontStyle: r['i'] == 1 ? FontStyle.italic : null,
+            decoration: TextDecoration.combine([
+              if (r['u'] == 1) TextDecoration.underline,
+              if (r['s'] == 1) TextDecoration.lineThrough,
+            ]),
+            // الحجم بالنقطة في الـPDF؛ هنا بنسبته إلى خط الشاشة
+            fontSize: r['z'] is num ? (r['z'] as num).toDouble() * 1.15 : null,
+            color: _colors[r['c']],
+            backgroundColor: _highlights[r['hl']],
+          ),
+        ),
+    ]);
   }
 
   /// **عريض** و__تسطير__ داخل السطر (letters.ts inlineHtml)، والنص يبقى نصاً
