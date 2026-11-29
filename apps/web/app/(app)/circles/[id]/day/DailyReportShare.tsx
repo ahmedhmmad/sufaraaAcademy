@@ -3,13 +3,14 @@
 // زر «مشاركة تقرير اليوم» (D180، spec/74): يجلب بيانات اليوم حديثة، ويرسم الصورة على الجهاز، ويعرضها للمعاينة،
 // ثم يشاركها بنافذة مشاركة النظام (الجوال)، أو ينزّلها ويفتح واتساب (الحاسوب، لأن المتصفح لا يرفق الملف به).
 import { useEffect, useState } from 'react';
+import { circleLabel } from '@/lib/circle-label';
 import { rpc } from '@/lib/client-api';
 import { reportCaption, reportRows, type ReportStudent } from '@/lib/daily-report';
 import { drawReport } from '@/lib/daily-report-canvas';
 import { btnGhost, btnGold } from '@/components/ui';
 
 interface DayData {
-  circle: { name: string; type: string };
+  circle: { name: string; note?: string | null; type: string };
   date: string;
   students: (ReportStudent & { program_info?: { measure: ReportStudent['measure'] } | null })[];
 }
@@ -34,7 +35,9 @@ export function DailyReportShare({ circleId, date, center, teacher, dark = false
       const day = res.data;
       const rows = reportRows(day.students.map((s) => ({ name: s.name, attendance: s.attendance, work: s.work, measure: s.program_info?.measure ?? null })));
       const blob = await drawReport({ circle: day.circle.name, center, teacher, date: day.date, course: day.circle.type === 'course', rows });
-      setShot({ blob, url: URL.createObjectURL(blob), caption: reportCaption(day.circle.name, day.date), file: `تقرير-${day.circle.name}-${day.date}.png` });
+      // نص الرسالة واسم الملف «الاسم - الفرعي» (D224)، والصورة تقرير بالاسم الرئيسي (D114)
+      const label = circleLabel(day.circle.name, day.circle.note);
+      setShot({ blob, url: URL.createObjectURL(blob), caption: reportCaption(label, day.date), file: `تقرير-${label}-${day.date}.png` });
     } catch {
       setError('تعذّر إنشاء الصورة على هذا المتصفح.');
     }

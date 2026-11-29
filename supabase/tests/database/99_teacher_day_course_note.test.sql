@@ -1,6 +1,6 @@
--- الاسم الفرعي للدورة في «يومي»: list_teacher_day يحمل note لكل حلقة، وبلا اسم فرعي null
+-- الاسم الفرعي للدورة: list_teacher_day («يومي») وlist_circle_day (رسالة «مشاركة تقرير اليوم») يحملان note، وبلا اسم فرعي null
 begin;
-select plan(3);
+select plan(5);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -30,6 +30,12 @@ select is((select x -> 'note' from d, jsonb_array_elements(d.v) x where x ->> 'i
   'دورة بلا اسم فرعي: null');
 select is((select x ->> 'name' from d, jsonb_array_elements(d.v) x where x ->> 'id' = 'c1000000-0000-0000-0000-00000000000a'), 'دورة القراءة العربية',
   'والاسم الرئيسي كما هو');
+
+select public.record_teacher_attendance();
+select is(public.list_circle_day('c1000000-0000-0000-0000-00000000000a') -> 'circle' ->> 'note', 'الثامن أ',
+  'شاشة اليوم للدورة تحمل اسمها الفرعي');
+select is(public.list_circle_day('c1000000-0000-0000-0000-00000000000b') -> 'circle' -> 'note', 'null'::jsonb,
+  'وبلا اسم فرعي: null');
 
 reset role;
 select * from finish();

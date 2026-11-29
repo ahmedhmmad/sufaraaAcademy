@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { circleLabel } from './circle-label';
 import { dailySummaryText, pagesOf, type DailySummary } from './daily-summary';
 
 const base: DailySummary = {
@@ -94,5 +95,10 @@ describe('رسالة الإنجاز اليومي (D153)', () => {
   it('الصفحات بمنزلتين', () => {
     expect(pagesOf(1.2)).toBe('0.3');
     expect(pagesOf(0)).toBe('0');
+  });
+
+  it('الدورة باسمها الفرعي في الرسالة (D224)', () => {
+    const t = dailySummaryText({ ...base, type: 'course', circle: circleLabel('دورة القراءة العربية', 'الثامن أ') });
+    expect(t.split('\n')).toContain('دورة القراءة العربية - الثامن أ');
   });
 });
