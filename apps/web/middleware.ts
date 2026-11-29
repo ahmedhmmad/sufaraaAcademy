@@ -91,5 +91,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // auth/v1 و rest/v1: واجهات Supabase عبر وكيل next.config (تفحص توكنها بنفسها)
-  matcher: ['/((?!api/|auth/v1/|rest/v1/|_next/|favicon.ico|logo).*)'],
+  matcher: ['/((?!api/|auth/v1/|rest/v1/|_next/|favicon.ico|logo|fonts/).*)'],
 };

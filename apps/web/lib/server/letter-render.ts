@@ -11,7 +11,8 @@ import { CONTACT_ICON_D } from '@/lib/contact-icons';
 import { hijriLine } from '@/lib/date-line';
 import { readCertFile } from './cert-files';
 import { readArchiveFile } from './archive-files';
-import { LETTER_CONTENT_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
+import { LETTER_CONTENT_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, usedLetterFonts, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
+import { letterFontFaceCss, letterFontFiles } from '@/lib/letter-fonts';
 
 export interface MinutesMeta {
   meeting_date?: string | null;
@@ -124,7 +125,16 @@ export async function letterHtml(d: LetterRenderData, verifyUrl: string, contact
   const signers = await Promise.all(
     d.signers.map(async (s) => ({ ...s, img: s.signature_key ? dataUri(await readCertFile('sig', s.signature_key), s.signature_key.split('.').pop()!) : null })),
   );
-  const faces = [font?.regular ? fontFace(font.regular, 400) : '', font?.bold ? fontFace(font.bold, 700) : ''].join('\n');
+  // خطوط النص المختارة (D217): ملفات الخطوط المستعملة وحدها مضمَّنة في الورقة، فلا تعتمد الطباعة على الشبكة
+  const usedFonts = usedLetterFonts(d.body);
+  const fontFiles = new Map<string, string>();
+  for (const k of usedFonts)
+    for (const f of letterFontFiles(k)) fontFiles.set(f.file, `data:font/woff2;base64,${(await readFile(path.join(process.cwd(), 'public', 'fonts', 'letter', f.file))).toString('base64')}`);
+  const faces = [
+    font?.regular ? fontFace(font.regular, 400) : '',
+    font?.bold ? fontFace(font.bold, 700) : '',
+    letterFontFaceCss(usedFonts, (file) => fontFiles.get(file)!),
+  ].join('\n');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=block" rel="stylesheet">
 <style>

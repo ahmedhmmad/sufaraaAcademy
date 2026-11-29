@@ -6,6 +6,7 @@
 //   r قطع النص بتنسيقها (مائل، شطب، حجم، لون وتظليل من ألوان الهوية)؛ align يمين/وسط/يسار/ضبط؛ ind إزاحة (والقوائم المتداخلة)؛
 //   lh تباعد الأسطر؛ lv مستوى العنوان؛ hr خط فاصل وpb فاصل صفحة؛ وفي الجدول: m الخلايا المدموجة، وhd=0 بلا صف رأس، وcs تنسيق الخلايا.
 import { BRAND } from './brand';
+import { LETTER_FONTS, letterFontCss, type LetterFontKey } from './letter-fonts';
 
 export type LetterAlign = 'center' | 'right' | 'left' | 'justify';
 /** أحجام الخط المتاحة بالنقطة (pt) */
@@ -17,6 +18,12 @@ export const LETTER_HIGHLIGHTS = { goldSoft: BRAND.goldSoft, goldLight: BRAND.go
 /** خلفية خلايا الجدول */
 export const LETTER_CELL_BG = { gold: BRAND.gold, goldSoft: BRAND.goldSoft, navyLight: BRAND.navyLight, white: BRAND.white } as const;
 export const LETTER_LINE_HEIGHTS = [1, 1.15, 1.5, 2] as const;
+/**
+ * ألوان قياسية في لوحة المحرّر (D217، بقرار المالك: لون النص وتظليله بأي لون في نص الكتاب وحده)، بعد ألوان الهوية.
+ * اختصارات لا قيود: الكاتب يختار أي لون آخر من «لون مخصص».
+ */
+export const LETTER_STANDARD_TEXT_COLORS = ['#000000', '#404040', '#7f7f7f', '#c00000', '#ff0000', '#e36c09', '#ffc000', '#00b050', '#00875a', '#00b0f0', '#0070c0', '#002060', '#7030a0', '#c2185b'] as const;
+export const LETTER_STANDARD_HIGHLIGHTS = ['#ffff00', '#fff59d', '#ffe0b2', '#ffcdd2', '#f8bbd0', '#e1bee7', '#c5cae9', '#b3e5fc', '#b2dfdb', '#c8e6c9', '#dcedc8', '#e0e0e0', '#00ff00', '#00ffff'] as const;
 export const LETTER_MAX_INDENT = 4;
 export type LetterColor = keyof typeof LETTER_COLORS;
 export type LetterHighlight = keyof typeof LETTER_HIGHLIGHTS;
@@ -30,8 +37,26 @@ export interface LetterRun {
   i?: 1;
   s?: 1;
   z?: number;
-  c?: LetterColor;
-  hl?: LetterHighlight;
+  /** لون النص: لون من الهوية بمفتاحه، أو أي لون #rrggbb (D217) */
+  c?: LetterColor | string;
+  /** تظليل النص: من الهوية بمفتاحه، أو أي لون #rrggbb (D217) */
+  hl?: LetterHighlight | string;
+  /** الخط (D217): من قائمة ثابتة، والرسمي بلا مفتاح */
+  f?: LetterFontKey;
+}
+
+/** لون حر بصيغة واحدة فقط (#rrggbb)، فلا يصل إلى style غير اللون */
+export const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+
+/** الخطوط المستعملة في النص (تُضمَّن في ورقة الـPDF وحدها) */
+export function usedLetterFonts(blocks: LetterBlock[]): LetterFontKey[] {
+  const out = new Set<LetterFontKey>();
+  const take = (runs?: LetterRun[]) => runs?.forEach((r) => r.f && Object.hasOwn(LETTER_FONTS, r.f) && out.add(r.f));
+  for (const b of blocks) {
+    if ('r' in b) take(b.r);
+    if (b.t === 'tbl') b.cs?.forEach((c) => take(c.runs));
+  }
+  return [...out];
 }
 export interface LetterCellStyle {
   r: number;
@@ -151,8 +176,12 @@ export function runsHtml(runs: LetterRun[], opts: { sizes?: boolean } = {}): str
         opts.sizes !== false && r.z && (LETTER_SIZES as readonly number[]).includes(r.z) ? `lt-z${r.z}` : '',
         r.c && Object.hasOwn(LETTER_COLORS, r.c) ? `lt-c-${r.c}` : '',
         r.hl && Object.hasOwn(LETTER_HIGHLIGHTS, r.hl) ? `lt-hl-${r.hl}` : '',
+        r.f && Object.hasOwn(LETTER_FONTS, r.f) ? `lt-f-${r.f}` : '',
       ].filter(Boolean);
-      return cls.length ? `<span class="${cls.join(' ')}">${h}</span>` : h;
+      // اللون الحر (D217) بصيغة #rrggbb وحدها بعد التحقق
+      const style = [isHexColor(r.c) ? `color:${r.c}` : '', isHexColor(r.hl) ? `background:${r.hl}` : ''].filter(Boolean);
+      if (!cls.length && !style.length) return h;
+      return `<span${cls.length ? ` class="${cls.join(' ')}"` : ''}${style.length ? ` style="${style.join(';')}"` : ''}>${h}</span>`;
     })
     .join('');
 }
@@ -317,6 +346,7 @@ export function letterRichCss(): string {
   const rules = [
     '.lt-right { text-align: right !important; } .lt-left { text-align: left !important; } .lt-justify { text-align: justify !important; }',
     'h3.lt-h1 { font-size: 1.45em; } h3.lt-h2 { font-size: 1.2em; }',
+    letterFontCss(),
     ...Array.from({ length: LETTER_MAX_INDENT }, (_, i) => `.lt-ind${i + 1} { padding-inline-start: ${(i + 1) * 8}mm; }`),
     ...LETTER_LINE_HEIGHTS.map((h) => `.lt-lh${String(h).replace('.', '')} { line-height: ${h + 0.3}; }`),
     ...LETTER_SIZES.map((z) => `.lt-z${z} { font-size: ${z}pt; }`),

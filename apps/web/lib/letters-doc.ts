@@ -18,7 +18,9 @@ import {
   type LetterRun,
   type LetterTableBlock,
   type LetterTextBlock,
+  isHexColor,
 } from './letters';
+import { LETTER_FONTS, type LetterFontKey } from './letter-fonts';
 
 /** عقدة مستند بصيغة JSON (مطابقة لـJSONContent في Tiptap دون الاعتماد عليه هنا) */
 export interface DocNode {
@@ -56,6 +58,28 @@ const hexKey = <K extends string>(table: Record<K, string>, v: unknown): K | und
   return (Object.keys(table) as K[]).find((k) => table[k].toLowerCase() === s);
 };
 
+/** لون CSS ← #rrggbb بأحرف صغيرة (rgb() أيضاً)، أو undefined */
+function toHex(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const s = v.trim().toLowerCase();
+  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(s);
+  if (rgb) {
+    // الشفاف تماماً ليس لوناً
+    if (rgb[4] !== undefined && Number(rgb[4]) === 0) return undefined;
+    return '#' + [rgb[1], rgb[2], rgb[3]].map((x) => Math.min(255, Number(x)).toString(16).padStart(2, '0')).join('');
+  }
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(s);
+  if (short) return '#' + short.slice(1).map((x) => x + x).join('');
+  return isHexColor(s) ? s : undefined;
+}
+
+/** اسم الخط في المحرّر ← مفتاحه في القائمة (أو undefined للرسمي وغيره) */
+function fontKey(v: unknown): LetterFontKey | undefined {
+  if (typeof v !== 'string') return undefined;
+  const s = v.replace(/["']/g, '').toLowerCase();
+  return (Object.keys(LETTER_FONTS) as LetterFontKey[]).find((k) => s.split(',')[0]!.trim() === LETTER_FONTS[k].family.toLowerCase());
+}
+
 function runToNode(r: LetterRun): DocNode {
   const marks: NonNullable<DocNode['marks']> = [];
   if (r.b) marks.push({ type: 'bold' });
@@ -64,8 +88,9 @@ function runToNode(r: LetterRun): DocNode {
   if (r.s) marks.push({ type: 'strike' });
   const style: Record<string, string> = {};
   if (r.z) style.fontSize = `${r.z}pt`;
-  if (r.c) style.color = LETTER_COLORS[r.c];
-  if (r.hl) style.backgroundColor = LETTER_HIGHLIGHTS[r.hl];
+  if (r.c) style.color = Object.hasOwn(LETTER_COLORS, r.c) ? LETTER_COLORS[r.c as LetterColor] : r.c;
+  if (r.hl) style.backgroundColor = Object.hasOwn(LETTER_HIGHLIGHTS, r.hl) ? LETTER_HIGHLIGHTS[r.hl as LetterHighlight] : r.hl;
+  if (r.f && Object.hasOwn(LETTER_FONTS, r.f)) style.fontFamily = LETTER_FONTS[r.f].family;
   if (Object.keys(style).length) marks.push({ type: 'textStyle', attrs: style });
   return { type: 'text', text: r.x, ...(marks.length ? { marks } : {}) };
 }
@@ -75,7 +100,7 @@ function inlineNodes(b: { x: string; r?: LetterRun[] }): DocNode[] {
   return inlineToRuns(b.x).map((r) => runToNode({ x: r.text, ...(r.marks.includes('bold') ? { b: 1 as const } : {}), ...(r.marks.includes('underline') ? { u: 1 as const } : {}) }));
 }
 
-const sameStyle = (a: LetterRun, b: LetterRun) => a.b === b.b && a.u === b.u && a.i === b.i && a.s === b.s && a.z === b.z && a.c === b.c && a.hl === b.hl;
+const sameStyle = (a: LetterRun, b: LetterRun) => a.b === b.b && a.u === b.u && a.i === b.i && a.s === b.s && a.z === b.z && a.c === b.c && a.hl === b.hl && a.f === b.f;
 
 /** عُقد النص ← قطع بتنسيقها (المتجاورة المتشابهة تُدمج، والأسطر داخل الكتلة مسافة، وطرفا الكتلة يُقصّان) */
 function nodesToRuns(nodes: DocNode[] | undefined, sizes = true): LetterRun[] {
@@ -92,10 +117,13 @@ function nodesToRuns(nodes: DocNode[] | undefined, sizes = true): LetterRun[] {
           else if (m.type === 'textStyle') {
             const z = Math.round(parseFloat(String(m.attrs?.fontSize ?? '')));
             if (sizes && (LETTER_SIZES as readonly number[]).includes(z)) r.z = z;
-            const c = hexKey<LetterColor>(LETTER_COLORS, m.attrs?.color);
+            // لون الهوية بمفتاحه، وغيره لون حر #rrggbb (D217)، وما سوى ذلك يسقط
+            const c = hexKey<LetterColor>(LETTER_COLORS, m.attrs?.color) ?? toHex(m.attrs?.color);
             if (c) r.c = c;
-            const hl = hexKey<LetterHighlight>(LETTER_HIGHLIGHTS, m.attrs?.backgroundColor);
+            const hl = hexKey<LetterHighlight>(LETTER_HIGHLIGHTS, m.attrs?.backgroundColor) ?? toHex(m.attrs?.backgroundColor);
             if (hl) r.hl = hl;
+            const font = fontKey(m.attrs?.fontFamily);
+            if (font) r.f = font;
           }
         }
         const prev = runs[runs.length - 1];
@@ -128,7 +156,7 @@ export function runsToMarkup(runs: LetterRun[]): string {
     .join('');
 }
 
-const isRich = (runs: LetterRun[]) => runs.some((r) => r.i || r.s || r.z || r.c || r.hl);
+const isRich = (runs: LetterRun[]) => runs.some((r) => r.i || r.s || r.z || r.c || r.hl || r.f);
 
 /** x دائماً، وr فقط إن كان فيه تنسيق متقدم */
 function textFields(runs: LetterRun[], max: number): { x: string; r?: LetterRun[] } {
