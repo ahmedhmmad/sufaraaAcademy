@@ -5,6 +5,7 @@ import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/co
 import { rpc } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
+import { parseReadingRange, suggestedFromPage } from '@/lib/reading-pages';
 import { EMPTY_POS, formatRange, parsePos, suggestQuarters, type PosInput } from '@/lib/quran';
 import { PosFields } from '../../../today/PosFields';
 
@@ -312,8 +313,8 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
   const reading = isBook(student);
   const max = bookPages(student);
   const last = student.program_progress?.last_page ?? 0;
-  // الصفحة التالية لآخر ما قرأه تُملأ تلقائياً (D106)، وللمعلم تغييرها
-  const suggested = last >= 1 && last < max ? String(last + 1) : '';
+  // الصفحة التالية لآخر ما قرأه تُملأ تلقائياً، و1 لمن لم يبدأ (D106)، وللمعلم تغييرها
+  const suggested = suggestedFromPage(last, max);
   const [from, setFrom] = useState(suggested);
   const [to, setTo] = useState('');
   const [pages, setPages] = useState('');
@@ -327,9 +328,10 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
     const note = String(new FormData(e.currentTarget).get('note') ?? '') || null;
     setLocalError(null);
     if (reading) {
-      const a = Number(from);
-      const b = Number(to || from);
-      if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b > max || b < a) return setLocalError(`الصفحات من 1 إلى ${max}، ونهاية الجلسة لا تسبق بدايتها`);
+      // البداية الفارغة تأخذ المقترحة الظاهرة للمعلم، والأرقام العربية مقبولة
+      const range = parseReadingRange(from, to, last, max);
+      if (!range.ok) return setLocalError(range.error);
+      const { start: a, end: b } = range;
       const ok = await run(() =>
         rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'reading', p_quarters: (b - a + 1) * 4, p_work_date: date, p_start_idx: a, p_end_idx: b, p_note: note, p_client_op_id: crypto.randomUUID() }),
         { success: 'تم تسجيل القراءة ✓' },
@@ -370,7 +372,7 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
       {reading ? (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)]">
           <Field label="من صفحة" htmlFor={`rf-${sid}`} hint={last ? `آخر صفحة سُجّلت: ${last}، والبداية مقترحة بعدها وتُغيَّر` : undefined}>
-            <input id={`rf-${sid}`} value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" placeholder={String(Math.min(max, last + 1))} />
+            <input id={`rf-${sid}`} value={from} onChange={(e) => setFrom(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" placeholder={suggested} />
           </Field>
           <Field label="إلى صفحة" htmlFor={`rt-${sid}`}>
             <input id={`rt-${sid}`} value={to} onChange={(e) => setTo(e.target.value)} inputMode="numeric" className={inputCls} dir="ltr" />
