@@ -47,13 +47,14 @@ export function Section({ title, subtitle, action, children }: { title: string; 
 }
 
 /** تبويبات صفحة الكيان بروابط (?tab=) */
-export function TabBar({ base, tabs, current, label, param = 'tab' }: { base: string; tabs: readonly (readonly [string, string])[]; current: string; label: string; param?: string }) {
+export function TabBar({ base, tabs, current, label, param = 'tab', prefetch }: { base: string; tabs: readonly (readonly [string, string])[]; current: string; label: string; param?: string; prefetch?: boolean }) {
   return (
     <nav className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" aria-label={label}>
       {tabs.map(([k, text]) => (
         <Link
           key={k}
           href={`${base}?${param}=${k}`}
+          prefetch={prefetch && k === current ? false : prefetch}
           aria-current={current === k ? 'page' : undefined}
           className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold transition ${current === k ? 'bg-gold-gradient text-navy-900 shadow' : 'text-navy hover:bg-navy-50'}`}
         >

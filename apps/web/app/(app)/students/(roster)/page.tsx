@@ -59,7 +59,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const members = circleSel
       ? (await supabase.from('enrollments').select('student_id').eq('circle_id', circleSel).eq('status', 'active').limit(maxIds + 1).throwOnError()).data
       : null;
-    const ids = members && members.length <= maxIds ? members.map((member) => member.student_id) : null;
+    const ids: string[] | null = members && members.length <= maxIds
+      ? members.map((member) => member.student_id)
+      : teacherOnly && !circleSel
+        ? (await supabase.rpc('small_teacher_roster_ids').throwOnError()).data
+        : null;
     if (ids?.length === 0) return { students: [], enrollments: [], circleSel, myCircles };
     const fields = 'id, status, home_center_id, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)';
     const table = supabase.from('students');
