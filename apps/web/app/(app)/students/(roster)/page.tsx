@@ -46,9 +46,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   if (view === 'none') notFound(); // D159
   const teacherOnly = (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || view === 'own';
   async function loadRoster() {
-    const { data: myCircleRows } = teacherOnly
-      ? await supabase.from('circle_teachers').select('circle_id, circles!inner(name, active)').eq('user_id', me.profile.id).is('valid_to', null).eq('circles.active', true).throwOnError()
-      : { data: [] };
+    const loadOwnIds = () => supabase.rpc('small_teacher_roster_ids').throwOnError();
+    const [{ data: myCircleRows }, ownIds] = await Promise.all([
+      teacherOnly
+        ? supabase.from('circle_teachers').select('circle_id, circles!inner(name, active)').eq('user_id', me.profile.id).is('valid_to', null).eq('circles.active', true).throwOnError()
+        : { data: [] },
+      teacherOnly && !circleParam ? loadOwnIds() : null,
+    ]);
     const myCircles = [...new Map((myCircleRows ?? []).map((r) => [r.circle_id as string, (r.circles as unknown as { name: string }).name])).entries()]
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
@@ -62,7 +66,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const ids: string[] | null = members && members.length <= maxIds
       ? members.map((member) => member.student_id)
       : teacherOnly && !circleSel
-        ? (await supabase.rpc('small_teacher_roster_ids').throwOnError()).data
+        ? (ownIds ?? await loadOwnIds()).data
         : null;
     if (ids?.length === 0) return { students: [], enrollments: [], circleSel, myCircles };
     const fields = 'id, status, home_center_id, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)';
