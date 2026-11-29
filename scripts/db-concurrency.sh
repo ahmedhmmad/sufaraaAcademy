@@ -179,4 +179,16 @@ race "سندا مركزين يتنافسان على رصيد الأكاديمي�
   "select remaining from public.finance_receipts where center_id is null and currency='GBP';" "20.00" \
   ac000000-0000-0000-0000-000000000004
 
+# Academy openings have a null owner; concurrent attempts must still create a single lot.
+psql_c <<'SQL'
+insert into public.accounts(id,code,name,type,subtype,currency) values
+  ('cc920000-0000-0000-0000-000000000003','CONC-ACADEMY-OPEN','صندوق افتتاح الأكاديمية','asset','treasury','EUR');
+SQL
+race "جلستان تسجّلان افتتاح صندوق الأكاديمية" ac000000-0000-0000-0000-000000000001 \
+  "select public.record_finance_opening(null,'cc920000-0000-0000-0000-000000000003','EUR',70,current_date,
+    'equity','محضر جرد الأكاديمية',gen_random_uuid());" \
+  "finance_opening_duplicate" \
+  "select count(*) || ':' || sum(remaining) from public.finance_receipts where account_id='cc920000-0000-0000-0000-000000000003';" "1:70.00" \
+  ac000000-0000-0000-0000-000000000004
+
 exit $fail
