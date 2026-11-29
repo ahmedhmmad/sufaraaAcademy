@@ -199,6 +199,12 @@
 | `close_period(p_country, p_year, p_month)` | `finance.close_period` | ✓ | | — |
 | `finance_report(p_kind, p_scope, p_period, p_currency?, p_convert_to?, p_rate_date?)` | `finance.read` | | | المجاميع لكل عملة. التحويل للعرض فقط |
 
+### مسارات التوريد والسندات ورواتب المراكز
+
+- يقرأ `finance_workflows` نطاقات المراكز ونتائج التصفية. يسجل `record_finance_receipt` الدفعة بمفتاح تكرار ويثبّت السعر من عرض مؤرّخ، أو من مصدر يدوي بصلاحية `fx.manage`. يجلب `GET /api/v1/finance/fx` الأسعار ويحتفظ بلقطة المصدر على الخادم.
+- ينشئ `save_finance_expense` المصروف، ويبت فيه `decide_finance_expense`. يعيد `pay_finance_voucher` معاينة عند غياب خطة الصرف، وينفّذ الخصم عند إعادة الخطة المطابقة وطرق الصرف. تحمل الطلبيات المخصصة للشراء `p_currency` عند الإنشاء. يسمح مسار مرفقات الطلبية لمنفّذها برفع الفاتورة بعد الصرف عبر حقل النموذج `invoice=1`. تُرفع مستندات المصروف العادي على `/api/v1/finance/vouchers/{id}/attachments`.
+- يدير `finance_payroll_action` كشف المركز بحسب الفترة والإصدار. يقرأ `finance_payroll_document` بيانات الكتاب المعتمد أو بيان الموظف بصلاحيات منفصلة. يدعم `/payroll-print?book=…` عرض الكتاب وتنزيله، ومع `employee=…` يعرض بياناً فردياً. يعيد `finance_my_payslips` بيانات الموظف صاحب الجلسة.
+
 ## 9. المراسلات والإشعارات والأرشيف
 | RPC | P | ملاحظات |
 |---|---|---|

@@ -164,6 +164,12 @@ erDiagram
 | `payroll_items` | `run_id`، و `user_id`، و `base`، و `allowances`، و `bonuses`، و `deductions`، و `advance_installment`، و `net` (مولَّد)، و `status` CK(pending, paid) | U(run_id, user_id) |
 | `budgets` | `center_id`، و `account_id`، و `year`، و `month`، و `amount`، و `currency` | U(center_id, account_id, year, month) |
 
+### دفعات التوريد والسندات الجديدة
+
+- تحمل `finance_fx_quotes` أسعار يوم واحد بوحدات كل عملة لكل دولار، وبيانات المصدر. تحمل `finance_receipts` قيمة الدفعة والمتبقي والمركز والمصدر وطريقة التحصيل ولقطة السعر، وتربط الدفعة بقيد في دليل الحسابات.
+- يحتفظ `finance_vouchers` بالرقم والمرجع والمبالغ حسب العملة والحالة وتوزيع الخصم. تطابق `requests.purchase_currency` عملة طلبية الشراء الجديدة. الفاتورة في `request_attachments`، ومستندات المصروف العادي في `finance_voucher_files`.
+- يحفظ `finance_pay_settings` إعداد بند الراتب بتاريخ نفاذ شهري. يحفظ `finance_payroll` كشفاً واحداً لكل مركز وشهر، وتفاصيله المجمدة عند الاعتماد، ومعرّف سند صرف فريد.
+
 ## 10. المراسلات والإشعارات والأرشيف
 | الجدول | الأعمدة | القيود |
 |---|---|---|

@@ -8,7 +8,11 @@ import { requireSession } from '@/lib/server/session';
 import { Payroll, type PayrollData } from './Payroll';
 import { Advances, Rewards, type RA } from './RewardsAdvances';
 import { Donations, type Donation } from './Donations';
-import { Expenses, type Expense, type OpenRequest } from './Expenses';
+import { Expenses, type Expense } from './Expenses';
+import { CenterPayroll } from './CenterPayroll';
+import { ExpenseWorkflows, FinanceFilters, RevenueWorkflows } from './Workflows';
+import type { FinanceData } from '@/lib/finance-workflows';
+import { UUID_RE } from '@/lib/uuid';
 import { FinanceSetup, JournalForm, PeriodClose, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
 
 interface Entry {
@@ -27,10 +31,48 @@ interface Entry {
 const TYPE_AR: Record<string, string> = { asset: 'أصول', liability: 'التزامات', income: 'إيرادات', expense: 'مصروفات', equity: 'حقوق' };
 const money = (n: number, c: string) => `${Number(n).toLocaleString('en-US', { maximumFractionDigits: 3 })} ${c}`;
 
-/** المالية (إعادة هيكلة بطلب المالك، spec/32: أرصدة الخزائن أولاً، وما ينتظر، وتبويب لكل باب). 9-1: الخزائن والحسابات والقيود (spec/27). كل مجموع لعملته، ولا جمع بين عملات (D7) */
-export default async function FinancePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab: tabParam } = await searchParams;
+const PRIMARY_TABS: [string, string][] = [
+  ['revenue', 'الإيرادات'], ['expenses', 'المصروفات وسندات الصرف'], ['payroll', 'الرواتب'],
+];
+const TOOLS_TABS: [string, string][] = [
+  ['overview', 'الخزائن والعمليات'], ['expenses-legacy', 'المصروفات السابقة'], ['donations', 'التبرعات'],
+  ['rewards', 'المكافآت والسلف'], ['payroll-legacy', 'إعدادات الرواتب السابقة'], ['reports', 'التقارير'], ['tools', 'أدوات المحاسب'],
+];
+
+function FinanceNavigation({ tab }: { tab: string }) {
+  return <>
+    <TabBar base="/finance" tabs={PRIMARY_TABS} current={tab} label="أبواب المالية" />
+    <details open={TOOLS_TABS.some(([key]) => key === tab)}>
+      <summary className="cursor-pointer text-sm font-bold text-navy">الخزائن والتقارير والإعدادات</summary>
+      <div className="mt-3"><TabBar base="/finance" tabs={TOOLS_TABS} current={tab} label="أدوات المالية" /></div>
+    </details>
+  </>;
+}
+export default async function FinancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const filters = await searchParams;
+  const tabParam = filters.tab;
   const { supabase, me } = await requireSession();
+  if (!can(me, 'finance.read') && !can(me, 'payroll.read')) notFound();
+  const tab = [...PRIMARY_TABS, ...TOOLS_TABS].find(([key]) => key === tabParam)?.[0] ?? 'revenue';
+  if (PRIMARY_TABS.some(([key]) => key === tab)) {
+    const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
+    const { data: workflowData, error: workflowError } = await supabase.rpc('finance_workflows', {
+      p_tab: tab, p_center: filters.center && UUID_RE.test(filters.center) ? filters.center : null,
+      p_from: validDate(filters.from), p_to: validDate(filters.to), p_currency: filters.currency || null, p_status: filters.status || null,
+    });
+    if (workflowError) throw new Error(workflowError.message);
+    const data = workflowData as FinanceData;
+    return <div dir="rtl" className="space-y-6">
+      <ListHeader title="المالية" />
+      <FinanceNavigation tab={tab} />
+      <FinanceFilters key={tab} tab={tab} data={data} values={filters} />
+      {tab === 'revenue' ? <RevenueWorkflows data={data} /> : null}
+      {tab === 'expenses' ? <ExpenseWorkflows data={data} /> : null}
+      {tab === 'payroll' ? <CenterPayroll data={data} /> : null}
+    </div>;
+  }
+
   if (!can(me, 'finance.read')) notFound();
   const { data, error } = await supabase.rpc('finance_overview', { p_limit: 100 });
   if (error) throw new Error(error.message);
@@ -43,7 +85,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const students = ((studs ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[]).map((s) => ({ id: s.id, name: s.profiles?.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const { data: payData } = await supabase.rpc('payroll_data');
   const { data: exp } = await supabase.rpc('expenses_data');
-  const ex = (exp ?? { expenses: [], requests: [], can_decide: false, can_pay: false }) as { expenses: Expense[]; requests: OpenRequest[]; can_decide: boolean; can_pay: boolean };
+  const ex = (exp ?? { expenses: [], requests: [], can_decide: false, can_pay: false }) as { expenses: Expense[]; can_decide: boolean; can_pay: boolean };
   const { data: closed } = await supabase.rpc('list_closed_periods');
   const canReverse = can(me, 'finance.reverse');
   const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
@@ -52,24 +94,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const pendingRew = ra.rewards.filter((x) => (x as { status: string }).status === 'proposed').length;
   const toPayRew = ra.rewards.filter((x) => (x as { status: string }).status === 'approved').length;
 
-  // تبويبات بحسب عمل المحاسب: النظرة العامة، ثم كل باب من أبواب المال، ثم التقارير والأدوات
-  const TABS = [
-    ['overview', 'الخزائن والعمليات'],
-    ['expenses', pendingExp + toPayExp ? `المصروفات (${pendingExp + toPayExp})` : 'المصروفات'],
-    ...(treasuries.length ? [['donations', 'التبرعات']] : []),
-    ['rewards', pendingRew + toPayRew ? `المكافآت والسلف (${pendingRew + toPayRew})` : 'المكافآت والسلف'],
-    ...(payData && treasuries.length ? [['payroll', 'الرواتب']] : []),
-    ['reports', 'التقارير'],
-    ['tools', 'أدوات المحاسب'],
-  ] as [string, string][];
-  const tab = TABS.some(([k]) => k === tabParam) ? (tabParam as string) : 'overview';
 
   return (
-    <div className="space-y-6">
-      <ListHeader title="المالية" subtitle="الخزائن وما يُستلم ويُصرف؛ كل مجموع بعملته، والرصيد يُحسب تلقائياً من القيود" />
+    <div dir="rtl" className="space-y-6">
+      <ListHeader title="المالية" />
 
       {/* أرصدة الخزائن أولاً: أهم ما يراه المحاسب */}
-      {treasuries.length ? (
+      {tab === 'overview' && treasuries.length ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {treasuries.map((a, i) => (
             <Kpi key={a.id} label={a.name} value={Number(a.balance).toLocaleString('en-US', { maximumFractionDigits: 3 })} unit={a.currency} hint={a.center ?? 'الخزينة المركزية'} icon="clipboard" accent={(['navy', 'gold', 'green', 'info'] as const)[i % 4]!} />
@@ -77,16 +108,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </div>
       ) : null}
 
-      {pendingExp || pendingRew || toPayExp || toPayRew ? (
+      {tab === 'overview' && (pendingExp || pendingRew || toPayExp || toPayRew) ? (
         <div className="flex flex-wrap gap-2 rounded-2xl border border-gold bg-gold-soft px-4 py-3 text-sm font-bold text-navy">
-          {pendingExp ? <a href="/finance?tab=expenses" className="hover:underline">{pendingExp} مصروف بانتظار الموافقة</a> : null}
-          {toPayExp ? <a href="/finance?tab=expenses" className="hover:underline">· {toPayExp} مصروف معتمد بانتظار الصرف</a> : null}
+          {pendingExp ? <a href="/finance?tab=expenses-legacy" className="hover:underline">{pendingExp} مصروف بانتظار الموافقة</a> : null}
+          {toPayExp ? <a href="/finance?tab=expenses-legacy" className="hover:underline">· {toPayExp} مصروف معتمد بانتظار الصرف</a> : null}
           {pendingRew ? <a href="/finance?tab=rewards" className="hover:underline">· {pendingRew} مكافأة مقترحة</a> : null}
           {toPayRew ? <a href="/finance?tab=rewards" className="hover:underline">· {toPayRew} مكافأة بانتظار الصرف</a> : null}
         </div>
       ) : null}
 
-      <TabBar base="/finance" tabs={TABS} current={tab} label="أبواب المالية" />
+      <FinanceNavigation tab={tab} />
 
       {tab === 'overview' ? (
         <div className="space-y-6">
@@ -124,10 +155,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </div>
       ) : null}
 
-      {tab === 'expenses' ? (
-        <Section title="المصروفات" subtitle="طلب، ثم موافقة الإدارة، ثم صرف من خزينة بقيد تلقائي">
+      {tab === 'expenses-legacy' ? (
+        <Section title="المصروفات السابقة">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <Expenses expenses={ex.expenses} requests={ex.requests} accounts={accounts} centers={centers} canDecide={ex.can_decide} canPay={ex.can_pay} />
+            {ex.expenses.length ? <Expenses expenses={ex.expenses} requests={[]} accounts={accounts} centers={[]} canDecide={ex.can_decide} canPay={ex.can_pay} /> : <Empty>لا توجد مصروفات سابقة.</Empty>}
           </div>
         </Section>
       ) : null}
@@ -157,7 +188,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </div>
       ) : null}
 
-      {tab === 'payroll' && payData ? (
+      {tab === 'payroll-legacy' && payData ? (
         <Section title="الرواتب" subtitle="إعداد الكشف، ثم اعتماده، ثم الصرف">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
             <Payroll data={payData as PayrollData} accounts={accounts} />

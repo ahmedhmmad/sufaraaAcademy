@@ -1,0 +1,78 @@
+export const FINANCE_CURRENCIES = ['ILS', 'USD', 'EGP', 'GBP', 'EUR'] as const;
+export const COLLECTION_METHODS = {
+  cash: 'نقد',
+  bank: 'حوالة بنكية',
+  card: 'بطاقة',
+  electronic: 'دفع إلكتروني',
+  other: 'أخرى',
+} as const;
+export type FinanceCurrency = (typeof FINANCE_CURRENCIES)[number];
+export type FinanceMethod = keyof typeof COLLECTION_METHODS;
+export type Amounts = Record<string, string>;
+export const FINANCE_STATUS: Record<string, string> = {
+  missing: 'بانتظار سعر الصرف',
+  fixed: 'السعر مثبّت',
+  pending: 'بانتظار الاعتماد',
+  approved: 'معتمد وجاهز للصرف',
+  rejected: 'مرفوض',
+  awaiting_invoice: 'مصروف بانتظار الفاتورة',
+  paid: 'مصروف',
+  draft: 'مسودة',
+  submitted: 'بانتظار المشرف العام',
+};
+
+export interface FinanceCenter {
+  id: string; name: string; today: string;
+  can_record: boolean; can_manual: boolean; can_create: boolean; can_decide: boolean;
+  can_pay: boolean; can_prepare: boolean; can_approve: boolean;
+}
+export interface Receipt {
+  id: string; number: number; center_id: string; center: string; received_on: string;
+  account: string; currency: string; amount: string; remaining: string; method: FinanceMethod;
+  rates: Amounts | null; rate_source: string | null; rate_reason: string | null;
+  rate_user: string | null; rate_at: string | null;
+}
+export interface Allocation {
+  receipt_id: string; number: number; account: string; method: FinanceMethod; currency: string;
+  amount: string; target: string; covered: string; rounding: string; rate: string;
+  rate_date: string; rate_source: string | null;
+}
+export interface AllocationPlan { date: string; rows: Allocation[]; shortfall: Amounts; sufficient: boolean }
+export interface Voucher {
+  id: string; number: number; title: string; center_id: string; center: string; amounts: Amounts;
+  status: string; kind: string; methods: FinanceMethod[] | null; allocations: Allocation[] | null;
+  request_id: string | null; request_number: string | null; payroll_id: string | null; invoice_id: string | null;
+  can_attach: boolean; files: { id: string; name: string }[];
+  created_at: string; decided_at: string | null; paid_on: string | null; paid_at: string | null;
+  finalized_at: string | null; creator: string | null; approver: string | null; payer: string | null; buyer: string | null;
+}
+export interface PayrollRow {
+  line_id: string; user_id: string | null; employee: string; job: string | null; section: string;
+  circle_id: string | null; circle: string | null; circles: { id: string; name: string }[];
+  frequency: 'monthly' | 'quarterly'; currency: string; base: string; bonus: string; deduction: string;
+  net: string; due: boolean; from: string; until: string; present: number; absent: number;
+}
+export interface CenterPayroll {
+  id: string; center_id: string; center_name: string; period: string; status: string; version: number;
+  rows: PayrollRow[]; totals: Amounts; can_approve: boolean; voucher_id: string | null; voucher_number: number | null; voucher_status: string | null;
+}
+export interface FinanceData {
+  centers: FinanceCenter[];
+  accounts: { id: string; name: string; currency: string; center_id: string | null }[];
+  receipts: Receipt[];
+  balances: { center_id: string; center: string; account: string; currency: string; method: FinanceMethod; amount: string;
+    lots: { id: string; number: number; amount: string; date: string }[] }[];
+  vouchers: Voucher[];
+  requests: { id: string; number: string; title: string; center: string; status: string; amount: string; currency: string }[];
+  payroll: CenterPayroll[];
+}
+
+export function financeAmount(value: string) {
+  const [whole, fraction] = value.split('.');
+  const trimmed = fraction?.replace(/0+$/, '');
+  return trimmed ? `${whole}.${trimmed}` : whole;
+}
+
+export function financeTotals(amounts: Amounts) {
+  return Object.entries(amounts).map(([currency, amount]) => `${financeAmount(amount)} ${currency}`).join(' · ');
+}

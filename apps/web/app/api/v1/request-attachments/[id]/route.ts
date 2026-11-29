@@ -25,6 +25,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   } catch {
     return new NextResponse('file missing', { status: 404 });
   }
+  await supabase.rpc('finance_log_invoice_view', { p_id: id });
   const inline = new URL(request.url).searchParams.get('download') !== '1' && INLINE_TYPES.has(a.file_mime);
   return new NextResponse(new Uint8Array(bytes), {
     headers: {

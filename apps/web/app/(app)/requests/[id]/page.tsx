@@ -6,6 +6,8 @@ import { EntityHero } from '@/components/PageKit';
 import { REQUEST_STATUS } from '@/lib/labels';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
+import { FINANCE_STATUS } from '@/lib/finance-workflows';
+import { FinanceAttachment } from '../../finance/FinanceAttachment';
 import { Attachments, FulfillButton, RequestForm, ReviewPanel, type Attachment, type ReviewItem } from '../NeedsForms';
 
 // التنفيذ: الإدارة كما في D67، ومن يملك requests.execute (السكرتير والمحاسب)
@@ -28,16 +30,19 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
 
   const { data: req } = await supabase.from('requests').select('*').eq('id', id).maybeSingle();
   if (!req) notFound();
-  const [{ data: items }, { data: events }, { data: center }, { data: wfData }, { data: files }, { data: types }] = await Promise.all([
+  const [{ data: items }, { data: events }, { data: center }, { data: wfData }, { data: files }, { data: types }, { data: voucherStatus }, { data: canInvoice }] = await Promise.all([
     supabase.from('request_items').select('*').eq('request_id', id).order('position'),
     supabase.from('request_events').select('*').eq('request_id', id).order('created_at'),
     supabase.from('centers').select('name').eq('id', req.center_id).maybeSingle(),
     supabase.rpc('get_workflow', { p_entity_type: 'request', p_entity_id: id }),
     supabase.from('request_attachments').select('id, file_name, file_size').eq('request_id', id).order('created_at'),
     supabase.from('request_types').select('id, name, active').order('name'),
+    supabase.rpc('finance_request_status', { p_request: id }),
+    supabase.rpc('finance_invoice_allowed', { p_request: id }),
   ]);
   const typeName = (types ?? []).find((t) => t.id === req.type_id)?.name as string | undefined;
   const wf = (wfData ?? null) as Workflow | null;
+  const purchase = Boolean(req.purchase_currency || voucherStatus);
   const curStep = wf?.status === 'in_progress' ? wf.steps.find((x) => x.step_no === wf.current_step) : undefined;
   const personIds = [...new Set([req.requester_id as string, ...(events ?? []).map((e) => e.actor_id as string).filter(Boolean)])];
   const { data: people } = await supabase.from('profiles').select('id, full_name').in('id', personIds);
@@ -84,7 +89,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="font-bold text-gold-700">تاريخ التقديم :</dt><dd className="font-bold tabular-nums text-navy">{new Date(req.created_at).toLocaleDateString('ar-EG')}</dd></div>
             <div><dt className="font-bold text-gold-700">مطلوبة قبل :</dt><dd className="font-bold tabular-nums text-navy">{req.needed_by ? new Date(`${req.needed_by}T00:00:00Z`).toLocaleDateString('ar-EG', { timeZone: 'UTC' }) : '—'}</dd></div>
-            <div><dt className="font-bold text-gold-700">{decided && req.approved_total !== null ? 'المعتمد (تقديري) :' : 'التقديري :'}</dt><dd className="font-bold tabular-nums text-navy">{money(decided && req.approved_total !== null ? req.approved_total : req.estimated_total)}</dd></div>
+            <div><dt className="font-bold text-gold-700">{decided && req.approved_total !== null ? 'المعتمد (تقديري) :' : 'التقديري :'}</dt><dd className="font-bold tabular-nums text-navy">{money(decided && req.approved_total !== null ? req.approved_total : req.estimated_total)} {req.purchase_currency}</dd></div>
             <div><dt className="font-bold text-gold-700">عدد البنود :</dt><dd className="font-bold tabular-nums text-navy">{list.length}</dd></div>
           </dl>
           {req.justification ? <p className="mt-4 rounded-xl bg-navy-50/60 p-3 text-sm leading-7">{req.justification}</p> : null}
@@ -158,9 +163,14 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           </Card>
         )}
 
-        {exec && (req.status === 'approved' || req.status === 'in_execution') ? (
+        {((exec && (req.status === 'approved' || req.status === 'in_execution')) || voucherStatus) ? (
           <Card title="التنفيذ">
-            <FulfillButton requestId={id} status={req.status} />
+            <div className="space-y-3">
+              {exec && (req.status === 'approved' || (req.status === 'in_execution' && !purchase)) ?
+                <FulfillButton requestId={id} status={req.status} purchase={purchase} /> : null}
+              {voucherStatus ? <Badge tone={voucherStatus === 'paid' ? 'green' : 'gold'}>{FINANCE_STATUS[voucherStatus]}</Badge> : null}
+              {canInvoice === true ? <FinanceAttachment endpoint={`/api/v1/requests/${id}/attachments`} label="فاتورة الشراء" invoice /> : null}
+            </div>
           </Card>
         ) : null}
 
@@ -172,7 +182,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
           <RequestForm
             centers={[]}
             types={(types ?? []).filter((t) => t.active || t.id === req.type_id).map((t) => ({ id: t.id as string, name: t.name as string }))}
-            initial={{ id, status: req.status, type_id: req.type_id, department: (req as { department?: string | null }).department ?? null, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list
+            initial={{ id, status: req.status, type_id: req.type_id, department: (req as { department?: string | null }).department ?? null, purchase_currency: req.purchase_currency, title: req.title, justification: req.justification, needed_by: req.needed_by, items: list
               // D89: يبدأ صاحب الطلب من المعتمد بعد التعديلات (البند المرفوض لا يظهر، وعدده وسعره المعدَّلان مكانهما)
               .filter((i) => i.approved_quantity !== 0)
               .map((i) => ({ name: i.name, quantity: i.approved_quantity ?? i.quantity, unit: i.unit, unit_price: i.approved_unit_price ?? i.unit_price, note: [i.note, i.approved_note].filter(Boolean).join(' · ') || null })) }}
