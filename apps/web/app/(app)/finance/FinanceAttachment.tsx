@@ -3,13 +3,17 @@
 import { btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { useAction } from '@/lib/use-action';
 
-export function FinanceAttachment({ endpoint, label, invoice = false }: { endpoint: string; label: string; invoice?: boolean }) {
+export function FinanceAttachment({ endpoint, label, invoiceAttempt }: { endpoint: string; label: string; invoiceAttempt?: number }) {
+  const invoice = invoiceAttempt !== undefined;
   const action = useAction();
   return <form className="space-y-3" onSubmit={(event) => {
     event.preventDefault();
     const body = new FormData(event.currentTarget);
     const form = event.currentTarget;
-    if (invoice) body.set('invoice', '1');
+    if (invoice) {
+      body.set('invoice', '1');
+      body.set('payment_attempt', String(invoiceAttempt));
+    }
     void action.run(async () => {
       try {
         const response = await fetch(endpoint, { method: 'POST', body });

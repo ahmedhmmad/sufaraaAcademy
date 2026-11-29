@@ -9,7 +9,7 @@ import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inp
 import { rpc, type Result } from '@/lib/client-api';
 import {
   COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeTotals,
-  type Allocation, type AllocationPlan, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type Voucher,
+  type Allocation, type AllocationPlan, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type Voucher, type VoucherMetadata,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
 import { FinanceAttachment } from './FinanceAttachment';
@@ -268,8 +268,8 @@ function ExpenseForm({ centers }: { centers: FinanceCenter[] }) {
   </Card>;
 }
 
-function AllocationRows({ rows }: { rows: Allocation[] }) {
-  return <DataTable head={['دفعة التوريد والمصدر', 'الخصم', 'السعر المثبّت', 'المبلغ المغطّى', 'فرق التقريب']}>
+function AllocationRows({ rows, restored = false }: { rows: Allocation[]; restored?: boolean }) {
+  return <DataTable head={['الدفعة ومصدر الرصيد', restored ? 'المبلغ المعاد' : 'الخصم', 'السعر المثبّت', 'المبلغ المغطّى', 'فرق التقريب']}>
     {rows.map((r) => <tr key={r.receipt_id + r.target}>
       <td className={cell}>{r.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {r.number} · {r.account} · {FINANCE_SOURCE_LABELS[r.method]}<br />{r.rate_date}</td>
       <td className={cell}><span dir="ltr">{financeAmount(r.amount)} {r.currency}</span></td>
@@ -280,7 +280,7 @@ function AllocationRows({ rows }: { rows: Allocation[] }) {
   </DataTable>;
 }
 
-function VoucherCard({ voucher: v, center }: { voucher: Voucher; center?: FinanceCenter }) {
+function VoucherCard({ voucher: v, center, metadata }: { voucher: Voucher; center?: FinanceCenter; metadata?: VoucherMetadata }) {
   const action = useAction();
   const [plan, setPlan] = useState<AllocationPlan | null>(null);
   const [chosen, setChosen] = useState<FinanceMethod[]>([]);
@@ -318,6 +318,32 @@ function VoucherCard({ voucher: v, center }: { voucher: Voucher; center?: Financ
         <button className={btnDanger} disabled={!action.ready || action.busy} onClick={() => action.run(() => rpc('decide_finance_expense', { p_id: v.id, p_approve: false }))}>رفض</button>
       </div> : null}
       {v.allocations?.length ? <details><summary className="cursor-pointer font-bold">مصادر الخصم</summary><AllocationRows rows={v.allocations} /></details> : null}
+      {metadata?.can_reverse ? <details className="space-y-2">
+        <summary className="cursor-pointer text-sm font-bold text-bad-fg">عكس الصرف</summary>
+        <form className="space-y-3" onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          void action.run(() => rpc('reverse_finance_voucher', {
+            p_id: v.id, p_attempt: metadata.payment_attempt, p_reason: form.get('reason'),
+          }), { success: 'عُكس الصرف وأُعيدت المبالغ إلى مصادرها', onOk: () => setPlan(null) });
+        }}>
+          <p className="text-sm text-ink-muted">تعود المبالغ إلى دفعاتها وصناديقها ويعود السند إلى حالة معتمد وجاهز للصرف.</p>
+          <Field label="سبب العكس" htmlFor={`reverse-${v.id}`}>
+            <textarea id={`reverse-${v.id}`} name="reason" rows={2} required minLength={3} maxLength={400} className={inputCls} />
+          </Field>
+          <button className={btnDanger} disabled={!action.ready || action.busy}>تأكيد عكس الصرف</button>
+        </form>
+      </details> : null}
+      {metadata?.reversals.length ? <details className="space-y-3">
+        <summary className="cursor-pointer font-bold">سجل عكس الصرف</summary>
+        {metadata.reversals.map((reversal) => <div key={reversal.id} className="space-y-2 rounded-xl border border-line p-3 text-sm">
+          <p className="font-bold text-navy">{stamp(reversal.reversed_at)}{reversal.actor ? ` · ${reversal.actor}` : ''}</p>
+          <p className="whitespace-pre-wrap">{reversal.reason}</p>
+          <p>القيود العكسية <span dir="ltr">{reversal.entries.map((entry) => `#${entry.number} ${entry.currency}`).join(' · ')}</span></p>
+          {reversal.invoice_id ? <a className="font-bold underline" href={`/api/v1/request-attachments/${reversal.invoice_id}`}>فاتورة الصرف الذي عُكس</a> : null}
+          <AllocationRows rows={reversal.allocations} restored />
+        </div>)}
+      </details> : null}
       {v.status === 'approved' && center?.can_pay ? <div className="space-y-3">
         <button className={btnGhost} disabled={!action.ready || action.busy} onClick={preview}>{plan ? 'تحديث توزيع الخصم' : 'معاينة توزيع الخصم'}</button>
         {plan ? <>
@@ -361,7 +387,7 @@ export function ExpenseWorkflows({ data }: { data: FinanceData }) {
     </Section> : null}
     <Section title="سندات الصرف">
       <div className="space-y-4">
-        {data.vouchers.length ? data.vouchers.map((v) => <VoucherCard key={v.id} voucher={v} center={data.centers.find((c) => c.id === v.center_id)} />)
+        {data.vouchers.length ? data.vouchers.map((v) => <VoucherCard key={v.id} voucher={v} center={data.centers.find((c) => c.id === v.center_id)} metadata={data.voucher_metadata?.[v.id]} />)
           : <Empty>لا توجد سندات ضمن نتائج التصفية.</Empty>}
       </div>
     </Section>

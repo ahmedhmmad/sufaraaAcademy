@@ -150,4 +150,11 @@ race "مركزان يحجزان رصيد افتتاح صندوق مشترك" ac0
   "select sum(remaining) from public.finance_receipts where account_id = 'cc920000-0000-0000-0000-000000000001';" "70.00" \
   ac000000-0000-0000-0000-000000000004
 
+# Retrying a reversal concurrently must return the same correction.
+race "عكس سند الصرف نفسه من جلستين" ac000000-0000-0000-0000-000000000001 \
+  "select public.reverse_finance_voucher('cc910000-0000-0000-0000-000000000001',1,'تصحيح سند التزامن')->>'reason';" \
+  "^تصحيح سند التزامن$" \
+  "select count(*) || ':' || (select remaining from public.finance_receipts where center_id = 'cc000000-0000-0000-0000-00000000000a' and method='cash')
+     from public.finance_voucher_reversals where voucher_id = 'cc910000-0000-0000-0000-000000000001';" "1:100.00"
+
 exit $fail
