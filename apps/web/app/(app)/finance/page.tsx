@@ -3,15 +3,15 @@ import { notFound } from 'next/navigation';
 import { Badge, Empty } from '@/components/ui';
 import { Kpi, Section, TabBar } from '@/components/PageKit';
 import { cell, DataTable, field, ListHeader } from '@/components/ListKit';
-import { can } from '@/lib/me';
+import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { Payroll, type PayrollData } from './Payroll';
 import { Advances, Rewards, type RA } from './RewardsAdvances';
 import { Donations, type Donation } from './Donations';
 import { Expenses, type Expense } from './Expenses';
 import { CenterPayroll } from './CenterPayroll';
-import { ExpenseWorkflows, FinanceFilters, RevenueWorkflows } from './Workflows';
-import type { FinanceData } from '@/lib/finance-workflows';
+import { AcademyTransfers, ExpenseWorkflows, FinanceFilters, RevenueWorkflows } from './Workflows';
+import type { AcademyTransferData, FinanceData } from '@/lib/finance-workflows';
 import { UUID_RE } from '@/lib/uuid';
 import { FinanceSetup, JournalForm, PeriodClose, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
 
@@ -35,16 +35,16 @@ const PRIMARY_TABS: [string, string][] = [
   ['revenue', 'الإيرادات'], ['expenses', 'المصروفات وسندات الصرف'], ['payroll', 'الرواتب'],
 ];
 const TOOLS_TABS: [string, string][] = [
-  ['overview', 'الخزائن والعمليات'], ['expenses-legacy', 'المصروفات السابقة'], ['donations', 'التبرعات'],
+  ['overview', 'الخزائن والعمليات'], ['transfers', 'تحويلات الخزينة'], ['expenses-legacy', 'المصروفات السابقة'], ['donations', 'التبرعات'],
   ['rewards', 'المكافآت والسلف'], ['payroll-legacy', 'إعدادات الرواتب السابقة'], ['reports', 'التقارير'], ['tools', 'أدوات المحاسب'],
 ];
 
-function FinanceNavigation({ tab }: { tab: string }) {
+function FinanceNavigation({ tab, academyAccess }: { tab: string; academyAccess: boolean }) {
   return <>
     <TabBar base="/finance" tabs={PRIMARY_TABS} current={tab} label="أبواب المالية" />
     <details open={TOOLS_TABS.some(([key]) => key === tab)}>
       <summary className="cursor-pointer text-sm font-bold text-navy">الخزائن والتقارير والإعدادات</summary>
-      <div className="mt-3"><TabBar base="/finance" tabs={TOOLS_TABS} current={tab} label="أدوات المالية" /></div>
+      <div className="mt-3"><TabBar base="/finance" tabs={TOOLS_TABS.filter(([key]) => key !== 'transfers' || academyAccess)} current={tab} label="أدوات المالية" /></div>
     </details>
   </>;
 }
@@ -53,6 +53,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const tabParam = filters.tab;
   const { supabase, me } = await requireSession();
   if (!can(me, 'finance.read') && !can(me, 'payroll.read')) notFound();
+  const academyAccess = centersWith(me, 'finance.read') === 'all';
   const tab = [...PRIMARY_TABS, ...TOOLS_TABS].find(([key]) => key === tabParam)?.[0] ?? 'revenue';
   if (PRIMARY_TABS.some(([key]) => key === tab)) {
     const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -66,7 +67,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     const data = workflowData as FinanceData;
     return <div dir="rtl" className="space-y-6">
       <ListHeader title="المالية" />
-      <FinanceNavigation tab={tab} />
+      <FinanceNavigation tab={tab} academyAccess={academyAccess} />
       <FinanceFilters key={tab} tab={tab} data={data} values={filters} />
       {tab === 'revenue' ? <RevenueWorkflows data={data} /> : null}
       {tab === 'expenses' ? <ExpenseWorkflows data={data} /> : null}
@@ -74,6 +75,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     </div>;
   }
 
+  if (tab === 'transfers') {
+    if (!academyAccess) notFound();
+    const { data, error } = await supabase.rpc('finance_academy_transfer_data');
+    if (error) throw new Error(error.message);
+    return <div dir="rtl" className="space-y-6">
+      <ListHeader title="المالية" />
+      <FinanceNavigation tab={tab} academyAccess={academyAccess} />
+      <AcademyTransfers data={data as AcademyTransferData} />
+    </div>;
+  }
   if (!can(me, 'finance.read')) notFound();
   const { data, error } = await supabase.rpc('finance_overview', { p_limit: 100 });
   if (error) throw new Error(error.message);
@@ -118,7 +129,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </div>
       ) : null}
 
-      <FinanceNavigation tab={tab} />
+      <FinanceNavigation tab={tab} academyAccess={academyAccess} />
 
       {tab === 'overview' ? (
         <div className="space-y-6">

@@ -9,7 +9,7 @@ import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inp
 import { rpc, type Result } from '@/lib/client-api';
 import {
   COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeTotals,
-  type Allocation, type AllocationPlan, type ExpenseOwner, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type Voucher, type VoucherMetadata,
+  type AcademyTransferData, type Allocation, type AllocationPlan, type ExpenseOwner, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type TransferTerms, type Voucher, type VoucherMetadata,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
 import { FinanceAttachment } from './FinanceAttachment';
@@ -177,7 +177,7 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
   );
 }
 
-function CompleteReceipt({ receipt, allowManual }: { receipt: Receipt; allowManual: boolean }) {
+function CompleteReceipt({ receipt, allowManual }: { receipt: Pick<Receipt, 'id' | 'received_on' | 'center_id'>; allowManual: boolean }) {
   const action = useAction();
   const [manual, setManual] = useState(false);
   const args = { p_center: receipt.center_id, p_id: receipt.id };
@@ -235,7 +235,11 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
             <td className={cell}>{financeAmount(b.amount)}</td>
             <td className={cell}><details><summary className="cursor-pointer">{b.lots.length} دفعة</summary><ul>
               {b.lots.map((lot) => <li key={lot.id}>
-                <a className="font-bold text-navy underline" href={`/finance?tab=revenue&center=${b.center_id ?? 'academy'}&from=${lot.date}&to=${lot.date}#receipt-${lot.id}`}>{b.method === 'opening' ? 'رصيد افتتاحي' : b.center_id === null ? 'إيراد الأكاديمية' : 'توريد'} {lot.number}</a> · {financeAmount(lot.amount)} {b.currency}
+                <a className="font-bold text-navy underline" href={b.method === 'transfer'
+                  ? `/finance?tab=transfers#transfer-${lot.id}`
+                  : `/finance?tab=revenue&center=${b.center_id ?? 'academy'}&from=${lot.date}&to=${lot.date}#receipt-${lot.id}`}>
+                  {b.method === 'transfer' ? 'دفعة تحويل' : b.method === 'opening' ? 'رصيد افتتاحي' : b.center_id === null ? 'إيراد الأكاديمية' : 'توريد'} {lot.number}
+                </a> · {financeAmount(lot.amount)} {b.currency}
               </li>)}
             </ul></details></td>
           </tr>)}
@@ -267,6 +271,108 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
   );
 }
 
+function TransferPrice({ terms }: { terms: TransferTerms }) {
+  return <div className="space-y-1 text-sm">
+    <div className="font-bold" dir="ltr">{financeAmount(terms.source_amount)} {terms.source_currency} → {financeAmount(terms.destination_amount)} {terms.destination_currency}</div>
+    <div><span dir="ltr">1 {terms.source_currency} = {financeAmount(terms.rate)} {terms.destination_currency}</span> · {terms.rate_source}</div>
+  </div>;
+}
+
+function AcademyTransferForm({ data }: { data: AcademyTransferData }) {
+  const action = useAction();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [manual, setManual] = useState(false);
+  const [preview, setPreview] = useState<{ terms: TransferTerms; args: Record<string, unknown>; operation: string } | null>(null);
+  const source = data.accounts.find((a) => a.id === from);
+  const destination = data.accounts.find((a) => a.id === to);
+  const exchange = Boolean(source && destination && source.currency !== destination.currency);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const element = event.currentTarget;
+    const form = new FormData(element);
+    if (preview) {
+      void action.run(() => rpc('finance_academy_transfer', {
+        ...preview.args, p_expected: preview.terms.destination_amount, p_operation: preview.operation,
+      }), { success: 'سُجّل التحويل', onOk: () => { setPreview(null); element.reset(); setFrom(''); setTo(''); setManual(false); } });
+      return;
+    }
+    const date = String(form.get('date'));
+    const args: Record<string, unknown> = {
+      p_from: from, p_to: to, p_on: date, p_amount: form.get('amount'), p_reference: form.get('reference'),
+    };
+    void action.run(async () => {
+      if (exchange && manual) Object.assign(args, manualRates(form));
+      else if (exchange) {
+        const quote = await rateQuote(date, 'academy');
+        if (!quote.ok) return quote;
+        args.p_quote = quote.data.id;
+      }
+      return rpc<TransferTerms>('finance_academy_transfer', args);
+    }, { refresh: false, onOk: (terms) => setPreview({ terms, args, operation: crypto.randomUUID() }) });
+  }
+
+  return <Card title="تحويل بين صناديق خزينة الأكاديمية">
+    <form className="space-y-4" onSubmit={submit} onChange={() => setPreview(null)}>
+      <fieldset disabled={action.busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="الصندوق المصدر" htmlFor="transfer-from">
+          <select id="transfer-from" required value={from} className={inputCls}
+            onChange={(event) => { setFrom(event.target.value); if (event.target.value === to) setTo(''); }}>
+            <option value="">اختر الصندوق</option>
+            {data.accounts.map((a) => <option value={a.id} key={a.id}>{a.name} ({a.currency})</option>)}
+          </select>
+        </Field>
+        <Field label="الصندوق المستلم" htmlFor="transfer-to">
+          <select id="transfer-to" required value={to} className={inputCls} onChange={(event) => setTo(event.target.value)}>
+            <option value="">اختر الصندوق</option>
+            {data.accounts.filter((a) => a.id !== from).map((a) => <option value={a.id} key={a.id}>{a.name} ({a.currency})</option>)}
+          </select>
+        </Field>
+        <Field label="تاريخ التحويل" htmlFor="transfer-date"><input id="transfer-date" name="date" type="date" required
+          max={data.today} defaultValue={data.today} className={inputCls} /></Field>
+        <Field label={source ? `المبلغ المخصوم (${source.currency})` : 'المبلغ المخصوم'} htmlFor="transfer-amount">
+          <input id="transfer-amount" name="amount" type="number" min="0.01" step="0.01" dir="ltr" required className={inputCls} />
+        </Field>
+        <Field label="مرجع التحويل أو البيان" htmlFor="transfer-reference"><input id="transfer-reference" name="reference"
+          minLength={3} maxLength={500} required className={inputCls} /></Field>
+      </fieldset>
+      {exchange && data.can_manual ? <button type="button" className={btnGhost} disabled={action.busy}
+        onClick={() => { setManual(!manual); setPreview(null); }}>
+        {manual ? 'استخدام المصدر التلقائي' : 'إدخال السعر يدويًا'}
+      </button> : null}
+      {exchange && manual ? <fieldset disabled={action.busy}><ManualFields /></fieldset> : null}
+      {preview ? <div className="rounded-xl bg-navy-50 p-4"><TransferPrice terms={preview.terms} /></div> : null}
+      <button className={btnPrimary} disabled={!action.ready || action.busy || !source || !destination}>
+        {preview ? 'تأكيد التحويل' : 'معاينة التحويل'}
+      </button>
+      {action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}
+    </form>
+  </Card>;
+}
+
+export function AcademyTransfers({ data }: { data: AcademyTransferData }) {
+  return <div className="space-y-5">
+    {data.can_record ? data.accounts.length > 1 ? <AcademyTransferForm data={data} /> :
+      <Notice kind="info">يلزم صندوقان لإجراء التحويل. يمكنك إعداد صندوق بالعملة المطلوبة من <Link className="underline" href="/finance?tab=revenue&center=academy">إيرادات الأكاديمية</Link>.</Notice> : null}
+    <Section title="سجل تحويلات خزينة الأكاديمية">
+      {data.transfers.length ? <DataTable head={['التحويل', 'الصناديق', 'المبلغ والسعر المثبّت', 'المرجع']}>
+        {data.transfers.map((t) => <tr key={t.id} id={`transfer-${t.receipt_id}`} className="target:bg-gold-soft">
+          <td className={cell}><b>تحويل {t.number}</b><br />{t.date}</td>
+          <td className={cell}>من {t.source}<br />إلى {t.destination}</td>
+          <td className={cell}><TransferPrice terms={t} />
+            {!t.rates_fixed && data.can_record ? <details className="mt-2">
+              <summary className="cursor-pointer">تثبيت سعر التحويل لأغراض الصرف بين العملات</summary>
+              <CompleteReceipt receipt={{ id: t.receipt_id, center_id: null, received_on: t.date }} allowManual={data.can_manual} />
+            </details> : null}
+          </td>
+          <td className={cell}>{t.reference}</td>
+        </tr>)}
+      </DataTable> : <Empty>لا توجد تحويلات.</Empty>}
+    </Section>
+  </div>;
+}
+
 function ExpenseForm({ centers, academy = false }: { centers: FinanceCenter[]; academy?: boolean }) {
   const prefix = academy ? 'academy-expense' : 'ex';
   const action = useAction();
@@ -294,7 +400,7 @@ function ExpenseForm({ centers, academy = false }: { centers: FinanceCenter[]; a
 function AllocationRows({ rows, restored = false }: { rows: Allocation[]; restored?: boolean }) {
   return <DataTable head={['الدفعة ومصدر الرصيد', restored ? 'المبلغ المعاد' : 'الخصم', 'السعر المثبّت', 'المبلغ المغطّى', 'فرق التقريب']}>
     {rows.map((r) => <tr key={r.receipt_id + r.target}>
-      <td className={cell}>{r.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {r.number} · {r.account} · {FINANCE_SOURCE_LABELS[r.method]}<br />{r.rate_date}</td>
+      <td className={cell}>{r.method === 'transfer' ? 'دفعة تحويل' : r.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {r.number} · {r.account} · {FINANCE_SOURCE_LABELS[r.method]}<br />{r.rate_date}</td>
       <td className={cell}><span dir="ltr">{financeAmount(r.amount)} {r.currency}</span></td>
       <td className={cell}><span dir="ltr">1 {r.currency} = {financeAmount(r.rate)} {r.target}</span>{r.rate_source ? <div>{r.rate_source}</div> : null}</td>
       <td className={cell}><span dir="ltr">{financeAmount(r.covered)} {r.target}</span></td>
