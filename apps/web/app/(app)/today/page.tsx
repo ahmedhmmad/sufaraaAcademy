@@ -35,7 +35,16 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const { circle, date } = await searchParams;
   const { supabase, me } = await requireSession();
   if (!me.memberships.some((m) => m.role === 'teacher')) notFound();
-  const { data, error } = await supabase.rpc('list_teacher_day', { p_date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null });
+  const requestedDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  const loadBoard = (id: string, workDate: string) =>
+    supabase.rpc('list_circle_day', { p_circle: id, p_work_date: workDate });
+  // The board RPC checks circle access and teacher attendance itself.
+  const [{ data, error }, requestedBoard] = await Promise.all([
+    supabase.rpc('list_teacher_day', { p_date: requestedDate }),
+    circle && requestedDate && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(circle)
+      ? loadBoard(circle, requestedDate)
+      : null,
+  ]);
   if (error) {
     if (error.message === 'forbidden' || error.message === 'validation_failed') notFound();
     throw new Error(error.message);
@@ -48,13 +57,22 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   let history: Record<string, HistoryItem[]> = {};
   let starts: Record<string, { surah: number; ayah: number; after: string; label: string }> = {};
   if (active && day.work_enabled) {
-    if (active.type !== 'course') starts = await reportStarts(supabase, active.id);
-    const res = await supabase.rpc('list_circle_day', { p_circle: active.id, p_work_date: day.date });
+    const res = requestedBoard && active.id === circle && day.date === requestedDate
+      ? requestedBoard
+      : await loadBoard(active.id, day.date);
     if (res.error) throw new Error(res.error.message);
     board = res.data as CircleDay;
-    centerName = (await supabase.from('centers').select('name').eq('id', board.circle.center_id).maybeSingle()).data?.name ?? '';
-    // السجل السابق لكل طالب (آخر الأعمال المسجَّلة قبل اليوم)
-    history = await loadWorkHistory(supabase, board.students.map((s) => s.student_id), day.date);
+    if (board.students.length) {
+      const course = active.type === 'course';
+      const [center, previousWork, reportHints] = await Promise.all([
+        supabase.from('centers').select('name').eq('id', board.circle.center_id).maybeSingle(),
+        course ? {} : loadWorkHistory(supabase, board.students.map((s) => s.student_id), day.date),
+        course ? {} : reportStarts(supabase, active.id),
+      ]);
+      centerName = center.data?.name ?? '';
+      history = previousWork;
+      starts = reportHints;
+    }
   }
 
   const isCourse = active?.type === 'course';
