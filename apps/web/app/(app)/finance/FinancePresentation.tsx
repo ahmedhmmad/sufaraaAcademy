@@ -142,7 +142,7 @@ export function OverviewActions({ register, expenses, canDonate, canPreparePayro
   return (
     <section className="finance-panel" aria-labelledby="finance-quick">
       <div className="finance-section-heading"><div><h2 id="finance-quick">ابدأ مهمة</h2><p>اختر ما تريد إنجازه في المالية.</p></div></div>
-      <div className="grid gap-2 min-[460px]:grid-cols-2">
+      <div className="finance-quick-grid">
         {register}
         {available.map((item) => (
           <Link key={item.url} href={item.url} className="finance-quick-item">
