@@ -26,6 +26,9 @@ export interface CircleExportRow {
   reading_to?: number | null;
   program_pages?: number;
   program_percent?: number | null;
+  /** نطاق التثبيت في الشهر (D200): موضع أول بداية وآخر نهاية */
+  tathbeet_from_idx?: number | null;
+  tathbeet_to_idx?: number | null;
   /** حال الطالب في الحلقة هذا الشهر (D189): كيف دخلها وكيف خرج منها، والمكان (اسم الحلقة أو المركز) */
   membership?: Membership | null;
 }
@@ -200,7 +203,8 @@ export function hifzCells(r: CircleExportRow, workingDays: number | null = null)
     return { ...base, from: r.reading_from ? `صفحة ${r.reading_from}` : DASH, to: r.reading_to ? `صفحة ${r.reading_to}` : DASH, pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من الكتاب` };
   }
   if (measure === 'pages') {
-    return { ...base, from: DASH, to: DASH, pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من القرآن` };
+    // نطاق التثبيت (D200): أول آية بداية وآخر آية نهاية في الشهر، و«—» لما سُجّل بالصفحات وحدها
+    return { ...base, from: formatAyah(r.tathbeet_from_idx), to: formatAyah(r.tathbeet_to_idx), pages: r.program_pages ?? 0, review: 0, memorized: pct == null ? DASH : `${pct}% من القرآن` };
   }
   const nr = parseNotesRange(r.notes);
   const hasPos = r.from_idx != null || r.to_idx != null;
