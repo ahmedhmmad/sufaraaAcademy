@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, btnDanger, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
+import Link from 'next/link';
+import { FinanceLaunch } from './FinanceDialog';
+import { Badge, btnDanger, btnPrimary, Empty, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import type { Account } from './FinanceForms';
@@ -17,16 +19,22 @@ const STATUS: Record<string, { label: string; tone: 'gold' | 'navy' | 'green' | 
   rejected: { label: 'مرفوضة', tone: 'red' },
 };
 
-export function Rewards({ data, accounts, students }: { data: RA; accounts: Account[]; students: { id: string; name: string }[] }) {
+export function Rewards({ data, accounts, students, canPropose, status }: {
+  data: RA; accounts: Account[]; students: { id: string; name: string }[]; canPropose: boolean; status?: string;
+}) {
   const { busy, error, done, ready, run } = useAction();
   const [student, setStudent] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [box, setBox] = useState<Record<string, string>>({});
   const boxes = (c: string) => accounts.filter((a) => a.can_disburse && (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
+  const active = status && Object.hasOwn(STATUS, status) ? status : null;
+  const shown = active ? data.rewards.filter((reward) => reward.status === active) : data.rewards;
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {canPropose ? <details>
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-bold text-navy">اقتراح مكافأة</summary>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="الطالب" htmlFor="rw-s">
           <select id="rw-s" value={student} onChange={(e) => setStudent(e.target.value)} className={inputCls}>
             <option value="">اختر</option>
@@ -45,10 +53,13 @@ export function Rewards({ data, accounts, students }: { data: RA; accounts: Acco
             اقتراح مكافأة
           </button>
         </div>
-      </div>
-      {data.rewards.length ? (
+        </div>
+      </details> : null}
+      {active ? <div className="flex flex-wrap items-center gap-3"><Badge tone={STATUS[active]!.tone}>{STATUS[active]!.label}</Badge>
+        <Link className="text-sm font-bold text-navy underline" href="/finance?tab=rewards">عرض كل المكافآت</Link></div> : null}
+      {shown.length ? (
         <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-          {data.rewards.map((r) => {
+          {shown.map((r) => {
             const st = STATUS[r.status]!;
             const t = box[r.id] ?? boxes(r.currency)[0]?.id ?? '';
             return (
@@ -73,7 +84,7 @@ export function Rewards({ data, accounts, students }: { data: RA; accounts: Acco
             );
           })}
         </ul>
-      ) : null}
+      ) : <Empty>لا توجد مكافآت للعرض.</Empty>}
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
@@ -88,7 +99,8 @@ export function Advances({ data, accounts }: { data: RA; accounts: Account[] }) 
   const [box, setBox] = useState(boxes[0]?.id ?? '');
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <FinanceLaunch label="صرف سلفة" icon="wallet" description="اختر الموظف والخزينة وحدد عدد الأقساط.">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Field label="الموظف" htmlFor="ad-u">
           <select id="ad-u" value={user} onChange={(e) => setUser(e.target.value)} className={inputCls}>
             <option value="">اختر</option>
@@ -113,6 +125,8 @@ export function Advances({ data, accounts }: { data: RA; accounts: Account[] }) 
           </button>
         </div>
       </div>
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+      </FinanceLaunch>
       {data.advances.length ? (
         <ul className="divide-y divide-line rounded-xl border border-line text-sm">
           {data.advances.map((a) => (
@@ -122,7 +136,6 @@ export function Advances({ data, accounts }: { data: RA; accounts: Account[] }) 
           ))}
         </ul>
       ) : null}
-      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }

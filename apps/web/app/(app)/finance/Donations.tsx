@@ -1,6 +1,8 @@
 'use client';
 
 import { PdfDownload } from '@/components/PdfDownload';
+import { Section } from '@/components/PageKit';
+import { FinanceLaunch } from './FinanceDialog';
 import { useState } from 'react';
 import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
@@ -10,7 +12,7 @@ import type { Account } from './FinanceForms';
 export interface Donation { id: string; receipt_no: string; donor: string | null; kind: string; amount: number | null; currency: string; description: string | null; estimated_value: number | null; purpose: string | null; date: string }
 
 /** التبرعات: نقدي يدخل الخزينة، وعيني بوصف وقيمة تقديرية، ولكل تبرع إيصال */
-export function Donations({ donations, accounts, canRecord }: { donations: Donation[]; accounts: Account[]; canRecord: boolean }) {
+export function Donations({ donations, accounts, canRecord, openRecord }: { donations: Donation[]; accounts: Account[]; canRecord: boolean; openRecord: boolean }) {
   const { busy, error, done, ready, run } = useAction();
   const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
   const [kind, setKind] = useState<'cash' | 'in_kind'>('cash');
@@ -30,7 +32,7 @@ export function Donations({ donations, accounts, canRecord }: { donations: Donat
   return (
     <div className="space-y-4">
       {canRecord ? (
-        <>
+        <FinanceLaunch label="تسجيل تبرع" icon="award" initiallyOpen={openRecord} description="اختر نوع التبرع لإظهار الحقول المناسبة.">
           <div className="flex flex-wrap gap-2">
             <button type="button" className={kind === 'cash' ? btnPrimary : btnGhost} onClick={() => setKind('cash')}>تبرع نقدي</button>
             <button type="button" className={kind === 'in_kind' ? btnPrimary : btnGhost} onClick={() => setKind('in_kind')}>تبرع عيني</button>
@@ -85,8 +87,9 @@ export function Donations({ donations, accounts, canRecord }: { donations: Donat
           >
             تسجيل التبرع
           </button>
-        </>
+        </FinanceLaunch>
       ) : null}
+      <Section title="سجل التبرعات والإيصالات">
       {donations.length ? (
         <ul className="divide-y divide-line rounded-xl border border-line text-sm">
           {donations.map((d) => (
@@ -103,6 +106,7 @@ export function Donations({ donations, accounts, canRecord }: { donations: Donat
         </ul>
       ) : null}
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+      </Section>
     </div>
   );
 }

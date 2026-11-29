@@ -202,7 +202,11 @@ export function PeriodClose({ closed }: { closed: { year: number; month: number 
         <Field label="إقفال شهر" htmlFor="pc-m">
           <MonthSelect id="pc-m" value={m} onChange={setM} className={inputCls} />
         </Field>
-        <button type="button" className={btnPrimary} disabled={busy || !ready || !m} onClick={() => set(Number(m.slice(0, 4)), Number(m.slice(5)), true)}>
+        <button type="button" className={btnPrimary} disabled={busy || !ready || !m} onClick={() => {
+          if (window.confirm(`إقفال شهر ${m} يمنع تسجيل حركات بتاريخه. هل تريد إقفاله؟`)) {
+            void set(Number(m.slice(0, 4)), Number(m.slice(5)), true);
+          }
+        }}>
           إقفال
         </button>
       </div>
@@ -211,7 +215,11 @@ export function PeriodClose({ closed }: { closed: { year: number; month: number 
           {closed.map((c) => (
             <li key={`${c.year}-${c.month}`} className="flex items-center gap-2 rounded-xl border border-line px-3 py-1">
               {c.year}-{c.month}
-              <button type="button" className="font-bold text-gold-700" disabled={busy || !ready} onClick={() => set(c.year, c.month, false)}>
+              <button type="button" className="font-bold text-gold-700" disabled={busy || !ready} onClick={() => {
+                if (window.confirm(`إعادة فتح شهر ${c.year}-${c.month} تتيح تسجيل حركات بتاريخه. هل تريد فتحه؟`)) {
+                  void set(c.year, c.month, false);
+                }
+              }}>
                 إعادة فتح
               </button>
             </li>
@@ -224,15 +232,18 @@ export function PeriodClose({ closed }: { closed: { year: number; month: number 
 }
 
 export function ReverseEntry({ id }: { id: string }) {
-  const { busy, error, ready, run } = useAction();
+  const { busy, done, error, ready, run } = useAction();
   const [reason, setReason] = useState('');
   return (
-    <div className="flex items-center gap-1">
-      <input aria-label="سبب العكس" placeholder="السبب" value={reason} onChange={(e) => setReason(e.target.value)} className={`${inputCls} w-28`} />
-      <button type="button" className={btnDanger} disabled={busy || !ready || reason.trim().length < 3} onClick={() => run(() => rpc('reverse_journal_entry', { p_entry: id, p_reason: reason }))}>
-        عكس
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm text-ink-muted">يُسجّل قيد عكسي مع الاحتفاظ بالقيد الأصلي.</p>
+      <Field label="سبب العكس" htmlFor={`entry-reason-${id}`}>
+        <input id={`entry-reason-${id}`} value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} />
+      </Field>
+      <button type="button" className={btnDanger} disabled={busy || !ready || reason.trim().length < 3} onClick={() => run(() => rpc('reverse_journal_entry', { p_entry: id, p_reason: reason }), { success: 'عُكس القيد' })}>
+        تأكيد عكس القيد
       </button>
-      {error ? <Notice kind="error">{error}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }

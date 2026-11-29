@@ -1,61 +1,36 @@
 import { PdfDownload } from '@/components/PdfDownload';
 import { notFound } from 'next/navigation';
-import { Badge, Empty } from '@/components/ui';
-import { Kpi, Section, TabBar } from '@/components/PageKit';
-import { cell, DataTable, field, ListHeader } from '@/components/ListKit';
+import Link from 'next/link';
+import { Card, Empty, Notice, btnGhost, btnGold } from '@/components/ui';
+import { Section } from '@/components/PageKit';
+import { cell, DataTable, field } from '@/components/ListKit';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { Payroll, type PayrollData } from './Payroll';
 import { Advances, Rewards, type RA } from './RewardsAdvances';
 import { Donations, type Donation } from './Donations';
-import { Expenses, type Expense } from './Expenses';
+import { Expenses } from './Expenses';
 import { CenterPayroll } from './CenterPayroll';
 import { AcademyTransfers, ExpenseWorkflows, FinanceFilters, RevenueWorkflows } from './Workflows';
-import type { AcademyTransferData, FinanceData } from '@/lib/finance-workflows';
+import { financeAmount, type AcademyTransferData, type FinanceData } from '@/lib/finance-workflows';
 import { UUID_RE } from '@/lib/uuid';
-import { FinanceSetup, JournalForm, PeriodClose, ReverseEntry, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
-
-interface Entry {
-  id: string;
-  number: number;
-  entry_date: string;
-  currency: string;
-  description: string;
-  amount: number;
-  posted_by: string | null;
-  reverses_id: string | null;
-  reversed: boolean;
-  lines: { account: string; debit: number; credit: number }[];
-}
+import { FinanceSetup, JournalForm, PeriodClose, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
+import { FinanceLaunch } from './FinanceDialog';
+import { FinanceFrame, OverviewActions, OverviewQueue, RecentEntries, TreasuryCards, type FinanceEntry, type LegacyExpenses } from './FinancePresentation';
 
 const TYPE_AR: Record<string, string> = { asset: 'أصول', liability: 'التزامات', income: 'إيرادات', expense: 'مصروفات', equity: 'حقوق' };
-const money = (n: number, c: string) => `${Number(n).toLocaleString('en-US', { maximumFractionDigits: 3 })} ${c}`;
+const PRIMARY_TABS = ['revenue', 'expenses', 'payroll'];
+const FINANCE_TABS = ['overview', 'transfers', 'expenses-legacy', 'donations', 'rewards', 'payroll-legacy', 'reports', 'tools'];
 
-const PRIMARY_TABS: [string, string][] = [
-  ['revenue', 'الإيرادات'], ['expenses', 'المصروفات وسندات الصرف'], ['payroll', 'الرواتب'],
-];
-const TOOLS_TABS: [string, string][] = [
-  ['overview', 'الخزائن والعمليات'], ['transfers', 'تحويلات الخزينة'], ['expenses-legacy', 'المصروفات السابقة'], ['donations', 'التبرعات'],
-  ['rewards', 'المكافآت والسلف'], ['payroll-legacy', 'إعدادات الرواتب السابقة'], ['reports', 'التقارير'], ['tools', 'أدوات المحاسب'],
-];
-
-function FinanceNavigation({ tab, academyAccess }: { tab: string; academyAccess: boolean }) {
-  return <>
-    <TabBar base="/finance" tabs={PRIMARY_TABS} current={tab} label="أبواب المالية" />
-    <details open={TOOLS_TABS.some(([key]) => key === tab)}>
-      <summary className="cursor-pointer text-sm font-bold text-navy">الخزائن والتقارير والإعدادات</summary>
-      <div className="mt-3"><TabBar base="/finance" tabs={TOOLS_TABS.filter(([key]) => key !== 'transfers' || academyAccess)} current={tab} label="أدوات المالية" /></div>
-    </details>
-  </>;
-}
 export default async function FinancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const filters = await searchParams;
   const tabParam = filters.tab;
   const { supabase, me } = await requireSession();
-  if (!can(me, 'finance.read') && !can(me, 'payroll.read')) notFound();
+  const financeAccess = can(me, 'finance.read');
+  if (!financeAccess && !can(me, 'payroll.read')) notFound();
   const academyAccess = centersWith(me, 'finance.read') === 'all';
-  const tab = [...PRIMARY_TABS, ...TOOLS_TABS].find(([key]) => key === tabParam)?.[0] ?? 'revenue';
-  if (PRIMARY_TABS.some(([key]) => key === tab)) {
+  const tab = [...PRIMARY_TABS, ...FINANCE_TABS].find((key) => key === tabParam) ?? (financeAccess ? 'overview' : 'payroll');
+  if (PRIMARY_TABS.includes(tab)) {
     const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
     const { data: workflowData, error: workflowError } = await supabase.rpc('finance_workflows', {
@@ -65,129 +40,107 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     });
     if (workflowError) throw new Error(workflowError.message);
     const data = workflowData as FinanceData;
-    return <div dir="rtl" className="space-y-6">
-      <ListHeader title="المالية" />
-      <FinanceNavigation tab={tab} academyAccess={academyAccess} />
-      <FinanceFilters key={tab} tab={tab} data={data} values={filters} />
-      {tab === 'revenue' ? <RevenueWorkflows data={data} /> : null}
-      {tab === 'expenses' ? <ExpenseWorkflows data={data} /> : null}
-      {tab === 'payroll' ? <CenterPayroll data={data} /> : null}
-    </div>;
+    const filter = <FinanceFilters key={JSON.stringify(filters)} tab={tab} data={data} values={filters} />;
+    return (
+      <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}>
+        {tab === 'revenue' ? <RevenueWorkflows data={data} filter={filter} openRecord={filters.action === 'record'} /> : null}
+        {tab === 'expenses' ? <ExpenseWorkflows data={data} filter={filter} openRequest={filters.action === 'request'} /> : null}
+        {tab === 'payroll' ? <CenterPayroll data={data} filter={filter} /> : null}
+      </FinanceFrame>
+    );
   }
 
   if (tab === 'transfers') {
     if (!academyAccess) notFound();
     const { data, error } = await supabase.rpc('finance_academy_transfer_data');
     if (error) throw new Error(error.message);
-    return <div dir="rtl" className="space-y-6">
-      <ListHeader title="المالية" />
-      <FinanceNavigation tab={tab} academyAccess={academyAccess} />
-      <AcademyTransfers data={data as AcademyTransferData} />
-    </div>;
+    return <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}>
+      <AcademyTransfers data={data as AcademyTransferData} openRecord={filters.action === 'record'} />
+    </FinanceFrame>;
   }
-  if (!can(me, 'finance.read')) notFound();
-  const { data, error } = await supabase.rpc('finance_overview', { p_limit: 100 });
-  if (error) throw new Error(error.message);
-  const { accounts, entries, centers } = data as { accounts: Account[]; entries: Entry[]; centers: CenterOpt[] };
-  const canPost = can(me, 'finance.post_entry');
-  const { data: don } = await supabase.rpc('list_donations');
-  const { data: raData } = await supabase.rpc('rewards_advances_data');
-  const ra = raData as RA;
-  const { data: studs } = await supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').limit(5000);
-  const students = ((studs ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[]).map((s) => ({ id: s.id, name: s.profiles?.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-  const { data: payData } = await supabase.rpc('payroll_data');
-  const { data: exp } = await supabase.rpc('expenses_data');
-  const ex = (exp ?? { expenses: [], requests: [], can_decide: false, can_pay: false }) as { expenses: Expense[]; can_decide: boolean; can_pay: boolean };
-  const { data: closed } = await supabase.rpc('list_closed_periods');
-  const canReverse = can(me, 'finance.reverse');
-  const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
-  const pendingExp = ex.expenses.filter((x) => x.status === 'pending').length;
-  const toPayExp = ex.expenses.filter((x) => x.status === 'approved').length;
-  const pendingRew = ra.rewards.filter((x) => (x as { status: string }).status === 'proposed').length;
-  const toPayRew = ra.rewards.filter((x) => (x as { status: string }).status === 'approved').length;
+  if (!financeAccess) notFound();
 
+  const canDonate = can(me, 'donations.record');
+  const canPost = can(me, 'finance.post_entry');
+  if (tab === 'overview') {
+    const [overview, revenueResult, expensesResult, payrollResult, legacyExpenses, rewards] = await Promise.all([
+      supabase.rpc('finance_overview', { p_limit: 100 }),
+      supabase.rpc('finance_workflows', { p_tab: 'revenue' }),
+      supabase.rpc('finance_workflows', { p_tab: 'expenses' }),
+      supabase.rpc('finance_workflows', { p_tab: 'payroll', p_status: 'submitted' }),
+      supabase.rpc('expenses_data'),
+      supabase.rpc('rewards_advances_data'),
+    ]);
+    if (overview.error) throw new Error(overview.error.message);
+    const { accounts, entries, centers } = overview.data as { accounts: Account[]; entries: FinanceEntry[]; centers: CenterOpt[] };
+    const revenue = revenueResult.data as FinanceData | null;
+    const expenses = expensesResult.data as FinanceData | null;
+    const payroll = payrollResult.data as FinanceData | null;
+    const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
+    const academyBalances = revenue?.academy_cashboxes ?? [];
+    const balances = [
+      ...academyBalances,
+      ...treasuries.filter((a) => a.center !== null).map((a) => ({
+        id: a.id, name: a.name, center: a.center!, amount: String(a.balance), currency: a.currency, canDisburse: a.can_disburse,
+      })),
+    ];
+    const canRecord = revenue?.academy?.can_record || revenue?.centers.some((c) => c.can_record);
+    return (
+      <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}
+        action={canRecord ? <Link href="/finance?tab=revenue&action=record" className={btnGold}>تسجيل إيراد</Link> : null}>
+        {revenueResult.error ? <Notice kind="error">تعذّر تحميل بيانات الإيرادات ورصيد خزينة الأكاديمية.</Notice> : null}
+        <TreasuryCards balances={balances} />
+        {canPost && !treasuries.length ? <FinanceLaunch label="إعداد دليل العملة" icon="settings"><FinanceSetup centers={centers} /></FinanceLaunch> : null}
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <OverviewQueue expenses={expenses} payroll={payroll} legacyExpenses={legacyExpenses.data as LegacyExpenses | null}
+            rewards={rewards.data as RA | null} />
+          <OverviewActions revenue={revenue} expenses={expenses} canDonate={canDonate}
+            canTransfer={academyAccess && !!revenue?.academy?.can_record && academyBalances.length > 1} />
+        </div>
+        <RecentEntries entries={entries} canReverse={can(me, 'finance.reverse')} />
+      </FinanceFrame>
+    );
+  }
+
+  const { data, error } = await supabase.rpc('finance_overview', { p_limit: 1 });
+  if (error) throw new Error(error.message);
+  const { accounts, centers } = data as { accounts: Account[]; centers: CenterOpt[] };
+  const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
+  const [donationsResult, rewardsResult, studentsResult, payrollResult, expensesResult, closedResult] = await Promise.all([
+    tab === 'donations' ? supabase.rpc('list_donations') : null,
+    tab === 'rewards' ? supabase.rpc('rewards_advances_data') : null,
+    tab === 'rewards' ? supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').limit(5000) : null,
+    tab === 'payroll-legacy' ? supabase.rpc('payroll_data') : null,
+    tab === 'expenses-legacy' ? supabase.rpc('expenses_data') : null,
+    tab === 'tools' && can(me, 'finance.close_period') ? supabase.rpc('list_closed_periods') : null,
+  ]);
+  const tabError = [donationsResult, rewardsResult, studentsResult, payrollResult, expensesResult, closedResult].find((result) => result?.error)?.error;
+  if (tabError) throw new Error(tabError.message);
+  const ra = rewardsResult?.data as RA | undefined;
+  const students = ((studentsResult?.data ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[])
+    .map((s) => ({ id: s.id, name: s.profiles?.full_name ?? '' })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const ex = (expensesResult?.data ?? { expenses: [], can_decide: false, can_pay: false }) as LegacyExpenses;
 
   return (
-    <div dir="rtl" className="space-y-6">
-      <ListHeader title="المالية" />
-
-      {/* أرصدة الخزائن أولاً: أهم ما يراه المحاسب */}
-      {tab === 'overview' && treasuries.length ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {treasuries.map((a, i) => (
-            <Kpi key={a.id} label={a.name} value={Number(a.balance).toLocaleString('en-US', { maximumFractionDigits: 3 })} unit={a.currency} hint={a.can_disburse ? a.center ?? 'خزينة الأكاديمية' : 'الصرف موقوف'} icon="clipboard" accent={(['navy', 'gold', 'green', 'info'] as const)[i % 4]!} />
-          ))}
-        </div>
-      ) : null}
-
-      {tab === 'overview' && (pendingExp || pendingRew || toPayExp || toPayRew) ? (
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-gold bg-gold-soft px-4 py-3 text-sm font-bold text-navy">
-          {pendingExp ? <a href="/finance?tab=expenses-legacy" className="hover:underline">{pendingExp} مصروف بانتظار الموافقة</a> : null}
-          {toPayExp ? <a href="/finance?tab=expenses-legacy" className="hover:underline">· {toPayExp} مصروف معتمد بانتظار الصرف</a> : null}
-          {pendingRew ? <a href="/finance?tab=rewards" className="hover:underline">· {pendingRew} مكافأة مقترحة</a> : null}
-          {toPayRew ? <a href="/finance?tab=rewards" className="hover:underline">· {toPayRew} مكافأة بانتظار الصرف</a> : null}
-        </div>
-      ) : null}
-
-      <FinanceNavigation tab={tab} academyAccess={academyAccess} />
-
-      {tab === 'overview' ? (
-        <div className="space-y-6">
-          {canPost && !treasuries.length ? (
-            <Section title="ابدأ من هنا" subtitle="اكتب رمز عملتك ثم اضغط «إعداد دليل العملة»، فتُنشأ الخزينة المركزية وبنود الوارد والصرف">
-              <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-                <FinanceSetup centers={centers} />
-              </div>
-            </Section>
-          ) : null}
-          {canPost && treasuries.length ? (
-            <Section title="تسجيل عملية" subtitle="وارد أو منصرف من خزينة">
-              <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-                <SimpleMoney accounts={accounts} />
-              </div>
-            </Section>
-          ) : null}
-          <Section title="آخر العمليات">
-            {entries.length ? (
-              <DataTable head={['التاريخ', 'البيان', 'المبلغ', 'بواسطة', '']}>
-                {entries.map((e) => (
-                  <tr key={e.id} className="hover:bg-paper">
-                    <td className={`${cell} tabular-nums`}>{e.entry_date}</td>
-                    <td className={cell}>{e.description}</td>
-                    <td className={`${cell} font-bold tabular-nums text-navy`}><span dir="ltr">{money(e.amount, e.currency)}</span></td>
-                    <td className={cell}>{e.posted_by ?? '—'}</td>
-                    <td className={cell}>{e.reversed ? <Badge tone="gray">أُلغيت</Badge> : e.reverses_id ? <Badge tone="red">قيد إلغاء</Badge> : canReverse ? <ReverseEntry id={e.id} /> : null}</td>
-                  </tr>
-                ))}
-              </DataTable>
-            ) : (
-              <Empty>لا عمليات بعد.</Empty>
-            )}
-          </Section>
-        </div>
-      ) : null}
-
+    <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}>
       {tab === 'expenses-legacy' ? (
         <Section title="المصروفات السابقة">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            {ex.expenses.length ? <Expenses expenses={ex.expenses} requests={[]} accounts={accounts} centers={[]} canDecide={ex.can_decide} canPay={ex.can_pay} /> : <Empty>لا توجد مصروفات سابقة.</Empty>}
+            {ex.expenses.length ? <Expenses expenses={ex.expenses} requests={[]} status={filters.status} accounts={accounts} centers={[]} canDecide={ex.can_decide} canPay={ex.can_pay} /> : <Empty>لا توجد مصروفات سابقة.</Empty>}
           </div>
         </Section>
       ) : null}
 
       {tab === 'donations' ? (
-        <Section title="التبرعات" subtitle="النقدي بقيد تلقائي وإيصال مرقّم، والعيني بقيمة تقديرية">
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <Donations donations={(don ?? []) as Donation[]} accounts={accounts} canRecord={can(me, 'donations.record')} />
-          </div>
-        </Section>
+        <Donations donations={(donationsResult?.data ?? []) as Donation[]} accounts={accounts} canRecord={canDonate} openRecord={filters.action === 'record'} />
       ) : null}
 
-      {tab === 'rewards' ? (
+      {tab === 'rewards' && ra ? (
         <div className="space-y-6">
           <Section title="مكافآت الطلاب" subtitle="اقتراح، ثم موافقة، ثم صرف">
             <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-              <Rewards data={ra} accounts={accounts} students={students} />
+              <Rewards data={ra} accounts={accounts} students={students}
+                canPropose={can(me, 'rewards.propose') || me.available_roles.includes('teacher')} status={filters.status} />
             </div>
           </Section>
           {ra.can_pay && treasuries.some((a) => a.can_disburse) ? (
@@ -200,49 +153,22 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </div>
       ) : null}
 
-      {tab === 'payroll-legacy' && payData ? (
+      {tab === 'payroll-legacy' && payrollResult?.data ? (
         <Section title="الرواتب" subtitle="إعداد الكشف، ثم اعتماده، ثم الصرف">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <Payroll data={payData as PayrollData} accounts={accounts} />
+            <Payroll data={payrollResult.data as PayrollData} accounts={accounts} />
           </div>
         </Section>
       ) : null}
 
-      {tab === 'reports' ? (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Section title="التقرير المالي والمتبرعون" subtitle="لفترة تختارها؛ كل عملة في صفحة أو ورقة">
-            <form action="/finance-print" target="_blank" className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card">
-              <div className="flex flex-wrap gap-3">
-                <label className="text-sm font-bold text-gold-700">من : <input type="date" name="from" className={`${field} ms-1`} /></label>
-                <label className="text-sm font-bold text-gold-700">إلى : <input type="date" name="to" className={`${field} ms-1`} /></label>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">التقرير المالي PDF</button>
-                <PdfDownload path="/finance-print" withForm label="تنزيل التقرير المالي PDF" />
-                <button type="submit" name="kind" value="report" formAction="/finance-excel" formTarget="_self" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">التقرير المالي Excel</button>
-                <button type="submit" name="kind" value="donors" formAction="/finance-excel" formTarget="_self" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">المتبرعون Excel</button>
-              </div>
-            </form>
-          </Section>
-          <Section title="كشف حساب أو خزينة" subtitle="الرصيد الافتتاحي ثم كل قيد بالرصيد بعده">
-            <form action="/finance-excel" className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card">
-              <input type="hidden" name="kind" value="statement" />
-              <label className="block text-sm font-bold text-gold-700">
-                الحساب :
-                <select name="account" required className={`${field} ms-1 min-w-56`}>
-                  {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
-                </select>
-              </label>
-              <div className="flex flex-wrap gap-3">
-                <label className="text-sm font-bold text-gold-700">من : <input type="date" name="from" className={`${field} ms-1`} /></label>
-                <label className="text-sm font-bold text-gold-700">إلى : <input type="date" name="to" className={`${field} ms-1`} /></label>
-              </div>
-              <button type="submit" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-navy px-4 text-sm font-bold text-navy">كشف الحساب Excel</button>
-            </form>
-          </Section>
-        </div>
-      ) : null}
+      {tab === 'reports' ? <FinanceReports accounts={accounts} /> : null}
 
+      {tab === 'tools' && canPost && treasuries.length ? (
+        <FinanceLaunch label="تسجيل حركة دفترية مباشرة" icon="wallet"
+          description="للاستلام أو الصرف المباشر أو النقل بالقيد الدفتري. استخدم تبويبي الإيرادات والمصروفات لتسجيل السندات.">
+          <SimpleMoney accounts={accounts} />
+        </FinanceLaunch>
+      ) : null}
       {tab === 'tools' ? (
         <div className="space-y-6">
           {canPost ? (
@@ -252,7 +178,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           ) : null}
           {can(me, 'finance.close_period') ? (
             <Section title="إقفال الفترات">
-              <div className="rounded-2xl border border-line bg-white p-5 shadow-card"><PeriodClose closed={(closed ?? []) as { year: number; month: number }[]} /></div>
+              <div className="rounded-2xl border border-line bg-white p-5 shadow-card"><PeriodClose closed={(closedResult?.data ?? []) as { year: number; month: number }[]} /></div>
             </Section>
           ) : null}
           {canPost && accounts.length ? (
@@ -269,7 +195,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                     <td className={`${cell} font-bold`}>{a.name}</td>
                     <td className={cell}>{TYPE_AR[a.type]}</td>
                     <td className={cell}>{a.center ?? 'المركزية'}</td>
-                    <td className={`${cell} tabular-nums`}><span dir="ltr">{money(a.balance, a.currency)}</span></td>
+                    <td className={`${cell} tabular-nums`}><span dir="ltr">{financeAmount(String(a.balance))} {a.currency}</span></td>
                   </tr>
                 ))}
               </DataTable>
@@ -279,6 +205,55 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </Section>
         </div>
       ) : null}
+    </FinanceFrame>
+  );
+}
+
+function FinanceReports({ accounts }: { accounts: Account[] }) {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <Card title="التقرير المالي">
+        <form action="/finance-print" target="_blank" className="space-y-4">
+          <p className="text-sm text-ink-muted">الإيرادات والمصروفات لكل عملة خلال الفترة المختارة.</p>
+          <ReportDates />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={btnGhost}>عرض PDF</button>
+            <PdfDownload path="/finance-print" withForm label="تنزيل PDF" />
+            <button type="submit" name="kind" value="report" formAction="/finance-excel" formTarget="_self" className={btnGhost}>تنزيل Excel</button>
+          </div>
+        </form>
+      </Card>
+      <Card title="قائمة المتبرعين">
+        <form action="/finance-excel" className="space-y-4">
+          <input type="hidden" name="kind" value="donors" />
+          <p className="text-sm text-ink-muted">بيانات المتبرعين خلال الفترة المختارة.</p>
+          <ReportDates />
+          <button className={btnGhost}>تنزيل Excel</button>
+        </form>
+      </Card>
+      <Card title="كشف حساب أو خزينة">
+        <form action="/finance-excel" className="space-y-4">
+          <input type="hidden" name="kind" value="statement" />
+          <p className="text-sm text-ink-muted">الرصيد الافتتاحي والحركات والرصيد بعد كل حركة.</p>
+          <label className="block text-sm font-bold text-gold-700">الحساب
+            <select name="account" required className={`${field} block w-full`}>
+              <option value="">اختر الحساب</option>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+            </select>
+          </label>
+          <ReportDates />
+          <button className={btnGhost}>تنزيل Excel</button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+function ReportDates() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="text-sm font-bold text-gold-700">من تاريخ <input type="date" name="from" className={`${field} block w-full min-w-0`} /></label>
+      <label className="text-sm font-bold text-gold-700">إلى تاريخ <input type="date" name="to" className={`${field} block w-full min-w-0`} /></label>
     </div>
   );
 }
