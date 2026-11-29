@@ -28,8 +28,9 @@ export interface FinanceCenter {
   can_record: boolean; can_manual: boolean; can_create: boolean; can_decide: boolean;
   can_pay: boolean; can_prepare: boolean; can_approve: boolean;
 }
+export type RevenueOwner = Pick<FinanceCenter, 'id' | 'name' | 'today' | 'can_record' | 'can_manual'>;
 export interface Receipt {
-  id: string; number: number; center_id: string; center: string; received_on: string;
+  id: string; number: number; center_id: string | null; center: string; received_on: string;
   account: string; currency: string; amount: string; remaining: string; method: FinanceSource;
   rates: Amounts | null; rate_source: string | null; rate_reason: string | null;
   rate_user: string | null; rate_at: string | null;
@@ -67,9 +68,11 @@ export interface CenterPayroll {
 }
 export interface FinanceData {
   centers: FinanceCenter[];
+  academy?: RevenueOwner | null;
+  academy_cashboxes?: { id: string; name: string; currency: string; amount: string }[];
   accounts: { id: string; name: string; currency: string; center_id: string | null }[];
   receipts: Receipt[];
-  balances: { center_id: string; center: string; account: string; currency: string; method: FinanceSource; amount: string;
+  balances: { center_id: string | null; center: string; account: string; currency: string; method: FinanceSource; amount: string;
     lots: { id: string; number: number; amount: string; date: string }[] }[];
   vouchers: Voucher[];
   voucher_metadata?: Record<string, VoucherMetadata>;

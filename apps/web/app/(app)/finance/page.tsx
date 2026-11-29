@@ -58,7 +58,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
     const { data: workflowData, error: workflowError } = await supabase.rpc('finance_workflows', {
-      p_tab: tab, p_center: filters.center && UUID_RE.test(filters.center) ? filters.center : null,
+      p_tab: tab === 'revenue' && filters.center === 'academy' ? 'academy-revenue' : tab,
+      p_center: filters.center && UUID_RE.test(filters.center) ? filters.center : null,
       p_from: validDate(filters.from), p_to: validDate(filters.to), p_currency: filters.currency || null, p_status: filters.status || null,
     });
     if (workflowError) throw new Error(workflowError.message);
