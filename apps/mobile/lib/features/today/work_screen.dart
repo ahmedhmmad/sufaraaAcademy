@@ -62,6 +62,25 @@ class _Section {
     return (start: a, end: b);
   }
 
+  /// سبب رفض الموضع بعبارة يفهمها المعلم (مثلاً: سورة المائدة آياتها 120، فلا توجد الآية 121)؛ null إن كان سليماً
+  String? rangeIssue(Quran q) {
+    final s = surah;
+    if (s == null) return 'اختر السورة';
+    final start = q.surahs[s - 1];
+    final a = int.tryParse(from.text);
+    if (a == null) return 'اكتب آية البداية';
+    if (a < 1) return 'آية البداية تبدأ من 1';
+    if (a > start.count) return 'سورة ${start.name} آياتها ${start.count}، فلا توجد الآية $a (آية البداية)';
+    if (extend && endSurah == null) return 'اختر السورة التي يمتد إليها';
+    final end = q.surahs[(extend ? endSurah! : s) - 1];
+    final b = int.tryParse(to.text);
+    if (b == null) return 'اكتب آية النهاية';
+    if (b < 1) return 'آية النهاية تبدأ من 1';
+    if (b > end.count) return 'سورة ${end.name} آياتها ${end.count}، فلا توجد الآية $b (آية النهاية)';
+    if (range(q) == null) return 'آية النهاية ($b) قبل آية البداية ($a)، والنهاية لا تسبق البداية';
+    return null;
+  }
+
   void clear() {
     prefilled = false;
     auto = null;
@@ -249,7 +268,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       if (!_tath.touched) return out;
       final hasPos = _tath.surah != null || _tath.from.text.isNotEmpty || _tath.to.text.isNotEmpty;
       final r = _tath.range(_q);
-      if (hasPos && r == null) throw _FormError('التثبيت: أكمل الموضع (السورة وآية البداية والنهاية)، والنهاية لا تسبق البداية');
+      if (hasPos && r == null) throw _FormError('التثبيت: ${_tath.rangeIssue(_q)}');
       final p = _tath.amount;
       if (p == null || p <= 0) throw _FormError('التثبيت: اختر عدد الصفحات');
       _checkNotDuplicate(s, 'tathbeet');
@@ -264,7 +283,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       final label = workKinds[sec.kind]!;
       final hasPos = sec.surah != null || sec.from.text.isNotEmpty || sec.to.text.isNotEmpty;
       final r = sec.range(_q);
-      if (hasPos && r == null) throw _FormError('$label: أكمل الموضع (السورة وآية البداية والنهاية)، والنهاية لا تسبق البداية');
+      if (hasPos && r == null) throw _FormError('$label: ${sec.rangeIssue(_q)}');
       final p = sec.amount;
       if (p == null || p <= 0) throw _FormError('$label: اختر عدد الصفحات');
       _checkNotDuplicate(s, sec.kind);
