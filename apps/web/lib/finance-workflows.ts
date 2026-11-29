@@ -41,7 +41,7 @@ export interface Receipt {
 export interface Allocation {
   receipt_id: string; number: number; account: string; method: FinanceSource; currency: string;
   amount: string; target: string; covered: string; rounding: string; rate: string;
-  rate_date: string; rate_source: string | null;
+  rate_date: string; rate_source: string | null; rates?: Amounts | null;
 }
 export interface AllocationPlan { date: string; payment_attempt: number; funding_scope: 'academy' | 'center'; rows: Allocation[]; shortfall: Amounts; sufficient: boolean }
 export interface VoucherReversal {
@@ -124,15 +124,13 @@ export function financeTotals(amounts: Amounts) {
   return Object.entries(amounts).map(([currency, amount]) => `${financeAmount(amount)} ${currency}`).join(' · ');
 }
 
-/** Format a positive shortage to two places for display. Confirmation uses the exact plan. */
-export function financeShortfall(amounts: Amounts) {
-  return Object.entries(amounts).flatMap(([currency, amount]) => {
-    const [whole = '0', fraction = ''] = amount.split('.');
-    if (!/^\d+$/.test(whole) || !/^\d*$/.test(fraction) || !/[1-9]/.test(amount)) return [];
-    const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2)) + (Number(fraction[2] ?? '0') >= 5 ? 1n : 0n);
-    if (!cents) return [`< 0.01 ${currency}`];
-    return [`${cents / 100n}.${String(cents % 100n).padStart(2, '0')} ${currency}`];
-  }).join(' · ');
+/** Format a nonnegative amount for display without changing the exact allocation plan. */
+export function financeMoney(amount: string, currency: string) {
+  const [whole = '0', fraction = ''] = amount.split('.');
+  if (!/^\d+$/.test(whole) || !/^\d*$/.test(fraction)) return `${financeAmount(amount)} ${currency}`;
+  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2)) + (Number(fraction[2] ?? '0') >= 5 ? 1n : 0n);
+  if (!cents && /[1-9]/.test(amount)) return `< 0.01 ${currency}`;
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')} ${currency}`;
 }
 
 /** Sum decimal amounts in their original currency without binary floating-point arithmetic. */

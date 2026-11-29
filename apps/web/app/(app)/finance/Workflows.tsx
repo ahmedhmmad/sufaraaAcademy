@@ -8,7 +8,7 @@ import { Section } from '@/components/PageKit';
 import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import {
-  COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeShortfall, financeTotals,
+  COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeMoney, financeTotals, sumFinanceAmounts,
   type AcademyReversalRecord, type AcademyTransferData, type Allocation, type AllocationPlan, type ExpenseOwner, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type TransferTerms, type Voucher, type VoucherMetadata,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
@@ -529,6 +529,70 @@ function AllocationRows({ rows, restored = false }: { rows: Allocation[]; restor
   </DataTable>;
 }
 
+function VoucherCoveragePreview({ plan, amounts }: { plan: AllocationPlan; amounts: Voucher['amounts'] }) {
+  const covered = sumFinanceAmounts(plan.rows.map((row) => [row.target, row.covered]));
+  const currencies = Object.keys(amounts);
+  return (
+    <section aria-label="تفصيل معاينة الصرف" className="space-y-3 rounded-xl border border-line bg-paper p-4 print:hidden">
+      <div>
+        <h4 className="font-extrabold text-navy">تفصيل معاينة الصرف</h4>
+        <p className="text-sm text-ink-muted">{plan.funding_scope === 'academy' ? 'مصدر الصرف خزينة الأكاديمية' : 'مصدر الصرف خزينة المركز'}</p>
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-bold text-navy">
+        <span>مبلغ السند</span>
+        {currencies.map((currency) => <bdi dir="ltr" key={currency}>{financeMoney(amounts[currency]!, currency)}</bdi>)}
+      </div>
+      {plan.rows.length ? (
+        <DataTable head={['الخزينة والدفعة', 'من رصيد الخزينة', 'سعر الصرف المستخدم', 'ما تغطّيه من السند']} minWidth="38rem">
+          {plan.rows.map((row) => {
+            const sameCurrency = row.currency === row.target;
+            const originalRate = row.rates?.[row.currency];
+            const targetRate = row.rates?.[row.target];
+            return (
+              <tr key={row.receipt_id + row.target}>
+                <td className={cell}>
+                  <strong className="text-navy">{row.account}</strong>
+                  <p className="text-xs text-ink-muted">الدفعة رقم {row.number} · {FINANCE_SOURCE_LABELS[row.method]}</p>
+                </td>
+                <td className={cell}><bdi dir="ltr">{financeMoney(row.amount, row.currency)}</bdi></td>
+                <td className={cell}>
+                  {sameCurrency ? <span>العملة نفسها، 1 إلى 1</span> : <>
+                    <bdi dir="ltr">1 {row.currency} ≈ {financeAmount(row.rate)} {row.target}</bdi>
+                    {originalRate && targetRate ? <div className="text-xs text-ink-muted">
+                      <bdi dir="ltr">1 USD = {financeAmount(String(originalRate))} {row.currency}</bdi>
+                      <span aria-hidden="true"> · </span>
+                      <bdi dir="ltr">1 USD = {financeAmount(String(targetRate))} {row.target}</bdi>
+                    </div> : null}
+                    <p className="text-xs text-ink-muted">سعر الدفعة · {row.rate_date}{row.rate_source ? ` · ${row.rate_source}` : ''}</p>
+                  </>}
+                </td>
+                <td className={cell}>
+                  <bdi dir="ltr" className="font-bold text-navy" title={financeAmount(row.covered)}>{financeMoney(row.covered, row.target)}</bdi>
+                  {Number(row.rounding) > 0 ? <p className="text-xs text-ink-muted">فرق التقريب <bdi dir="ltr">{financeAmount(row.rounding)} {row.target}</bdi></p> : null}
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
+      ) : <p className="text-sm text-ink-muted">لا توجد دفعات متاحة لتغطية السند.</p>}
+      <dl className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-lg border border-line bg-white p-3">
+          <dt className="text-sm font-bold text-navy">إجمالي التغطية</dt>
+          <dd className="mt-1 flex flex-wrap gap-x-3 text-sm font-extrabold text-navy">
+            {currencies.map((currency) => <bdi dir="ltr" key={currency}>{financeMoney(covered[currency] ?? '0', currency)}</bdi>)}
+          </dd>
+        </div>
+        <div className={`rounded-lg border p-3 ${plan.sufficient ? 'border-line bg-white text-navy' : 'border-bad-bd bg-bad-bg text-bad-fg'}`}>
+          <dt className="text-sm font-bold">العجز</dt>
+          <dd className="mt-1 flex flex-wrap gap-x-3 text-sm font-extrabold">
+            {currencies.map((currency) => <bdi dir="ltr" key={currency}>{financeMoney(plan.shortfall[currency] ?? '0', currency)}</bdi>)}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?: ExpenseOwner | null; metadata?: VoucherMetadata }) {
   const action = useAction();
   const [plan, setPlan] = useState<AllocationPlan | null>(null);
@@ -611,8 +675,7 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
       {v.status === 'approved' && scope?.can_pay ? <div className="space-y-3">
         <button className={btnGhost} disabled={!action.ready || action.busy} onClick={preview}>{plan ? 'تحديث توزيع الخصم' : 'معاينة توزيع الخصم'}</button>
         {plan ? <>
-          <p className="text-sm font-bold text-navy">{plan.funding_scope === 'academy' ? 'الخصم من خزينة الأكاديمية' : 'الخصم من خزينة المركز'}</p>
-          {plan.rows.length > 0 ? <AllocationRows rows={plan.rows} /> : null}
+          <VoucherCoveragePreview plan={plan} amounts={v.amounts} />
           {plan.sufficient ? <>
             <fieldset className="flex flex-wrap gap-3">
               <legend className="mb-2 text-sm font-bold">طرق الصرف</legend>
@@ -626,7 +689,7 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
                 success: 'تم تنفيذ الصرف', onOk: () => setPlan(null),
               })}>تأكيد الصرف</button>
           </> : <Notice kind="error">
-            <p>الرصيد المتاح في مصدر الصرف المحدد لا يغطي مبلغ السند. العجز <bdi dir="ltr">{financeShortfall(plan.shortfall)}</bdi>.</p>
+            <p>الرصيد المتاح في مصدر الصرف المحدد لا يغطي مبلغ السند.</p>
             <p className="mt-1 text-xs">تُستخدم الدفعات بعملة السند أولًا. وتحتاج الدفعات بالعملات الأخرى إلى سعر صرف مثبّت للدفعة.</p>
           </Notice>}
         </> : null}
