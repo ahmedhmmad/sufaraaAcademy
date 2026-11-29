@@ -19,7 +19,7 @@ export const LETTER_HIGHLIGHTS = { goldSoft: BRAND.goldSoft, goldLight: BRAND.go
 export const LETTER_CELL_BG = { gold: BRAND.gold, goldSoft: BRAND.goldSoft, navyLight: BRAND.navyLight, white: BRAND.white } as const;
 export const LETTER_LINE_HEIGHTS = [1, 1.15, 1.5, 2] as const;
 /**
- * ألوان قياسية في لوحة المحرّر (D217، بقرار المالك: لون النص وتظليله بأي لون في نص الكتاب وحده)، بعد ألوان الهوية.
+ * ألوان قياسية في لوحة المحرّر (D218، بقرار المالك: لون النص وتظليله بأي لون في نص الكتاب وحده)، بعد ألوان الهوية.
  * اختصارات لا قيود: الكاتب يختار أي لون آخر من «لون مخصص».
  */
 export const LETTER_STANDARD_TEXT_COLORS = ['#000000', '#404040', '#7f7f7f', '#c00000', '#ff0000', '#e36c09', '#ffc000', '#00b050', '#00875a', '#00b0f0', '#0070c0', '#002060', '#7030a0', '#c2185b'] as const;
@@ -37,11 +37,11 @@ export interface LetterRun {
   i?: 1;
   s?: 1;
   z?: number;
-  /** لون النص: لون من الهوية بمفتاحه، أو أي لون #rrggbb (D217) */
+  /** لون النص: لون من الهوية بمفتاحه، أو أي لون #rrggbb (D218) */
   c?: LetterColor | string;
-  /** تظليل النص: من الهوية بمفتاحه، أو أي لون #rrggbb (D217) */
+  /** تظليل النص: من الهوية بمفتاحه، أو أي لون #rrggbb (D218) */
   hl?: LetterHighlight | string;
-  /** الخط (D217): من قائمة ثابتة، والرسمي بلا مفتاح */
+  /** الخط (D218): من قائمة ثابتة، والرسمي بلا مفتاح */
   f?: LetterFontKey;
 }
 
@@ -178,7 +178,7 @@ export function runsHtml(runs: LetterRun[], opts: { sizes?: boolean } = {}): str
         r.hl && Object.hasOwn(LETTER_HIGHLIGHTS, r.hl) ? `lt-hl-${r.hl}` : '',
         r.f && Object.hasOwn(LETTER_FONTS, r.f) ? `lt-f-${r.f}` : '',
       ].filter(Boolean);
-      // اللون الحر (D217) بصيغة #rrggbb وحدها بعد التحقق
+      // اللون الحر (D218) بصيغة #rrggbb وحدها بعد التحقق
       const style = [isHexColor(r.c) ? `color:${r.c}` : '', isHexColor(r.hl) ? `background:${r.hl}` : ''].filter(Boolean);
       if (!cls.length && !style.length) return h;
       return `<span${cls.length ? ` class="${cls.join(' ')}"` : ''}${style.length ? ` style="${style.join(';')}"` : ''}>${h}</span>`;

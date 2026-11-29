@@ -125,7 +125,7 @@ export async function letterHtml(d: LetterRenderData, verifyUrl: string, contact
   const signers = await Promise.all(
     d.signers.map(async (s) => ({ ...s, img: s.signature_key ? dataUri(await readCertFile('sig', s.signature_key), s.signature_key.split('.').pop()!) : null })),
   );
-  // خطوط النص المختارة (D217): ملفات الخطوط المستعملة وحدها مضمَّنة في الورقة، فلا تعتمد الطباعة على الشبكة
+  // خطوط النص المختارة (D218): ملفات الخطوط المستعملة وحدها مضمَّنة في الورقة، فلا تعتمد الطباعة على الشبكة
   const usedFonts = usedLetterFonts(d.body);
   const fontFiles = new Map<string, string>();
   for (const k of usedFonts)

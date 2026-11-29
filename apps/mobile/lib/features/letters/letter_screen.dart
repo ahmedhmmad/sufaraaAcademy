@@ -339,7 +339,7 @@ class _Paper extends StatelessWidget {
   static const _colors = {'navy': Brand.navy, 'gold': Brand.goldText, 'goldBright': Brand.gold, 'ink': Brand.ink, 'muted': Brand.inkMuted};
   static const _highlights = {'goldSoft': Brand.goldSoft, 'goldLight': Brand.goldLight, 'navyLight': Brand.navyLight};
 
-  /// D217: لون من الهوية بمفتاحه، أو أي لون #rrggbb
+  /// D218: لون من الهوية بمفتاحه، أو أي لون #rrggbb
   static Color? colorOf(Object? v, Map<String, Color> brand) {
     if (v is! String) return null;
     final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(v);
@@ -356,7 +356,7 @@ class _Paper extends StatelessWidget {
 
   static double lineHeight(Map<String, dynamic> b) => ((b['lh'] as num?)?.toDouble() ?? 1.4) + 0.3;
 
-  /// نص الكتلة: القطع المنسَّقة r إن وُجدت (D202: مائل وشطب وحجم ولون وتظليل؛ D217: أي لون)، وإلا x بعريضه وتسطيره
+  /// نص الكتلة: القطع المنسَّقة r إن وُجدت (D202: مائل وشطب وحجم ولون وتظليل؛ D218: أي لون)، وإلا x بعريضه وتسطيره
   static TextSpan text(Map<String, dynamic> b) {
     final runs = b['r'];
     if (runs is! List || runs.isEmpty) return inline('${b['x']}');
@@ -375,7 +375,7 @@ class _Paper extends StatelessWidget {
             fontSize: r['z'] is num ? (r['z'] as num).toDouble() * 1.15 : null,
             color: colorOf(r['c'], _colors),
             backgroundColor: colorOf(r['hl'], _highlights),
-            // الخطوط المختارة (D217) في الـPDF؛ التطبيق يعرض النص بخطه
+            // الخطوط المختارة (D218) في الـPDF؛ التطبيق يعرض النص بخطه
           ),
         ),
     ]);

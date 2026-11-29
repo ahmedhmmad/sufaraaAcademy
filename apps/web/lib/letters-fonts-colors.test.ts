@@ -3,13 +3,13 @@ import { letterBodyCss, letterBodyHtml, usedLetterFonts, type LetterBlock, type 
 import { blocksToDoc, docToBlocks, type DocNode } from './letters-doc';
 import { LETTER_FONTS, letterFontFaceCss, letterFontFiles } from './letter-fonts';
 
-// D217 (spec/88): أي لون للنص وتظليله بصيغة #rrggbb، والخط من قائمة ثابتة
+// D218 (spec/88): أي لون للنص وتظليله بصيغة #rrggbb، والخط من قائمة ثابتة
 const BLOCKS: LetterBlock[] = [
   { t: 'p', x: 'أحمر مظلل وخط', r: [{ x: 'أحمر', c: '#c00000' }, { x: ' مظلل', hl: '#fff59d' }, { x: ' وخط', f: 'naskh', c: 'navy' }] },
   { t: 'tbl', rows: [['خلية']], cs: [{ r: 0, c: 0, runs: [{ x: 'خلية', f: 'kufi', hl: '#c8e6c9' }] }] },
 ];
 
-describe('خطوط وألوان النص (D217)', () => {
+describe('خطوط وألوان النص (D218)', () => {
   it('الذهاب والإياب عبر المحرّر لا يغيّر الكتل', () => {
     expect(docToBlocks(blocksToDoc(BLOCKS))).toEqual(BLOCKS);
   });
