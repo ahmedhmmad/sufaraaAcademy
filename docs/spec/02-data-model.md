@@ -298,3 +298,6 @@ erDiagram
 ## إضافة 2026-11-29 (D202): حقول التنسيق في `letters.body`
 - لا جدول جديد. كتل `letters.body` تقبل حقولاً اختيارية: في `h`/`p`/`li`/`ul`: `r` (قطع `{x, b, u, i, s, z, c, hl}`، 400 على الأكثر ونصها ≤ 4000)، و`align` (center|right|left|justify)، و`ind` (0–4)، و`lh` (1|1.15|1.5|2)، و`lv` (1–3، للعنوان)؛ وكتلتا `hr` و`pb` (`x` فارغ)؛ وفي `tbl`: `m` (`[r, c, rs, cs]`)، و`hd: 0`، و`cs` (`{r, c, a, bg, runs}`، ونص runs ≤ 500).
 - `private.letter_body_ok` يتحقق من كل كتلة بـ`private.letter_block_ok` (مفاتيح معروفة فقط) و`private.letter_runs_ok`. الهجرة `20261129000101_letter_rich_format.sql`.
+
+## إضافة 2026-11-29 (D217): الخط واللون الحر في قطع `letters.body`
+- لا جدول جديد. القطعة `{x, b, u, i, s, z, c, hl, f}`: `c` و`hl` مفتاح لون من الهوية أو `#rrggbb`؛ و`f` من `tajawal` و`naskh` و`kufi` و`cairo`. `private.letter_runs_ok` يتحقق منها بـ`private.json_hex_color`. الهجرة `20261129001401_letter_fonts_colors.sql`.
