@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -209,15 +211,21 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     });
   }
 
+  /// الأعمال الملغاة من هذه الشاشة (المعرّف ← آية النهاية): البداية المقترحة وآخر ما سُجّل يعودان لما قبلها فوراً
+  final _voided = <String, int?>{};
+
   Future<List<Map<String, dynamic>>> _loadPast() async {
     try {
       final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30);
-      final items = (page['items'] as List).cast<Map<String, dynamic>>();
+      final items = (page['items'] as List).cast<Map<String, dynamic>>().toList();
+      // ما ألغاه المعلم ولم يصل إلغاؤه للخادم بعد (بلا اتصال) لا يُحسب منه شيء
+      items.removeWhere((w) => _voided.containsKey(w['id']));
       int? server;
       try {
         final r = await ref.read(apiProvider).nextWorkStart(widget.studentId);
         // بلا أساس (لا موضع ولا رصد ولا نطاق مستورد) يعيد الخادم أول المصحف أو أول جزء البداية: لا يُقدَّم على نطاق التقرير
-        if (r['last_end_idx'] != null) server = (r['start_idx'] as num?)?.toInt();
+        final last = (r['last_end_idx'] as num?)?.toInt();
+        if (last != null && !_voided.containsValue(last)) server = (r['start_idx'] as num?)?.toInt();
       } catch (_) {}
       ReportStart? report;
       try {
@@ -474,9 +482,27 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     try {
       final done = await ref.read(offlineActionsProvider).voidWork(w, reason.text.trim(), widget.circleId, ref.read(selectedYmdProvider));
       if (mounted) showToast(context, done ? 'أُلغي العمل' : 'العمل يُرسل الآن؛ ألغِه بعد لحظات', error: !done);
+      if (done && mounted) _afterVoid(w);
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     }
+  }
+
+  /// بعد الإلغاء: يُستبعد العمل من السجل السابق ومن موضع الخادم المبني عليه، فتعود البداية المقترحة (الحفظ) وبطاقة
+  /// «آخر ما سُجّل» (الحفظ والمراجعة والتثبيت) إلى ما قبله فوراً، ثم يُعاد التحميل من الخادم بعد وصول الإلغاء إليه
+  void _afterVoid(Map<String, dynamic> w) {
+    final id = w['id'] as String?;
+    if (id == null) return; // لم يُرسل أصلاً: حُذف من الطابور، والسجل السابق من الخادم لا يحويه
+    final end = (w['end_idx'] as num?)?.toInt();
+    setState(() {
+      _voided[id] = w['kind'] == 'new_memorization' ? end : null;
+      _pastData = _pastData.where((x) => x['id'] != id).toList();
+      if (w['kind'] == 'new_memorization' && end != null) _serverStart = null; // كان مبنياً على هذا العمل؛ يُعاد من الخادم
+      _past = _past?.then((l) => l.where((x) => x['id'] != id).toList());
+    });
+    unawaited(ref.read(syncProvider.notifier).syncNow().then((_) {
+      if (mounted) setState(() => _past = _loadPast());
+    }));
   }
 
   Future<void> _confirmJuz() async {
