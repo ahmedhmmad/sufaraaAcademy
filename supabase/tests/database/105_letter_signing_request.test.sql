@@ -1,4 +1,4 @@
--- D204: الإشعار عند «إرسال للتوقيع» لا عند الحفظ
+-- D205: الإشعار عند «إرسال للتوقيع» لا عند الحفظ
 begin;
 select plan(9);
 insert into public.profiles (id, full_name, username, account_kind) values

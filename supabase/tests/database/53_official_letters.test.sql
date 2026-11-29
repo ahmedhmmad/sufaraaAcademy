@@ -26,7 +26,7 @@ create temp table l as select (public.save_letter(null, 'circular', 'تعميم 
   '[{"t":"h","x":"أولًا: بند"},{"t":"li","x":"تفصيل"}]', null, null,
   '[{"user_id":"a0000000-0000-0000-0000-000000000002","title":"المشرف العام"},{"user_id":"a0000000-0000-0000-0000-000000000001","title":"مدير الأكاديمية"}]', null) ->> 'id')::uuid id;
 select is((select count(*)::int from public.letter_signers where letter_id = (select id from l)), 2, 'موقّعان من الموقع');
-select is((select count(*)::int from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000002' and kind = 'letter_sign'), 0, 'D204: الحفظ لا يُشعر الموقّع');
+select is((select count(*)::int from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000002' and kind = 'letter_sign'), 0, 'D205: الحفظ لا يُشعر الموقّع');
 select lives_ok($$ select public.request_letter_signing((select id from l)) $$, 'إرسال للتوقيع');
 select is((select count(*)::int from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000002' and kind = 'letter_sign'), 1, 'الموقّع يُبلَّغ عند الإرسال للتوقيع');
 
