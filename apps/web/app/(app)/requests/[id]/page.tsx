@@ -14,7 +14,7 @@ import { Attachments, FulfillButton, RequestForm, ReviewPanel, type Attachment, 
 const EXEC = ['admin', 'academy_director', 'secretary', 'general_supervisor', 'accountant'];
 const ACTION_AR: Record<string, string> = {
   created: 'أُنشئت الطلبية', submitted: 'أُرسلت للاعتماد', edited: 'عُدِّلت', step_approved: 'اعتُمدت خطوة', returned: 'أُعيدت لصاحب الطلب للتعديل', returned_to_step: 'أُعيدت للخطوة السابقة بالتعديلات',
-  resubmitted: 'أُعيد تقديمها بعد التعديل', approved: 'اعتُمدت نهائياً', rejected: 'رُفضت', execution_started: 'بدأ التنفيذ', fulfilled: 'تم التنفيذ', cancelled: 'أُلغيت',
+  resubmitted: 'أُعيد تقديمها بعد التعديل', approved: 'اعتُمدت نهائياً', rejected: 'رُفضت', execution_started: 'بدأ التنفيذ', payment_reversed: 'عُكس صرف الطلبية', fulfilled: 'تم التنفيذ', cancelled: 'أُلغيت',
 };
 
 interface WfStep { step_no: number; name: string; can_edit: boolean; escalated: boolean }
@@ -30,7 +30,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
 
   const { data: req } = await supabase.from('requests').select('*').eq('id', id).maybeSingle();
   if (!req) notFound();
-  const [{ data: items }, { data: events }, { data: center }, { data: wfData }, { data: files }, { data: types }, { data: voucherStatus }, { data: canInvoice }] = await Promise.all([
+  const [{ data: items }, { data: events }, { data: center }, { data: wfData }, { data: files }, { data: types }, { data: voucherStatus }, { data: invoiceAttempt }] = await Promise.all([
     supabase.from('request_items').select('*').eq('request_id', id).order('position'),
     supabase.from('request_events').select('*').eq('request_id', id).order('created_at'),
     supabase.from('centers').select('name').eq('id', req.center_id).maybeSingle(),
@@ -38,7 +38,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
     supabase.from('request_attachments').select('id, file_name, file_size').eq('request_id', id).order('created_at'),
     supabase.from('request_types').select('id, name, active').order('name'),
     supabase.rpc('finance_request_status', { p_request: id }),
-    supabase.rpc('finance_invoice_allowed', { p_request: id }),
+    supabase.rpc('finance_invoice_attempt', { p_request: id }),
   ]);
   const typeName = (types ?? []).find((t) => t.id === req.type_id)?.name as string | undefined;
   const wf = (wfData ?? null) as Workflow | null;
@@ -169,7 +169,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
               {exec && (req.status === 'approved' || (req.status === 'in_execution' && !purchase)) ?
                 <FulfillButton requestId={id} status={req.status} purchase={purchase} /> : null}
               {voucherStatus ? <Badge tone={voucherStatus === 'paid' ? 'green' : 'gold'}>{FINANCE_STATUS[voucherStatus]}</Badge> : null}
-              {canInvoice === true ? <FinanceAttachment endpoint={`/api/v1/requests/${id}/attachments`} label="فاتورة الشراء" invoice /> : null}
+              {typeof invoiceAttempt === 'number' ? <FinanceAttachment endpoint={`/api/v1/requests/${id}/attachments`} label="فاتورة الشراء" invoiceAttempt={invoiceAttempt} /> : null}
             </div>
           </Card>
         ) : null}

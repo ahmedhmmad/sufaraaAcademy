@@ -37,6 +37,7 @@ export const AUDIT_TABLES: Record<string, string> = {
   finance_receipts: 'دفعات توريد المراكز',
   finance_vouchers: 'سندات الصرف',
   finance_voucher_files: 'مستندات سندات الصرف',
+  finance_voucher_reversals: 'عكس سندات الصرف',
   guardian_students: 'أولياء الأمور والطلاب',
   guardian_wa_queue: 'رسائل واتساب لأولياء الأمور',
   hifz_programs: 'برامج التحفيظ',

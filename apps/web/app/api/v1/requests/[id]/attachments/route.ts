@@ -24,6 +24,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!ALLOWED_TYPES[ext]) return fail(400, 'validation_failed', 'نوع الملف غير مسموح (PDF أو Word أو Excel أو صورة)');
 
   const invoice = form?.get('invoice') === '1';
+  const attempt = form?.get('payment_attempt');
+  if (invoice && (typeof attempt !== 'string' || !/^\d{1,10}$/.test(attempt) || Number(attempt) > 2147483647)) {
+    return fail(409, 'conflict', 'حدّث صفحة الطلبية قبل رفع الفاتورة.');
+  }
   const { data: can } = invoice
     ? await supabase.rpc('finance_invoice_allowed', { p_request: id })
     : await supabase.rpc('can_attach_request', { p_id: id });
@@ -39,8 +43,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const mime = ALLOWED_TYPES[ext];
   const assurance = invoice ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : null;
   const { data, error } = invoice
-    ? await createAdminClient().rpc('store_finance_invoice', {
-      p_request: id, p_actor: user.id, p_aal: assurance?.data?.currentLevel ?? 'aal1',
+    ? await createAdminClient().rpc('store_finance_invoice_for_payment', {
+      p_request: id, p_attempt: Number(attempt), p_actor: user.id, p_aal: assurance?.data?.currentLevel ?? 'aal1',
       p_key: key, p_name: name, p_size: file.size, p_mime: mime,
     })
     : await supabase.rpc('add_request_attachment', {
@@ -48,6 +52,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     });
   if (error) {
     await removeArchiveFile(key);
+    if (error.message === 'conflict') return fail(409, 'conflict', 'تغيّر الصرف المرتبط بهذه الفاتورة. حدّث صفحة الطلبية.');
     const status = error.message === 'forbidden' ? 403 : error.message === 'validation_failed' ? 400 : error.message === 'not_found' ? 404 : 500;
     return fail(status, error.message, error.message === 'validation_failed' ? 'تعذّر حفظ المرفق (الحد 10 مرفقات)' : 'تعذّر حفظ المرفق');
   }

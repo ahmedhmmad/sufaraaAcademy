@@ -39,7 +39,14 @@ export interface Allocation {
   amount: string; target: string; covered: string; rounding: string; rate: string;
   rate_date: string; rate_source: string | null;
 }
-export interface AllocationPlan { date: string; rows: Allocation[]; shortfall: Amounts; sufficient: boolean }
+export interface AllocationPlan { date: string; payment_attempt: number; rows: Allocation[]; shortfall: Amounts; sufficient: boolean }
+export interface VoucherReversal {
+  id: string; reason: string; reversed_at: string; actor: string | null; allocations: Allocation[];
+  invoice_id: string | null; entries: { number: number; currency: string }[];
+}
+export interface VoucherMetadata {
+  payment_attempt: number; can_reverse: boolean; reversals: VoucherReversal[];
+}
 export interface Voucher {
   id: string; number: number; title: string; center_id: string; center: string; amounts: Amounts;
   status: string; kind: string; methods: FinanceMethod[] | null; allocations: Allocation[] | null;
@@ -65,6 +72,7 @@ export interface FinanceData {
   balances: { center_id: string; center: string; account: string; currency: string; method: FinanceSource; amount: string;
     lots: { id: string; number: number; amount: string; date: string }[] }[];
   vouchers: Voucher[];
+  voucher_metadata?: Record<string, VoucherMetadata>;
   requests: { id: string; number: string; title: string; center: string; status: string; amount: string; currency: string }[];
   payroll: CenterPayroll[];
 }
