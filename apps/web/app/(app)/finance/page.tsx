@@ -1,5 +1,5 @@
 import { PdfDownload } from '@/components/PdfDownload';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AcademyIcon, type AcademyIconName } from '@/components/AcademyIcon';
@@ -21,11 +21,11 @@ import { financeAmount, type AcademyTransferData, type FinanceData } from '@/lib
 import { UUID_RE } from '@/lib/uuid';
 import { FinanceSetup, JournalForm, PeriodClose, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
 import { FinanceDialog, FinanceLaunch } from './FinanceDialog';
-import { FinanceFrame, FinanceTile, OverviewActions, OverviewQueue, RecentEntries, TreasuryCards, type FinanceEntry, type FinanceOperator, type LegacyExpenses } from './FinancePresentation';
+import { FinanceFrame, FinanceTile, OverviewFinancialCards, OverviewActions, OverviewQueue, RecentEntries, TreasuryCards, type FinanceEntry, type FinanceOperator, type LegacyExpenses } from './FinancePresentation';
 
 const TYPE_AR: Record<string, string> = { asset: 'أصول', liability: 'التزامات', income: 'إيرادات', expense: 'مصروفات', equity: 'حقوق' };
 const PRIMARY_TABS = ['revenue', 'expenses', 'payroll'];
-const FINANCE_TABS = ['overview', 'treasuries', 'transfers', 'expenses-legacy', 'donations', 'rewards', 'payroll-legacy', 'reports', 'tools'];
+const FINANCE_TABS = ['overview', 'treasuries', 'transfers', 'expenses-legacy', 'rewards', 'payroll-legacy', 'reports', 'tools'];
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const filters = await searchParams;
@@ -33,6 +33,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const { supabase, me } = await requireSession();
   const financeAccess = can(me, 'finance.read');
   if (!financeAccess && !can(me, 'payroll.read')) notFound();
+  if (tabParam === 'donations' && financeAccess) redirect(`/finance?tab=revenue${filters.action === 'record' ? '&action=donation' : ''}#finance-donations-section`);
+  const canDonate = can(me, 'donations.record');
   const academyAccess = centersWith(me, 'finance.read') === 'all';
   const [roleTitles, notificationResult] = await Promise.all([getRoleTitles(supabase), supabase.rpc('unread_notification_count')]);
   const roles = me.available_roles.map((role) => ({ key: role, label: roleTitles[role] ?? role }));
@@ -48,17 +50,30 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   if (PRIMARY_TABS.includes(tab)) {
     const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
-    const { data: workflowData, error: workflowError } = await supabase.rpc('finance_workflows', {
+    const [workflowResult, donationsResult, overviewResult] = await Promise.all([supabase.rpc('finance_workflows', {
       p_tab: filters.center === 'academy' && (tab === 'revenue' || tab === 'expenses') ? `academy-${tab}` : tab,
       p_center: filters.center && UUID_RE.test(filters.center) ? filters.center : null,
       p_from: validDate(filters.from), p_to: validDate(filters.to), p_currency: filters.currency || null, p_status: filters.status || null,
-    });
-    if (workflowError) throw new Error(workflowError.message);
-    const data = workflowData as FinanceData;
+    }),
+      tab === 'revenue' && financeAccess ? supabase.rpc('list_donations') : null,
+      tab === 'revenue' && financeAccess && canDonate ? supabase.rpc('finance_overview', { p_limit: 1 }) : null,
+    ]);
+    if (workflowResult.error) throw new Error(workflowResult.error.message);
+    const data = workflowResult.data as FinanceData;
+    const donationAccounts = (overviewResult?.data as { accounts: Account[] } | null)?.accounts ?? [];
+    const donations = (donationsResult?.data ?? []) as Donation[];
     const filter = <FinanceFilters key={JSON.stringify(filters)} tab={tab} data={data} values={filters} />;
     return (
       <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess} operator={operator}>
-        {tab === 'revenue' ? <RevenueWorkflows data={data} filter={filter} openRecord={filters.action === 'record'} /> : null}
+        {tab === 'revenue' ? <>
+          {financeAccess ? <Link href="#finance-donations-section" className={btnGhost}>التبرعات</Link> : null}
+          <RevenueWorkflows data={data} filter={filter} openRecord={filters.action === 'record'} />
+          {financeAccess ? <div id="finance-donations-section" className="scroll-mt-24">
+            <h2 className="mb-2 text-base font-extrabold text-navy">التبرعات ضمن الإيرادات</h2>
+            {donationsResult?.error || overviewResult?.error ? <Notice kind="error">تعذّر تحميل بعض بيانات التبرعات.</Notice> : null}
+            <Donations donations={donations} accounts={donationAccounts} canRecord={canDonate && !overviewResult?.error} openRecord={filters.action === 'donation'} />
+          </div> : null}
+        </> : null}
         {tab === 'expenses' ? <ExpenseWorkflows data={data} filter={filter} openRequest={filters.action === 'request'} /> : null}
         {tab === 'payroll' ? <CenterPayroll data={data} filter={filter} /> : null}
       </FinanceFrame>
@@ -75,16 +90,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   }
   if (!financeAccess) notFound();
 
-  const canDonate = can(me, 'donations.record');
   const canPost = can(me, 'finance.post_entry');
   if (tab === 'overview' || tab === 'treasuries') {
-    const [overview, revenueResult, expensesResult, payrollResult, legacyExpenses, rewards] = await Promise.all([
+    const [overview, revenueResult, expensesResult, payrollResult, legacyExpenses, rewards, donations] = await Promise.all([
       supabase.rpc('finance_overview', { p_limit: 100 }),
       supabase.rpc('finance_workflows', { p_tab: 'revenue' }),
       tab === 'overview' ? supabase.rpc('finance_workflows', { p_tab: 'expenses' }) : null,
       tab === 'overview' ? supabase.rpc('finance_workflows', { p_tab: 'payroll', p_status: 'submitted' }) : null,
       tab === 'overview' ? supabase.rpc('expenses_data') : null,
       tab === 'overview' ? supabase.rpc('rewards_advances_data') : null,
+      tab === 'overview' ? supabase.rpc('list_donations') : null,
     ]);
     if (overview.error) throw new Error(overview.error.message);
     const { accounts, entries, centers } = overview.data as { accounts: Account[]; entries: FinanceEntry[]; centers: CenterOpt[] };
@@ -93,12 +108,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     const payroll = (payrollResult?.data ?? null) as FinanceData | null;
     const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
     const academyBalances = revenue?.academy_cashboxes ?? [];
-    const balances = [
-      ...academyBalances,
-      ...treasuries.filter((a) => a.center !== null).map((a) => ({
-        id: a.id, name: a.name, center: a.center!, amount: String(a.balance), currency: a.currency, canDisburse: a.can_disburse,
-      })),
-    ];
+    const centerBalances = treasuries.filter((a) => a.center !== null).map((a) => ({
+      id: a.id, name: a.name, center: a.center!, amount: String(a.balance), currency: a.currency, canDisburse: a.can_disburse,
+    }));
+    const activeCenters = centerBalances.filter((account) => account.canDisburse !== false);
     const canRecord = revenue?.academy?.can_record || revenue?.centers.some((c) => c.can_record);
     const canTransfer = academyAccess && !!revenue?.academy?.can_record && academyBalances.length > 1;
     const canDirect = canPost && treasuries.length > 0;
@@ -127,7 +140,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </FinanceDialog>
         ) : null}>
         {revenueResult.error ? <Notice kind="error">تعذّر تحميل بيانات الإيرادات ورصيد خزينة الأكاديمية.</Notice> : null}
-        <TreasuryCards balances={balances} showAll={allTreasuries} />
+        {allTreasuries ? <TreasuryCards balances={[...academyBalances, ...centerBalances]} showAll /> : <>
+          <OverviewFinancialCards academyBalances={revenue?.academy_cashboxes} revenue={revenue} expenses={expenses}
+            donations={donations?.error ? null : (donations?.data ?? []) as Donation[]} />
+          {activeCenters.length ? <TreasuryCards balances={activeCenters} showAll={false} /> : null}
+        </>}
         {canPost && !treasuries.length ? <FinanceLaunch label="إعداد دليل العملة" icon="settings"><FinanceSetup centers={centers} /></FinanceLaunch> : null}
         {!allTreasuries ? <div className="finance-action-grid">
           <OverviewQueue expenses={expenses} payroll={payroll} legacyExpenses={(legacyExpenses?.data ?? null) as LegacyExpenses | null}
@@ -147,15 +164,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   if (error) throw new Error(error.message);
   const { accounts, centers } = data as { accounts: Account[]; centers: CenterOpt[] };
   const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
-  const [donationsResult, rewardsResult, studentsResult, payrollResult, expensesResult, closedResult] = await Promise.all([
-    tab === 'donations' ? supabase.rpc('list_donations') : null,
+  const [rewardsResult, studentsResult, payrollResult, expensesResult, closedResult] = await Promise.all([
     tab === 'rewards' ? supabase.rpc('rewards_advances_data') : null,
     tab === 'rewards' ? supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').limit(5000) : null,
     tab === 'payroll-legacy' ? supabase.rpc('payroll_data') : null,
     tab === 'expenses-legacy' ? supabase.rpc('expenses_data') : null,
     tab === 'tools' && can(me, 'finance.close_period') ? supabase.rpc('list_closed_periods') : null,
   ]);
-  const tabError = [donationsResult, rewardsResult, studentsResult, payrollResult, expensesResult, closedResult].find((result) => result?.error)?.error;
+  const tabError = [rewardsResult, studentsResult, payrollResult, expensesResult, closedResult].find((result) => result?.error)?.error;
   if (tabError) throw new Error(tabError.message);
   const ra = rewardsResult?.data as RA | undefined;
   const students = ((studentsResult?.data ?? []) as unknown as { id: string; profiles: { full_name: string } | null }[])
@@ -170,10 +186,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             {ex.expenses.length ? <Expenses expenses={ex.expenses} requests={[]} status={filters.status} accounts={accounts} centers={[]} canDecide={ex.can_decide} canPay={ex.can_pay} /> : <Empty>لا توجد مصروفات سابقة.</Empty>}
           </div>
         </Section>
-      ) : null}
-
-      {tab === 'donations' ? (
-        <Donations donations={(donationsResult?.data ?? []) as Donation[]} accounts={accounts} canRecord={canDonate} openRecord={filters.action === 'record'} />
       ) : null}
 
       {tab === 'rewards' && ra ? (
