@@ -344,6 +344,22 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
   const unread = l.status === 'issued' && l.to_me && l.my_read_at === null;
   const noun = l.kind === 'minutes' ? 'المحضر' : 'الكتاب';
 
+  // D209: إشعار داخل الموقع + واتساب للموقّعين برابط التوقيع
+  async function requestSigning() {
+    if (!window.confirm(`إرسال «${l.title}» للتوقيع؟ يصل للموقّعين إشعار ورسالة واتساب برابط التوقيع. (يمكنك الطباعة والإصدار دون توقيع)`)) return;
+    setIssuing(true);
+    try {
+      const res = await fetch(`/api/v1/letters/${l.id}/request-signing`, { method: 'POST' });
+      const j = (await res.json().catch(() => ({}))) as { message_ar?: string; whatsapp?: { configured: boolean; sent: number; error?: string } };
+      if (!res.ok) window.alert(j.message_ar ?? 'تعذّر الإرسال للتوقيع');
+      else if (j.whatsapp?.error) window.alert(`أُرسل للتوقيع وأُشعر الموقّعون في الموقع، لكن الواتساب لم يُرسل: ${j.whatsapp.error}`);
+      else if (j.whatsapp && !j.whatsapp.configured) window.alert('أُرسل للتوقيع وأُشعر الموقّعون في الموقع (الواتساب غير مُعدّ على الخادم)');
+      router.refresh();
+    } finally {
+      setIssuing(false);
+    }
+  }
+
   async function issue() {
     if (!window.confirm(`إصدار «${l.title}» برقم وتاريخ اليوم؟ بعد الإصدار لا يُعدَّل، ويظهر توقيع من اعتمد فقط${l.signers.some((s) => !s.signed_at) ? ' (بعض الموقّعين لم يعتمدوا بعد)' : ''}.`)) return;
     setIssuing(true);
@@ -395,9 +411,8 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
           <>
             <button type="button" className={btnGhost} onClick={() => ctx.onEdit(l.id)}>تعديل</button>
             {!l.signing_requested_at && l.signers.length ? (
-              <button type="button" className={btnPrimary} disabled={busy || !ready}
-                onClick={() => window.confirm(`إرسال «${l.title}» للتوقيع؟ سيصل إشعار للموقّعين. (يمكنك الطباعة والإصدار دون توقيع)`) && run(() => rpc('request_letter_signing', { p_id: l.id }), { success: 'أُرسل للتوقيع' })}>
-                إرسال للتوقيع
+              <button type="button" className={btnPrimary} disabled={issuing} onClick={() => void requestSigning()}>
+                {issuing ? 'جارٍ الإرسال…' : 'إرسال للتوقيع'}
               </button>
             ) : null}
             {l.signing_requested_at ? <Badge tone="gold">أُرسل للتوقيع</Badge> : null}
