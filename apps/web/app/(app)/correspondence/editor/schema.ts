@@ -231,7 +231,7 @@ const normHex = (v: string): string | null => {
   if (rgb) return `#${[rgb[1], rgb[2], rgb[3]].map((x) => Number(x).toString(16).padStart(2, '0')).join('')}`;
   return /^#[0-9a-f]{6}$/.test(s) ? s : null;
 };
-/** خط ملصوق ← خط من القائمة إن عُرف اسمه (D217)، وإلا يسقط (الخط الرسمي) */
+/** خط ملصوق ← خط من القائمة إن عُرف اسمه (D218)، وإلا يسقط (الخط الرسمي) */
 const pastedFont = (v: string): string => {
   const s = v.toLowerCase();
   const key = s.includes('tajawal') ? 'tajawal' : s.includes('cairo') ? 'cairo' : s.includes('naskh') ? 'naskh' : s.includes('kufi') ? 'kufi' : null;
@@ -240,7 +240,7 @@ const pastedFont = (v: string): string => {
 
 /**
  * تنظيف ما يُلصق من Word والمتصفح قبل المخطط: قوائم Word (فقرات MsoList بعلامة مخفية ومستوى level) ← قوائم متداخلة حقيقية،
- * و align ← محاذاة، وحجم الخط ← أقرب حجم متاح، والألوان والتظليل تبقى بأي لون (D217) عدا الأسود والأبيض الافتراضيين،
+ * و align ← محاذاة، وحجم الخط ← أقرب حجم متاح، والألوان والتظليل تبقى بأي لون (D218) عدا الأسود والأبيض الافتراضيين،
  * والخط يبقى إن كان من القائمة وإلا يسقط.
  */
 export function cleanPastedHtml(html: string): string {

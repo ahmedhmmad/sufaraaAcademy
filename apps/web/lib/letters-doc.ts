@@ -117,7 +117,7 @@ function nodesToRuns(nodes: DocNode[] | undefined, sizes = true): LetterRun[] {
           else if (m.type === 'textStyle') {
             const z = Math.round(parseFloat(String(m.attrs?.fontSize ?? '')));
             if (sizes && (LETTER_SIZES as readonly number[]).includes(z)) r.z = z;
-            // لون الهوية بمفتاحه، وغيره لون حر #rrggbb (D217)، وما سوى ذلك يسقط
+            // لون الهوية بمفتاحه، وغيره لون حر #rrggbb (D218)، وما سوى ذلك يسقط
             const c = hexKey<LetterColor>(LETTER_COLORS, m.attrs?.color) ?? toHex(m.attrs?.color);
             if (c) r.c = c;
             const hl = hexKey<LetterHighlight>(LETTER_HIGHLIGHTS, m.attrs?.backgroundColor) ?? toHex(m.attrs?.backgroundColor);
