@@ -1,6 +1,6 @@
 # 05: عقود الـ API (v0، تُجمَّد إلى v1 عند بوابة كل مرحلة)
 
-**كتالوج التعلّم** — يعيد `learning_catalog()` عروض البرامج النشطة المنشورة للزائر. تُستخدم `learning_catalog_admin()` و`learning_catalog_save(p_program,p_version,p_action,p_offer)` بصلاحية إدارة الإعدادات لحفظ المسوّدة ونشرها أو إيقاف نشرها. يرفض الحفظ الإصدار القديم.
+**كتالوج التعلّم** — يعيد `learning_catalog()` عروض البرامج النشطة المنشورة للزائر عبر نقطة الدخول العامة بصلاحية المستدعي. التنفيذ المرتفع الصلاحية في `private` ولا يملك الزائر صلاحية استعمال المخطط. تُستخدم `learning_catalog_admin()` و`learning_catalog_save(p_program,p_version,p_action,p_offer)` بصلاحية إدارة الإعدادات لحفظ المسوّدة ونشرها أو إيقاف نشرها. يرفض الحفظ الإصدار القديم.
 
 **طلبات الالتحاق** — يستخدم الحساب `learning_application_options()` لاختيار الطالب المرتبط و`learning_submit_application` لحفظ الطلب والسعر المعروض. تعرض `my_learning_applications()` الطلبات للطالب ووليه، ويستطيع مُقدّم الطلب إلغاءه قبل التفعيل. تعرض `learning_admin_applications(p_student,p_status)` قائمة المراجعة، وتتحقق `learning_review_application` من الصلاحية والانتقال المناسب قبل اعتماد المجموعة أو الرفض أو التفعيل.
 

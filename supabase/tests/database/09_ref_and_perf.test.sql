@@ -21,10 +21,10 @@ select is((select count(*)::int from ref.ayahs where surah = 1), 7, 'الفات�
 select is((select count(distinct page)::int from ref.ayahs where idx between 8 and 23), 2, 'أول 16 آية من البقرة على صفحتين (2 و3)');
 select is((select ayah_count - (last_index - first_index + 1) from ref.surahs where number = 2)::int, 0, 'اتساق حدود السورة');
 
--- الاكتمال المطلوب عند تحميل البيانات المرخّصة: يفشل الآن عمداً (TODO) ولا يُعدّ إخفاقاً
-select todo(3, 'بيانات المصحف الكاملة المرخّصة غير محمَّلة بعد (D5-a)');
-select is((select count(*)::int from ref.ayahs), 6236, 'عدد الآيات 6236');
+-- فهرس السور مكتمل. عدد الآيات والصفحات ما زال مرتبطاً بتحميل بيانات المصحف الكاملة (D5-a).
 select is((select count(*)::int from ref.surahs), 114, 'عدد السور 114');
+select todo(2, 'بيانات المصحف الكاملة المرخّصة غير محمَّلة بعد (D5-a)');
+select is((select count(*)::int from ref.ayahs), 6236, 'عدد الآيات 6236');
 select is((select count(distinct page)::int from ref.ayahs), 604, 'عدد الصفحات 604');
 
 insert into public.profiles (id, full_name, username, account_kind) values ('a0000000-0000-0000-0000-000000000001', 'مدير', 'admin.one', 'staff');

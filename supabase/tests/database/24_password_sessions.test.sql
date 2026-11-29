@@ -3,6 +3,10 @@
 begin;
 select plan(6);
 
+insert into auth.users (id, email) values
+  ('a0000000-0000-0000-0000-000000000001', 'sessions-owner@example.test'),
+  ('a0000000-0000-0000-0000-000000000002', 'sessions-other@example.test');
+
 insert into auth.sessions (id, user_id) values
   ('5e000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001'),
   ('5e000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001'),
