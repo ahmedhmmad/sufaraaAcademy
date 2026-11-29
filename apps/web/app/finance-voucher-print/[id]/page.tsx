@@ -55,9 +55,6 @@ export default async function FinanceVoucherPrint({ params, searchParams }: {
         <LetterheadFooter contacts={contacts} />
         <div className="absolute inset-x-[15mm] top-[70mm] text-sm text-ink">
           <h1 className="mb-4 text-center text-xl font-extrabold text-navy">{title}</h1>
-          <p className="mb-4 whitespace-pre-wrap break-words rounded-lg border border-line bg-white px-3 py-2">
-            <strong className="me-2 text-gold-700">البيان</strong>{voucher.title}
-          </p>
           <dl className="mb-4 grid grid-cols-2 gap-x-5 gap-y-2">
             {facts.filter(([, value]) => Boolean(value)).map(([label, value]) => (
               <div key={label} className="min-w-0 border-b border-line py-1">
@@ -65,6 +62,10 @@ export default async function FinanceVoucherPrint({ params, searchParams }: {
                 <dd className="break-words text-navy"><bdi>{value}</bdi></dd>
               </div>
             ))}
+            <div className="col-span-2 min-w-0 border-b border-line py-1">
+              <dt className="text-xs font-bold text-gold-700">البيان</dt>
+              <dd className="whitespace-pre-wrap break-words text-navy"><bdi>{voucher.title}</bdi></dd>
+            </div>
           </dl>
           <table className="w-full border-collapse text-center">
             <thead><tr className="bg-gold font-bold text-navy">
