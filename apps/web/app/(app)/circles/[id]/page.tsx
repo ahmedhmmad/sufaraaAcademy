@@ -1,5 +1,6 @@
 import { enforceCircleRoute } from '@/lib/server/circle-route';
 import { ArchiveCircle } from './ArchiveCircle';
+import { MoveCircle } from './MoveCircle';
 import { CourseSheet } from './CourseSheet';
 import { HifzSheet } from './HifzSheet';
 import { MembershipNotes } from './MembershipNotes';
@@ -387,6 +388,8 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
               </dl>
             </div>
           </Section>
+
+          {circle.type === 'hifz' ? <MoveCircle circleId={id} name={row.name} /> : null}
 
           {manage ? (
             <details id="edit" className="rounded-2xl border border-line bg-white p-5 shadow-card">

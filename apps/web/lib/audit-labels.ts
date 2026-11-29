@@ -108,6 +108,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   admin_intent_authorized: 'اعتماد عملية حساسة',
   'admin_intent_users.delete': 'حذف مستخدم',
   circle_type_changed: 'تغيير نوع الحلقة',
+  'circle.transfer_center': 'نقل حلقة إلى مركز آخر',
   data_purge: 'حذف بيانات بين تاريخين',
   mfa_policy_changed: 'تغيير سياسة التحقق الثنائي',
   national_id_bulk_read: 'عرض أرقام هوية (جماعي)',
@@ -138,6 +139,7 @@ export const ACTION_FILTERS: [string, string][] = [
 export const AUDIT_FIELDS: Record<string, string> = {
   id: 'المعرّف',
   name: 'الاسم',
+  transferred_from: 'منقولة من',
   full_name: 'الاسم الكامل',
   username: 'اسم الدخول',
   title: 'العنوان',
