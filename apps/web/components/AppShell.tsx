@@ -63,7 +63,7 @@ function activeHref(groups: NavGroup[], pathname: string): string | null {
   return best?.href ?? null;
 }
 
-function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathname: string; onNavigate?: () => void }) {
+function NavList({ groups, pathname, onNavigate, prefetch }: { groups: NavGroup[]; pathname: string; prefetch?: boolean; onNavigate?: () => void }) {
   const current = activeHref(groups, pathname);
   return (
     <nav aria-label="التنقل الرئيسي" className="space-y-6">
@@ -77,6 +77,7 @@ function NavList({ groups, pathname, onNavigate }: { groups: NavGroup[]; pathnam
                 <li key={it.href}>
                   <Link
                     href={it.href}
+                    prefetch={prefetch}
                     onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
                     className={`ui-navitem group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
@@ -114,7 +115,7 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
 }
 
 /** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
-function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher }: { roleSwitcher: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
+function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher, prefetch }: { prefetch?: boolean; roleSwitcher: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -192,6 +193,7 @@ function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notificatio
       ) : null}
       <Link
         href="/notifications"
+        prefetch={prefetch}
         aria-label={notifications ? `الإشعارات: ${notifications} غير مقروء` : 'الإشعارات'}
         className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-navy hover:bg-navy-50"
       >
@@ -257,6 +259,7 @@ export function AppShell({
   notifications = 0,
   studentSearch = true,
   hiddenScreens = [],
+  teacherOnly = false,
   roleSwitcher = null,
   children,
 }: {
@@ -272,11 +275,14 @@ export function AppShell({
   studentSearch?: boolean;
   /** D160: الشاشات المخفية عن المستخدم (من «الصلاحيات»): لا تُعرض ولو فُتح رابطها مباشرة */
   hiddenScreens?: string[];
+  teacherOnly?: boolean;
   /** مبدِّل الدور لمن له أكثر من دور (D167) */
   roleSwitcher?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  // The teacher dashboard already prepares the roster; leave other destinations on demand.
+  const prefetch = teacherOnly && pathname === '/' ? false : undefined;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
 
@@ -294,7 +300,7 @@ export function AppShell({
           <Brand />
           <GoldDivider />
           <div className="flex-1">
-            <NavList groups={groups} pathname={pathname} />
+            <NavList prefetch={prefetch} groups={groups} pathname={pathname} />
           </div>
           <UserCard name={name} roles={roles} />
         </div>
@@ -302,7 +308,7 @@ export function AppShell({
 
       <div className="relative min-w-0 flex-1">
         <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
-        <TopBar centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} roleSwitcher={roleSwitcher} />
+        <TopBar prefetch={prefetch} centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} roleSwitcher={roleSwitcher} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
@@ -315,7 +321,7 @@ export function AppShell({
                 </button>
               </div>
               <div className="flex-1">
-                <NavList groups={groups} pathname={pathname} onNavigate={() => setOpen(false)} />
+                <NavList prefetch={prefetch} groups={groups} pathname={pathname} onNavigate={() => setOpen(false)} />
               </div>
               <UserCard name={name} roles={roles} />
             </div>

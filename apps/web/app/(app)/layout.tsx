@@ -191,7 +191,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div data-theme={template} className="min-h-screen bg-paper">
-    <AppShell groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens} roleSwitcher={switcher}>
+    <AppShell teacherOnly={teacherOnly} groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens} roleSwitcher={switcher}>
       {children}
     </AppShell>
     <LiveMessages />
