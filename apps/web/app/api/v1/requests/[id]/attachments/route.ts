@@ -1,5 +1,6 @@
 // رفع مرفق طلبية (spec/20 7هـ): لصاحب الطلب أو مشرف مركزه والطلبية مسودة أو مُعادة (can_attach_request)، والملف على قرص الخادم كالأرشيف.
 import { NextResponse } from 'next/server';
+import { createAdminClient } from '@/lib/server/admin-client';
 import { createSupabaseServer } from '@/lib/supabase/server';
 import { ALLOWED_TYPES, MAX_ARCHIVE_BYTES, extensionOf, removeArchiveFile, saveArchiveFile } from '@/lib/server/archive-files';
 import { UUID_RE } from '@/lib/uuid';
@@ -22,17 +23,29 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const ext = extensionOf(file.name);
   if (!ALLOWED_TYPES[ext]) return fail(400, 'validation_failed', 'نوع الملف غير مسموح (PDF أو Word أو Excel أو صورة)');
 
-  const { data: can } = await supabase.rpc('can_attach_request', { p_id: id });
-  if (can !== true) return fail(403, 'forbidden', 'لا تُرفع المرفقات إلا لمسودة أو طلبية مُعادة، من صاحبها أو مشرف مركزه');
+  const invoice = form?.get('invoice') === '1';
+  const { data: can } = invoice
+    ? await supabase.rpc('finance_invoice_allowed', { p_request: id })
+    : await supabase.rpc('can_attach_request', { p_id: id });
+  if (can !== true) return fail(403, 'forbidden', invoice
+    ? 'يرفع فاتورة الطلبية منفّذ الشراء بعد الصرف'
+    : 'لا تُرفع المرفقات إلا لمسودة أو طلبية مُعادة، من صاحبها أو مشرف مركزه');
+  if (invoice && !['pdf', 'png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+    return fail(400, 'validation_failed', 'ارفع الفاتورة بصيغة PDF أو صورة');
+  }
 
   const key = await saveArchiveFile(Buffer.from(await file.arrayBuffer()), ext);
-  const { data, error } = await supabase.rpc('add_request_attachment', {
-    p_id: id,
-    p_file_key: key,
-    p_file_name: file.name.slice(0, 200),
-    p_file_size: file.size,
-    p_file_mime: ALLOWED_TYPES[ext],
-  });
+  const name = file.name.slice(0, 200);
+  const mime = ALLOWED_TYPES[ext];
+  const assurance = invoice ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : null;
+  const { data, error } = invoice
+    ? await createAdminClient().rpc('store_finance_invoice', {
+      p_request: id, p_actor: user.id, p_aal: assurance?.data?.currentLevel ?? 'aal1',
+      p_key: key, p_name: name, p_size: file.size, p_mime: mime,
+    })
+    : await supabase.rpc('add_request_attachment', {
+      p_id: id, p_file_key: key, p_file_name: name, p_file_size: file.size, p_file_mime: mime,
+    });
   if (error) {
     await removeArchiveFile(key);
     const status = error.message === 'forbidden' ? 403 : error.message === 'validation_failed' ? 400 : error.message === 'not_found' ? 404 : 500;

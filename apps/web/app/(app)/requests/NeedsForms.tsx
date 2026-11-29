@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { btnDanger, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
+import { FINANCE_CURRENCIES } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
 
 interface Row {
@@ -25,6 +26,7 @@ export interface RequestInit {
   status: 'draft' | 'returned';
   type_id: string | null;
   department?: string | null;
+  purchase_currency?: string | null;
   title: string;
   justification: string | null;
   needed_by: string | null;
@@ -63,6 +65,7 @@ export function RequestForm({ centers, types, initial }: { centers: { id: string
           const type = String(f.get('type') ?? '') || null;
           // D110-ب: قسم الطلبية يوصلها إلى رئيس القسم؛ يُضبط قبل الإرسال ليُقرأ عند إنشاء المسار
           const department = String(f.get('department') ?? '') || null;
+          const currency = String(f.get('purchase_currency') ?? '') || null;
           if (initial)
             await run(
               async () => {
@@ -74,22 +77,19 @@ export function RequestForm({ centers, types, initial }: { centers: { id: string
                   const d = await rpc('set_request_department', { p_id: initial.id, p_department: department });
                   if (!d.ok) return d;
                 }
+                if (currency !== (initial.purchase_currency ?? null)) {
+                  const c = await rpc('set_purchase_currency', { p_id: initial.id, p_currency: currency });
+                  if (!c.ok) return c;
+                }
                 return rpc('save_request', { p_id: initial.id, ...common, p_submit: submit });
               },
               { onOk: () => router.refresh() },
             );
           else
-            await run(async () => {
-              if (!department) return rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common, p_submit: submit, p_type: type });
-              // بقسم: مسودة ثم القسم ثم الإرسال
-              const c = await rpc<{ id: string }>('create_request', { p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common, p_submit: false, p_type: type });
-              if (!c.ok) return c;
-              const d = await rpc('set_request_department', { p_id: c.data.id, p_department: department });
-              if (!d.ok) return d;
-              if (!submit) return c;
-              const s = await rpc('save_request', { p_id: c.data.id, ...common, p_submit: true });
-              return s.ok ? c : s;
-            }, {
+            await run(() => rpc<{ id: string }>('create_request', {
+              p_center: String(f.get('center')), p_priority: String(f.get('priority')), ...common,
+              p_type: type, p_department: department, p_currency: currency, p_submit: submit,
+            }), {
               refresh: false,
               onOk: (r) => router.push(`/requests/${r.id}`),
             });
@@ -125,6 +125,12 @@ export function RequestForm({ centers, types, initial }: { centers: { id: string
               <option value="">عامة (بلا قسم)</option>
               <option value="hifz">حلقات التحفيظ</option>
               <option value="course">الدورات</option>
+            </select>
+          </Field>
+          <Field label="عملة الشراء" htmlFor="rq-currency" hint="تُصرف طلبية الشراء بسند وتُغلق بعد رفع الفاتورة">
+            <select id="rq-currency" name="purchase_currency" defaultValue={initial?.purchase_currency ?? ''} className={inputCls}>
+              <option value="">طلبية عامة</option>
+              {FINANCE_CURRENCIES.map((c) => <option key={c}>{c}</option>)}
             </select>
           </Field>
           <Field label="عنوان الطلبية" htmlFor="rq-title">
@@ -350,7 +356,7 @@ export function ReviewPanel({ requestId, items, canEdit, final, hasPrev }: { req
   );
 }
 
-export function FulfillButton({ requestId, status }: { requestId: string; status: 'approved' | 'in_execution' }) {
+export function FulfillButton({ requestId, status, purchase = false }: { requestId: string; status: 'approved' | 'in_execution'; purchase?: boolean }) {
   const { busy, error, ready, run } = useAction();
   return (
     <div className="space-y-2">
@@ -360,9 +366,9 @@ export function FulfillButton({ requestId, status }: { requestId: string; status
             بدء التنفيذ
           </button>
         ) : null}
-        <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('mark_request_fulfilled', { p_id: requestId }))}>
+        {!purchase ? <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('mark_request_fulfilled', { p_id: requestId }))}>
           {busy ? '…' : 'تأكيد تنفيذ الطلبية'}
-        </button>
+        </button> : null}
       </div>
       {error ? <Notice kind="error">{error}</Notice> : null}
     </div>

@@ -6,13 +6,15 @@ import { paginate } from '@/lib/reports/circle-export';
 import { loadPaySheet, PAY_HEADERS } from '@/lib/reports/payroll-sheet';
 import { requireSession } from '@/lib/server/session';
 import { FitTables } from '@/components/FitTables';
+import { CenterBook } from './CenterBook';
 
 export const metadata: Metadata = { title: 'كشف رواتب PDF' };
 
 // كشف الرواتب الشهري (D119) على ورق الأكاديمية الرسمي (A4)، كل مركز في صفحاته مع مجموعه.
 //   /payroll-print?run=…&center=…&auto=1
-export default async function PayrollPrint({ searchParams }: { searchParams: Promise<{ run?: string; center?: string; auto?: string }> }) {
+export default async function PayrollPrint({ searchParams }: { searchParams: Promise<{ run?: string; center?: string; auto?: string; book?: string; employee?: string }> }) {
   const sp = await searchParams;
+  if (sp.book) return <CenterBook id={sp.book} employee={sp.employee} auto={sp.auto} />;
   const contacts = await getAcademyContacts();
   const { supabase } = await requireSession();
   const sheet = await loadPaySheet(supabase, sp.run ?? '', sp.center ?? null);

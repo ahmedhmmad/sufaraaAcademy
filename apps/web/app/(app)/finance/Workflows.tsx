@@ -1,0 +1,336 @@
+'use client';
+
+import Link from 'next/link';
+import { PdfDownload } from '@/components/PdfDownload';
+import { useRef, useState, type FormEvent } from 'react';
+import { DataTable, cell } from '@/components/ListKit';
+import { Section } from '@/components/PageKit';
+import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui';
+import { rpc, type Result } from '@/lib/client-api';
+import {
+  COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_STATUS, financeAmount, financeTotals,
+  type Allocation, type AllocationPlan, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type Voucher,
+} from '@/lib/finance-workflows';
+import { useAction } from '@/lib/use-action';
+import { FinanceAttachment } from './FinanceAttachment';
+
+const methods = Object.entries(COLLECTION_METHODS);
+const optionCurrency = FINANCE_CURRENCIES.map((currency) => <option key={currency}>{currency}</option>);
+const stamp = (value: string) => value.replace('T', ' ').slice(0, 16);
+
+export function FinanceFilters({ tab, data, values }: {
+  tab: string; data: FinanceData; values: Record<string, string | undefined>;
+}) {
+  const statuses = tab === 'revenue' ? ['missing', 'fixed'] : tab === 'expenses'
+    ? ['pending', 'approved', 'awaiting_invoice', 'paid', 'rejected'] : ['draft', 'submitted', 'approved'];
+  return (
+    <form action="/finance" className="grid items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3 xl:grid-cols-6">
+      <input type="hidden" name="tab" value={tab} />
+      <Field label="المركز" htmlFor="fin-center"><select id="fin-center" name="center" defaultValue={values.center} className={inputCls}>
+        <option value="">جميع المراكز</option>{data.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select></Field>
+      <Field label="من تاريخ" htmlFor="fin-from"><input id="fin-from" type="date" name="from" defaultValue={values.from} className={inputCls} /></Field>
+      <Field label="إلى تاريخ" htmlFor="fin-to"><input id="fin-to" type="date" name="to" defaultValue={values.to} className={inputCls} /></Field>
+      <Field label="العملة" htmlFor="fin-currency"><select id="fin-currency" name="currency" defaultValue={values.currency} className={inputCls}>
+        <option value="">جميع العملات</option>{optionCurrency}
+      </select></Field>
+      <Field label="الحالة" htmlFor="fin-status"><select id="fin-status" name="status" defaultValue={values.status} className={inputCls}>
+        <option value="">جميع الحالات</option>
+        {statuses.map((status) => <option key={status} value={status}>{tab === 'payroll' && status === 'approved' ? 'معتمد' : FINANCE_STATUS[status]}</option>)}
+      </select></Field>
+      <button className={btnGhost}>تطبيق التصفية</button>
+    </form>
+  );
+}
+
+export function FinanceStatus({ status }: { status: string }) {
+  return <Badge tone={status === 'paid' || status === 'fixed' ? 'green' : status === 'rejected' ? 'red' : status === 'approved' ? 'navy' : 'gold'}>
+    {FINANCE_STATUS[status] ?? status}
+  </Badge>;
+}
+
+async function rateQuote(date: string, center: string): Promise<Result<{ id: string }>> {
+  const params = new URLSearchParams({ date, center });
+  try {
+    const result = await fetch(`/api/v1/finance/fx?${params}`);
+    const data = await result.json();
+    if (result.ok) return { ok: true, data };
+    return { ok: false, code: 'rate', message: data.message };
+  } catch {
+    return { ok: false, code: 'rate', message: 'تعذّر الاتصال للحصول على أسعار الصرف' };
+  }
+}
+
+function ManualFields() {
+  return (
+    <div className="grid gap-3 rounded-xl bg-navy-50 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      <p className="col-span-full text-sm font-bold text-navy">وحدات كل عملة مقابل دولار أمريكي واحد</p>
+      {FINANCE_CURRENCIES.filter((c) => c !== 'USD').map((c) => (
+        <label key={c} className="text-sm font-bold">{c}<input className={inputCls} dir="ltr" name={c} type="number" min="0.000000000001" step="any" required /></label>
+      ))}
+      <label className="text-sm font-bold">مصدر السعر<input name="source" className={inputCls} minLength={2} maxLength={200} required /></label>
+      <label className="text-sm font-bold">سبب الإدخال اليدوي<input name="reason" className={inputCls} minLength={3} maxLength={500} required /></label>
+    </div>
+  );
+}
+
+function manualRates(form: FormData) {
+  return {
+    p_rates: Object.fromEntries(FINANCE_CURRENCIES.map((c) => [c, c === 'USD' ? '1' : String(form.get(c))])),
+    p_source: String(form.get('source')), p_reason: String(form.get('reason')),
+  };
+}
+
+function ReceiptForm({ centers, accounts }: { centers: FinanceCenter[]; accounts: FinanceData['accounts'] }) {
+  const action = useAction();
+  const [center, setCenter] = useState(centers[0]?.id ?? '');
+  const scope = centers.find((c) => c.id === center);
+  const [currency, setCurrency] = useState('ILS');
+  const [date, setDate] = useState(scope?.today ?? '');
+  const [manual, setManual] = useState(false);
+  const [canSavePending, setCanSavePending] = useState(false);
+  const operation = useRef<string | null>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const pending = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'pending';
+    const args = {
+      p_center: center, p_on: date, p_currency: currency, p_amount: String(form.get('amount')),
+      p_method: String(form.get('method')), p_account: form.get('account') || null,
+      p_operation: operation.current ??= crypto.randomUUID(),
+    };
+    void action.run(async () => {
+      if (manual) return rpc('record_finance_receipt', { ...args, ...manualRates(form) });
+      if (pending) return rpc('record_finance_receipt', args);
+      const quote = await rateQuote(date, center);
+      if (!quote.ok) { setCanSavePending(true); return quote; }
+      return rpc('record_finance_receipt', { ...args, p_quote: quote.data.id });
+    }, { success: pending ? 'حُفظ التوريد بانتظار سعر الصرف' : 'حُفظ التوريد وثُبّت سعر الصرف',
+      onOk: () => { operation.current = null; setManual(false); setCanSavePending(false); } });
+  }
+
+  return (
+    <Card title="تسجيل توريد">
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="المركز" htmlFor="in-center"><select id="in-center" value={center} className={inputCls} onChange={(e) => {
+            setCenter(e.target.value); setDate(centers.find((c) => c.id === e.target.value)?.today ?? '');
+            setManual(false); setCanSavePending(false);
+          }}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
+          <Field label="تاريخ التوريد" htmlFor="in-date"><input id="in-date" type="date" value={date} max={scope?.today} required className={inputCls}
+            onChange={(e) => { setDate(e.target.value); setCanSavePending(false); }} /></Field>
+          <Field label="المبلغ" htmlFor="in-amount"><input id="in-amount" name="amount" type="number" min="0.01" step="0.01" dir="ltr" required className={inputCls} /></Field>
+          <Field label="العملة" htmlFor="in-cur"><select id="in-cur" value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>{optionCurrency}</select></Field>
+          <Field label="طريقة التحصيل" htmlFor="in-method"><select id="in-method" name="method" className={inputCls}>
+            {methods.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+          </select></Field>
+          <Field label="الصندوق أو الحساب" htmlFor="in-account"><select key={center + currency} id="in-account" name="account" className={inputCls}>
+            <option value="">بلا حساب محدد</option>
+            {accounts.filter((a) => a.currency === currency && (!a.center_id || a.center_id === center)).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select></Field>
+        </div>
+        {manual ? <ManualFields /> : null}
+        <div className="flex flex-wrap gap-2">
+          <button className={btnPrimary} disabled={!action.ready || action.busy}>{manual ? 'حفظ بالسعر اليدوي' : 'جلب السعر وحفظ التوريد'}</button>
+          {canSavePending && !manual ? <button value="pending" className={btnGhost} disabled={action.busy}>حفظ بانتظار السعر</button> : null}
+          {scope?.can_manual ? <button type="button" className={btnGhost} onClick={() => setManual(!manual)} disabled={action.busy}>{manual ? 'استخدام المصدر التلقائي' : 'إدخال السعر يدوياً'}</button> : null}
+        </div>
+        {action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}
+      </form>
+    </Card>
+  );
+}
+
+function CompleteReceipt({ receipt, allowManual }: { receipt: Receipt; allowManual: boolean }) {
+  const action = useAction();
+  const [manual, setManual] = useState(false);
+  const args = { p_center: receipt.center_id, p_id: receipt.id };
+  return (
+    <form className="space-y-2" onSubmit={(event) => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      void action.run(async () => {
+        if (manual) return rpc('record_finance_receipt', { ...args, ...manualRates(form) });
+        const quote = await rateQuote(receipt.received_on, receipt.center_id);
+        return quote.ok ? rpc('record_finance_receipt', { ...args, p_quote: quote.data.id }) : quote;
+      });
+    }}>
+      {manual ? <ManualFields /> : null}
+      <div className="flex flex-wrap gap-2">
+        <button className={btnGhost} disabled={!action.ready || action.busy}>{manual ? 'تثبيت السعر' : 'إعادة جلب السعر'}</button>
+        {allowManual ? <button type="button" className={btnGhost} onClick={() => setManual(!manual)}>{manual ? 'رجوع' : 'إدخال يدوي'}</button> : null}
+      </div>
+      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+    </form>
+  );
+}
+
+export function RevenueWorkflows({ data }: { data: FinanceData }) {
+  const recorders = data.centers.filter((c) => c.can_record);
+  return (
+    <div className="space-y-5">
+      {recorders.length > 0 ? <ReceiptForm centers={recorders} accounts={data.accounts} /> : null}
+      <Section title="الأرصدة المتاحة">
+        {data.balances.length ? <DataTable head={['المركز', 'مصدر الرصيد', 'العملة', 'المتاح', 'الدفعات']}>
+          {data.balances.map((b) => <tr key={b.lots[0]?.id}>
+            <td className={cell}>{b.center}</td>
+            <td className={cell}>{b.account} · {COLLECTION_METHODS[b.method]}</td>
+            <td className={cell}>{b.currency}</td>
+            <td className={cell}>{financeAmount(b.amount)}</td>
+            <td className={cell}><details><summary className="cursor-pointer">{b.lots.length} دفعة</summary><ul>
+              {b.lots.map((lot) => <li key={lot.id}>
+                <a className="font-bold text-navy underline" href={`/finance?tab=revenue&center=${b.center_id}&from=${lot.date}&to=${lot.date}#receipt-${lot.id}`}>توريد {lot.number}</a> · {financeAmount(lot.amount)} {b.currency}
+              </li>)}
+            </ul></details></td>
+          </tr>)}
+        </DataTable> : <Empty>لا توجد أرصدة توريد متاحة.</Empty>}
+      </Section>
+      <Section title="دفعات التوريد">
+        {data.receipts.length ? <DataTable head={['رقم التوريد وتاريخه', 'المركز والمصدر', 'الوارد والمتبقي', 'سعر يوم التوريد']}>
+          {data.receipts.map((r) => {
+            const scope = data.centers.find((c) => c.id === r.center_id);
+            return <tr key={r.id} id={`receipt-${r.id}`} className="target:bg-gold-soft">
+              <td className={cell}><b>توريد {r.number}</b><br />{r.received_on}</td>
+              <td className={cell}>{r.center}<br />{r.account} · {COLLECTION_METHODS[r.method]}</td>
+              <td className={cell}><b dir="ltr">{financeAmount(r.amount)} {r.currency}</b><br />المتبقي {financeAmount(r.remaining)}</td>
+              <td className={cell}>{r.rates ? <details>
+                <summary className="cursor-pointer">{r.rate_source} · {r.received_on}</summary>
+                <p>وحدات العملة لكل 1 USD</p>
+                <p dir="ltr">{financeTotals(r.rates)}</p>
+                {r.rate_reason ? <p>{r.rate_reason} · {r.rate_user} · {r.rate_at && stamp(r.rate_at)}</p> : null}
+              </details> : <div className="space-y-2">
+                <FinanceStatus status="missing" />
+                <p>يمكن استخدام الدفعة بعملتها الأصلية.</p>
+                {scope?.can_record ? <CompleteReceipt receipt={r} allowManual={scope.can_manual} /> : null}
+              </div>}</td>
+            </tr>;
+          })}
+        </DataTable> : <Empty>لا توجد توريدات ضمن نتائج التصفية.</Empty>}
+      </Section>
+    </div>
+  );
+}
+
+function ExpenseForm({ centers }: { centers: FinanceCenter[] }) {
+  const action = useAction();
+  const operation = useRef<string | null>(null);
+  return <Card title="طلب مصروف">
+    <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const fields = new FormData(form);
+      void action.run(() => rpc('save_finance_expense', {
+        p_center: fields.get('center'), p_title: fields.get('title'), p_currency: fields.get('currency'),
+        p_amount: fields.get('amount'), p_operation: operation.current ??= crypto.randomUUID(),
+      }), { success: 'أُرسل المصروف للاعتماد', onOk: () => { operation.current = null; form.reset(); } });
+    }}>
+      <Field label="المركز" htmlFor="ex-center"><select id="ex-center" name="center" className={inputCls}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
+      <Field label="البيان" htmlFor="ex-title"><input id="ex-title" name="title" required minLength={2} maxLength={200} className={inputCls} /></Field>
+      <Field label="المبلغ" htmlFor="ex-amount"><input id="ex-amount" name="amount" type="number" dir="ltr" min="0.01" step="0.01" required className={inputCls} /></Field>
+      <Field label="عملة الصرف" htmlFor="ex-currency"><select id="ex-currency" name="currency" className={inputCls}>{optionCurrency}</select></Field>
+      <button className={btnPrimary} disabled={!action.ready || action.busy}>طلب الاعتماد</button>
+      <div className="col-span-full">{action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}</div>
+    </form>
+  </Card>;
+}
+
+function AllocationRows({ rows }: { rows: Allocation[] }) {
+  return <DataTable head={['دفعة التوريد والمصدر', 'الخصم', 'السعر المثبّت', 'المبلغ المغطّى', 'فرق التقريب']}>
+    {rows.map((r) => <tr key={r.receipt_id + r.target}>
+      <td className={cell}>توريد {r.number} · {r.account} · {COLLECTION_METHODS[r.method]}<br />{r.rate_date}</td>
+      <td className={cell}><span dir="ltr">{financeAmount(r.amount)} {r.currency}</span></td>
+      <td className={cell}><span dir="ltr">1 {r.currency} = {financeAmount(r.rate)} {r.target}</span>{r.rate_source ? <div>{r.rate_source}</div> : null}</td>
+      <td className={cell}><span dir="ltr">{financeAmount(r.covered)} {r.target}</span></td>
+      <td className={cell}><span dir="ltr">{financeAmount(r.rounding)} {r.target}</span></td>
+    </tr>)}
+  </DataTable>;
+}
+
+function VoucherCard({ voucher: v, center }: { voucher: Voucher; center?: FinanceCenter }) {
+  const action = useAction();
+  const [plan, setPlan] = useState<AllocationPlan | null>(null);
+  const [chosen, setChosen] = useState<FinanceMethod[]>([]);
+  const preview = () => action.run(() => rpc<AllocationPlan>('pay_finance_voucher', { p_id: v.id }), {
+    refresh: false, onOk: setPlan,
+  });
+  return <Card title={`سند صرف ${v.number} · ${v.title}`}>
+    <div id={`voucher-${v.id}`} className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <FinanceStatus status={v.status} /><span>{v.center}</span>
+        <span dir="ltr" className="font-bold">{financeTotals(v.amounts)}</span>
+        <span>{v.paid_on ?? v.created_at.slice(0, 10)}</span>
+        {v.methods ? <span>{v.methods.map((m) => COLLECTION_METHODS[m]).join('، ')}</span> : null}
+      </div>
+      <div className="flex flex-wrap gap-3 text-sm text-ink-muted">
+        {v.creator ? <span>أعدّه {v.creator} · {stamp(v.created_at)}</span> : null}
+        {v.approver && v.decided_at ? <span>القرار بواسطة {v.approver} · {stamp(v.decided_at)}</span> : null}
+        {v.payer && v.paid_at ? <span>صرفه {v.payer} · {stamp(v.paid_at)}</span> : null}
+        {v.buyer && v.finalized_at ? <span>أرفق الفاتورة {v.buyer} · {stamp(v.finalized_at)}</span> : null}
+      </div>
+      <div className="flex flex-wrap gap-3 text-sm font-bold text-navy">
+        {v.request_id ? <Link className="underline" href={`/requests/${v.request_id}`}>الطلبية {v.request_number}</Link> : null}
+        {v.files.map((file) => <a key={file.id} className="underline" href={`/api/v1/finance/voucher-files/${file.id}`}>{file.name}</a>)}
+        {v.invoice_id ? <a className="underline" href={`/api/v1/request-attachments/${v.invoice_id}`}>فاتورة الشراء</a> : null}
+        {v.payroll_id ? <>
+          <Link className="underline" href={`/payroll-print?book=${v.payroll_id}`}>كتاب كشف الرواتب</Link>
+          <PdfDownload path={`/payroll-print?book=${v.payroll_id}`} label="تنزيل الكتاب" />
+        </> : null}
+      </div>
+      {v.can_attach ? <details><summary className="cursor-pointer text-sm font-bold">إرفاق مستند</summary>
+        <FinanceAttachment endpoint={`/api/v1/finance/vouchers/${v.id}/attachments`} label="مستند الصرف" />
+      </details> : null}
+      {v.status === 'pending' && center?.can_decide ? <div className="flex gap-2">
+        <button className={btnPrimary} disabled={!action.ready || action.busy} onClick={() => action.run(() => rpc('decide_finance_expense', { p_id: v.id, p_approve: true }))}>اعتماد</button>
+        <button className={btnDanger} disabled={!action.ready || action.busy} onClick={() => action.run(() => rpc('decide_finance_expense', { p_id: v.id, p_approve: false }))}>رفض</button>
+      </div> : null}
+      {v.allocations?.length ? <details><summary className="cursor-pointer font-bold">مصادر الخصم</summary><AllocationRows rows={v.allocations} /></details> : null}
+      {v.status === 'approved' && center?.can_pay ? <div className="space-y-3">
+        <button className={btnGhost} disabled={!action.ready || action.busy} onClick={preview}>{plan ? 'تحديث توزيع الخصم' : 'معاينة توزيع الخصم'}</button>
+        {plan ? <>
+          {plan.rows.length > 0 ? <AllocationRows rows={plan.rows} /> : null}
+          {plan.sufficient ? <>
+            <fieldset className="flex flex-wrap gap-3">
+              <legend className="mb-2 text-sm font-bold">طرق الصرف</legend>
+              {methods.map(([key, label]) => <label key={key} className="flex items-center gap-1 text-sm">
+                <input type="checkbox" checked={chosen.includes(key as FinanceMethod)} onChange={(e) => setChosen(e.target.checked
+                  ? [...chosen, key as FinanceMethod] : chosen.filter((m) => m !== key))} />{label}
+              </label>)}
+            </fieldset>
+            <button className={btnPrimary} disabled={action.busy || !chosen.length} onClick={() =>
+              action.run(() => rpc('pay_finance_voucher', { p_id: v.id, p_plan: plan, p_methods: chosen }), {
+                success: 'تم تنفيذ الصرف', onOk: () => setPlan(null),
+              })}>تأكيد الصرف</button>
+          </> : <Notice kind="error">الرصيد غير كافٍ. العجز <span dir="ltr">{financeTotals(Object.fromEntries(Object.entries(plan.shortfall).filter(([, x]) => Number(x) > 0)))}</span></Notice>}
+        </> : null}
+      </div> : null}
+      {action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}
+    </div>
+  </Card>;
+}
+
+export function ExpenseWorkflows({ data }: { data: FinanceData }) {
+  const action = useAction();
+  const creators = data.centers.filter((c) => c.can_create);
+  return <div className="space-y-5">
+    {creators.length > 0 ? <ExpenseForm centers={creators} /> : null}
+    {data.requests.length > 0 ? <Section title="طلبيات معتمدة">
+      <DataTable head={['الطلبية', 'المبلغ المعتمد', 'الإجراء']}>
+        {data.requests.map((r) => <tr key={r.id}>
+          <td className={cell}><Link href={`/requests/${r.id}`} className="font-bold underline">{r.number} · {r.title}</Link><br />{r.center}</td>
+          <td className={cell}><span dir="ltr">{financeAmount(r.amount)} {r.currency}</span></td>
+          <td className={cell}>{r.status === 'in_execution' ? <button className={btnGhost} disabled={!action.ready || action.busy}
+            onClick={() => action.run(() => rpc('save_finance_expense', { p_request: r.id }))}>إنشاء سند</button>
+            : <Link className="font-bold underline" href={`/requests/${r.id}`}>فتح الطلبية للتنفيذ</Link>}</td>
+        </tr>)}
+      </DataTable>
+      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+    </Section> : null}
+    <Section title="سندات الصرف">
+      <div className="space-y-4">
+        {data.vouchers.length ? data.vouchers.map((v) => <VoucherCard key={v.id} voucher={v} center={data.centers.find((c) => c.id === v.center_id)} />)
+          : <Empty>لا توجد سندات ضمن نتائج التصفية.</Empty>}
+      </div>
+    </Section>
+  </div>;
+}

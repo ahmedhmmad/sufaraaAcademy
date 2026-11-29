@@ -32,6 +32,11 @@ export const AUDIT_TABLES: Record<string, string> = {
   exam_results: 'نتائج الاختبارات',
   exams: 'الاختبارات',
   expenses: 'المصروفات',
+  finance_pay_settings: 'إعدادات الرواتب حسب الفترة',
+  finance_payroll: 'كشوف رواتب المراكز',
+  finance_receipts: 'دفعات توريد المراكز',
+  finance_vouchers: 'سندات الصرف',
+  finance_voucher_files: 'مستندات سندات الصرف',
   guardian_students: 'أولياء الأمور والطلاب',
   guardian_wa_queue: 'رسائل واتساب لأولياء الأمور',
   hifz_programs: 'برامج التحفيظ',
@@ -86,6 +91,9 @@ export const AUDIT_TABLES: Record<string, string> = {
 };
 
 export const AUDIT_ACTIONS: Record<string, string> = {
+  'finance.payroll_document.view': 'عرض مستند رواتب',
+  'finance.invoice.view': 'عرض فاتورة شراء',
+  'finance.voucher_file.view': 'عرض مستند سند صرف',
   insert: 'إضافة',
   update: 'تعديل',
   delete: 'حذف',

@@ -109,4 +109,25 @@ race "AC-5.2 اعتمادان متزامنان للخطوة نفسها من مش
   "select count(*) from public.workflow_actions where instance_id = 'cc810000-0000-0000-0000-000000000001';" "1" \
   ac000000-0000-0000-0000-000000000004
 
+# Finance vouchers compete for one receipt; both operators previewed the same balance.
+psql_c <<'SQL'
+select set_config('request.jwt.claims','{"sub":"ac000000-0000-0000-0000-000000000001","aal":"aal2","role":"authenticated"}',false);
+select public.record_finance_receipt(p_center := 'cc000000-0000-0000-0000-00000000000a',
+  p_operation := gen_random_uuid(),p_on := current_date,p_amount := 100,p_currency := 'EGP',p_method := 'cash');
+insert into public.finance_vouchers (id,center_id,title,kind,status,amounts,created_by) values
+  ('cc910000-0000-0000-0000-000000000001','cc000000-0000-0000-0000-00000000000a','مصروف التزامن الأول',
+    'expense','approved','{"EGP":"80"}', 'ac000000-0000-0000-0000-000000000001'),
+  ('cc910000-0000-0000-0000-000000000002','cc000000-0000-0000-0000-00000000000a','مصروف التزامن الثاني',
+    'expense','approved','{"EGP":"80"}', 'ac000000-0000-0000-0000-000000000004');
+SQL
+plan=$(printf "%s\n" "select set_config('request.jwt.claims','{\"sub\":\"ac000000-0000-0000-0000-000000000001\",\"aal\":\"aal2\"}',false);
+  select public.pay_finance_voucher('cc910000-0000-0000-0000-000000000001');" | psql_c | tail -n 1)
+race "سندا صرف يتنافسان على الرصيد نفسه" ac000000-0000-0000-0000-000000000001 \
+  "select public.pay_finance_voucher(case when auth.uid() = 'ac000000-0000-0000-0000-000000000001'
+    then 'cc910000-0000-0000-0000-000000000001'::uuid else 'cc910000-0000-0000-0000-000000000002'::uuid end,
+    '$plan'::jsonb,array['cash']) ->> 'status';" \
+  "insufficient_balance" \
+  "select remaining from public.finance_receipts where center_id = 'cc000000-0000-0000-0000-00000000000a';" "20.00" \
+  ac000000-0000-0000-0000-000000000004
+
 exit $fail
