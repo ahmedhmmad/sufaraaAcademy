@@ -10,6 +10,7 @@ import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { DailyReportShare } from '../circles/[id]/day/DailyReportShare';
 import { AttendanceButton } from './AttendanceButton';
 import { DayPicker } from './DayPicker';
+import { RefreshOnSwitch } from './RefreshOnSwitch';
 import { TeacherBoard, type HistoryItem } from './TeacherBoard';
 
 interface TeacherDay {
@@ -33,6 +34,7 @@ interface CircleDay {
 /** شاشة «يومي» للمعلم (إعادة هيكلة بطلب المالك، spec/32): ترويسة بالتاريخ، وخطوات اليوم، ومؤشرات الحلقة، ثم لوحة التسجيل كما هي. */
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ circle?: string; date?: string }> }) {
   const { circle, date } = await searchParams;
+  const fetchedAt = Date.now();
   const { supabase, me } = await requireSession();
   if (!me.memberships.some((m) => m.role === 'teacher')) notFound();
   const requestedDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
@@ -93,6 +95,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-5">
+      <RefreshOnSwitch key={`${day.date}/${active?.id ?? ''}`} fetchedAt={fetchedAt} />
       <EntityHero
         back={{ href: '/', label: 'الرئيسية' }}
         title={isCourse ? 'حضور الدورة اليومي' : 'الحفظ والمراجعة اليومية'}
