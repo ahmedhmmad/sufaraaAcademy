@@ -25,7 +25,7 @@ export function fillName(template: string, name: string): string {
   return template.replace('{name}', name);
 }
 
-/** رسالة الحث على التوقيع (D213): قالب فيه {name}، والرابط إلى المسودات مصفّاةً بعنوان الكتاب حيث زر «اعتماد وتوقيع» */
+/** رسالة الحث على التوقيع (D214): قالب فيه {name}، والرابط إلى المسودات مصفّاةً بعنوان الكتاب حيث زر «اعتماد وتوقيع» */
 export function letterSignMessageTemplate(l: { kind: string; title: string; subject: string | null }, base = siteBase()): string {
   const kind = LETTER_KIND_AR[l.kind] ?? 'كتاب';
   const page = l.kind === 'minutes' ? 'minutes' : 'circulars';
