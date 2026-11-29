@@ -8,6 +8,8 @@ export const COLLECTION_METHODS = {
 } as const;
 export type FinanceCurrency = (typeof FINANCE_CURRENCIES)[number];
 export type FinanceMethod = keyof typeof COLLECTION_METHODS;
+export type FinanceSource = FinanceMethod | 'opening';
+export const FINANCE_SOURCE_LABELS: Record<FinanceSource, string> = { ...COLLECTION_METHODS, opening: 'رصيد افتتاحي' };
 export type Amounts = Record<string, string>;
 export const FINANCE_STATUS: Record<string, string> = {
   missing: 'بانتظار سعر الصرف',
@@ -28,12 +30,12 @@ export interface FinanceCenter {
 }
 export interface Receipt {
   id: string; number: number; center_id: string; center: string; received_on: string;
-  account: string; currency: string; amount: string; remaining: string; method: FinanceMethod;
+  account: string; currency: string; amount: string; remaining: string; method: FinanceSource;
   rates: Amounts | null; rate_source: string | null; rate_reason: string | null;
   rate_user: string | null; rate_at: string | null;
 }
 export interface Allocation {
-  receipt_id: string; number: number; account: string; method: FinanceMethod; currency: string;
+  receipt_id: string; number: number; account: string; method: FinanceSource; currency: string;
   amount: string; target: string; covered: string; rounding: string; rate: string;
   rate_date: string; rate_source: string | null;
 }
@@ -60,7 +62,7 @@ export interface FinanceData {
   centers: FinanceCenter[];
   accounts: { id: string; name: string; currency: string; center_id: string | null }[];
   receipts: Receipt[];
-  balances: { center_id: string; center: string; account: string; currency: string; method: FinanceMethod; amount: string;
+  balances: { center_id: string; center: string; account: string; currency: string; method: FinanceSource; amount: string;
     lots: { id: string; number: number; amount: string; date: string }[] }[];
   vouchers: Voucher[];
   requests: { id: string; number: string; title: string; center: string; status: string; amount: string; currency: string }[];

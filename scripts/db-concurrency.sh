@@ -130,4 +130,24 @@ race "سندا صرف يتنافسان على الرصيد نفسه" ac000000-00
   "select remaining from public.finance_receipts where center_id = 'cc000000-0000-0000-0000-00000000000a';" "20.00" \
   ac000000-0000-0000-0000-000000000004
 
+# Two centers reserve an opening amount from the same already-booked cashbox.
+psql_c <<'SQL'
+insert into public.centers (id,name,code,country_code,currency,timezone) values
+  ('cc000000-0000-0000-0000-00000000000b','مركز الأرصدة الافتتاحية','CONCB','EG','EGP','UTC');
+insert into public.accounts(id,code,name,type,subtype,currency) values
+  ('cc920000-0000-0000-0000-000000000001','CONC-BOX','صندوق الأرصدة الافتتاحية','asset','treasury','EGP'),
+  ('cc920000-0000-0000-0000-000000000002','CONC-EQUITY','رصيد سابق','equity','general','EGP');
+select set_config('request.jwt.claims','{"sub":"ac000000-0000-0000-0000-000000000001","aal":"aal2","role":"authenticated"}',false);
+select private.insert_journal_entry(current_date,'EGP','رصيد سابق للصندوق المشترك',
+  '[{"account_id":"cc920000-0000-0000-0000-000000000001","debit":100},{"account_id":"cc920000-0000-0000-0000-000000000002","credit":100}]',
+  null,null,'manual',null);
+SQL
+race "مركزان يحجزان رصيد افتتاح صندوق مشترك" ac000000-0000-0000-0000-000000000001 \
+  "select public.record_finance_opening(case when auth.uid() = 'ac000000-0000-0000-0000-000000000001'
+    then 'cc000000-0000-0000-0000-00000000000a'::uuid else 'cc000000-0000-0000-0000-00000000000b'::uuid end,
+    'cc920000-0000-0000-0000-000000000001','EGP',70,current_date,'existing','محضر رصيد الصندوق',gen_random_uuid());" \
+  "finance_opening_unavailable" \
+  "select sum(remaining) from public.finance_receipts where account_id = 'cc920000-0000-0000-0000-000000000001';" "70.00" \
+  ac000000-0000-0000-0000-000000000004
+
 exit $fail
