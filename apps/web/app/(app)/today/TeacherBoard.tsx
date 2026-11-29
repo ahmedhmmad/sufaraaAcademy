@@ -9,6 +9,7 @@ import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
 import { EMPTY_POS, formatRange, isEmptyPos, nextAyahIdx, parsePos, positionOf, posAfterInDirection, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { PosFields } from './PosFields';
+import { findOverlap, overlapWarning } from '@/lib/work-overlap';
 import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
@@ -375,6 +376,12 @@ function Drawer({
     const big = parts.filter((x) => x.quarters >= 80);
     if (big.length && !window.confirm(`المقدار ${big.map((x) => formatQuarters(x.quarters)).join(' و')} (20 صفحة فأكثر). هل هو صحيح؟`)) return;
     if (!parts.length) return setLocalError('الملاحظة تُسجَّل مع حفظ أو مراجعة');
+    // تداخل مع عمل سابق من النوع نفسه (البقرة 1–25 بعد 1–20): قد يكون مقصوداً، فيؤكده المعلم
+    for (const part of parts) {
+      if (part.start == null || part.end == null) continue;
+      const hit = findOverlap(part.kind, part.start, part.end, history);
+      if (hit && !window.confirm(overlapWarning(part.kind === 'new_memorization' ? 'الحفظ الجديد' : 'المراجعة', part.start, part.end, hit))) return;
+    }
     let juz: number | null = null;
     void run(
       async (): Promise<Result<null>> => {

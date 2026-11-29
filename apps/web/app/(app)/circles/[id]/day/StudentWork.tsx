@@ -8,6 +8,7 @@ import { useAction } from '@/lib/use-action';
 import { parseReadingRange, suggestedFromPage } from '@/lib/reading-pages';
 import { EMPTY_POS, formatRange, parsePos, suggestQuarters, type PosInput } from '@/lib/quran';
 import { PosFields } from '../../../today/PosFields';
+import { findOverlap, overlapWarning } from '@/lib/work-overlap';
 
 export interface WorkRecord {
   id: string;
@@ -348,6 +349,10 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
         if ('error' in r) return setLocalError(`التثبيت: ${r.error}`);
         start = r.start;
         end = r.end;
+        // تداخل مع تثبيت سابق (البقرة 1–25 بعد 1–20): قد يكون مقصوداً، فيؤكده المعلم
+        const past = await rpc<{ items: { kind: string; start_idx: number | null; end_idx: number | null; work_date: string }[] }>('list_student_work', { p_student: sid, p_limit: 30 });
+        const hit = past.ok ? findOverlap('tathbeet', start, end, past.data.items.map((w) => ({ kind: w.kind, start: w.start_idx, end: w.end_idx, date: w.work_date }))) : null;
+        if (hit && !window.confirm(overlapWarning('التثبيت', start, end, hit))) return;
       }
       const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_start_idx: start, p_end_idx: end, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }), { success: 'تم تسجيل التثبيت ✓' });
       if (ok !== null) { setPages(''); setPos(EMPTY_POS); setAutoPages(''); }
