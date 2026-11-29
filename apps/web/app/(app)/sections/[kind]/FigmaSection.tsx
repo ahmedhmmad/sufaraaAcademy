@@ -123,7 +123,7 @@ export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyTex
                           <div className="min-w-0">
                             <Link href={circleHref({ id: x.id, type: isHifz ? 'hifz' : 'course' })} className="block truncate text-xs font-bold hover:underline">
                               {x.name}
-                              {x.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{x.sub_code}</span> : null}{x.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({x.group_note})</span> : null}
+                              {x.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{x.sub_code}</span> : null}{x.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {x.group_note}</span> : null}
                             </Link>
                             <small className="text-[10px] text-ink-muted">
                               {isHifz ? 'المعلم' : 'المدرب'}: {x.teacher ?? 'لم يُعيَّن'}

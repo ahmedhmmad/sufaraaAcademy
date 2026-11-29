@@ -16,6 +16,7 @@ import { AttendanceCard } from './AttendanceCard';
 import { CenterOverview, loadCenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
 import { TeacherHome, type TeacherHomeData } from './TeacherHome';
+import { circleLabel } from '@/lib/circle-label';
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 type Supabase = Session['supabase'];
@@ -330,7 +331,7 @@ async function StaffDashboard({ session }: { session: Session }) {
                             </span>
                           ) : null}
                         </div>
-                        <h3 className="text-xl font-extrabold text-primary-container">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({c.group_note})</span> : null}</h3>
+                        <h3 className="text-xl font-extrabold text-primary-container">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {c.group_note}</span> : null}</h3>
                         <p className="mt-1 text-sm text-ink-muted">{main ? `المعلم: ${main}` : 'لم يُعيَّن معلم رئيسي'}</p>
                       </div>
                       <div className="rounded-xl bg-navy-50 px-4 py-3 text-center">
@@ -474,7 +475,7 @@ async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeDat
   if (!sumCircles.length) return [];
   const ids = sumCircles.map((c) => c.id);
   const [info, enr, sa, sw, acts] = await checkedAll([
-    supabase.from('circles').select('id, name, type, gender, centers(name)').in('id', ids),
+    supabase.from('circles').select('id, name, group_note, type, gender, centers(name)').in('id', ids),
     supabase.from('enrollments').select('circle_id, student_id').in('circle_id', ids).eq('status', 'active').limit(10000),
     supabase.from('student_attendance').select('circle_id, status').in('circle_id', ids).eq('work_date', workDate).limit(10000),
     supabase.from('student_work').select('circle_id, kind, quarters').in('circle_id', ids).eq('work_date', workDate).is('voided_at', null).limit(10000),
@@ -486,10 +487,12 @@ async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeDat
     : [];
   const sum = (cid: string, kind: string) =>
     ((sw.data ?? []) as { circle_id: string; kind: string; quarters: number }[]).filter((w) => w.circle_id === cid && w.kind === kind).reduce((n, w) => n + Number(w.quarters), 0);
-  return ((info.data ?? []) as unknown as { id: string; name: string; type: string; gender: 'm' | 'f' | 'mixed'; centers: { name: string } | null }[])
-    .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+  return ((info.data ?? []) as unknown as { id: string; name: string; group_note: string | null; type: string; gender: 'm' | 'f' | 'mixed'; centers: { name: string } | null }[])
+    .map((c) => ({ ...c, label: circleLabel(c.name, c.group_note) }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'ar'))
     .map((c) => ({
-      circle: c.name,
+      // «الاسم - الفرعي» على الزر يميّز دورتين بالاسم نفسه؛ ونص الرسالة بالاسم الرئيسي (D114: الفرعي لا يُطبع)
+      circle: c.label,
       text: dailySummaryText({
         date: workDate,
         type: c.type === 'course' ? 'course' : 'hifz',

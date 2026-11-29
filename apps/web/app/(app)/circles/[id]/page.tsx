@@ -1,3 +1,4 @@
+import { circleLabel } from '@/lib/circle-label';
 import { enforceCircleRoute } from '@/lib/server/circle-route';
 import { ArchiveCircle } from './ArchiveCircle';
 import { MoveCircle } from './MoveCircle';
@@ -115,7 +116,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const targetRows = (targetRaw as { id: string; name: string; type: string; programs: string[] | null; sub_code: string | null; group_note: string | null }[] | null) ?? [];
   const transferTargets: TransferTarget[] = targetRows.map((c) => ({
     id: c.id as string,
-    name: [c.name, c.sub_code, c.group_note ? `(${c.group_note})` : null].filter(Boolean).join(' '),
+    name: circleLabel([c.name, c.sub_code].filter(Boolean).join(' '), c.group_note),
     type: c.type as 'hifz' | 'course',
     programs: (c.programs as string[] | null) ?? [],
   }));
@@ -164,12 +165,11 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
       ) : null}
       <EntityHero
         back={{ href: `/centers/${centerId}?tab=${circle.type === 'course' ? 'courses' : 'hifz'}`, label: row.centers?.name ?? 'المركز' }}
-        title={row.name}
+        title={circleLabel(row.name, circle.group_note as string | null)}
         meta={
           <>
             <KindTag type={row.type} />
             {circle.sub_code ? <span className="font-bold text-gold-300">{circle.sub_code}</span> : null}
-            {circle.group_note ? <span>({circle.group_note})</span> : null}
             <span>المحفّظ: {mainTeacherName ?? <span className="text-gold-300">لم يُعيَّن</span>}</span>
             {days.length ? <span>{days.map(([, l]) => l).join('، ')}</span> : <span className="text-gold-300">لم يُحدَّد جدول</span>}
             {circle.location ? <span>{circle.location}</span> : null}

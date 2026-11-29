@@ -1,3 +1,4 @@
+import { circleLabel } from '@/lib/circle-label';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { btnPrimary, Card, PageHeader } from '@/components/ui';
@@ -51,7 +52,7 @@ export default async function NewStudentPage() {
       return {
         id: c.id as string,
         // الاسم مع رمزه وصفّه، كما في صفحات المشرف (لتمييز الدورات المتشابهة)
-        name: [c.name, c.sub_code, c.group_note ? `(${c.group_note})` : null].filter(Boolean).join(' '),
+        name: circleLabel([c.name, c.sub_code].filter(Boolean).join(' '), c.group_note),
         center: c.center_id as string,
         type: c.type as 'hifz' | 'course',
         programs: (c.programs as string[] | null) ?? [],

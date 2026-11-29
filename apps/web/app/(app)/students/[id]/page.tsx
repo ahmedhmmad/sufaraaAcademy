@@ -371,7 +371,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                         <div className="truncate text-base font-extrabold text-navy">
                           {c.name}
                           {c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}
-                          {c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({c.group_note})</span> : null}
+                          {c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {c.group_note}</span> : null}
                         </div>
                         <div className="text-xs text-ink-muted">{c.centers?.name ?? ''}{teacher ? ` · ${teacher}` : ''}</div>
                       </div>
