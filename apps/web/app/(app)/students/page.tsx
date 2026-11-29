@@ -43,24 +43,40 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const { supabase, me } = await requireSession();
   const view = studentsView(me);
   if (view === 'none') notFound(); // D159
-  const transferRows = ((await supabase.rpc('my_transfer_requests')).data ?? []) as TransferRequestRow[];
+  const teacherOnly = (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || view === 'own';
+  async function loadRoster() {
+    const { data: myCircleRows } = teacherOnly
+      ? await supabase.from('circle_teachers').select('circle_id, circles!inner(name, active)').eq('user_id', me.profile.id).is('valid_to', null).eq('circles.active', true).throwOnError()
+      : { data: [] };
+    const myCircles = [...new Map((myCircleRows ?? []).map((r) => [r.circle_id as string, (r.circles as unknown as { name: string }).name])).entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    const circleSel = myCircles.find((c) => c.id === circleParam)?.id ?? null;
+    const fields = 'id, status, home_center_id, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)';
+    const table = supabase.from('students');
+    let q = (circleSel
+      ? table.select(`${fields}, selected:enrollments!inner(circle_id)`).eq('selected.circle_id', circleSel).eq('selected.status', 'active')
+      : table.select(fields))
+      .order('created_at', { ascending: false }).limit(3000);
+    if (center) q = q.eq('home_center_id', center);
+    if (status && STATUS_AR[status]) q = q.eq('status', status);
+    if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
+    const { data: students } = await q.throwOnError();
+    return { students, circleSel, myCircles };
+  }
 
-  let q = supabase
-    .from('students')
-    .select('id, status, home_center_id, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)')
-    .order('created_at', { ascending: false })
-    .limit(3000); // كل طلاب النطاق (كان 200 فيُخفي معظمهم بعد استيراد المراكز)
-  if (center) q = q.eq('home_center_id', center);
-  if (status && STATUS_AR[status]) q = q.eq('status', status);
-  // البحث بالاسم الموحَّد (D129): «اسلام» تجد «إسلام»
-  if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
-
-  const [{ data: students }, { data: centers }, { data: enrollments }] = await checkedAll([
-    q,
-    supabase.from('centers').select('id, name').order('name'),
-    supabase.from('enrollments').select('student_id, circle_id, circles(name)').eq('status', 'active'),
+  const [{ students, circleSel, myCircles }, transfers, summary, alerts, template, { data: centers }, { data: enrollments }] = await Promise.all([
+    loadRoster(),
+    supabase.rpc('my_transfer_requests'),
+    teacherOnly ? supabase.rpc('teacher_students_overview') : Promise.resolve({ data: null }),
+    teacherOnly ? supabase.rpc('teacher_plan_alerts').throwOnError() : Promise.resolve({ data: [] }),
+    getTemplate(),
+    supabase.from('centers').select('id, name').order('name').throwOnError(),
+    supabase.from('enrollments').select('student_id, circle_id, circles(name)').eq('status', 'active').throwOnError(),
   ]);
-
+  const transferRows = (transfers.data ?? []) as TransferRequestRow[];
+  const overview = summary.data as TeacherStudentsOverview | null;
+  const alertRows = alerts.data;
   const circlesOf = new Map<string, string[]>();
   for (const e of enrollments ?? []) {
     const name = (e.circles as unknown as { name: string } | null)?.name;
@@ -70,30 +86,14 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const creatable = centersWith(me, 'users.create_student');
   const createCenters = (centers ?? []).filter((c) => creatable === 'all' || creatable.includes(c.id));
   const canCreate = can(me, 'users.create_student') && createCenters.length > 0;
-  // «طلابي» للمعلم وحده (D145): ثلاث بطاقات بدل المؤشرات، والجدول كما هو
-  // D159: السكرتير العام المعلم يرى «طلابي» كالمعلم، محصورة في حلقاته
-  const teacherOnly = (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || view === 'own';
-  // D186: المعلم يفتتح حلقة تحفيظ في مركزه
-  const overview = teacherOnly ? ((await supabase.rpc('teacher_students_overview')).data as TeacherStudentsOverview | null) : null;
-  // طلاب الحلقة للمعلم (D147): مبدّل حلقاته، وتنبيه الخطة وفلترها
-  const [{ data: myCircleRows }, { data: alertRows }] = teacherOnly
-    ? await checkedAll([
-        supabase.from('circle_teachers').select('circle_id, circles!inner(name, active)').eq('user_id', me.profile.id).is('valid_to', null).eq('circles.active', true),
-        supabase.rpc('teacher_plan_alerts'),
-      ])
-    : [{ data: [] as { circle_id: string; circles: unknown }[] }, { data: [] as unknown }];
-  const myCircles = [...new Map((myCircleRows ?? []).map((r) => [r.circle_id as string, (r.circles as unknown as { name: string }).name])).entries()]
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   const alertOf = new Map(((alertRows ?? []) as { student_id: string; alert: PlanAlert | null }[]).filter((a) => a.alert).map((a) => [a.student_id, a.alert!]));
-  const circleSel = teacherOnly && circleParam && myCircles.some((c) => c.id === circleParam) ? circleParam : null;
+
   const planOnly = teacherOnly && plan === 'review';
-  const inCircle = new Set((enrollments ?? []).filter((e) => e.circle_id === circleSel).map((e) => e.student_id));
   const myIds = new Set(myCircles.map((c) => c.id));
   const mine = new Set((enrollments ?? []).filter((e) => myIds.has(e.circle_id)).map((e) => e.student_id));
   const scoped = view === 'own' ? (students ?? []).filter((s) => mine.has(s.id)) : (students ?? []);
-  const shown = scoped.filter((s) => (!circleSel || inCircle.has(s.id)) && (!planOnly || alertOf.has(s.id)));
-  const reviewCount = scoped.filter((s) => (!circleSel || inCircle.has(s.id)) && alertOf.has(s.id)).length;
+  const shown = scoped.filter((s) => (!planOnly || alertOf.has(s.id)));
+  const reviewCount = scoped.filter((s) => alertOf.has(s.id)).length;
   const teacherKeep = { ...(circleSel ? { circle: circleSel } : {}), ...(planOnly ? { plan: 'review' } : {}) };
   const planFilter = teacherOnly ? (
     <div className="flex justify-end">
@@ -109,26 +109,14 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   ) : null;
 
   // قائمة الطلاب (إعادة هيكلة بطلب المالك، spec/32): مؤشرات تقود إلى إجراء، وتصفية، وجدول بتقدّم كل طالب
-  if ((await getTemplate()) === 'figma') {
-    const ids = shown.map((s) => s.id);
-    const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
-    const [{ data: prog }, { data: monthWork }] = ids.length
-      ? await checkedAll([
-          // بلا قائمة معرّفات في الرابط: مئات المعرّفات أطالت الطلب حتى أعادت البوابة 502 (2026-11-06)؛ RLS تحصر النطاق
-          supabase.from('student_progress').select('student_id, current_juz').limit(20000),
-          supabase.from('student_work').select('student_id, quarters').eq('kind', 'new_memorization').gte('work_date', monthStart).is('voided_at', null).limit(20000),
-        ])
-      : [{ data: [] as { student_id: string; current_juz: number }[] }, { data: [] as { student_id: string; quarters: number }[] }];
-    const juzOf = new Map((prog ?? []).map((p) => [p.student_id as string, p.current_juz as number]));
-    const monthOf = new Map<string, number>();
-    for (const w of monthWork ?? []) monthOf.set(w.student_id, (monthOf.get(w.student_id) ?? 0) + w.quarters);
+  if (template === 'figma') {
     // الترتيب بالمركز ثم الاسم: الترقيم المسلسل يتبع ترتيباً مقروءاً
     const nm = (x: { profiles: unknown }) => (x.profiles as { full_name: string }).full_name;
     const cn = (x: { centers: unknown }) => (x.centers as { name: string } | null)?.name ?? '';
     const all = [...shown].sort((a, b) => cn(a).localeCompare(cn(b), 'ar') || nm(a).localeCompare(nm(b), 'ar'));
     const active = all.filter((s) => s.status === 'active');
     const unassigned = active.filter((s) => !circlesOf.get(s.id)?.length);
-    const workedThisMonth = active.filter((s) => monthOf.get(s.id));
+
     const list = unassignedOnly ? unassigned : all;
     const keep = (extra: Record<string, string>) => `/students?${new URLSearchParams({ ...(center ? { center } : {}), ...teacherKeep, ...extra }).toString()}`;
     // صفحات من 100: جدول بألف صف يُتعب القراءة والمتصفح
@@ -136,6 +124,23 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1));
     const offset = (page - 1) * PAGE;
+    const visible = list.slice(offset, offset + PAGE);
+    const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
+    const pageIds = visible.map((student) => student.id);
+    const progress = supabase.from('student_progress').select('student_id, current_juz');
+    const work = supabase.from('student_work').select('student_id, quarters').eq('kind', 'new_memorization').gte('work_date', monthStart).is('voided_at', null);
+    const [{ data: prog }, { data: monthWork }] = all.length
+      ? await checkedAll([
+          pageIds.length ? progress.in('student_id', pageIds) : Promise.resolve({ data: [] }),
+          overview
+            ? (pageIds.length ? work.in('student_id', pageIds).limit(20000) : Promise.resolve({ data: [] }))
+            : work.limit(20000),
+        ])
+      : [{ data: [] as { student_id: string; current_juz: number }[] }, { data: [] as { student_id: string; quarters: number }[] }];
+    const juzOf = new Map((prog ?? []).map((p) => [p.student_id as string, p.current_juz as number]));
+    const monthOf = new Map<string, number>();
+    for (const w of monthWork ?? []) monthOf.set(w.student_id, (monthOf.get(w.student_id) ?? 0) + w.quarters);
+    const workedThisMonth = active.filter((s) => monthOf.get(s.id));
     const pageHref = (n: number) =>
       `/students?${new URLSearchParams({ ...(search?.trim() ? { q: search.trim() } : {}), ...(center ? { center } : {}), ...(status ? { status } : {}), ...(unassignedOnly ? { unassigned: '1' } : {}), ...teacherKeep, ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
 
@@ -183,7 +188,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         {planFilter}
         {list.length ? (
           <DataTable head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
-            {list.slice(offset, offset + PAGE).map((s, i) => {
+            {visible.map((s, i) => {
               const p = s.profiles as unknown as { full_name: string; username: string | null };
               const st = STATUS_AR[s.status]!;
               const cs = circlesOf.get(s.id) ?? [];
