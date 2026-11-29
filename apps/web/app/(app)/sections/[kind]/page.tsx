@@ -54,9 +54,22 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
 
   // قالب Figma: نفس البيانات بشكل آخر (D60)
   if ((await getTemplate()) === 'figma') {
-    const { data: cs } = await supabase.from('center_memberships').select('center_id, profiles(full_name)').eq('role', 'center_supervisor').eq('active', true);
+    // مشرف المركز وأمير المراكز كلٌّ باسمه ولقبه: عضوية الأمير معلَّمة بـamir_group_id (D120) ولا تحل محل المشرف
+    const [{ data: cs }, { data: groups }] = await checkedAll([
+      supabase.from('center_memberships').select('center_id, amir_group_id, profiles(full_name)').eq('role', 'center_supervisor').eq('active', true),
+      supabase.from('center_groups').select('id, name'),
+    ]);
+    const groupName = new Map((groups ?? []).map((g) => [g.id as string, g.name as string]));
     const supOf = new Map<string, string>();
-    for (const m of cs ?? []) if (!supOf.has(m.center_id)) supOf.set(m.center_id, (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '');
+    const amirOf = new Map<string, { name: string; title: string }>();
+    for (const m of cs ?? []) {
+      const name = (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '';
+      if (!name) continue;
+      if (m.amir_group_id) {
+        const g = groupName.get(m.amir_group_id as string);
+        if (!amirOf.has(m.center_id)) amirOf.set(m.center_id, { name, title: `${RT.centers_amir ?? 'أمير مراكز'}${g ? ` ${g}` : ''}` });
+      } else if (!supOf.has(m.center_id)) supOf.set(m.center_id, name);
+    }
     const list = circles ?? [];
     const capacity = list.reduce((n, c) => n + (c.capacity ?? 0), 0);
     const isHifz = kind === 'hifz';
@@ -65,6 +78,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
         <PageHeader title={k.title} subtitle={k.sub} actions={exportBtn} />
         <FigmaSection
           isHifz={isHifz}
+          supervisorTitle={RT.center_supervisor ?? 'مشرف المركز'}
           stats={[
             ['المراكز', byCenter.length, 'structure', isHifz ? 'تضم حلقات تحفيظ' : 'تستضيف دورات', 'navy'],
             [isHifz ? 'حلقات التحفيظ' : 'الدورات', list.length, 'book', `${list.filter((c) => c.active).length} نشطة`, 'gold'],
@@ -75,6 +89,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
             id: c.id,
             name: c.name,
             supervisor: supOf.get(c.id) || null,
+            amir: amirOf.get(c.id) ?? null,
             enrolled: c.circles.reduce((n, x) => n + (count.get(x.id) ?? 0), 0),
             capacity: c.circles.reduce((n, x) => n + (x.capacity ?? 0), 0),
             circles: c.circles.map((x) => ({ id: x.id, name: x.name, sub_code: x.sub_code, group_note: x.group_note, teacher: teacherOf.get(x.id) ?? null, enrolled: count.get(x.id) ?? 0, capacity: x.capacity, active: x.active })),
