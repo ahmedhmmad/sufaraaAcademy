@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
+import { BackButton } from '@/components/BackButton';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
 import { SignOutButton } from '@/components/SignOutButton';
 import { shortName } from '@/lib/honorific';
@@ -282,6 +283,8 @@ export function AppShell({
   const section = sections.find((s) => isActive(pathname, s.match));
   const crumb = groups.flatMap((g) => g.items).find((it) => isActive(pathname, it.match))?.label ?? '';
   const tabs = section && section.tabs.length > 1 ? section.tabs : null;
+  const hidden = hiddenScreens.includes(screenOfPath(pathname) ?? '');
+  if (pathname === '/finance' && !hidden) return <>{children}</>;
 
   return (
     <div className="min-h-screen lg:flex">
@@ -340,13 +343,13 @@ export function AppShell({
               })}
             </div>
           ) : null}
-          {hiddenScreens.includes(screenOfPath(pathname) ?? '') ? (
+          {hidden ? (
             <div role="alert" className="mx-auto max-w-xl rounded-2xl border border-line bg-white p-8 text-center shadow-card">
               <p className="text-lg font-extrabold text-navy">هذه الشاشة غير متاحة لحسابك</p>
               <p className="mt-2 text-sm text-ink-muted">أخفتها إدارة الأكاديمية من «الصلاحيات». للاستفسار راجع مدير النظام.</p>
               <Link href="/" className="mt-4 inline-block text-sm font-bold text-gold-700 underline">الرئيسية</Link>
             </div>
-          ) : children}
+          ) : <><BackButton />{children}</>}
         </main>
       </div>
     </div>
