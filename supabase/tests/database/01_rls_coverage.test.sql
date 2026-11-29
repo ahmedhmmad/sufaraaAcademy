@@ -1,6 +1,6 @@
--- AC-1.11: كل جدول عليه RLS، ولا دالة SECURITY DEFINER خارج private، ولا امتياز لـ anon
+-- AC-1.11: حماية الجداول والدوال. الاستثناء الوحيد للزائر هو قراءة الكتالوج المنشور.
 begin;
-select plan(8);
+select plan(9);
 
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -28,10 +28,15 @@ select is(
    where grantee = 'anon' and table_schema in ('public', 'private', 'audit', 'ref')),
   0, 'anon بلا أي امتياز على الجداول');
 
-select is(
-  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-   where n.nspname in ('public', 'private', 'audit') and has_function_privilege('anon', p.oid, 'execute')),
-  0, 'anon لا ينفذ أي دالة في public أو private أو audit');
+select set_eq(
+  $$select p.oid::regprocedure
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private', 'audit') and has_function_privilege('anon', p.oid, 'execute')$$,
+  $$values ('private.learning_catalog()'::regprocedure), ('public.learning_catalog()'::regprocedure)$$,
+  'صلاحية التنفيذ للزائر تقتصر على الكتالوج المنشور وغلافه');
+
+select ok(not has_schema_privilege('anon', 'private', 'usage'),
+  'لا يستطيع الزائر الوصول مباشرة إلى مخطط private');
 
 select is(
   (select count(*)::int from information_schema.role_table_grants

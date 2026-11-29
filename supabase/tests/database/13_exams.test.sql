@@ -274,7 +274,10 @@ select ok((select count(*) from public.exams where id = pg_temp.v('e1')::uuid) =
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');
 set local role authenticated;
-select ok((select count(*) from public.exams where id = pg_temp.v('e1')::uuid) = 1, 'والمختبِر المعيَّن يرى');
+select results_eq(
+  $$select id from public.exams where id in (pg_temp.v('e1')::uuid, pg_temp.v('e2')::uuid)$$,
+  $$select pg_temp.v('e2')::uuid$$,
+  'المختبِر من خارج الحلقة يرى الاختبار المعيَّن له فقط');
 reset role;
 
 -- ======================= إعادة الفتح =======================
