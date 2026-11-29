@@ -22,7 +22,7 @@ const FIELD_AR: Record<string, string> = {
   end_date: 'تاريخ النهاية', plan_end_date: 'تاريخ النهاية المتوقع', valid_from: 'تاريخ البداية', valid_to: 'تاريخ النهاية', capacity: 'السعة',
   curriculum: 'الكتاب المقرر', schedule_note: 'الموعد', location: 'المكان', meeting_link: 'رابط اللقاء', group_link: 'رابط المجموعة',
   supervisor_name: 'اسم المشرف', code: 'الرمز', country: 'البلد', currency: 'العملة', timezone: 'المنطقة الزمنية', title: 'العنوان', body: 'النص',
-  amount: 'المبلغ', date: 'التاريخ', work_date: 'التاريخ', period: 'الشهر', description: 'الوصف', note: 'الملاحظة', reason: 'السبب',
+  account: 'الصندوق أو الحساب', reference: 'مرجع الرصيد', amount: 'المبلغ', date: 'التاريخ', work_date: 'التاريخ', period: 'الشهر', description: 'الوصف', note: 'الملاحظة', reason: 'السبب',
   meetings_count: 'عدد اللقاءات', lessons_done: 'الأنشطة والإنجازات', attendance: 'أيام الحضور', absence: 'أيام الغياب', surah: 'السورة',
   website: 'الموقع الإلكتروني', group_note: 'الملاحظة', type: 'النوع', kind: 'النوع', status: 'الحالة', score: 'الدرجة', grade: 'التقدير',
 };

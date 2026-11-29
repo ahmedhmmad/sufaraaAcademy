@@ -8,7 +8,7 @@ import { Section } from '@/components/PageKit';
 import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import {
-  COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_STATUS, financeAmount, financeTotals,
+  COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeTotals,
   type Allocation, type AllocationPlan, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type Voucher,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
@@ -81,15 +81,21 @@ function manualRates(form: FormData) {
   };
 }
 
-function ReceiptForm({ centers, accounts }: { centers: FinanceCenter[]; accounts: FinanceData['accounts'] }) {
+function ReceiptForm({ centers, accounts, opening = false }: {
+  centers: FinanceCenter[]; accounts: FinanceData['accounts']; opening?: boolean;
+}) {
   const action = useAction();
   const [center, setCenter] = useState(centers[0]?.id ?? '');
   const scope = centers.find((c) => c.id === center);
   const [currency, setCurrency] = useState('ILS');
+  const [openingMode, setOpeningMode] = useState('');
   const [date, setDate] = useState(scope?.today ?? '');
   const [manual, setManual] = useState(false);
   const [canSavePending, setCanSavePending] = useState(false);
   const operation = useRef<string | null>(null);
+  const prefix = opening ? 'opening' : 'in';
+  const title = opening ? 'الرصيد الافتتاحي' : 'التوريد';
+  const availableAccounts = accounts.filter((a) => a.currency === currency && (!a.center_id || a.center_id === center));
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -97,42 +103,63 @@ function ReceiptForm({ centers, accounts }: { centers: FinanceCenter[]; accounts
     const pending = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'pending';
     const args = {
       p_center: center, p_on: date, p_currency: currency, p_amount: String(form.get('amount')),
-      p_method: String(form.get('method')), p_account: form.get('account') || null,
-      p_operation: operation.current ??= crypto.randomUUID(),
+      p_account: form.get('account') || null, p_operation: operation.current ??= crypto.randomUUID(),
+      ...(opening ? { p_mode: openingMode, p_reference: form.get('reference') } : { p_method: form.get('method') }),
     };
+    const command = opening ? 'record_finance_opening' : 'record_finance_receipt';
+    const element = event.currentTarget;
     void action.run(async () => {
-      if (manual) return rpc('record_finance_receipt', { ...args, ...manualRates(form) });
-      if (pending) return rpc('record_finance_receipt', args);
+      if (manual) return rpc(command, { ...args, ...manualRates(form) });
+      if (pending) return rpc(command, args);
       const quote = await rateQuote(date, center);
       if (!quote.ok) { setCanSavePending(true); return quote; }
-      return rpc('record_finance_receipt', { ...args, p_quote: quote.data.id });
-    }, { success: pending ? 'حُفظ التوريد بانتظار سعر الصرف' : 'حُفظ التوريد وثُبّت سعر الصرف',
-      onOk: () => { operation.current = null; setManual(false); setCanSavePending(false); } });
+      return rpc(command, { ...args, p_quote: quote.data.id });
+    }, { success: pending ? `حُفظ ${title} بانتظار سعر الصرف` : `حُفظ ${title} وثُبّت سعر الصرف`,
+      onOk: () => { operation.current = null; setManual(false); setCanSavePending(false); if (opening) { element.reset(); setOpeningMode(''); } } });
   }
 
   return (
-    <Card title="تسجيل توريد">
+    <Card title={opening ? 'تسجيل رصيد افتتاحي' : 'تسجيل توريد'}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="المركز" htmlFor="in-center"><select id="in-center" value={center} className={inputCls} onChange={(e) => {
+          <Field label="المركز" htmlFor={`${prefix}-center`}><select id={`${prefix}-center`} value={center} className={inputCls} onChange={(e) => {
             setCenter(e.target.value); setDate(centers.find((c) => c.id === e.target.value)?.today ?? '');
             setManual(false); setCanSavePending(false);
           }}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
-          <Field label="تاريخ التوريد" htmlFor="in-date"><input id="in-date" type="date" value={date} max={scope?.today} required className={inputCls}
+          <Field label={opening ? 'تاريخ الرصيد الافتتاحي' : 'تاريخ التوريد'} htmlFor={`${prefix}-date`}><input id={`${prefix}-date`} type="date" value={date} max={scope?.today} required className={inputCls}
             onChange={(e) => { setDate(e.target.value); setCanSavePending(false); }} /></Field>
-          <Field label="المبلغ" htmlFor="in-amount"><input id="in-amount" name="amount" type="number" min="0.01" step="0.01" dir="ltr" required className={inputCls} /></Field>
-          <Field label="العملة" htmlFor="in-cur"><select id="in-cur" value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>{optionCurrency}</select></Field>
-          <Field label="طريقة التحصيل" htmlFor="in-method"><select id="in-method" name="method" className={inputCls}>
+          <Field label="المبلغ" htmlFor={`${prefix}-amount`}><input id={`${prefix}-amount`} name="amount" type="number" min="0.01" step="0.01" dir="ltr" required className={inputCls} /></Field>
+          <Field label="العملة" htmlFor={`${prefix}-cur`}><select id={`${prefix}-cur`} value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>{optionCurrency}</select></Field>
+          {!opening ? <Field label="طريقة التحصيل" htmlFor="in-method"><select id="in-method" name="method" className={inputCls}>
             {methods.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+          </select></Field> : null}
+          <Field label="الصندوق أو الحساب" htmlFor={`${prefix}-account`}><select key={center + currency}
+            id={`${prefix}-account`} name="account" required={opening} className={inputCls}>
+            <option value="">{opening ? 'اختر صندوقًا أو حسابًا' : 'بلا حساب محدد'}</option>
+            {availableAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select></Field>
-          <Field label="الصندوق أو الحساب" htmlFor="in-account"><select key={center + currency} id="in-account" name="account" className={inputCls}>
-            <option value="">بلا حساب محدد</option>
-            {accounts.filter((a) => a.currency === currency && (!a.center_id || a.center_id === center)).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select></Field>
+          {opening ? <>
+            <Field label="حالة الرصيد في الدفاتر" htmlFor="opening-mode">
+              <select id="opening-mode" required value={openingMode} onChange={(e) => setOpeningMode(e.target.value)} className={inputCls}>
+                <option value="">اختر حالة الرصيد</option>
+                <option value="existing">رصيد مقيّد في الصندوق بالفعل</option>
+                <option value="equity">رصيد يحتاج قيدًا افتتاحيًا</option>
+              </select>
+            </Field>
+            <Field label="مرجع الرصيد الافتتاحي" htmlFor="opening-reference">
+              <input id="opening-reference" name="reference" className={inputCls} minLength={3} maxLength={500}
+                placeholder="رقم محضر الجرد أو كشف الحساب" required />
+            </Field>
+            <p className="col-span-full text-sm text-ink-muted">{openingMode === 'existing'
+              ? 'يُتاح للصرف من الجزء المتاح في الدفاتر دون إنشاء قيد إضافي.'
+              : openingMode === 'equity' ? 'يُثبت بقيد في حساب حقوق الملكية والأرصدة الافتتاحية.'
+              : 'حدّد هل سبق تسجيل المبلغ في رصيد الصندوق.'}</p>
+            {!availableAccounts.length ? <p className="col-span-full text-sm text-ink-muted">أعدّ صندوقًا أو حسابًا لهذه العملة من أدوات المحاسب.</p> : null}
+          </> : null}
         </div>
         {manual ? <ManualFields /> : null}
         <div className="flex flex-wrap gap-2">
-          <button className={btnPrimary} disabled={!action.ready || action.busy}>{manual ? 'حفظ بالسعر اليدوي' : 'جلب السعر وحفظ التوريد'}</button>
+          <button className={btnPrimary} disabled={!action.ready || action.busy}>{manual ? 'حفظ بالسعر اليدوي' : `جلب السعر وحفظ ${title}`}</button>
           {canSavePending && !manual ? <button value="pending" className={btnGhost} disabled={action.busy}>حفظ بانتظار السعر</button> : null}
           {scope?.can_manual ? <button type="button" className={btnGhost} onClick={() => setManual(!manual)} disabled={action.busy}>{manual ? 'استخدام المصدر التلقائي' : 'إدخال السعر يدوياً'}</button> : null}
         </div>
@@ -170,29 +197,35 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
   const recorders = data.centers.filter((c) => c.can_record);
   return (
     <div className="space-y-5">
-      {recorders.length > 0 ? <ReceiptForm centers={recorders} accounts={data.accounts} /> : null}
+      {recorders.length > 0 ? <>
+        <ReceiptForm centers={recorders} accounts={data.accounts} />
+        <details className="space-y-3">
+          <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل رصيد افتتاحي</summary>
+          <ReceiptForm centers={recorders} accounts={data.accounts} opening />
+        </details>
+      </> : null}
       <Section title="الأرصدة المتاحة">
         {data.balances.length ? <DataTable head={['المركز', 'مصدر الرصيد', 'العملة', 'المتاح', 'الدفعات']}>
           {data.balances.map((b) => <tr key={b.lots[0]?.id}>
             <td className={cell}>{b.center}</td>
-            <td className={cell}>{b.account} · {COLLECTION_METHODS[b.method]}</td>
+            <td className={cell}>{b.account} · {FINANCE_SOURCE_LABELS[b.method]}</td>
             <td className={cell}>{b.currency}</td>
             <td className={cell}>{financeAmount(b.amount)}</td>
             <td className={cell}><details><summary className="cursor-pointer">{b.lots.length} دفعة</summary><ul>
               {b.lots.map((lot) => <li key={lot.id}>
-                <a className="font-bold text-navy underline" href={`/finance?tab=revenue&center=${b.center_id}&from=${lot.date}&to=${lot.date}#receipt-${lot.id}`}>توريد {lot.number}</a> · {financeAmount(lot.amount)} {b.currency}
+                <a className="font-bold text-navy underline" href={`/finance?tab=revenue&center=${b.center_id}&from=${lot.date}&to=${lot.date}#receipt-${lot.id}`}>{b.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {lot.number}</a> · {financeAmount(lot.amount)} {b.currency}
               </li>)}
             </ul></details></td>
           </tr>)}
-        </DataTable> : <Empty>لا توجد أرصدة توريد متاحة.</Empty>}
+        </DataTable> : <Empty>لا توجد أرصدة متاحة.</Empty>}
       </Section>
-      <Section title="دفعات التوريد">
-        {data.receipts.length ? <DataTable head={['رقم التوريد وتاريخه', 'المركز والمصدر', 'الوارد والمتبقي', 'سعر يوم التوريد']}>
+      <Section title="دفعات التوريد والأرصدة الافتتاحية">
+        {data.receipts.length ? <DataTable head={['رقم الدفعة وتاريخها', 'المركز والمصدر', 'المبلغ والمتبقي', 'سعر يوم الدفعة']}>
           {data.receipts.map((r) => {
             const scope = data.centers.find((c) => c.id === r.center_id);
             return <tr key={r.id} id={`receipt-${r.id}`} className="target:bg-gold-soft">
-              <td className={cell}><b>توريد {r.number}</b><br />{r.received_on}</td>
-              <td className={cell}>{r.center}<br />{r.account} · {COLLECTION_METHODS[r.method]}</td>
+              <td className={cell}><b>{r.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {r.number}</b><br />{r.received_on}</td>
+              <td className={cell}>{r.center}<br />{r.account} · {FINANCE_SOURCE_LABELS[r.method]}</td>
               <td className={cell}><b dir="ltr">{financeAmount(r.amount)} {r.currency}</b><br />المتبقي {financeAmount(r.remaining)}</td>
               <td className={cell}>{r.rates ? <details>
                 <summary className="cursor-pointer">{r.rate_source} · {r.received_on}</summary>
@@ -206,7 +239,7 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
               </div>}</td>
             </tr>;
           })}
-        </DataTable> : <Empty>لا توجد توريدات ضمن نتائج التصفية.</Empty>}
+        </DataTable> : <Empty>لا توجد دفعات ضمن نتائج التصفية.</Empty>}
       </Section>
     </div>
   );
@@ -238,7 +271,7 @@ function ExpenseForm({ centers }: { centers: FinanceCenter[] }) {
 function AllocationRows({ rows }: { rows: Allocation[] }) {
   return <DataTable head={['دفعة التوريد والمصدر', 'الخصم', 'السعر المثبّت', 'المبلغ المغطّى', 'فرق التقريب']}>
     {rows.map((r) => <tr key={r.receipt_id + r.target}>
-      <td className={cell}>توريد {r.number} · {r.account} · {COLLECTION_METHODS[r.method]}<br />{r.rate_date}</td>
+      <td className={cell}>{r.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {r.number} · {r.account} · {FINANCE_SOURCE_LABELS[r.method]}<br />{r.rate_date}</td>
       <td className={cell}><span dir="ltr">{financeAmount(r.amount)} {r.currency}</span></td>
       <td className={cell}><span dir="ltr">1 {r.currency} = {financeAmount(r.rate)} {r.target}</span>{r.rate_source ? <div>{r.rate_source}</div> : null}</td>
       <td className={cell}><span dir="ltr">{financeAmount(r.covered)} {r.target}</span></td>
