@@ -210,4 +210,14 @@ race "تحويلان يتنافسان على الرصيد المتاح في صن
   "select remaining from public.finance_receipts where account_id='cc930000-0000-0000-0000-000000000001';" "20.00" \
   ac000000-0000-0000-0000-000000000004
 
+# Repeating a transfer reversal concurrently returns the first financial correction.
+transfer_id=$(psql_c -c "select id from public.finance_academy_transfers
+  where source_account_id='cc930000-0000-0000-0000-000000000001' and destination_account_id='cc930000-0000-0000-0000-000000000002';")
+race "عكس تحويل الخزينة نفسه من جلستين" ac000000-0000-0000-0000-000000000001 \
+  "select public.reverse_finance_academy_transfer('$transfer_id','تصحيح التحويل المتزامن')->>'reason';" \
+  "^تصحيح التحويل المتزامن$" \
+  "select count(*) || ':' || (select remaining from public.finance_receipts where account_id='cc930000-0000-0000-0000-000000000001')
+    from public.finance_academy_transfer_reversals where transfer_id='$transfer_id';" "1:100.00" \
+  ac000000-0000-0000-0000-000000000004
+
 exit $fail
