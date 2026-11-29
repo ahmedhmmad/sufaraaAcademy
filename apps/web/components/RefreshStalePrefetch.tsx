@@ -3,9 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
-// Reconcile an older prefetch when opened, without discarding freshly loaded
-// neighboring boards during quick switches. Saves still refresh immediately.
-export function RefreshOnSwitch({ fetchedAt }: { fetchedAt: number }) {
+// Reconcile an older prefetch on arrival. Writes still refresh immediately.
+export function RefreshStalePrefetch({ fetchedAt }: { fetchedAt: number }) {
   const checked = useRef(false);
   const router = useRouter();
   useEffect(() => {

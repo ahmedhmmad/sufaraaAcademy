@@ -45,9 +45,9 @@ function Heading({ eyebrow, title, extra }: { eyebrow: string; title: string; ex
   );
 }
 
-function Stat({ href, icon, value, label, note }: { href: string; icon: IconKey; value: ReactNode; label: string; note: string | null }) {
+function Stat({ href, icon, value, label, note, prefetch }: { href: string; icon: IconKey; value: ReactNode; label: string; note: string | null; prefetch?: boolean }) {
   return (
-    <Link href={href} className="relative flex min-h-[112px] items-start gap-4 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold/70 active:scale-[0.99]">
+    <Link href={href} prefetch={prefetch} className="relative flex min-h-[112px] items-start gap-4 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold/70 active:scale-[0.99]">
       <LinkPending />
       <IconBox icon={icon} />
       <span className="min-w-0">
@@ -195,7 +195,7 @@ export function TeacherHome({
       </section>
 
       <section aria-label="ملخص الحلقة" className="grid gap-3 md:grid-cols-3 md:gap-4">
-        <Stat href="/students" icon="students" value={data.enrolled} label="الطلاب المسجلون" note={null} />
+        <Stat href="/students" icon="students" value={data.enrolled} label="الطلاب المسجلون" note={null} prefetch={data.enrolled <= 100 ? true : undefined} />
         <Stat href="/students" icon="star" value={activeMonth} label="الطلاب النشطون" note="خلال هذا الشهر" />
         <Stat
           href="/reports/plan"
