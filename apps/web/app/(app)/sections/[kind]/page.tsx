@@ -133,7 +133,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
                         <div className="min-w-0">
                           <Link href={circleHref({ id: x.id, type: k.type })} className="font-bold text-primary-container hover:underline">
                             {x.name}
-                            {x.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{x.sub_code}</span> : null}{x.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({x.group_note})</span> : null}
+                            {x.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{x.sub_code}</span> : null}{x.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {x.group_note}</span> : null}
                           </Link>
                           <div className="text-xs text-ink-muted">{teacherOf.get(x.id) ?? 'لم يُعيَّن معلم'}</div>
                         </div>

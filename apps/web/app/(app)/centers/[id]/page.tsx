@@ -114,7 +114,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
               <Link href={circleHref(c)} className={`group block rounded-2xl border border-line bg-white p-4 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">({c.group_note})</span> : null}</h3>
+                    <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {c.group_note}</span> : null}</h3>
                     <p className="text-xs text-ink-muted">{teacherOf.get(c.id) ? `المعلم: ${teacherOf.get(c.id)}` : 'لم يُعيَّن معلم رئيسي'}</p>
                   </div>
                   <Badge tone="gray">{m?.students ?? 0} طالب</Badge>

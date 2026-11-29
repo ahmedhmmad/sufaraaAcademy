@@ -6,6 +6,7 @@ import { Badge, Card, Notice } from '@/components/ui';
 import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
 import { requireSession } from '@/lib/server/session';
+import { circleLabel } from '@/lib/circle-label';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { DailyReportShare } from '../circles/[id]/day/DailyReportShare';
 import { AttendanceButton } from './AttendanceButton';
@@ -19,8 +20,8 @@ interface TeacherDay {
   min_date: string;
   attendance: { status: string; entered_at: string } | null;
   work_enabled: boolean;
-  circles: { id: string; name: string; type: string; closed: boolean }[];
-  cancelled_circles: { id: string; name: string; reason: string }[];
+  circles: { id: string; name: string; note?: string | null; type: string; closed: boolean }[];
+  cancelled_circles: { id: string; name: string; note?: string | null; reason: string }[];
 }
 interface CircleDay {
   circle: { id: string; name: string; type: string; center_id: string };
@@ -127,7 +128,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       ) : null}
 
       {day.circles.length > 1 ? (
-        <TabBar base="/today" tabs={day.circles.map((c) => [`${c.id}&date=${day.date}`, c.name] as const)} current={`${active?.id}&date=${day.date}`} label="حلقاتي" param="circle" prefetch={day.work_enabled && day.circles.length <= 4 ? true : undefined} />
+        <TabBar base="/today" tabs={day.circles.map((c) => [`${c.id}&date=${day.date}`, circleLabel(c.name, c.note)] as const)} current={`${active?.id}&date=${day.date}`} label="حلقاتي" param="circle" prefetch={day.work_enabled && day.circles.length <= 4 ? true : undefined} />
       ) : null}
 
       {!day.circles.length ? (
@@ -135,7 +136,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <Notice>ليس لك حلقة منعقدة مجدولة في هذا اليوم، فلا يلزم إقرار حضور. اختر يوماً آخر من الأعلى إن لزم.</Notice>
           {day.cancelled_circles.map((c) => (
             <p key={c.id} className="mt-3 text-sm text-ink-muted">
-              <Badge tone="gray">لم تنعقد</Badge> {c.name}: {c.reason}. هذا لا يُعدّ غياباً منك.
+              <Badge tone="gray">لم تنعقد</Badge> {circleLabel(c.name, c.note)}: {c.reason}. هذا لا يُعدّ غياباً منك.
             </p>
           ))}
         </Card>
