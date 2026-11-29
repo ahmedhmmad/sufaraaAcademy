@@ -220,4 +220,19 @@ race "عكس تحويل الخزينة نفسه من جلستين" ac000000-0000
     from public.finance_academy_transfer_reversals where transfer_id='$transfer_id';" "1:100.00" \
   ac000000-0000-0000-0000-000000000004
 
+# A receipt reversal may be retried by another authorized operator without a second withdrawal.
+receipt_id=$(psql_c <<'SQL' | tail -n 1
+select set_config('request.jwt.claims','{"sub":"ac000000-0000-0000-0000-000000000001","aal":"aal2","role":"authenticated"}',false);
+select public.record_finance_receipt(p_center := null,p_operation := gen_random_uuid(),
+  p_on := current_date,p_amount := 50,p_currency := 'USD',p_method := 'cash',
+  p_account := 'cc930000-0000-0000-0000-000000000002')->>'id';
+SQL
+)
+race "عكس إيراد الأكاديمية نفسه من جلستين" ac000000-0000-0000-0000-000000000001 \
+  "select public.reverse_finance_academy_receipt('$receipt_id','تصحيح الإيراد المتزامن')->>'reason';" \
+  "^تصحيح الإيراد المتزامن$" \
+  "select count(*) || ':' || (select remaining from public.finance_receipts where id='$receipt_id')
+    from public.finance_academy_receipt_reversals where receipt_id='$receipt_id';" "1:0.00" \
+  ac000000-0000-0000-0000-000000000004
+
 exit $fail
