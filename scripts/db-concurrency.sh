@@ -235,4 +235,20 @@ race "عكس إيراد الأكاديمية نفسه من جلستين" ac00000
     from public.finance_academy_receipt_reversals where receipt_id='$receipt_id';" "1:0.00" \
   ac000000-0000-0000-0000-000000000004
 
+# Concurrent opening reversals keep a single correction and linked journal.
+opening_id=$(psql_c <<'SQL' | tail -n 1
+insert into public.accounts(id,code,name,type,subtype,currency) values
+  ('cc940000-0000-0000-0000-000000000001','CONC-OPEN-REVERSE','صندوق افتتاح للعكس','asset','treasury','GBP');
+select set_config('request.jwt.claims','{"sub":"ac000000-0000-0000-0000-000000000001","aal":"aal2","role":"authenticated"}',false);
+select public.record_finance_opening(null,'cc940000-0000-0000-0000-000000000001','GBP',60,current_date,
+  'equity','رصيد تجريبي للعكس',gen_random_uuid())->>'id';
+SQL
+)
+race "عكس الرصيد الافتتاحي للأكاديمية من جلستين" ac000000-0000-0000-0000-000000000001 \
+  "select public.reverse_finance_academy_opening('$opening_id','عكس افتتاح متزامن')->>'reason';" \
+  "^عكس افتتاح متزامن$" \
+  "select count(*) || ':' || (select remaining from public.finance_receipts where id='$opening_id')
+    from public.finance_academy_receipt_reversals where receipt_id='$opening_id';" "1:0.00" \
+  ac000000-0000-0000-0000-000000000004
+
 exit $fail

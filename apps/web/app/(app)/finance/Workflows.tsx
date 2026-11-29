@@ -266,7 +266,7 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
               </div>}</td>
               <td className={cell}>{metadata?.reversal ? <AcademyReversalDetails reversal={metadata.reversal} /> :
                 metadata?.can_reverse ? metadata.used ? <span className="text-sm text-ink-muted">سبق استخدام الدفعة.</span> :
-                  <ReverseAcademyOperation id={r.id} operation="receipt" /> : null}</td>
+                  <ReverseAcademyOperation id={r.id} operation={r.method === 'opening' ? 'opening' : 'receipt'} /> : null}</td>
             </tr>;
           })}
         </DataTable> : <Empty>لا توجد دفعات ضمن نتائج التصفية.</Empty>}
@@ -360,19 +360,27 @@ function AcademyReversalDetails({ reversal }: { reversal: AcademyReversalRecord 
     <Badge tone="gray">معكوس</Badge>
     <p>{reversal.date}{reversal.actor ? ` · ${reversal.actor}` : ''}</p>
     <p className="whitespace-pre-wrap">{reversal.reason}</p>
-    <p>القيود العكسية <span dir="ltr">{reversal.entries.map((entry) => `#${entry.number} ${entry.currency}`).join(' · ')}</span></p>
+    {reversal.entries.length
+      ? <p>القيود العكسية <span dir="ltr">{reversal.entries.map((entry) => `#${entry.number} ${entry.currency}`).join(' · ')}</span></p>
+      : <p>حُرر تخصيص الرصيد.</p>}
   </div>;
 }
 
-function ReverseAcademyOperation({ id, operation }: { id: string; operation: 'receipt' | 'transfer' }) {
+const academyReversalActions = {
+  receipt: { label: 'عكس الإيراد', command: 'reverse_finance_academy_receipt' },
+  opening: { label: 'عكس الرصيد الافتتاحي', command: 'reverse_finance_academy_opening' },
+  transfer: { label: 'عكس التحويل', command: 'reverse_finance_academy_transfer' },
+};
+
+function ReverseAcademyOperation({ id, operation }: { id: string; operation: keyof typeof academyReversalActions }) {
   const action = useAction();
-  const label = operation === 'receipt' ? 'عكس الإيراد' : 'عكس التحويل';
+  const { label, command } = academyReversalActions[operation];
   return <details className="space-y-2">
     <summary className="cursor-pointer text-sm font-bold text-bad-fg">{label}</summary>
     <form className="space-y-2" onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
-      void action.run(() => rpc(operation === 'receipt' ? 'reverse_finance_academy_receipt' : 'reverse_finance_academy_transfer', {
+      void action.run(() => rpc(command, {
         p_id: id, p_reason: form.get('reason'),
       }));
     }}>
@@ -506,7 +514,9 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
         {metadata.reversals.map((reversal) => <div key={reversal.id} className="space-y-2 rounded-xl border border-line p-3 text-sm">
           <p className="font-bold text-navy">{stamp(reversal.reversed_at)}{reversal.actor ? ` · ${reversal.actor}` : ''}</p>
           <p className="whitespace-pre-wrap">{reversal.reason}</p>
-          <p>القيود العكسية <span dir="ltr">{reversal.entries.map((entry) => `#${entry.number} ${entry.currency}`).join(' · ')}</span></p>
+          {reversal.entries.length
+      ? <p>القيود العكسية <span dir="ltr">{reversal.entries.map((entry) => `#${entry.number} ${entry.currency}`).join(' · ')}</span></p>
+      : <p>حُرر تخصيص الرصيد.</p>}
           {reversal.invoice_id ? <a className="font-bold underline" href={`/api/v1/request-attachments/${reversal.invoice_id}`}>فاتورة الصرف الذي عُكس</a> : null}
           <AllocationRows rows={reversal.allocations} restored />
         </div>)}
