@@ -53,12 +53,12 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
-  const { data: circle } = await supabase.from('circles').select('*, centers(name)').eq('id', id).maybeSingle().throwOnError();
-  if (!circle) notFound();
-  await enforceCircleRoute(circle.type);
-
-  const centerId = circle.center_id as string;
-  const [{ data: teachers }, { data: course }, { data: enrollments }] = await checkedAll([
+  // الموجة الأولى (spec/89): كل ما يحتاج معرّف الحلقة وحده يُقرأ معاً، ومنه دالة التبويب الحالي.
+  // القراءة بتوكن المستخدم (RLS)، فقراءة سجلات حلقة لا يراها ترجع فارغة كما قبل.
+  const sheetMonth = /^\d{4}-\d{2}$/.test(monthParam ?? '') ? (monthParam as string) : new Date().toISOString().slice(0, 7);
+  const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
+  const [circleRes, teachersRes, courseRes, enrollmentsRes, slotsRes, { data: ach }, monthWorkRes, sheetRes, actsRes] = await Promise.all([
+    supabase.from('circles').select('*, centers(name)').eq('id', id).maybeSingle(),
     supabase.from('circle_teachers').select('user_id, kind, valid_from, profiles(full_name)').eq('circle_id', id).is('valid_to', null).order('kind'),
     supabase.from('courses').select('*').eq('circle_id', id).maybeSingle(),
     supabase
@@ -67,25 +67,50 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
       .eq('circle_id', id)
       .eq('status', 'active')
       .order('start_date'),
+    supabase.from('circle_schedule_slots').select('weekday, start_time, end_time').eq('circle_id', id).is('valid_to', null),
+    supabase.rpc('circle_achievement', { p_circle: id }),
+    supabase.from('student_work').select('student_id, kind, quarters').eq('circle_id', id).gte('work_date', monthStart).is('voided_at', null),
+    tab === 'sheet' ? supabase.rpc('get_circle_month_export', { p_circle: id, p_period: `${sheetMonth}-01` }) : null,
+    tab === 'activities' ? supabase.rpc('list_activities', { p_circle: id }) : null,
   ]);
+  if (circleRes.error) throw circleRes.error;
+  const circle = circleRes.data;
+  if (!circle) notFound();
+  await enforceCircleRoute(circle.type);
+  const [{ data: teachers }, { data: course }, { data: enrollments }, { data: slots }, { data: monthWork }] = await checkedAll([teachersRes, courseRes, enrollmentsRes, slotsRes, monthWorkRes]);
 
-  const { data: slots } = await supabase.from('circle_schedule_slots').select('weekday, start_time, end_time').eq('circle_id', id).is('valid_to', null).throwOnError();
+  const centerId = circle.center_id as string;
   const weekdays = (slots ?? []).map((s) => s.weekday as number);
   const slotTimes: SlotTimes = Object.fromEntries((slots ?? []).map((s) => [s.weekday as number, { start: ((s.start_time as string | null) ?? '').slice(0, 5), end: ((s.end_time as string | null) ?? '').slice(0, 5) }]));
-  const { data: ach } = await supabase.rpc('circle_achievement', { p_circle: id });
   const achievement = ach as { sessions: number; attendance_rate: number | null; actual_pages: number; expected_pages: number | null; indicator: number | null; basis: string | null } | null;
   const canWork = can(me, 'recitation.write', centerId) || me.memberships.some((m) => m.role === 'teacher' && m.center_id === centerId);
   const manage = can(me, 'circles.manage', centerId);
   const canEnroll = can(me, 'enrollments.manage', centerId);
   // طلب النقل للمعلم (D130): معلم الحلقة بلا صلاحية النقل المباشر يطلبه، ويعتمده مشرف المركز
   const canRequestTransfer = !canEnroll && (teachers ?? []).some((t) => t.user_id === me.profile.id);
-  // الوجهات بدالة في الخادم: المعلم لا يرى حلقات غيره بقراءة الجدول
-  const [{ data: targetRaw }, { data: pendingRows }] = canRequestTransfer
-    ? await Promise.all([
-        supabase.rpc('transfer_targets', { p_circle: id }),
-        supabase.from('transfer_requests').select('from_enrollment_id').eq('from_circle_id', id).eq('status', 'pending'),
-      ])
-    : [{ data: null }, { data: [] }];
+  const studentIds = (enrollments ?? []).map((e) => (e.students as unknown as { id: string } | null)?.id).filter(Boolean) as string[];
+
+  // الموجة الثانية: ما يعتمد على مركز الحلقة أو معلميها أو طلابها، معاً.
+  // سجلات الحلقة لقرار الحذف (D113، D115): تُحسب لمن يديرها فقط
+  const headCount = (table: string) => supabase.from(table).select('*', { count: 'exact', head: true }).eq('circle_id', id);
+  const none = <T,>(data: T) => Promise.resolve({ data, error: null, count: 0 });
+  const [{ data: targetRaw }, { data: pendingRows }, centerTeachersRes, centerStudentsRes, progRes, ...counts] = await Promise.all([
+    // الوجهات بدالة في الخادم: المعلم لا يرى حلقات غيره بقراءة الجدول
+    canRequestTransfer ? supabase.rpc('transfer_targets', { p_circle: id }) : none(null),
+    canRequestTransfer ? supabase.from('transfer_requests').select('from_enrollment_id').eq('from_circle_id', id).eq('status', 'pending') : none([] as { from_enrollment_id: string }[]),
+    // خيارات الإسناد والتسجيل (تظهر لمن يملك الصلاحية فقط)
+    manage
+      ? supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', centerId).eq('role', 'teacher').eq('active', true)
+      : none([] as { user_id: string; profiles: unknown }[]),
+    canEnroll
+      ? supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('home_center_id', centerId).eq('status', 'active')
+      : none([] as { id: string; profiles: unknown }[]),
+    studentIds.length ? supabase.from('student_progress').select('student_id, current_juz').in('student_id', studentIds) : none([] as { student_id: string; current_juz: number }[]),
+    ...(manage ? ['student_attendance', 'student_work', 'monthly_reports', 'exams'].map(headCount) : []),
+  ]);
+  const [{ data: centerTeachers }, { data: centerStudents }, { data: prog }] = await checkedAll([centerTeachersRes, centerStudentsRes, progRes]);
+  const [attendance = 0, work = 0, reports = 0, exams = 0] = counts.map((c) => c.count ?? 0);
+  const records = { attendance, work, reports, exams };
   const targetRows = (targetRaw as { id: string; name: string; type: string; programs: string[] | null; sub_code: string | null; group_note: string | null }[] | null) ?? [];
   const transferTargets: TransferTarget[] = targetRows.map((c) => ({
     id: c.id as string,
@@ -94,16 +119,6 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
     programs: (c.programs as string[] | null) ?? [],
   }));
   const pendingTransfer = new Set((pendingRows ?? []).map((r) => r.from_enrollment_id as string));
-
-  // خيارات الإسناد والتسجيل (تظهر لمن يملك الصلاحية فقط)
-  const [{ data: centerTeachers }, { data: centerStudents }] = await checkedAll([
-    manage
-      ? supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', centerId).eq('role', 'teacher').eq('active', true)
-      : Promise.resolve({ data: [] as { user_id: string; profiles: unknown }[] }),
-    canEnroll
-      ? supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('home_center_id', centerId).eq('status', 'active')
-      : Promise.resolve({ data: [] as { id: string; profiles: unknown }[] }),
-  ]);
 
   const assigned = new Set((teachers ?? []).map((t) => t.user_id));
   const teacherOptions = (centerTeachers ?? [])
@@ -119,12 +134,6 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const mainTeacherName = (mainTeacher?.profiles as unknown as { full_name: string } | null)?.full_name ?? null;
 
   // تقدّم كل طالب هذا الشهر في هذه الحلقة، وجزؤه الحالي
-  const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
-  const studentIds = (enrollments ?? []).map((e) => (e.students as unknown as { id: string } | null)?.id).filter(Boolean) as string[];
-  const [{ data: monthWork }, { data: prog }] = await checkedAll([
-    supabase.from('student_work').select('student_id, kind, quarters').eq('circle_id', id).gte('work_date', monthStart).is('voided_at', null),
-    studentIds.length ? supabase.from('student_progress').select('student_id, current_juz').in('student_id', studentIds) : Promise.resolve({ data: [] as { student_id: string; current_juz: number }[] }),
-  ]);
   const per = new Map<string, { n: number; r: number }>();
   for (const w of monthWork ?? []) {
     const x = per.get(w.student_id) ?? { n: 0, r: 0 };
@@ -140,11 +149,6 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   // في سطر عربي: «من 16:00 إلى 18:00» لا «16:00–18:00» (CLAUDE.md)
   const timeLine = days.filter(([iso]) => slotTimes[iso]?.start).map(([iso, l]) => `${l} من ${slotTimes[iso]!.start} إلى ${slotTimes[iso]!.end}`).join(' · ');
   const count = enrollments?.length ?? 0;
-  // سجلات الحلقة لقرار الحذف (D113، D115): تُحسب لمن يديرها فقط
-  const headCount = async (table: string) => (await supabase.from(table).select('*', { count: 'exact', head: true }).eq('circle_id', id)).count ?? 0;
-  const records = manage
-    ? { attendance: await headCount('student_attendance'), work: await headCount('student_work'), reports: await headCount('monthly_reports'), exams: await headCount('exams') }
-    : { attendance: 0, work: 0, reports: 0, exams: 0 };
   const isAdmin = me.global_roles.includes('admin');
 
   const archivedAt = (circle.archived_at as string | null) ?? null;
@@ -208,10 +212,9 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
 
       <TabBar base={circleHref(circle)} tabs={TABS} current={tab} label="أقسام الحلقة" />
 
-      {tab === 'sheet' ? await (async () => {
-        // سجل المتابعة (D122، وللتحفيظ بطلب المالك 2026-11-19): الشهر من ?m= وإلا الشهر الحالي
-        const sheetMonth = /^\d{4}-\d{2}$/.test(monthParam ?? '') ? (monthParam as string) : new Date().toISOString().slice(0, 7);
-        const { data: sheet, error: sheetErr } = await supabase.rpc('get_circle_month_export', { p_circle: id, p_period: `${sheetMonth}-01` });
+      {tab === 'sheet' && sheetRes ? (() => {
+        // سجل المتابعة (D122، وللتحفيظ بطلب المالك 2026-11-19): الشهر من ?m= وإلا الشهر الحالي (يُقرأ في الموجة الأولى)
+        const { data: sheet, error: sheetErr } = sheetRes;
         if (sheetErr || !sheet) return <Empty>لا يمكن عرض سجل المتابعة: {sheetErr?.message ?? 'لا بيانات'}</Empty>;
         return (
           <>
@@ -225,8 +228,8 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         );
       })() : null}
 
-      {tab === 'activities' ? await (async () => {
-        const { data: acts, error: actsErr } = await supabase.rpc('list_activities', { p_circle: id });
+      {tab === 'activities' && actsRes ? (() => {
+        const { data: acts, error: actsErr } = actsRes;
         if (actsErr) return <Empty>تعذّر عرض الفعاليات: {actsErr.message}</Empty>;
         const mine = (teachers ?? []).some((t) => t.user_id === me.profile.id);
         return (
