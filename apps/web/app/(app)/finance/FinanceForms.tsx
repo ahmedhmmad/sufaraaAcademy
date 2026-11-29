@@ -131,7 +131,7 @@ export function SimpleMoney({ accounts }: { accounts: Account[] }) {
   const treasury = t?.id ?? '';
   const options =
     move === 'transfer'
-      ? treasuries.filter((a) => a.id !== treasury && a.currency === t?.currency)
+      ? treasuries.filter((a) => a.id !== treasury && a.currency === t?.currency && (t?.center !== null || a.center !== null))
       : accounts.filter((a) => a.currency === t?.currency && a.type === (move === 'in' ? 'income' : 'expense'));
   const pick = (m: Move) => { setMove(m); setOther(''); };
   const lines =
@@ -148,6 +148,9 @@ export function SimpleMoney({ accounts }: { accounts: Account[] }) {
           </button>
         ))}
       </div>
+      {move === 'transfer' && t?.center === null ? <a className="text-sm font-bold text-navy underline" href="/finance?tab=transfers">
+        التحويل بين صناديق الأكاديمية
+      </a> : null}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={move === 'transfer' ? 'من خزينة' : 'الخزينة'} htmlFor="sm-t">
           <select id="sm-t" value={treasury} onChange={(e) => { setTreasury(e.target.value); setOther(''); }} className={inputCls}>

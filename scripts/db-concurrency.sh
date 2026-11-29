@@ -191,4 +191,23 @@ race "جلستان تسجّلان افتتاح صندوق الأكاديمية" 
   "select count(*) || ':' || sum(remaining) from public.finance_receipts where account_id='cc920000-0000-0000-0000-000000000003';" "1:70.00" \
   ac000000-0000-0000-0000-000000000004
 
+# Two transfers compete for the same academy source, even with different destination accounts.
+psql_c <<'SQL'
+insert into public.accounts(id,code,name,type,subtype,currency) values
+  ('cc930000-0000-0000-0000-000000000001','CONC-SRC','مصدر تحويل التزامن','asset','treasury','USD'),
+  ('cc930000-0000-0000-0000-000000000002','CONC-DEST-A','وجهة التزامن أ','asset','treasury','USD'),
+  ('cc930000-0000-0000-0000-000000000003','CONC-DEST-B','وجهة التزامن ب','asset','treasury','USD');
+select set_config('request.jwt.claims','{"sub":"ac000000-0000-0000-0000-000000000001","aal":"aal2","role":"authenticated"}',false);
+select public.record_finance_opening(null,'cc930000-0000-0000-0000-000000000001','USD',100,current_date,
+  'equity','رصيد صندوق التحويل',gen_random_uuid());
+SQL
+race "تحويلان يتنافسان على الرصيد المتاح في صندوق الأكاديمية" ac000000-0000-0000-0000-000000000001 \
+  "select public.finance_academy_transfer('cc930000-0000-0000-0000-000000000001',
+    case when auth.uid()='ac000000-0000-0000-0000-000000000001'
+      then 'cc930000-0000-0000-0000-000000000002'::uuid else 'cc930000-0000-0000-0000-000000000003'::uuid end,
+    current_date,80,'مرجع تحويل التزامن',gen_random_uuid(),80);" \
+  "insufficient_balance" \
+  "select remaining from public.finance_receipts where account_id='cc930000-0000-0000-0000-000000000001';" "20.00" \
+  ac000000-0000-0000-0000-000000000004
+
 exit $fail

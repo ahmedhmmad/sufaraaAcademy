@@ -8,8 +8,10 @@ export const COLLECTION_METHODS = {
 } as const;
 export type FinanceCurrency = (typeof FINANCE_CURRENCIES)[number];
 export type FinanceMethod = keyof typeof COLLECTION_METHODS;
-export type FinanceSource = FinanceMethod | 'opening';
-export const FINANCE_SOURCE_LABELS: Record<FinanceSource, string> = { ...COLLECTION_METHODS, opening: 'رصيد افتتاحي' };
+export type FinanceSource = FinanceMethod | 'opening' | 'transfer';
+export const FINANCE_SOURCE_LABELS: Record<FinanceSource, string> = {
+  ...COLLECTION_METHODS, opening: 'رصيد افتتاحي', transfer: 'تحويل داخلي',
+};
 export type Amounts = Record<string, string>;
 export const FINANCE_STATUS: Record<string, string> = {
   missing: 'بانتظار سعر الصرف',
@@ -68,6 +70,25 @@ export interface CenterPayroll {
   id: string; center_id: string; center_name: string; period: string; status: string; version: number;
   rows: PayrollRow[]; totals: Amounts; can_approve: boolean; voucher_id: string | null; voucher_number: number | null; voucher_status: string | null;
 }
+export interface TransferTerms {
+  source_currency: string;
+  destination_currency: string;
+  source_amount: string;
+  destination_amount: string;
+  rate: string;
+  rate_source: string;
+}
+export interface AcademyTransferData {
+  today: string;
+  can_record: boolean;
+  can_manual: boolean;
+  accounts: { id: string; name: string; currency: string }[];
+  transfers: (TransferTerms & {
+    id: string; number: number; date: string; source: string; destination: string;
+    reference: string; receipt_id: string; rates_fixed: boolean;
+  })[];
+}
+
 export interface FinanceData {
   centers: FinanceCenter[];
   academy?: (RevenueOwner & ExpenseOwner) | null;
