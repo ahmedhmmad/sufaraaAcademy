@@ -21,3 +21,18 @@ describe('صف التحفيظ من ملاحظات نموذج تقرير المع
     expect(hifzCells(row('المنهج: قراءة · آخر ما وصل إليه: النبأ 30'), 0).program).toBe('قراءة');
   });
 });
+
+describe('نطاق التثبيت في التقرير الشهري (D200)', () => {
+  const tathbeet = { program: 'tathbeet', program_info: { name: 'تثبيت', measure: 'pages' as const, book_title: null, book_pages: null }, program_pages: 5, program_percent: 2.5 };
+  it('«من» و«إلى» من أول بداية وآخر نهاية للتثبيت في الشهر', () => {
+    const c = hifzCells(row('', { ...tathbeet, tathbeet_from_idx: 8, tathbeet_to_idx: 20 }));
+    expect(c.from).toBe('البقرة 1');
+    expect(c.to).toBe('البقرة 13');
+    expect(c.pages).toBe(5);
+  });
+  it('التثبيت المسجَّل بالصفحات وحدها يبقى «—»', () => {
+    const c = hifzCells(row('', tathbeet));
+    expect(c.from).toBe('—');
+    expect(c.to).toBe('—');
+  });
+});
