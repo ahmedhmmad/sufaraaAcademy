@@ -58,7 +58,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
       Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value ? value : null;
     const { data: workflowData, error: workflowError } = await supabase.rpc('finance_workflows', {
-      p_tab: tab === 'revenue' && filters.center === 'academy' ? 'academy-revenue' : tab,
+      p_tab: filters.center === 'academy' && (tab === 'revenue' || tab === 'expenses') ? `academy-${tab}` : tab,
       p_center: filters.center && UUID_RE.test(filters.center) ? filters.center : null,
       p_from: validDate(filters.from), p_to: validDate(filters.to), p_currency: filters.currency || null, p_status: filters.status || null,
     });
@@ -104,7 +104,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       {tab === 'overview' && treasuries.length ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {treasuries.map((a, i) => (
-            <Kpi key={a.id} label={a.name} value={Number(a.balance).toLocaleString('en-US', { maximumFractionDigits: 3 })} unit={a.currency} hint={a.center ?? 'الخزينة المركزية'} icon="clipboard" accent={(['navy', 'gold', 'green', 'info'] as const)[i % 4]!} />
+            <Kpi key={a.id} label={a.name} value={Number(a.balance).toLocaleString('en-US', { maximumFractionDigits: 3 })} unit={a.currency} hint={a.can_disburse ? a.center ?? 'خزينة الأكاديمية' : 'الصرف موقوف'} icon="clipboard" accent={(['navy', 'gold', 'green', 'info'] as const)[i % 4]!} />
           ))}
         </div>
       ) : null}
@@ -179,7 +179,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <Rewards data={ra} accounts={accounts} students={students} />
             </div>
           </Section>
-          {ra.can_pay && treasuries.length ? (
+          {ra.can_pay && treasuries.some((a) => a.can_disburse) ? (
             <Section title="سلف الموظفين" subtitle="تُخصم أقساطها من الرواتب">
               <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
                 <Advances data={ra} accounts={accounts} />

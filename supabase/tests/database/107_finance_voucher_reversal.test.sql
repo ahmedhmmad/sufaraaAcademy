@@ -17,6 +17,9 @@ $$;
 
 insert into public.centers(id,name,code,country_code,currency,timezone) values
   ('c0000000-0000-0000-0000-00000000000a','مركز اختبار العكس','REV','EG','EGP','UTC');
+-- Exercise local funding after center disbursements have been enabled.
+update public.centers set finance_disbursement_enabled=true where code in ('REV');
+
 insert into public.profiles(id,full_name,username,account_kind) values
   ('a0000000-0000-0000-0000-000000000001','مدير المالية','reversal.admin','staff'),
   ('a0000000-0000-0000-0000-000000000002','مشرف المركز','reversal.center','staff'),

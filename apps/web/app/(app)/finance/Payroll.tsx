@@ -430,7 +430,7 @@ export function Payroll({ data, accounts }: { data: PayrollData; accounts: Accou
   const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
   const [box, setBox] = useState<Record<string, string>>({});
   const [centerFilter, setCenterFilter] = useState('');
-  const boxes = (c: string) => accounts.filter((a) => (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
+  const boxes = (c: string) => accounts.filter((a) => a.can_disburse && (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
 
   return (
     <div className="space-y-4">

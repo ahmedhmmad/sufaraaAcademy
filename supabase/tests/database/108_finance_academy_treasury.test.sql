@@ -62,6 +62,7 @@ select is(pg_temp.academy_balance(public.finance_workflows(p_tab := 'academy-rev
     pg_temp.field('academy','account_id')::uuid)
   - pg_temp.academy_balance((select value from results where key='baseline'),pg_temp.field('academy','account_id')::uuid),
   1000::numeric,'academy treasury increases by the academy receipt');
+select public.set_finance_center_disbursement('c0000000-0000-0000-0000-00000000000a',true);
 insert into results values ('expense',public.save_finance_expense('c0000000-0000-0000-0000-00000000000a',
   'مصروف المركز',101,'EGP',gen_random_uuid()));
 select public.decide_finance_expense(pg_temp.field('expense','id')::uuid,true);

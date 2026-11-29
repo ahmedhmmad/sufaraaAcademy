@@ -6,7 +6,7 @@ import { btnDanger, btnGhost, btnPrimary, Field, inputCls, Notice } from '@/comp
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
-export interface Account { id: string; code: string; name: string; type: string; subtype: string; currency: string; center: string | null; balance: number }
+export interface Account { id: string; code: string; name: string; type: string; subtype: string; currency: string; center: string | null; balance: number; can_disburse: boolean }
 export interface CenterOpt { id: string; name: string; currency: string }
 
 /** إعداد الدليل لعملة، وخزينة اختيارية لمركز (D8) */
@@ -121,12 +121,14 @@ export function SimpleMoney({ accounts }: { accounts: Account[] }) {
   const { busy, error, done, ready, run } = useAction();
   const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
   const [move, setMove] = useState<Move>('in');
-  const [treasury, setTreasury] = useState(treasuries[0]?.id ?? '');
+  const [selectedTreasury, setTreasury] = useState('');
   const [other, setOther] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const t = treasuries.find((a) => a.id === treasury);
+  const sources = move === 'in' ? treasuries : treasuries.filter((a) => a.can_disburse);
+  const t = sources.find((a) => a.id === selectedTreasury) ?? sources[0];
+  const treasury = t?.id ?? '';
   const options =
     move === 'transfer'
       ? treasuries.filter((a) => a.id !== treasury && a.currency === t?.currency)
@@ -149,7 +151,7 @@ export function SimpleMoney({ accounts }: { accounts: Account[] }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={move === 'transfer' ? 'من خزينة' : 'الخزينة'} htmlFor="sm-t">
           <select id="sm-t" value={treasury} onChange={(e) => { setTreasury(e.target.value); setOther(''); }} className={inputCls}>
-            {treasuries.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
+            {sources.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
           </select>
         </Field>
         <Field label={move === 'transfer' ? 'إلى خزينة' : move === 'in' ? 'نوع الوارد' : 'بند الصرف'} htmlFor="sm-o">
