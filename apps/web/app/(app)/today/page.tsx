@@ -124,7 +124,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       ) : null}
 
       {day.circles.length > 1 ? (
-        <TabBar base="/today" tabs={day.circles.map((c) => [`${c.id}&date=${day.date}`, c.name] as const)} current={`${active?.id}&date=${day.date}`} label="حلقاتي" param="circle" />
+        <TabBar base="/today" tabs={day.circles.map((c) => [`${c.id}&date=${day.date}`, c.name] as const)} current={`${active?.id}&date=${day.date}`} label="حلقاتي" param="circle" prefetch={day.work_enabled && day.circles.length <= 4 ? true : undefined} />
       ) : null}
 
       {!day.circles.length ? (
