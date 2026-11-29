@@ -22,7 +22,7 @@ interface SignerLite { user_id: string; name: string; title: string; signed_at: 
 export interface LetterLite {
   id: string; kind: Kind; title: string; subject: string | null; status: Status; ref_number: string | null; issued_on: string | null;
   verify_code: string | null; cancel_reason: string | null; created_at: string; meeting_date: string | null; access: 'manage' | 'view' | null;
-  creator: string | null; signers: SignerLite[]; my_signature_pending: boolean; recipients_total: number; recipients_read: number; to_me: boolean; my_read_at: string | null;
+  creator: string | null; signing_requested_at?: string | null; signers: SignerLite[]; my_signature_pending: boolean; recipients_total: number; recipients_read: number; to_me: boolean; my_read_at: string | null;
 }
 export interface MinutesMeta {
   meeting_date?: string | null; start_time?: string | null; end_time?: string | null; place?: string | null;
@@ -377,7 +377,7 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
         <div className="flex flex-wrap gap-1.5 text-xs">
           {l.signers.map((s) => (
             <span key={s.user_id} className={`rounded-full border px-2 py-0.5 ${s.signed_at ? 'border-ok-bd bg-ok-bg text-ok-fg' : 'border-line text-ink-muted'}`}>
-              {s.title}: {withHonorific(s.name, s.honorific)} {s.signed_at ? '✓' : '· لم يعتمد'}
+              {s.title}: {withHonorific(s.name, s.honorific)} {s.signed_at ? '✓' : l.status === 'draft' && !l.signing_requested_at ? '' : '· لم يعتمد'}
             </span>
           ))}
         </div>
@@ -394,7 +394,14 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
         {manage && l.status === 'draft' ? (
           <>
             <button type="button" className={btnGhost} onClick={() => ctx.onEdit(l.id)}>تعديل</button>
-            <button type="button" className={btnPrimary} disabled={issuing} onClick={() => void issue()}>{issuing ? 'جارٍ الإصدار…' : 'إصدار PDF مختوم'}</button>
+            {!l.signing_requested_at && l.signers.length ? (
+              <button type="button" className={btnPrimary} disabled={busy || !ready}
+                onClick={() => window.confirm(`إرسال «${l.title}» للتوقيع؟ سيصل إشعار للموقّعين. (يمكنك الطباعة والإصدار دون توقيع)`) && run(() => rpc('request_letter_signing', { p_id: l.id }), { success: 'أُرسل للتوقيع' })}>
+                إرسال للتوقيع
+              </button>
+            ) : null}
+            {l.signing_requested_at ? <Badge tone="gold">أُرسل للتوقيع</Badge> : null}
+            <button type="button" className={btnGhost} disabled={issuing} onClick={() => void issue()}>{issuing ? 'جارٍ الإصدار…' : 'إصدار PDF مختوم'}</button>
             <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => window.confirm('حذف المسودة؟') && run(() => rpc('delete_letter', { p_id: l.id }), { success: 'حُذفت' })}>حذف</button>
           </>
         ) : null}
