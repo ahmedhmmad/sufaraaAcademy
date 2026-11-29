@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { PdfDownload } from '@/components/PdfDownload';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { DataTable, cell } from '@/components/ListKit';
 import { Section } from '@/components/PageKit';
 import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui';
@@ -13,6 +13,7 @@ import {
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
 import { FinanceAttachment } from './FinanceAttachment';
+import { FinanceLaunch, FinanceScopeOptions } from './FinanceDialog';
 
 const methods = Object.entries(COLLECTION_METHODS);
 const optionCurrency = FINANCE_CURRENCIES.map((currency) => <option key={currency}>{currency}</option>);
@@ -23,24 +24,54 @@ export function FinanceFilters({ tab, data, values }: {
 }) {
   const statuses = tab === 'revenue' ? ['missing', 'fixed'] : tab === 'expenses'
     ? ['pending', 'approved', 'awaiting_invoice', 'paid', 'rejected'] : ['draft', 'submitted', 'approved'];
+  const hasFilters = Boolean(values.center || values.from || values.to || values.currency || values.status);
+  const statusHref = (status: string) => {
+    const params = new URLSearchParams({ tab });
+    for (const key of ['center', 'from', 'to', 'currency'] as const) {
+      if (values[key]) params.set(key, values[key]!);
+    }
+    if (status) params.set('status', status);
+    return `/finance?${params}`;
+  };
+
   return (
-    <form action="/finance" className="grid items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3 xl:grid-cols-6">
-      <input type="hidden" name="tab" value={tab} />
-      <Field label={tab === 'payroll' ? 'المركز' : 'الجهة'} htmlFor="fin-center"><select id="fin-center" name="center" defaultValue={values.center} className={inputCls}>
-        <option value="">{tab === 'payroll' ? 'جميع المراكز' : 'جميع الجهات'}</option>
-        {tab !== 'payroll' && data.academy ? <option value="academy">الأكاديمية</option> : null}{data.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select></Field>
-      <Field label="من تاريخ" htmlFor="fin-from"><input id="fin-from" type="date" name="from" defaultValue={values.from} className={inputCls} /></Field>
-      <Field label="إلى تاريخ" htmlFor="fin-to"><input id="fin-to" type="date" name="to" defaultValue={values.to} className={inputCls} /></Field>
-      <Field label="العملة" htmlFor="fin-currency"><select id="fin-currency" name="currency" defaultValue={values.currency} className={inputCls}>
-        <option value="">جميع العملات</option>{optionCurrency}
-      </select></Field>
-      <Field label="الحالة" htmlFor="fin-status"><select id="fin-status" name="status" defaultValue={values.status} className={inputCls}>
-        <option value="">جميع الحالات</option>
-        {statuses.map((status) => <option key={status} value={status}>{tab === 'payroll' && status === 'approved' ? 'معتمد' : FINANCE_STATUS[status]}</option>)}
-      </select></Field>
-      <button className={btnGhost}>تطبيق التصفية</button>
-    </form>
+    <div className="space-y-2 rounded-2xl border border-line bg-white p-3 shadow-card">
+      <nav aria-label="التصفية حسب الحالة" className="flex flex-wrap gap-1">
+        {['', ...statuses].map((status) => {
+          const active = (values.status ?? '') === status;
+          const label = !status ? 'الكل' : tab === 'payroll' && status === 'approved' ? 'معتمد' : FINANCE_STATUS[status];
+          return <Link key={status} href={statusHref(status)} aria-current={active ? 'true' : undefined}
+            className={`inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-bold ${active ? 'bg-navy text-white' : 'text-navy hover:bg-paper'}`}>{label}</Link>;
+        })}
+      </nav>
+      <details className="border-t border-line px-2">
+        <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold text-navy">
+          {hasFilters ? 'تعديل التصفية الحالية' : 'تصفية حسب الجهة والتاريخ والعملة'}
+        </summary>
+        <form action="/finance" className="grid items-end gap-3 pb-2 sm:grid-cols-2 lg:grid-cols-3">
+          <input type="hidden" name="tab" value={tab} />
+          <Field label={tab === 'payroll' ? 'المركز' : 'الجهة'} htmlFor="fin-center">
+            <select id="fin-center" name="center" defaultValue={values.center} className={inputCls}>
+              <option value="">{tab === 'payroll' ? 'جميع المراكز' : 'جميع الجهات'}</option>
+              {tab !== 'payroll' && data.academy ? <option value="academy">الأكاديمية</option> : null}
+              {data.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </Field>
+          <Field label="من تاريخ" htmlFor="fin-from"><input id="fin-from" type="date" name="from" defaultValue={values.from} className={inputCls} /></Field>
+          <Field label="إلى تاريخ" htmlFor="fin-to"><input id="fin-to" type="date" name="to" defaultValue={values.to} className={inputCls} /></Field>
+          <Field label="العملة" htmlFor="fin-currency">
+            <select id="fin-currency" name="currency" defaultValue={values.currency} className={inputCls}>
+              <option value="">جميع العملات</option>{optionCurrency}
+            </select>
+          </Field>
+          <input type="hidden" name="status" value={values.status ?? ''} />
+          <div className="flex flex-wrap gap-2">
+            <button className={btnPrimary}>تطبيق التصفية</button>
+            {hasFilters ? <Link href={`/finance?tab=${tab}`} className={btnGhost}>مسح التصفية</Link> : null}
+          </div>
+        </form>
+      </details>
+    </div>
   );
 }
 
@@ -201,10 +232,18 @@ function CompleteReceipt({ receipt, allowManual }: { receipt: Pick<Receipt, 'id'
   );
 }
 
-export function RevenueWorkflows({ data }: { data: FinanceData }) {
+export function RevenueWorkflows({ data, filter, openRecord }: { data: FinanceData; filter: ReactNode; openRecord: boolean }) {
   const recorders = data.centers.filter((c) => c.can_record);
   return (
     <div className="space-y-5">
+      {data.academy?.can_record || recorders.length ? (
+        <FinanceLaunch label="تسجيل إيراد" icon="money" description="سجّل توريد المال إلى خزينة الأكاديمية أو المركز." initiallyOpen={openRecord}>
+          <FinanceScopeOptions
+            academy={data.academy?.can_record ? <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy /> : null}
+            center={recorders.length ? <ReceiptForm centers={recorders} accounts={data.accounts} /> : null} />
+        </FinanceLaunch>
+      ) : null}
+      {filter}
       {data.academy_cashboxes ? <Section title="خزينة الأكاديمية">
         {data.academy_cashboxes.length ? <DataTable head={['الصندوق أو الحساب', 'العملة', 'الرصيد']}>
           {data.academy_cashboxes.map((a) => <tr key={a.id}>
@@ -213,20 +252,18 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
         </DataTable> : <Empty>لا توجد صناديق أو حسابات بهذه العملة.</Empty>}
       </Section> : null}
       {data.academy?.can_record ? <>
-        <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy />
         <details className="space-y-3">
           <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل رصيد افتتاحي للأكاديمية</summary>
           <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy opening />
         </details>
       </> : null}
       {recorders.length > 0 ? <>
-        <ReceiptForm centers={recorders} accounts={data.accounts} />
         <details className="space-y-3">
           <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل رصيد افتتاحي</summary>
           <ReceiptForm centers={recorders} accounts={data.accounts} opening />
         </details>
       </> : null}
-      <Section title="الأرصدة المتاحة">
+      <div id="finance-available" className="scroll-mt-24"><Section title="الأرصدة المتاحة">
         {data.balances.length ? <DataTable head={['الجهة', 'مصدر الرصيد', 'العملة', 'المتاح', 'الدفعات']}>
           {data.balances.map((b) => <tr key={b.lots[0]?.id}>
             <td className={cell}>{b.center}</td>
@@ -245,6 +282,7 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
           </tr>)}
         </DataTable> : <Empty>لا توجد أرصدة متاحة.</Empty>}
       </Section>
+      </div>
       <Section title="الإيرادات والأرصدة الافتتاحية">
         {data.receipts.length ? <DataTable head={['رقم الدفعة وتاريخها', 'الجهة والمصدر', 'المبلغ والمتبقي', 'سعر يوم الدفعة', 'العكس']}>
           {data.receipts.map((r) => {
@@ -393,9 +431,13 @@ function ReverseAcademyOperation({ id, operation }: { id: string; operation: key
   </details>;
 }
 
-export function AcademyTransfers({ data }: { data: AcademyTransferData }) {
+export function AcademyTransfers({ data, openRecord }: { data: AcademyTransferData; openRecord: boolean }) {
   return <div className="space-y-5">
-    {data.can_record ? data.accounts.length > 1 ? <AcademyTransferForm data={data} /> :
+    {data.can_record ? data.accounts.length > 1 ? (
+      <FinanceLaunch label="نقل بين صندوقين" icon="transfer" initiallyOpen={openRecord}>
+        <AcademyTransferForm data={data} />
+      </FinanceLaunch>
+    ) :
       <Notice kind="info">يلزم صندوقان لإجراء التحويل. يمكنك إعداد صندوق بالعملة المطلوبة من <Link className="underline" href="/finance?tab=revenue&center=academy">إيرادات الأكاديمية</Link>.</Notice> : null}
     <Section title="سجل تحويلات خزينة الأكاديمية">
       {data.transfers.length ? <DataTable head={['التحويل', 'الصناديق', 'المبلغ والسعر المثبّت', 'المرجع', 'العكس']}>
@@ -423,7 +465,7 @@ function ExpenseForm({ centers, academy = false }: { centers: FinanceCenter[]; a
   const action = useAction();
   const operation = useRef<string | null>(null);
   return <Card title={academy ? 'تسجيل مصروف للأكاديمية' : 'طلب مصروف لمركز'}>
-    <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => {
+    <form className="grid items-end gap-3 sm:grid-cols-2" onSubmit={(event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const fields = new FormData(form);
@@ -436,7 +478,7 @@ function ExpenseForm({ centers, academy = false }: { centers: FinanceCenter[]; a
       <Field label="البيان" htmlFor={`${prefix}-title`}><input id={`${prefix}-title`} name="title" required minLength={2} maxLength={200} className={inputCls} /></Field>
       <Field label="المبلغ" htmlFor={`${prefix}-amount`}><input id={`${prefix}-amount`} name="amount" type="number" dir="ltr" min="0.01" step="0.01" required className={inputCls} /></Field>
       <Field label="عملة الصرف" htmlFor={`${prefix}-currency`}><select id={`${prefix}-currency`} name="currency" className={inputCls}>{optionCurrency}</select></Field>
-      <button className={btnPrimary} disabled={!action.ready || action.busy}>طلب الاعتماد</button>
+      <button className={btnPrimary} disabled={!action.ready || action.busy}>إرسال للموافقة</button>
       <div className="col-span-full">{action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}</div>
     </form>
   </Card>;
@@ -461,16 +503,18 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
   const preview = () => action.run(() => rpc<AllocationPlan>('pay_finance_voucher', { p_id: v.id }), {
     refresh: false, onOk: setPlan,
   });
-  return <Card title={`سند صرف ${v.number} · ${v.title}`}>
-    <div id={`voucher-${v.id}`} className="space-y-3">
+  return <Card title={v.title} className="min-w-0">
+    <div id={`voucher-${v.id}`} className="scroll-mt-24 space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <FinanceStatus status={v.status} /><span>{v.center}</span>
+        <FinanceStatus status={v.status} /><span>سند صرف {v.number}</span><span>{v.center}</span>
         {v.funded_by_academy ? <span className="font-bold text-navy">خزينة الأكاديمية</span> : null}
         <span dir="ltr" className="font-bold">{financeTotals(v.amounts)}</span>
         <span>{v.paid_on ?? v.created_at.slice(0, 10)}</span>
         {v.methods ? <span>{v.methods.map((m) => COLLECTION_METHODS[m]).join('، ')}</span> : null}
       </div>
-      <div className="flex flex-wrap gap-3 text-sm text-ink-muted">
+      <details>
+        <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold text-navy">عرض تفاصيل السند</summary>
+        <div className="flex flex-wrap gap-3 text-sm text-ink-muted">
         {v.creator ? <span>أعدّه {v.creator} · {stamp(v.created_at)}</span> : null}
         {v.approver && v.decided_at ? <span>القرار بواسطة {v.approver} · {stamp(v.decided_at)}</span> : null}
         {v.payer && v.paid_at ? <span>صرفه {v.payer} · {stamp(v.paid_at)}</span> : null}
@@ -485,6 +529,7 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
           <PdfDownload path={`/payroll-print?book=${v.payroll_id}`} label="تنزيل الكتاب" />
         </> : null}
       </div>
+      </details>
       {v.can_attach ? <details><summary className="cursor-pointer text-sm font-bold">إرفاق مستند</summary>
         <FinanceAttachment endpoint={`/api/v1/finance/vouchers/${v.id}/attachments`} label="مستند الصرف" />
       </details> : null}
@@ -566,12 +611,23 @@ function CenterTreasurySettings({ centers }: { centers: FinanceCenter[] }) {
   </details>;
 }
 
-export function ExpenseWorkflows({ data }: { data: FinanceData }) {
+export function ExpenseWorkflows({ data, filter, openRequest }: { data: FinanceData; filter: ReactNode; openRequest: boolean }) {
   const action = useAction();
   const creators = data.centers.filter((c) => c.can_create);
   return <div className="space-y-5">
-    {data.academy?.can_create ? <ExpenseForm centers={[]} academy /> : null}
-    {creators.length > 0 ? <ExpenseForm centers={creators} /> : null}
+    {data.academy?.can_create || creators.length ? (
+      <FinanceLaunch label="طلب مصروف" icon="plan" description="يُرسل الطلب للاعتماد قبل صرف المبلغ." initiallyOpen={openRequest}>
+        <FinanceScopeOptions
+          academy={data.academy?.can_create ? <ExpenseForm centers={[]} academy /> : null}
+          center={creators.length ? <ExpenseForm centers={creators} /> : null} />
+      </FinanceLaunch>
+    ) : null}
+    <ol aria-label="مراحل سند الصرف" className="grid grid-cols-3 divide-x divide-x-reverse divide-line rounded-xl border border-line bg-white text-center text-sm font-bold text-navy">
+      {['الطلب', 'الاعتماد', 'الصرف'].map((step, i) => <li key={step} className="px-1 py-2 sm:p-3">
+        <span aria-hidden="true" className="me-1 inline-grid h-6 w-6 place-items-center rounded-full bg-gold-soft text-gold-700">{i + 1}</span>{step}
+      </li>)}
+    </ol>
+    {filter}
     {data.can_manage_center_treasuries && data.centers.length > 0 ? <CenterTreasurySettings centers={data.centers} /> : null}
     {data.requests.length > 0 ? <Section title="طلبيات معتمدة">
       <DataTable head={['الطلبية', 'المبلغ المعتمد', 'الإجراء']}>

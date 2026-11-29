@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, btnDanger, btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
+import Link from 'next/link';
+import { Badge, btnDanger, btnGhost, btnPrimary, Empty, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import type { Account, CenterOpt } from './FinanceForms';
@@ -17,7 +18,7 @@ const STATUS: Record<string, { label: string; tone: 'gold' | 'navy' | 'green' | 
 };
 
 /** المصروفات: طلب، ثم موافقة، ثم صرف من خزينة؛ والطلبية المعتمدة تتحول إلى مصروف بضغطة */
-export function Expenses({ expenses, requests, accounts, centers, canDecide, canPay }: { expenses: Expense[]; requests: OpenRequest[]; accounts: Account[]; centers: CenterOpt[]; canDecide: boolean; canPay: boolean }) {
+export function Expenses({ expenses, requests, accounts, centers, canDecide, canPay, status }: { expenses: Expense[]; requests: OpenRequest[]; accounts: Account[]; centers: CenterOpt[]; canDecide: boolean; canPay: boolean; status?: string }) {
   const { busy, error, done, ready, run } = useAction();
   const [center, setCenter] = useState('');
   const [title, setTitle] = useState('');
@@ -28,6 +29,8 @@ export function Expenses({ expenses, requests, accounts, centers, canDecide, can
   const items = (c?: string) => accounts.filter((a) => a.type === 'expense' && a.currency === c);
   const boxes = (c: string) => accounts.filter((a) => a.can_disburse && (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
 
+  const active = status && Object.hasOwn(STATUS, status) ? status : null;
+  const shown = active ? expenses.filter((expense) => expense.status === active) : expenses;
   return (
     <div className="space-y-4">
       {centers.length ? (
@@ -82,9 +85,11 @@ export function Expenses({ expenses, requests, accounts, centers, canDecide, can
         </div>
       ) : null}
 
-      {expenses.length ? (
+      {active ? <div className="flex flex-wrap items-center gap-3"><Badge tone={STATUS[active]!.tone}>{STATUS[active]!.label}</Badge>
+        <Link className="text-sm font-bold text-navy underline" href="/finance?tab=expenses-legacy">عرض كل المصروفات السابقة</Link></div> : null}
+      {shown.length ? (
         <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-          {expenses.map((x) => {
+          {shown.map((x) => {
             const st = STATUS[x.status]!;
             const t = treasury[x.id] ?? boxes(x.currency)[0]?.id ?? '';
             return (
@@ -112,7 +117,7 @@ export function Expenses({ expenses, requests, accounts, centers, canDecide, can
             );
           })}
         </ul>
-      ) : null}
+      ) : <Empty>لا توجد مصروفات ضمن هذه الحالة.</Empty>}
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );

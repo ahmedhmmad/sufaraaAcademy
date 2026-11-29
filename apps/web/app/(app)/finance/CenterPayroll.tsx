@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { DataTable, cell } from '@/components/ListKit';
 import { Card, Empty, Field, Notice, btnGhost, btnPrimary, inputCls } from '@/components/ui';
@@ -8,6 +8,7 @@ import { FINANCE_CURRENCIES, financeAmount, financeTotals, type CenterPayroll as
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import { FinanceStatus } from './Workflows';
+import { FinanceLaunch } from './FinanceDialog';
 
 function PayrollBook({ book, scope }: { book: Book; scope?: FinanceCenter }) {
   const action = useAction();
@@ -30,11 +31,14 @@ function PayrollBook({ book, scope }: { book: Book; scope?: FinanceCenter }) {
   return <Card title={`${book.center_name} · ${book.period.slice(0, 7)}`}>
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
+        <bdi dir="ltr" className="font-extrabold tabular-nums text-navy">{financeTotals(book.totals) || '—'}</bdi>
         {book.status === 'approved' ? <FinanceStatus status={book.voucher_status ?? 'approved'} /> : <FinanceStatus status={book.status} />}
         {book.voucher_id ? <Link className="font-bold underline" href={`/finance?tab=expenses&center=${book.center_id}#voucher-${book.voucher_id}`}>سند صرف {book.voucher_number}</Link> : null}
         {book.status === 'approved' ? <Link className="font-bold underline" href={`/payroll-print?book=${book.id}`}>كتاب كشف الرواتب</Link> : null}
       </div>
       {rows.length ? (
+        <details open={editable}>
+          <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-bold text-navy">عرض بنود الكشف ({rows.length})</summary>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void change('save'); }}>
           <DataTable head={['الموظف', 'الحلقة أو الدورة', 'الدورية', 'العملة', 'الأساسي', 'المكافآت', 'الخصومات', 'الصافي', 'الحضور والغياب', 'البيان']}>
             {rows.map((r, i) => <tr key={r.line_id}>
@@ -69,6 +73,7 @@ function PayrollBook({ book, scope }: { book: Book; scope?: FinanceCenter }) {
               onClick={() => change('submit')}>إرسال للمشرف العام</button>
           </div> : null}
         </form>
+        </details>
       ) : <Empty>لا توجد إعدادات راتب شهرية أو ربع سنوية لهذا المركز والفترة. أضف بنود الموظفين من قسم إعدادات الرواتب السابقة.</Empty>}
       {book.status === 'submitted' && scope?.can_approve ? <div className="flex flex-wrap gap-2">
         {book.can_approve ? <button className={btnPrimary} disabled={disabled} onClick={() => change('approve')}>اعتماد الكشف وإنشاء السند</button> : null}
@@ -79,7 +84,7 @@ function PayrollBook({ book, scope }: { book: Book; scope?: FinanceCenter }) {
   </Card>;
 }
 
-export function CenterPayroll({ data }: { data: FinanceData }) {
+export function CenterPayroll({ data, filter }: { data: FinanceData; filter: ReactNode }) {
   const action = useAction();
   const [opened, setOpened] = useState<Book | null>(null);
   const preparers = data.centers.filter((c) => c.can_prepare);
@@ -87,21 +92,22 @@ export function CenterPayroll({ data }: { data: FinanceData }) {
     { ...opened, totals: {}, voucher_number: null, voucher_status: null }, ...data.payroll,
   ] : data.payroll;
   return <div className="space-y-5">
-    {preparers.length > 0 ? <Card title="إعداد كشف رواتب">
+    {preparers.length > 0 ? <FinanceLaunch label="إعداد كشف رواتب" icon="calendar" description="اختر المركز والشهر لفتح الكشف.">
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => {
         e.preventDefault();
         const form = new FormData(e.currentTarget);
         void action.run(() => rpc<Book>('finance_payroll_action', {
           p_center: form.get('center'), p_period: `${form.get('month')}-01`, p_action: 'prepare',
-        }), { onOk: setOpened });
+        }), { success: 'فُتح الكشف. يمكنك مراجعته ضمن الكشوف الشهرية.', onOk: setOpened });
       }}>
         <Field label="المركز" htmlFor="salary-center"><select id="salary-center" name="center" className={inputCls}>{preparers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
         <Field label="شهر الكشف" htmlFor="salary-month"><input id="salary-month" name="month" type="month" required
           defaultValue={preparers[0]?.today.slice(0, 7)} className={inputCls} /></Field>
         <button className={btnPrimary} disabled={!action.ready || action.busy}>فتح الكشف</button>
       </form>
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-    </Card> : null}
+      {action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}
+    </FinanceLaunch> : null}
+    {filter}
     {books.length ? books.map((b) => <PayrollBook key={`${b.id}:${b.version}`} book={b} scope={data.centers.find((c) => c.id === b.center_id)} />)
       : <Empty>لا توجد كشوف رواتب ضمن نتائج التصفية.</Empty>}
   </div>;
