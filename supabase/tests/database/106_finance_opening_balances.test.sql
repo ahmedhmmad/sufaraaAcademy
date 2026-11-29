@@ -26,7 +26,7 @@ insert into public.center_memberships (user_id,center_id,role) values
   ('a0000000-0000-0000-0000-000000000002','c0000000-0000-0000-0000-00000000000a','teacher');
 insert into public.accounts (id,code,name,type,subtype,currency,center_id) values
   ('d0000000-0000-0000-0000-000000000001','OP-USD-A','صندوق دولار','asset','treasury','USD','c0000000-0000-0000-0000-00000000000a'),
-  ('d0000000-0000-0000-0000-000000000002','OP-EGP','صندوق مشترك','asset','bank','EGP',null),
+  ('d0000000-0000-0000-0000-000000000002','OP-EGP','صندوق جنيه للمركز','asset','bank','EGP','c0000000-0000-0000-0000-00000000000a'),
   ('d0000000-0000-0000-0000-000000000003','OP-GBP-A','صندوق إسترليني','asset','treasury','GBP','c0000000-0000-0000-0000-00000000000a'),
   ('d0000000-0000-0000-0000-000000000004','OP-USD-B','صندوق دولار ب','asset','treasury','USD','c0000000-0000-0000-0000-00000000000b'),
   ('d0000000-0000-0000-0000-000000000005','OP-EGP-B','صندوق جنيه ب','asset','treasury','EGP','c0000000-0000-0000-0000-00000000000b'),
@@ -89,8 +89,8 @@ select is(pg_temp.err($$ select pg_temp.opening('a','2','EGP',1100,'existing') $
   'later deposits cannot be counted as opening funds');
 insert into results values ('existing',pg_temp.opening('a','2','EGP',800,'existing'));
 select ok(pg_temp.result('existing')->>'entry_id' is null,'a booked balance is reserved without a new posting');
-select is(pg_temp.err($$ select pg_temp.opening('b','2','EGP',300,'existing') $$),'invalid_state|finance_opening_unavailable',
-  'another center cannot reuse money already reserved at opening');
+select is(pg_temp.err($$ select pg_temp.opening('b','2','EGP',300,'existing') $$),'validation_failed|finance_opening_account',
+  'another center cannot use a separately owned cashbox');
 insert into results values ('pending',pg_temp.opening('a','3','GBP',15,'equity'));
 select ok(pg_temp.result('pending')->>'rates' is null,'opening can wait for an exact-dated quote');
 select is(public.record_finance_receipt(p_center := 'c0000000-0000-0000-0000-00000000000a',

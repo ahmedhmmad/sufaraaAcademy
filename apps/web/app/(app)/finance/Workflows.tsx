@@ -9,7 +9,7 @@ import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inp
 import { rpc, type Result } from '@/lib/client-api';
 import {
   COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeTotals,
-  type Allocation, type AllocationPlan, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type Voucher, type VoucherMetadata,
+  type Allocation, type AllocationPlan, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type Voucher, type VoucherMetadata,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
 import { FinanceAttachment } from './FinanceAttachment';
@@ -26,8 +26,9 @@ export function FinanceFilters({ tab, data, values }: {
   return (
     <form action="/finance" className="grid items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3 xl:grid-cols-6">
       <input type="hidden" name="tab" value={tab} />
-      <Field label="المركز" htmlFor="fin-center"><select id="fin-center" name="center" defaultValue={values.center} className={inputCls}>
-        <option value="">جميع المراكز</option>{data.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      <Field label={tab === 'revenue' ? 'الجهة' : 'المركز'} htmlFor="fin-center"><select id="fin-center" name="center" defaultValue={values.center} className={inputCls}>
+        <option value="">{tab === 'revenue' ? 'جميع الجهات' : 'جميع المراكز'}</option>
+        {tab === 'revenue' && data.academy ? <option value="academy">الأكاديمية</option> : null}{data.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select></Field>
       <Field label="من تاريخ" htmlFor="fin-from"><input id="fin-from" type="date" name="from" defaultValue={values.from} className={inputCls} /></Field>
       <Field label="إلى تاريخ" htmlFor="fin-to"><input id="fin-to" type="date" name="to" defaultValue={values.to} className={inputCls} /></Field>
@@ -81,8 +82,8 @@ function manualRates(form: FormData) {
   };
 }
 
-function ReceiptForm({ centers, accounts, opening = false }: {
-  centers: FinanceCenter[]; accounts: FinanceData['accounts']; opening?: boolean;
+function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
+  centers: RevenueOwner[]; accounts: FinanceData['accounts']; opening?: boolean; academy?: boolean;
 }) {
   const action = useAction();
   const [center, setCenter] = useState(centers[0]?.id ?? '');
@@ -93,16 +94,17 @@ function ReceiptForm({ centers, accounts, opening = false }: {
   const [manual, setManual] = useState(false);
   const [canSavePending, setCanSavePending] = useState(false);
   const operation = useRef<string | null>(null);
-  const prefix = opening ? 'opening' : 'in';
-  const title = opening ? 'الرصيد الافتتاحي' : 'التوريد';
-  const availableAccounts = accounts.filter((a) => a.currency === currency && (!a.center_id || a.center_id === center));
+  const prefix = academy ? 'academy-in' : opening ? 'opening' : 'in';
+  const title = academy ? 'إيراد الأكاديمية' : opening ? 'الرصيد الافتتاحي' : 'التوريد';
+  const ownerId = academy ? null : center;
+  const availableAccounts = accounts.filter((a) => a.currency === currency && a.center_id === ownerId);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const pending = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'pending';
     const args = {
-      p_center: center, p_on: date, p_currency: currency, p_amount: String(form.get('amount')),
+      p_center: ownerId, p_on: date, p_currency: currency, p_amount: String(form.get('amount')),
       p_account: form.get('account') || null, p_operation: operation.current ??= crypto.randomUUID(),
       ...(opening ? { p_mode: openingMode, p_reference: form.get('reference') } : { p_method: form.get('method') }),
     };
@@ -119,23 +121,23 @@ function ReceiptForm({ centers, accounts, opening = false }: {
   }
 
   return (
-    <Card title={opening ? 'تسجيل رصيد افتتاحي' : 'تسجيل توريد'}>
+    <Card title={academy ? 'تسجيل إيراد للأكاديمية' : opening ? 'تسجيل رصيد افتتاحي' : 'تسجيل إيراد لمركز'}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="المركز" htmlFor={`${prefix}-center`}><select id={`${prefix}-center`} value={center} className={inputCls} onChange={(e) => {
+          {!academy ? <Field label="المركز" htmlFor={`${prefix}-center`}><select id={`${prefix}-center`} value={center} className={inputCls} onChange={(e) => {
             setCenter(e.target.value); setDate(centers.find((c) => c.id === e.target.value)?.today ?? '');
             setManual(false); setCanSavePending(false);
-          }}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
+          }}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field> : null}
           <Field label={opening ? 'تاريخ الرصيد الافتتاحي' : 'تاريخ التوريد'} htmlFor={`${prefix}-date`}><input id={`${prefix}-date`} type="date" value={date} max={scope?.today} required className={inputCls}
             onChange={(e) => { setDate(e.target.value); setCanSavePending(false); }} /></Field>
           <Field label="المبلغ" htmlFor={`${prefix}-amount`}><input id={`${prefix}-amount`} name="amount" type="number" min="0.01" step="0.01" dir="ltr" required className={inputCls} /></Field>
           <Field label="العملة" htmlFor={`${prefix}-cur`}><select id={`${prefix}-cur`} value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>{optionCurrency}</select></Field>
-          {!opening ? <Field label="طريقة التحصيل" htmlFor="in-method"><select id="in-method" name="method" className={inputCls}>
+          {!opening ? <Field label="طريقة التحصيل" htmlFor={`${prefix}-method`}><select id={`${prefix}-method`} name="method" className={inputCls}>
             {methods.map(([key, label]) => <option value={key} key={key}>{label}</option>)}
           </select></Field> : null}
           <Field label="الصندوق أو الحساب" htmlFor={`${prefix}-account`}><select key={center + currency}
             id={`${prefix}-account`} name="account" required={opening} className={inputCls}>
-            <option value="">{opening ? 'اختر صندوقًا أو حسابًا' : 'بلا حساب محدد'}</option>
+            <option value="">{opening ? 'اختر صندوقًا أو حسابًا' : academy ? 'الخزينة الافتراضية للأكاديمية' : 'الخزينة الافتراضية للمركز'}</option>
             {availableAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select></Field>
           {opening ? <>
@@ -154,7 +156,12 @@ function ReceiptForm({ centers, accounts, opening = false }: {
               ? 'يُتاح للصرف من الجزء المتاح في الدفاتر دون إنشاء قيد إضافي.'
               : openingMode === 'equity' ? 'يُثبت بقيد في حساب حقوق الملكية والأرصدة الافتتاحية.'
               : 'حدّد هل سبق تسجيل المبلغ في رصيد الصندوق.'}</p>
-            {!availableAccounts.length ? <p className="col-span-full text-sm text-ink-muted">أعدّ صندوقًا أو حسابًا لهذه العملة من أدوات المحاسب.</p> : null}
+            {!availableAccounts.length ? <div className="col-span-full">
+              <button type="button" className={btnGhost} disabled={!action.ready || action.busy}
+                onClick={() => action.run(() => rpc('create_finance_cashbox', { p_center: center, p_currency: currency }), { success: 'أُعدّت خزينة المركز' })}>
+                إعداد خزينة المركز بهذه العملة
+              </button>
+            </div> : null}
           </> : null}
         </div>
         {manual ? <ManualFields /> : null}
@@ -179,7 +186,7 @@ function CompleteReceipt({ receipt, allowManual }: { receipt: Receipt; allowManu
       const form = new FormData(event.currentTarget);
       void action.run(async () => {
         if (manual) return rpc('record_finance_receipt', { ...args, ...manualRates(form) });
-        const quote = await rateQuote(receipt.received_on, receipt.center_id);
+        const quote = await rateQuote(receipt.received_on, receipt.center_id ?? 'academy');
         return quote.ok ? rpc('record_finance_receipt', { ...args, p_quote: quote.data.id }) : quote;
       });
     }}>
@@ -197,6 +204,14 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
   const recorders = data.centers.filter((c) => c.can_record);
   return (
     <div className="space-y-5">
+      {data.academy_cashboxes ? <Section title="خزينة الأكاديمية">
+        {data.academy_cashboxes.length ? <DataTable head={['الصندوق أو الحساب', 'العملة', 'الرصيد']}>
+          {data.academy_cashboxes.map((a) => <tr key={a.id}>
+            <td className={cell}>{a.name}</td><td className={cell}>{a.currency}</td><td className={cell}>{financeAmount(a.amount)}</td>
+          </tr>)}
+        </DataTable> : <Empty>لا توجد صناديق أو حسابات بهذه العملة.</Empty>}
+      </Section> : null}
+      {data.academy?.can_record ? <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy /> : null}
       {recorders.length > 0 ? <>
         <ReceiptForm centers={recorders} accounts={data.accounts} />
         <details className="space-y-3">
@@ -205,7 +220,7 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
         </details>
       </> : null}
       <Section title="الأرصدة المتاحة">
-        {data.balances.length ? <DataTable head={['المركز', 'مصدر الرصيد', 'العملة', 'المتاح', 'الدفعات']}>
+        {data.balances.length ? <DataTable head={['الجهة', 'مصدر الرصيد', 'العملة', 'المتاح', 'الدفعات']}>
           {data.balances.map((b) => <tr key={b.lots[0]?.id}>
             <td className={cell}>{b.center}</td>
             <td className={cell}>{b.account} · {FINANCE_SOURCE_LABELS[b.method]}</td>
@@ -213,18 +228,18 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
             <td className={cell}>{financeAmount(b.amount)}</td>
             <td className={cell}><details><summary className="cursor-pointer">{b.lots.length} دفعة</summary><ul>
               {b.lots.map((lot) => <li key={lot.id}>
-                <a className="font-bold text-navy underline" href={`/finance?tab=revenue&center=${b.center_id}&from=${lot.date}&to=${lot.date}#receipt-${lot.id}`}>{b.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {lot.number}</a> · {financeAmount(lot.amount)} {b.currency}
+                <a className="font-bold text-navy underline" href={`/finance?tab=revenue&center=${b.center_id ?? 'academy'}&from=${lot.date}&to=${lot.date}#receipt-${lot.id}`}>{b.method === 'opening' ? 'رصيد افتتاحي' : b.center_id === null ? 'إيراد الأكاديمية' : 'توريد'} {lot.number}</a> · {financeAmount(lot.amount)} {b.currency}
               </li>)}
             </ul></details></td>
           </tr>)}
         </DataTable> : <Empty>لا توجد أرصدة متاحة.</Empty>}
       </Section>
-      <Section title="دفعات التوريد والأرصدة الافتتاحية">
-        {data.receipts.length ? <DataTable head={['رقم الدفعة وتاريخها', 'المركز والمصدر', 'المبلغ والمتبقي', 'سعر يوم الدفعة']}>
+      <Section title="الإيرادات والأرصدة الافتتاحية">
+        {data.receipts.length ? <DataTable head={['رقم الدفعة وتاريخها', 'الجهة والمصدر', 'المبلغ والمتبقي', 'سعر يوم الدفعة']}>
           {data.receipts.map((r) => {
-            const scope = data.centers.find((c) => c.id === r.center_id);
+            const scope = r.center_id === null ? data.academy : data.centers.find((c) => c.id === r.center_id);
             return <tr key={r.id} id={`receipt-${r.id}`} className="target:bg-gold-soft">
-              <td className={cell}><b>{r.method === 'opening' ? 'رصيد افتتاحي' : 'توريد'} {r.number}</b><br />{r.received_on}</td>
+              <td className={cell}><b>{r.method === 'opening' ? 'رصيد افتتاحي' : r.center_id === null ? 'إيراد الأكاديمية' : 'توريد'} {r.number}</b><br />{r.received_on}</td>
               <td className={cell}>{r.center}<br />{r.account} · {FINANCE_SOURCE_LABELS[r.method]}</td>
               <td className={cell}><b dir="ltr">{financeAmount(r.amount)} {r.currency}</b><br />المتبقي {financeAmount(r.remaining)}</td>
               <td className={cell}>{r.rates ? <details>

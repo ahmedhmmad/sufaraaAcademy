@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const date = searchParams.get('date') ?? '';
   const center = searchParams.get('center') ?? '';
-  if (!UUID_RE.test(center) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) ||
+  if ((center !== 'academy' && !UUID_RE.test(center)) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) ||
       new Date(date).toISOString().slice(0, 10) !== date) {
     return NextResponse.json({ message: 'تحقق من المركز وتاريخ التوريد' }, { status: 400 });
   }
@@ -17,8 +17,9 @@ export async function GET(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ message: 'سجّل الدخول أولاً' }, { status: 401 });
   const { data } = await supabase.rpc('finance_workflows', { p_tab: 'permissions' });
-  const scope = (data as FinanceData | null)?.centers.find((c) => c.id === center);
-  if (!scope?.can_record) return NextResponse.json({ message: 'لا تملك صلاحية تسجيل توريد لهذا المركز' }, { status: 403 });
+  const finance = data as FinanceData | null;
+  const scope = center === 'academy' ? finance?.academy : finance?.centers.find((c) => c.id === center);
+  if (!scope?.can_record) return NextResponse.json({ message: 'لا تملك صلاحية تسجيل إيراد لهذه الجهة' }, { status: 403 });
   if (date > scope.today) return NextResponse.json({ message: 'تاريخ التوريد في المستقبل' }, { status: 400 });
 
   const quotes = FINANCE_CURRENCIES.filter((currency) => currency !== 'USD');
