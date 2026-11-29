@@ -26,9 +26,10 @@ export const FINANCE_STATUS: Record<string, string> = {
 export interface FinanceCenter {
   id: string; name: string; today: string;
   can_record: boolean; can_manual: boolean; can_create: boolean; can_decide: boolean;
-  can_pay: boolean; can_prepare: boolean; can_approve: boolean;
+  can_pay: boolean; treasury_enabled: boolean; can_prepare: boolean; can_approve: boolean;
 }
 export type RevenueOwner = Pick<FinanceCenter, 'id' | 'name' | 'today' | 'can_record' | 'can_manual'>;
+export type ExpenseOwner = Pick<FinanceCenter, 'can_create' | 'can_decide' | 'can_pay'>;
 export interface Receipt {
   id: string; number: number; center_id: string | null; center: string; received_on: string;
   account: string; currency: string; amount: string; remaining: string; method: FinanceSource;
@@ -40,7 +41,7 @@ export interface Allocation {
   amount: string; target: string; covered: string; rounding: string; rate: string;
   rate_date: string; rate_source: string | null;
 }
-export interface AllocationPlan { date: string; payment_attempt: number; rows: Allocation[]; shortfall: Amounts; sufficient: boolean }
+export interface AllocationPlan { date: string; payment_attempt: number; funding_scope: 'academy' | 'center'; rows: Allocation[]; shortfall: Amounts; sufficient: boolean }
 export interface VoucherReversal {
   id: string; reason: string; reversed_at: string; actor: string | null; allocations: Allocation[];
   invoice_id: string | null; entries: { number: number; currency: string }[];
@@ -49,7 +50,8 @@ export interface VoucherMetadata {
   payment_attempt: number; can_reverse: boolean; reversals: VoucherReversal[];
 }
 export interface Voucher {
-  id: string; number: number; title: string; center_id: string; center: string; amounts: Amounts;
+  id: string; number: number; title: string; center_id: string | null; center: string; amounts: Amounts;
+  funded_by_academy: boolean;
   status: string; kind: string; methods: FinanceMethod[] | null; allocations: Allocation[] | null;
   request_id: string | null; request_number: string | null; payroll_id: string | null; invoice_id: string | null;
   can_attach: boolean; files: { id: string; name: string }[];
@@ -68,7 +70,8 @@ export interface CenterPayroll {
 }
 export interface FinanceData {
   centers: FinanceCenter[];
-  academy?: RevenueOwner | null;
+  academy?: (RevenueOwner & ExpenseOwner) | null;
+  can_manage_center_treasuries?: boolean;
   academy_cashboxes?: { id: string; name: string; currency: string; amount: string }[];
   accounts: { id: string; name: string; currency: string; center_id: string | null }[];
   receipts: Receipt[];

@@ -9,7 +9,7 @@ import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inp
 import { rpc, type Result } from '@/lib/client-api';
 import {
   COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeTotals,
-  type Allocation, type AllocationPlan, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type Voucher, type VoucherMetadata,
+  type Allocation, type AllocationPlan, type ExpenseOwner, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type Voucher, type VoucherMetadata,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
 import { FinanceAttachment } from './FinanceAttachment';
@@ -26,9 +26,9 @@ export function FinanceFilters({ tab, data, values }: {
   return (
     <form action="/finance" className="grid items-end gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-3 xl:grid-cols-6">
       <input type="hidden" name="tab" value={tab} />
-      <Field label={tab === 'revenue' ? 'الجهة' : 'المركز'} htmlFor="fin-center"><select id="fin-center" name="center" defaultValue={values.center} className={inputCls}>
-        <option value="">{tab === 'revenue' ? 'جميع الجهات' : 'جميع المراكز'}</option>
-        {tab === 'revenue' && data.academy ? <option value="academy">الأكاديمية</option> : null}{data.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      <Field label={tab === 'payroll' ? 'المركز' : 'الجهة'} htmlFor="fin-center"><select id="fin-center" name="center" defaultValue={values.center} className={inputCls}>
+        <option value="">{tab === 'payroll' ? 'جميع المراكز' : 'جميع الجهات'}</option>
+        {tab !== 'payroll' && data.academy ? <option value="academy">الأكاديمية</option> : null}{data.centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select></Field>
       <Field label="من تاريخ" htmlFor="fin-from"><input id="fin-from" type="date" name="from" defaultValue={values.from} className={inputCls} /></Field>
       <Field label="إلى تاريخ" htmlFor="fin-to"><input id="fin-to" type="date" name="to" defaultValue={values.to} className={inputCls} /></Field>
@@ -260,23 +260,24 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
   );
 }
 
-function ExpenseForm({ centers }: { centers: FinanceCenter[] }) {
+function ExpenseForm({ centers, academy = false }: { centers: FinanceCenter[]; academy?: boolean }) {
+  const prefix = academy ? 'academy-expense' : 'ex';
   const action = useAction();
   const operation = useRef<string | null>(null);
-  return <Card title="طلب مصروف">
+  return <Card title={academy ? 'تسجيل مصروف للأكاديمية' : 'طلب مصروف لمركز'}>
     <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5" onSubmit={(event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const fields = new FormData(form);
       void action.run(() => rpc('save_finance_expense', {
-        p_center: fields.get('center'), p_title: fields.get('title'), p_currency: fields.get('currency'),
+        p_center: academy ? null : fields.get('center'), p_title: fields.get('title'), p_currency: fields.get('currency'),
         p_amount: fields.get('amount'), p_operation: operation.current ??= crypto.randomUUID(),
       }), { success: 'أُرسل المصروف للاعتماد', onOk: () => { operation.current = null; form.reset(); } });
     }}>
-      <Field label="المركز" htmlFor="ex-center"><select id="ex-center" name="center" className={inputCls}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field>
-      <Field label="البيان" htmlFor="ex-title"><input id="ex-title" name="title" required minLength={2} maxLength={200} className={inputCls} /></Field>
-      <Field label="المبلغ" htmlFor="ex-amount"><input id="ex-amount" name="amount" type="number" dir="ltr" min="0.01" step="0.01" required className={inputCls} /></Field>
-      <Field label="عملة الصرف" htmlFor="ex-currency"><select id="ex-currency" name="currency" className={inputCls}>{optionCurrency}</select></Field>
+      {!academy ? <Field label="المركز" htmlFor="ex-center"><select id="ex-center" name="center" className={inputCls}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field> : null}
+      <Field label="البيان" htmlFor={`${prefix}-title`}><input id={`${prefix}-title`} name="title" required minLength={2} maxLength={200} className={inputCls} /></Field>
+      <Field label="المبلغ" htmlFor={`${prefix}-amount`}><input id={`${prefix}-amount`} name="amount" type="number" dir="ltr" min="0.01" step="0.01" required className={inputCls} /></Field>
+      <Field label="عملة الصرف" htmlFor={`${prefix}-currency`}><select id={`${prefix}-currency`} name="currency" className={inputCls}>{optionCurrency}</select></Field>
       <button className={btnPrimary} disabled={!action.ready || action.busy}>طلب الاعتماد</button>
       <div className="col-span-full">{action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}</div>
     </form>
@@ -295,7 +296,7 @@ function AllocationRows({ rows, restored = false }: { rows: Allocation[]; restor
   </DataTable>;
 }
 
-function VoucherCard({ voucher: v, center, metadata }: { voucher: Voucher; center?: FinanceCenter; metadata?: VoucherMetadata }) {
+function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?: ExpenseOwner | null; metadata?: VoucherMetadata }) {
   const action = useAction();
   const [plan, setPlan] = useState<AllocationPlan | null>(null);
   const [chosen, setChosen] = useState<FinanceMethod[]>([]);
@@ -306,6 +307,7 @@ function VoucherCard({ voucher: v, center, metadata }: { voucher: Voucher; cente
     <div id={`voucher-${v.id}`} className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <FinanceStatus status={v.status} /><span>{v.center}</span>
+        {v.funded_by_academy ? <span className="font-bold text-navy">خزينة الأكاديمية</span> : null}
         <span dir="ltr" className="font-bold">{financeTotals(v.amounts)}</span>
         <span>{v.paid_on ?? v.created_at.slice(0, 10)}</span>
         {v.methods ? <span>{v.methods.map((m) => COLLECTION_METHODS[m]).join('، ')}</span> : null}
@@ -328,7 +330,7 @@ function VoucherCard({ voucher: v, center, metadata }: { voucher: Voucher; cente
       {v.can_attach ? <details><summary className="cursor-pointer text-sm font-bold">إرفاق مستند</summary>
         <FinanceAttachment endpoint={`/api/v1/finance/vouchers/${v.id}/attachments`} label="مستند الصرف" />
       </details> : null}
-      {v.status === 'pending' && center?.can_decide ? <div className="flex gap-2">
+      {v.status === 'pending' && scope?.can_decide ? <div className="flex gap-2">
         <button className={btnPrimary} disabled={!action.ready || action.busy} onClick={() => action.run(() => rpc('decide_finance_expense', { p_id: v.id, p_approve: true }))}>اعتماد</button>
         <button className={btnDanger} disabled={!action.ready || action.busy} onClick={() => action.run(() => rpc('decide_finance_expense', { p_id: v.id, p_approve: false }))}>رفض</button>
       </div> : null}
@@ -359,9 +361,10 @@ function VoucherCard({ voucher: v, center, metadata }: { voucher: Voucher; cente
           <AllocationRows rows={reversal.allocations} restored />
         </div>)}
       </details> : null}
-      {v.status === 'approved' && center?.can_pay ? <div className="space-y-3">
+      {v.status === 'approved' && scope?.can_pay ? <div className="space-y-3">
         <button className={btnGhost} disabled={!action.ready || action.busy} onClick={preview}>{plan ? 'تحديث توزيع الخصم' : 'معاينة توزيع الخصم'}</button>
         {plan ? <>
+          <p className="text-sm font-bold text-navy">{plan.funding_scope === 'academy' ? 'الخصم من خزينة الأكاديمية' : 'الخصم من خزينة المركز'}</p>
           {plan.rows.length > 0 ? <AllocationRows rows={plan.rows} /> : null}
           {plan.sufficient ? <>
             <fieldset className="flex flex-wrap gap-3">
@@ -383,11 +386,33 @@ function VoucherCard({ voucher: v, center, metadata }: { voucher: Voucher; cente
   </Card>;
 }
 
+function CenterTreasurySettings({ centers }: { centers: FinanceCenter[] }) {
+  const action = useAction();
+  return <details className="space-y-3">
+    <summary className="cursor-pointer text-sm font-bold text-navy">إعدادات الصرف من خزائن المراكز</summary>
+    <DataTable head={['المركز', 'مصدر الصرف', 'الإجراء']}>
+      {centers.map((center) => <tr key={center.id}>
+        <td className={cell}>{center.name}</td>
+        <td className={cell}>{center.treasury_enabled ? 'خزينة المركز' : 'خزينة الأكاديمية'}</td>
+        <td className={cell}><button type="button" className={btnGhost} disabled={!action.ready || action.busy}
+          onClick={() => action.run(() => rpc('set_finance_center_disbursement', {
+            p_center: center.id, p_enabled: !center.treasury_enabled,
+          }), { success: center.treasury_enabled ? 'أُوقف الصرف من خزينة المركز' : 'فُعّل الصرف من خزينة المركز' })}>
+          {center.treasury_enabled ? 'إيقاف الصرف من المركز' : 'تفعيل الصرف من المركز'}
+        </button></td>
+      </tr>)}
+    </DataTable>
+    {action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}
+  </details>;
+}
+
 export function ExpenseWorkflows({ data }: { data: FinanceData }) {
   const action = useAction();
   const creators = data.centers.filter((c) => c.can_create);
   return <div className="space-y-5">
+    {data.academy?.can_create ? <ExpenseForm centers={[]} academy /> : null}
     {creators.length > 0 ? <ExpenseForm centers={creators} /> : null}
+    {data.can_manage_center_treasuries && data.centers.length > 0 ? <CenterTreasurySettings centers={data.centers} /> : null}
     {data.requests.length > 0 ? <Section title="طلبيات معتمدة">
       <DataTable head={['الطلبية', 'المبلغ المعتمد', 'الإجراء']}>
         {data.requests.map((r) => <tr key={r.id}>
@@ -402,7 +427,7 @@ export function ExpenseWorkflows({ data }: { data: FinanceData }) {
     </Section> : null}
     <Section title="سندات الصرف">
       <div className="space-y-4">
-        {data.vouchers.length ? data.vouchers.map((v) => <VoucherCard key={v.id} voucher={v} center={data.centers.find((c) => c.id === v.center_id)} metadata={data.voucher_metadata?.[v.id]} />)
+        {data.vouchers.length ? data.vouchers.map((v) => <VoucherCard key={v.id} voucher={v} scope={v.center_id === null ? data.academy : data.centers.find((c) => c.id === v.center_id)} metadata={data.voucher_metadata?.[v.id]} />)
           : <Empty>لا توجد سندات ضمن نتائج التصفية.</Empty>}
       </div>
     </Section>

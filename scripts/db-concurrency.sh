@@ -112,6 +112,7 @@ race "AC-5.2 اعتمادان متزامنان للخطوة نفسها من مش
 # Finance vouchers compete for one receipt; both operators previewed the same balance.
 psql_c <<'SQL'
 select set_config('request.jwt.claims','{"sub":"ac000000-0000-0000-0000-000000000001","aal":"aal2","role":"authenticated"}',false);
+select public.set_finance_center_disbursement('cc000000-0000-0000-0000-00000000000a',true);
 select public.record_finance_receipt(p_center := 'cc000000-0000-0000-0000-00000000000a',
   p_operation := gen_random_uuid(),p_on := current_date,p_amount := 100,p_currency := 'EGP',p_method := 'cash');
 insert into public.finance_vouchers (id,center_id,title,kind,status,amounts,created_by) values
@@ -155,5 +156,27 @@ race "عكس سند الصرف نفسه من جلستين" ac000000-0000-0000-00
   "^تصحيح سند التزامن$" \
   "select count(*) || ':' || (select remaining from public.finance_receipts where center_id = 'cc000000-0000-0000-0000-00000000000a' and method='cash')
      from public.finance_voucher_reversals where voucher_id = 'cc910000-0000-0000-0000-000000000001';" "1:100.00"
+
+# Vouchers from different centers share the academy balance while their treasuries are paused.
+psql_c <<'SQL'
+select set_config('request.jwt.claims','{"sub":"ac000000-0000-0000-0000-000000000001","aal":"aal2","role":"authenticated"}',false);
+select public.set_finance_center_disbursement('cc000000-0000-0000-0000-00000000000a',false);
+select public.record_finance_receipt(p_center := null,p_operation := gen_random_uuid(),
+  p_on := current_date,p_amount := 100,p_currency := 'GBP',p_method := 'cash');
+insert into public.finance_vouchers (id,center_id,title,kind,status,amounts,created_by) values
+  ('cc910000-0000-0000-0000-000000000003','cc000000-0000-0000-0000-00000000000a','صرف مركزي أ',
+    'expense','approved','{"GBP":"80"}', 'ac000000-0000-0000-0000-000000000001'),
+  ('cc910000-0000-0000-0000-000000000004','cc000000-0000-0000-0000-00000000000b','صرف مركزي ب',
+    'expense','approved','{"GBP":"80"}', 'ac000000-0000-0000-0000-000000000004');
+SQL
+plan=$(printf "%s\n" "select set_config('request.jwt.claims','{\"sub\":\"ac000000-0000-0000-0000-000000000001\",\"aal\":\"aal2\"}',false);
+  select public.pay_finance_voucher('cc910000-0000-0000-0000-000000000003');" | psql_c | tail -n 1)
+race "سندا مركزين يتنافسان على رصيد الأكاديمية" ac000000-0000-0000-0000-000000000001 \
+  "select public.pay_finance_voucher(case when auth.uid() = 'ac000000-0000-0000-0000-000000000001'
+    then 'cc910000-0000-0000-0000-000000000003'::uuid else 'cc910000-0000-0000-0000-000000000004'::uuid end,
+    '$plan'::jsonb,array['cash']) ->> 'status';" \
+  "insufficient_balance" \
+  "select remaining from public.finance_receipts where center_id is null and currency='GBP';" "20.00" \
+  ac000000-0000-0000-0000-000000000004
 
 exit $fail

@@ -26,7 +26,7 @@ export function Expenses({ expenses, requests, accounts, centers, canDecide, can
   const [treasury, setTreasury] = useState<Record<string, string>>({});
   const cur = centers.find((c) => c.id === center)?.currency;
   const items = (c?: string) => accounts.filter((a) => a.type === 'expense' && a.currency === c);
-  const boxes = (c: string) => accounts.filter((a) => (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
+  const boxes = (c: string) => accounts.filter((a) => a.can_disburse && (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
 
   return (
     <div className="space-y-4">

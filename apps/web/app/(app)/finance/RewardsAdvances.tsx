@@ -23,7 +23,7 @@ export function Rewards({ data, accounts, students }: { data: RA; accounts: Acco
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [box, setBox] = useState<Record<string, string>>({});
-  const boxes = (c: string) => accounts.filter((a) => (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
+  const boxes = (c: string) => accounts.filter((a) => a.can_disburse && (a.subtype === 'treasury' || a.subtype === 'bank') && a.currency === c);
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -81,7 +81,7 @@ export function Rewards({ data, accounts, students }: { data: RA; accounts: Acco
 
 export function Advances({ data, accounts }: { data: RA; accounts: Account[] }) {
   const { busy, error, done, ready, run } = useAction();
-  const boxes = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
+  const boxes = accounts.filter((a) => a.can_disburse && (a.subtype === 'treasury' || a.subtype === 'bank'));
   const [user, setUser] = useState('');
   const [amount, setAmount] = useState('');
   const [inst, setInst] = useState('1');

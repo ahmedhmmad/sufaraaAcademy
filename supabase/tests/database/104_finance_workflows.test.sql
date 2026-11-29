@@ -18,6 +18,9 @@ $$;
 insert into public.centers (id,name,code,country_code,currency,timezone) values
   ('c0000000-0000-0000-0000-00000000000a','مركز المالية','CA','EG','EGP','Africa/Cairo'),
   ('c0000000-0000-0000-0000-00000000000b','مركز آخر','CB','EG','EGP','Africa/Cairo');
+-- Exercise local funding after center disbursements have been enabled.
+update public.centers set finance_disbursement_enabled=true where code in ('CA','CB');
+
 insert into public.profiles (id,full_name,username,account_kind) values
   ('a0000000-0000-0000-0000-000000000001','مدير المالية','finance.admin','staff'),
   ('a0000000-0000-0000-0000-000000000002','مشرف المركز','finance.center','staff'),
