@@ -7,11 +7,15 @@ import { Badge, Empty, Meter } from '@/components/ui';
 
 export interface FigmaSectionProps {
   isHifz: boolean;
+  /** لقب مشرف المركز من المسمّيات (D116) */
+  supervisorTitle: string;
   stats: [string, number, keyof typeof Icon, string, 'navy' | 'gold' | 'green' | 'amber'][];
   centers: {
     id: string;
     name: string;
     supervisor: string | null;
+    /** أمير المراكز (D120) بلقبه المشتق: «أمير مراكز» + اسم المجموعة */
+    amir: { name: string; title: string } | null;
     enrolled: number;
     capacity: number;
     circles: { id: string; name: string; sub_code?: string | null; group_note?: string | null; teacher: string | null; enrolled: number; capacity: number | null; active: boolean }[];
@@ -26,7 +30,23 @@ const TILE = {
   amber: 'bg-warn-bg text-warn-fg',
 } as const;
 
-export function FigmaSection({ isHifz, stats, centers, emptyText }: FigmaSectionProps) {
+function Person({ title, name }: { title: string; name: string | null }) {
+  return (
+    <div className="min-w-0">
+      <span className="mb-1 block truncate text-[10px] text-gold-700">{title}</span>
+      {name ? (
+        <div className="flex items-center gap-1.5">
+          <i className="flex h-[27px] w-[27px] shrink-0 items-center justify-center rounded-lg bg-gold-soft text-[10px] font-extrabold not-italic text-gold-700">{name.trim().charAt(0)}</i>
+          <b className="truncate text-xs">{name}</b>
+        </div>
+      ) : (
+        <span className="text-ink-muted">لم يُعيَّن</span>
+      )}
+    </div>
+  );
+}
+
+export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyText }: FigmaSectionProps) {
   const word = isHifz ? 'حلقات تحفيظ' : 'دورات';
   return (
     <>
@@ -79,16 +99,9 @@ export function FigmaSection({ isHifz, stats, centers, emptyText }: FigmaSection
                       </div>
                     ) : null}
                   </div>
-                  <div className="ps-3">
-                    <span className="mb-1 block text-[10px] text-ink-muted">المشرف</span>
-                    {c.supervisor ? (
-                      <div className="flex items-center gap-1.5">
-                        <i className="flex h-[27px] w-[27px] shrink-0 items-center justify-center rounded-lg bg-[#f5e9c9] text-[10px] font-extrabold not-italic text-[#765715]">{c.supervisor.trim().charAt(0)}</i>
-                        <b className="truncate text-xs">{c.supervisor}</b>
-                      </div>
-                    ) : (
-                      <span className="text-ink-muted">لم يُعيَّن</span>
-                    )}
+                  <div className="min-w-0 space-y-2.5 ps-3">
+                    <Person title={supervisorTitle} name={c.supervisor} />
+                    {c.amir ? <Person title={c.amir.title} name={c.amir.name} /> : null}
                   </div>
                 </div>
 
