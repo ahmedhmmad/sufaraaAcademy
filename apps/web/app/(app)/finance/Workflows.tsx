@@ -9,7 +9,7 @@ import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inp
 import { rpc, type Result } from '@/lib/client-api';
 import {
   COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeTotals,
-  type AcademyTransferData, type Allocation, type AllocationPlan, type ExpenseOwner, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type TransferTerms, type Voucher, type VoucherMetadata,
+  type AcademyReversalRecord, type AcademyTransferData, type Allocation, type AllocationPlan, type ExpenseOwner, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type TransferTerms, type Voucher, type VoucherMetadata,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
 import { FinanceAttachment } from './FinanceAttachment';
@@ -246,9 +246,10 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
         </DataTable> : <Empty>لا توجد أرصدة متاحة.</Empty>}
       </Section>
       <Section title="الإيرادات والأرصدة الافتتاحية">
-        {data.receipts.length ? <DataTable head={['رقم الدفعة وتاريخها', 'الجهة والمصدر', 'المبلغ والمتبقي', 'سعر يوم الدفعة']}>
+        {data.receipts.length ? <DataTable head={['رقم الدفعة وتاريخها', 'الجهة والمصدر', 'المبلغ والمتبقي', 'سعر يوم الدفعة', 'العكس']}>
           {data.receipts.map((r) => {
             const scope = r.center_id === null ? data.academy : data.centers.find((c) => c.id === r.center_id);
+            const metadata = data.receipt_reversal_metadata?.[r.id];
             return <tr key={r.id} id={`receipt-${r.id}`} className="target:bg-gold-soft">
               <td className={cell}><b>{r.method === 'opening' ? 'رصيد افتتاحي' : r.center_id === null ? 'إيراد الأكاديمية' : 'توريد'} {r.number}</b><br />{r.received_on}</td>
               <td className={cell}>{r.center}<br />{r.account} · {FINANCE_SOURCE_LABELS[r.method]}</td>
@@ -258,11 +259,14 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
                 <p>وحدات العملة لكل 1 USD</p>
                 <p dir="ltr">{financeTotals(r.rates)}</p>
                 {r.rate_reason ? <p>{r.rate_reason} · {r.rate_user} · {r.rate_at && stamp(r.rate_at)}</p> : null}
-              </details> : <div className="space-y-2">
+              </details> : metadata?.reversal ? '—' : <div className="space-y-2">
                 <FinanceStatus status="missing" />
                 <p>يمكن استخدام الدفعة بعملتها الأصلية.</p>
                 {scope?.can_record ? <CompleteReceipt receipt={r} allowManual={scope.can_manual} /> : null}
               </div>}</td>
+              <td className={cell}>{metadata?.reversal ? <AcademyReversalDetails reversal={metadata.reversal} /> :
+                metadata?.can_reverse ? metadata.used ? <span className="text-sm text-ink-muted">سبق استخدام الدفعة.</span> :
+                  <ReverseAcademyOperation id={r.id} operation="receipt" /> : null}</td>
             </tr>;
           })}
         </DataTable> : <Empty>لا توجد دفعات ضمن نتائج التصفية.</Empty>}
@@ -351,21 +355,31 @@ function AcademyTransferForm({ data }: { data: AcademyTransferData }) {
   </Card>;
 }
 
-function ReverseAcademyTransfer({ transferId }: { transferId: string }) {
+function AcademyReversalDetails({ reversal }: { reversal: AcademyReversalRecord }) {
+  return <div className="space-y-1 text-sm">
+    <Badge tone="gray">معكوس</Badge>
+    <p>{reversal.date}{reversal.actor ? ` · ${reversal.actor}` : ''}</p>
+    <p className="whitespace-pre-wrap">{reversal.reason}</p>
+    <p>القيود العكسية <span dir="ltr">{reversal.entries.map((entry) => `#${entry.number} ${entry.currency}`).join(' · ')}</span></p>
+  </div>;
+}
+
+function ReverseAcademyOperation({ id, operation }: { id: string; operation: 'receipt' | 'transfer' }) {
   const action = useAction();
+  const label = operation === 'receipt' ? 'عكس الإيراد' : 'عكس التحويل';
   return <details className="space-y-2">
-    <summary className="cursor-pointer text-sm font-bold text-bad-fg">عكس التحويل</summary>
+    <summary className="cursor-pointer text-sm font-bold text-bad-fg">{label}</summary>
     <form className="space-y-2" onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
-      void action.run(() => rpc('reverse_finance_academy_transfer', {
-        p_id: transferId, p_reason: form.get('reason'),
+      void action.run(() => rpc(operation === 'receipt' ? 'reverse_finance_academy_receipt' : 'reverse_finance_academy_transfer', {
+        p_id: id, p_reason: form.get('reason'),
       }));
     }}>
-      <Field label="سبب العكس" htmlFor={`reverse-transfer-${transferId}`}>
-        <textarea id={`reverse-transfer-${transferId}`} name="reason" rows={2} required minLength={3} maxLength={400} className={inputCls} />
+      <Field label="سبب العكس" htmlFor={`reverse-${operation}-${id}`}>
+        <textarea id={`reverse-${operation}-${id}`} name="reason" rows={2} required minLength={3} maxLength={400} className={inputCls} />
       </Field>
-      <button className={btnDanger} disabled={!action.ready || action.busy}>تأكيد عكس التحويل</button>
+      <button className={btnDanger} disabled={!action.ready || action.busy}>تأكيد {label}</button>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
     </form>
   </details>;
@@ -387,12 +401,8 @@ export function AcademyTransfers({ data }: { data: AcademyTransferData }) {
             </details> : null}
           </td>
           <td className={cell}>{t.reference}</td>
-          <td className={cell}>{t.reversal ? <div className="space-y-1 text-sm">
-            <Badge tone="gray">معكوس</Badge>
-            <p>{t.reversal.date}{t.reversal.actor ? ` · ${t.reversal.actor}` : ''}</p>
-            <p className="whitespace-pre-wrap">{t.reversal.reason}</p>
-            <p>القيود العكسية <span dir="ltr">{t.reversal.entries.map((entry) => `#${entry.number} ${entry.currency}`).join(' · ')}</span></p>
-          </div> : data.can_reverse ? t.destination_intact ? <ReverseAcademyTransfer transferId={t.id} /> :
+          <td className={cell}>{t.reversal ? <AcademyReversalDetails reversal={t.reversal} /> :
+            data.can_reverse ? t.destination_intact ? <ReverseAcademyOperation id={t.id} operation="transfer" /> :
             <span className="text-sm text-ink-muted">استُخدمت الدفعة. اعكس العملية اللاحقة أولًا.</span> : null}</td>
         </tr>)}
       </DataTable> : <Empty>لا توجد تحويلات.</Empty>}

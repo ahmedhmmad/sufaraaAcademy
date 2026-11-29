@@ -78,6 +78,13 @@ export interface TransferTerms {
   rate: string;
   rate_source: string;
 }
+export interface AcademyReversalRecord {
+  reason: string;
+  date: string;
+  actor: string | null;
+  entries: { number: number; currency: string }[];
+}
+
 export interface AcademyTransferData {
   today: string;
   can_record: boolean;
@@ -87,7 +94,7 @@ export interface AcademyTransferData {
   transfers: (TransferTerms & {
     id: string; number: number; date: string; source: string; destination: string;
     reference: string; receipt_id: string; rates_fixed: boolean; destination_intact: boolean;
-    reversal: { reason: string; date: string; actor: string | null; entries: { number: number; currency: string }[] } | null;
+    reversal: AcademyReversalRecord | null;
   })[];
 }
 
@@ -98,6 +105,7 @@ export interface FinanceData {
   academy_cashboxes?: { id: string; name: string; currency: string; amount: string }[];
   accounts: { id: string; name: string; currency: string; center_id: string | null }[];
   receipts: Receipt[];
+  receipt_reversal_metadata?: Record<string, { can_reverse: boolean; used: boolean; reversal: AcademyReversalRecord | null }>;
   balances: { center_id: string | null; center: string; account: string; currency: string; method: FinanceSource; amount: string;
     lots: { id: string; number: number; amount: string; date: string }[] }[];
   vouchers: Voucher[];
