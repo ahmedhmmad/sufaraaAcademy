@@ -10,6 +10,7 @@ import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
 import '../../core/quran.dart';
 import '../../core/sync.dart';
+import '../../core/work_overlap.dart';
 import '../../data/api.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
@@ -323,6 +324,28 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('مراجعة')),
               TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم، صحيح')),
+            ],
+          ),
+        );
+        if (ok != true) return;
+      }
+      // تداخل مع عمل سابق من النوع نفسه (البقرة 1–25 بعد 1–20)، ومنه ما سُجّل اليوم في حلقة أخرى: قد يكون مقصوداً، فيؤكده المعلم
+      final past = <PastRange>[
+        for (final w in [...((student['work'] as List?) ?? const []).cast<Map>(), ..._pastData])
+          (kind: '${w['kind']}', start: (w['start_idx'] as num?)?.toInt(), end: (w['end_idx'] as num?)?.toInt(), date: '${w['work_date'] ?? date}'),
+      ];
+      for (final w in works) {
+        if (w.start == null || w.end == null) continue;
+        final hit = findOverlap(_q, w.kind, w.start!, w.end!, past);
+        if (hit == null || !mounted) continue;
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('نطاق متداخل'),
+            content: Text(overlapWarning(_q, workKinds[w.kind] ?? '', w.start!, w.end!, hit)),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('مراجعة')),
+              TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم، احفظه')),
             ],
           ),
         );
