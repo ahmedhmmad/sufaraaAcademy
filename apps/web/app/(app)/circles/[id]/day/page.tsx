@@ -1,3 +1,4 @@
+import { circleLabel } from '@/lib/circle-label';
 import { enforceCircleRoute } from '@/lib/server/circle-route';
 import { circleHref } from '@/lib/circle-href';
 import { KindTag } from '@/components/CircleKind';
@@ -21,7 +22,7 @@ import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
 
 interface CircleDay {
-  circle: { id: string; name: string; type: string; center_id: string };
+  circle: { id: string; name: string; note?: string | null; type: string; center_id: string };
   date: string;
   scheduled: boolean;
   cancelled: boolean;
@@ -109,7 +110,7 @@ export default async function CircleDayPage({
       <EntityHero
         compact
         back={{ href: circleHref(day.circle), label: 'صفحة الحلقة' }}
-        title={day.circle.name}
+        title={circleLabel(day.circle.name, day.circle.note)}
         meta={
           <>
             <KindTag type={day.circle.type} />

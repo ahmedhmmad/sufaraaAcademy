@@ -491,12 +491,12 @@ async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeDat
     .map((c) => ({ ...c, label: circleLabel(c.name, c.group_note) }))
     .sort((a, b) => a.label.localeCompare(b.label, 'ar'))
     .map((c) => ({
-      // «الاسم - الفرعي» على الزر يميّز دورتين بالاسم نفسه؛ ونص الرسالة بالاسم الرئيسي (D114: الفرعي لا يُطبع)
+      // «الاسم - الفرعي» على الزر وفي نص الرسالة يميّز دورتين بالاسم نفسه (D223، D224)
       circle: c.label,
       text: dailySummaryText({
         date: workDate,
         type: c.type === 'course' ? 'course' : 'hifz',
-        circle: c.name,
+        circle: c.label,
         circleGender: c.gender,
         center: c.centers?.name ?? '',
         teacher: profile.full_name,

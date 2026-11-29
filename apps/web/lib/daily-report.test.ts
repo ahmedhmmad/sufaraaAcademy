@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { circleLabel } from './circle-label';
 import { ayahRange, reportCaption, reportDate, reportRow, reportRows, workText } from './daily-report';
 import { quranIndex } from './quran';
 
@@ -63,5 +64,6 @@ describe('daily report (D180)', () => {
   it('formats the gregorian day and caption', () => {
     expect(reportDate('2026-11-26')).toEqual({ weekday: 'الخميس', date: '26/11/2026' });
     expect(reportCaption('حلقة الفجر', '2026-11-26')).toBe('تقرير الحلقة اليومي: حلقة الفجر، يوم الخميس 26/11/2026');
+    expect(reportCaption(circleLabel('دورة القراءة العربية', 'التاسع أ'), '2026-11-26')).toBe('تقرير الحلقة اليومي: دورة القراءة العربية - التاسع أ، يوم الخميس 26/11/2026');
   });
 });
