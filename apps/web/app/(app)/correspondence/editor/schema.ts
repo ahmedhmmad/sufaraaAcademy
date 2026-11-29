@@ -5,12 +5,13 @@
 import { Extension, Node } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import TextAlign from '@tiptap/extension-text-align';
-import { BackgroundColor, Color, FontSize, TextStyle } from '@tiptap/extension-text-style';
+import { BackgroundColor, Color, FontFamily, FontSize, TextStyle } from '@tiptap/extension-text-style';
+import { LETTER_FONTS } from '@/lib/letter-fonts';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Plugin } from '@tiptap/pm/state';
 import { CellSelection } from '@tiptap/pm/tables';
 import type { ResolvedPos } from '@tiptap/pm/model';
-import { LETTER_CELL_BG, LETTER_COLORS, LETTER_HIGHLIGHTS, LETTER_LINE_HEIGHTS, LETTER_MAX_INDENT, LETTER_SIZES } from '@/lib/letters';
+import { LETTER_CELL_BG, LETTER_LINE_HEIGHTS, LETTER_MAX_INDENT, LETTER_SIZES } from '@/lib/letters';
 
 /** بداية الجدول الذي فيه الموضع (أو null) */
 function tableStart($pos: ResolvedPos): number | null {
@@ -199,6 +200,7 @@ export const letterSchemaExtensions = [
   }),
   TextStyle,
   FontSize,
+  FontFamily,
   Color,
   BackgroundColor,
   TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['center', 'right', 'left', 'justify'], defaultAlignment: null }),
@@ -229,14 +231,17 @@ const normHex = (v: string): string | null => {
   if (rgb) return `#${[rgb[1], rgb[2], rgb[3]].map((x) => Number(x).toString(16).padStart(2, '0')).join('')}`;
   return /^#[0-9a-f]{6}$/.test(s) ? s : null;
 };
-const inPalette = (table: Record<string, string>, v: string) => {
-  const h = normHex(v);
-  return h ? Object.values(table).find((x) => x.toLowerCase() === h) ?? null : null;
+/** خط ملصوق ← خط من القائمة إن عُرف اسمه (D217)، وإلا يسقط (الخط الرسمي) */
+const pastedFont = (v: string): string => {
+  const s = v.toLowerCase();
+  const key = s.includes('tajawal') ? 'tajawal' : s.includes('cairo') ? 'cairo' : s.includes('naskh') ? 'naskh' : s.includes('kufi') ? 'kufi' : null;
+  return key ? LETTER_FONTS[key].family : '';
 };
 
 /**
  * تنظيف ما يُلصق من Word والمتصفح قبل المخطط: قوائم Word (فقرات MsoList بعلامة مخفية ومستوى level) ← قوائم متداخلة حقيقية،
- * و align ← محاذاة، وحجم الخط ← أقرب حجم متاح، والألوان والتظليل تبقى إن كانت من ألوان الهوية وإلا تسقط، والخطوط تسقط.
+ * و align ← محاذاة، وحجم الخط ← أقرب حجم متاح، والألوان والتظليل تبقى بأي لون (D217) عدا الأسود والأبيض الافتراضيين،
+ * والخط يبقى إن كان من القائمة وإلا يسقط.
  */
 export function cleanPastedHtml(html: string): string {
   if (typeof DOMParser === 'undefined') return html;
@@ -251,11 +256,16 @@ export function cleanPastedHtml(html: string): string {
       const pt = ptOf(st.fontSize);
       st.fontSize = pt ? `${nearestSize(pt)}pt` : '';
     }
-    if (st.color) st.color = inPalette(LETTER_COLORS, st.color) ?? '';
+    // الأسود والأبيض في Word لون النص والصفحة الافتراضيان لا تنسيق
+    if (st.color) {
+      const c = normHex(st.color);
+      st.color = c && c !== '#000000' ? c : '';
+    }
     const bg = st.backgroundColor || st.background;
     st.background = '';
-    st.backgroundColor = bg ? inPalette(LETTER_HIGHLIGHTS, bg) ?? '' : '';
-    st.fontFamily = '';
+    const h = bg ? normHex(bg) : null;
+    st.backgroundColor = h && h !== '#ffffff' && !/rgba\([^)]*,\s*0\s*\)|transparent/.test(bg) ? h : '';
+    st.fontFamily = st.fontFamily ? pastedFont(st.fontFamily) : '';
   });
   // قوائم Word: كل فقرة MsoList بند، ومستواها من mso-list: lN levelK
   const stack: HTMLElement[] = [];

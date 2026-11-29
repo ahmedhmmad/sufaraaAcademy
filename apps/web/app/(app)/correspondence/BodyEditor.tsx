@@ -1,10 +1,10 @@
 'use client';
 
 // محرّر نص الكتاب والتعميم والمحضر المباشر (spec/86، والتنسيق المتقدم D202 spec/87): يكتب فيه الكاتب ويرى الشكل المطبوع كما في Word:
-// أنماط الفقرة والعناوين، وحجم الخط، وعريض ومائل وتسطير وشطب، ولون النص وتظليله من ألوان الهوية، والمحاذاة، والإزاحة، وتباعد الأسطر،
+// أنماط الفقرة والعناوين، والخط من قائمة الخطوط العربية وحجمه، وعريض ومائل وتسطير وشطب، ولون النص وتظليله بأي لون (D217)، والمحاذاة، والإزاحة، وتباعد الأسطر،
 // والقوائم المتداخلة، والجدول بدمج الخلايا وتقسيمها ومحاذاتها وتظليلها، والصور، والخط الفاصل وفاصل الصفحة، والرموز، والبحث والاستبدال،
 // ونسخ التنسيق، وملء الشاشة. المحرّر يقرأ كتل الكتاب (letters.body) ويكتبها (lib/letters-doc.ts).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from '@tiptap/react';
 import type { Mark as PMMark } from '@tiptap/pm/model';
 import { btnGhost, Notice } from '@/components/ui';
@@ -18,10 +18,13 @@ import {
   LETTER_LIMITS,
   LETTER_LINE_HEIGHTS,
   LETTER_SIZES,
+  LETTER_STANDARD_HIGHLIGHTS,
+  LETTER_STANDARD_TEXT_COLORS,
   letterBodyCss,
   parseLetterBody,
   type LetterBlock,
 } from '@/lib/letters';
+import { LETTER_FONTS, letterFontFaceCss, type LetterFontKey } from '@/lib/letter-fonts';
 import { blocksToDoc, docToBlocks, usedImageNumbers, type DocNode } from '@/lib/letters-doc';
 import { ImportFromFile, type UploadedImage } from './ImportFromFile';
 import { cleanPastedHtml, ImagesCtx, letterExtensions, type ImagesApi, type LetterImage } from './editor/extensions';
@@ -47,6 +50,7 @@ ${letterBodyCss({ navy: BRAND.navy, gold: BRAND.gold, navyLight: BRAND.navyLight
 .lt-editor .ProseMirror-selectednode.lt-pb-editor, .lt-editor hr.ProseMirror-selectednode { outline: 2px solid ${BRAND.gold}; }
 .lt-editor .ProseMirror-gapcursor::after { border-top-color: ${BRAND.navy}; }
 .lt-editor .lt-find { background: ${BRAND.goldLight}; }
+${letterFontFaceCss(Object.keys(LETTER_FONTS) as LetterFontKey[], (file) => `/fonts/letter/${file}`)}
 `;
 
 const COLOR_NAMES: Record<keyof typeof LETTER_COLORS, string> = { navy: 'كحلي', gold: 'ذهبي داكن', goldBright: 'ذهبي', ink: 'أسود الكتاب', muted: 'رمادي' };
@@ -269,24 +273,117 @@ const Sep = () => <span className="mx-0.5 h-6 w-px self-center bg-line" aria-hid
 
 /** قائمة منسدلة صغيرة تُغلق بالنقر خارجها */
 function Drop({ title, icon, disabled, active, children, wide }: { title: string; icon: ReactNode; disabled?: boolean; active?: boolean; children: (close: () => void) => ReactNode; wide?: boolean }) {
-  const [open, setOpen] = useState(false);
+  // القائمة ثابتة الموضع تحت زرها: شريط الأدوات يتمرر (overflow) فكانت القائمة الطويلة تُقصّ داخله
+  const [pos, setPos] = useState<{ top: number; right?: number; left?: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const open = pos !== null;
+  const place = () => {
+    const r = box.current!.getBoundingClientRect();
+    setPos({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
+  };
+  const toggle = () => (open ? setPos(null) : place());
+  // لا تخرج القائمة من النافذة يساراً (اتجاه RTL)
+  useLayoutEffect(() => {
+    if (!pos || pos.left !== undefined || !panel.current) return;
+    if (panel.current.getBoundingClientRect().left < 8) setPos({ top: pos.top, left: 8 });
+  }, [pos]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !box.current?.contains(e.target as globalThis.Node) && setOpen(false);
+    const close = (e: MouseEvent) => !box.current?.contains(e.target as globalThis.Node) && !panel.current?.contains(e.target as globalThis.Node) && setPos(null);
+    // التمرير وتغيّر حجم النافذة يُعيدان القائمة تحت زرها (لا يغلقانها: الإغلاق أثناء النقر يضيّع اختيار اللون)
+    const follow = (e: Event) => !panel.current?.contains(e.target as globalThis.Node) && place();
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
+    };
   }, [open]);
   return (
     <div ref={box} className="relative">
-      <Tool title={title} disabled={disabled} active={open || active} on={() => setOpen(!open)} wide={wide}>
+      <Tool title={title} disabled={disabled} active={open || active} on={toggle} wide={wide}>
         {icon}
       </Tool>
-      {open ? (
-        <div className="absolute start-0 top-10 z-30 min-w-max rounded-xl border border-line bg-white p-2 shadow-lg" role="dialog" aria-label={title} onMouseDown={(e) => e.target instanceof HTMLButtonElement && e.preventDefault()}>
-          {children(() => setOpen(false))}
+      {pos ? (
+        <div
+          ref={panel}
+          className="fixed z-50 max-h-[70vh] min-w-max overflow-auto rounded-xl border border-line bg-white p-2 shadow-lg"
+          style={{ top: pos.top, right: pos.right, left: pos.left }}
+          role="dialog"
+          aria-label={title}
+          onMouseDown={(e) => e.target instanceof HTMLButtonElement && e.preventDefault()}
+        >
+          {children(() => setPos(null))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** مفتاح الخط من اسمه في المحرّر ('' للرسمي) */
+function fontKeyOf(v: unknown): LetterFontKey | '' {
+  if (typeof v !== 'string') return '';
+  const first = v.split(',')[0]!.replace(/["']/g, '').trim().toLowerCase();
+  return (Object.keys(LETTER_FONTS) as LetterFontKey[]).find((k) => LETTER_FONTS[k].family.toLowerCase() === first) ?? '';
+}
+
+const same = (a: string | null, b: string) => !!a && a.toLowerCase() === b.toLowerCase();
+
+/**
+ * لوحة الألوان (D217): ألوان الهوية أولاً بأسمائها، ثم ألوان قياسية، ثم «لون مخصص» بأي لون، و«بلا» يزيل اللون.
+ * اللون يُطبَّق بـ#rrggbb وحده.
+ */
+function ColorPicker<K extends string>({
+  brand,
+  brandNames,
+  standard,
+  current,
+  fallback,
+  onPick,
+  noneLabel,
+}: {
+  brand: Record<K, string>;
+  brandNames: Record<K, string>;
+  standard: readonly string[];
+  current: string | null;
+  fallback: string;
+  onPick: (hex: string | null) => void;
+  noneLabel: string;
+}) {
+  const [custom, setCustom] = useState(current && /^#[0-9a-f]{6}$/i.test(current) ? current : fallback);
+  const sw = (hex: string, name: string) => (
+    <button
+      key={hex + name}
+      type="button"
+      title={name}
+      aria-label={name}
+      aria-pressed={same(current, hex)}
+      onClick={() => onPick(hex)}
+      className={`h-6 w-6 rounded-md border ${same(current, hex) ? 'ring-2 ring-gold ring-offset-1' : 'border-line'}`}
+      style={{ background: hex }}
+    />
+  );
+  return (
+    <div className="flex w-60 flex-col gap-2">
+      <p className="text-[11px] font-bold text-gold-700">ألوان الأكاديمية</p>
+      <div className="flex flex-wrap gap-1.5">{(Object.keys(brand) as K[]).map((k) => sw(brand[k], brandNames[k]))}</div>
+      <p className="text-[11px] font-bold text-gold-700">ألوان قياسية</p>
+      <div className="grid grid-cols-7 gap-1.5">{standard.map((hex) => sw(hex, hex))}</div>
+      <div className="flex items-center gap-2 border-t border-line pt-2">
+        <label className="flex items-center gap-1.5 text-xs font-bold text-navy">
+          <input type="color" aria-label="لون مخصص" value={custom} onChange={(e) => setCustom(e.target.value)} className="h-7 w-9 cursor-pointer rounded border border-line bg-white p-0.5" />
+          لون مخصص
+        </label>
+        <button type="button" onClick={() => onPick(custom.toLowerCase())} className="ms-auto rounded-lg border border-line px-2 py-1 text-xs font-bold text-navy hover:bg-navy-50">
+          تطبيق
+        </button>
+      </div>
+      <button type="button" onClick={() => onPick(null)} className="rounded-lg px-2 py-1 text-xs font-bold text-navy hover:bg-navy-50">
+        {noneLabel}
+      </button>
     </div>
   );
 }
@@ -335,6 +432,7 @@ function Toolbar({ editor, children, full, setFull, finding, setFinding }: { edi
         table: e.isActive('table'),
         image: e.isActive('letterImage'),
         size: typeof ts.fontSize === 'string' ? String(Math.round(parseFloat(ts.fontSize))) : '',
+        font: fontKeyOf(ts.fontFamily),
         color: (ts.color as string | undefined) ?? null,
         bg: (ts.backgroundColor as string | undefined) ?? null,
         lh: block.lineHeight ? String(block.lineHeight) : '',
@@ -378,6 +476,28 @@ function Toolbar({ editor, children, full, setFull, finding, setFinding }: { edi
           <option value="h3">عنوان قسم</option>
         </select>
         <select
+          aria-label="الخط"
+          title="الخط"
+          value={s.font}
+          disabled={s.image}
+          onChange={(e) => {
+            const k = e.target.value as LetterFontKey | '';
+            if (k) c().setFontFamily(LETTER_FONTS[k].family).run();
+            else c().unsetFontFamily().run();
+          }}
+          className={`${selectCls} w-36`}
+          style={s.font ? { fontFamily: `'${LETTER_FONTS[s.font].family}'` } : undefined}
+        >
+          <option value="" style={{ fontFamily: "'Times New Roman', Amiri, serif" }}>
+            الخط الرسمي
+          </option>
+          {(Object.keys(LETTER_FONTS) as LetterFontKey[]).map((k) => (
+            <option key={k} value={k} style={{ fontFamily: `'${LETTER_FONTS[k].family}'` }}>
+              {LETTER_FONTS[k].label}
+            </option>
+          ))}
+        </select>
+        <select
           aria-label="حجم الخط"
           title={s.table ? 'خط الجدول يُضبط تلقائياً ليتسع لعرض الصفحة' : 'حجم الخط (بالنقطة)'}
           value={s.size}
@@ -399,10 +519,12 @@ function Toolbar({ editor, children, full, setFull, finding, setFinding }: { edi
         <Tool title="شطب (Ctrl+Shift+S)" active={s.strike} on={() => c().toggleStrike().run()}>{EdIcon.strike}</Tool>
         <Drop title="لون النص" active={!!s.color} icon={<span className="relative">{EdIcon.color}<span className="absolute inset-x-0.5 -bottom-0.5 h-1 rounded" style={{ background: s.color ?? BRAND.ink }} /></span>}>
           {(close) => (
-            <Swatches
-              colors={LETTER_COLORS}
-              names={COLOR_NAMES}
+            <ColorPicker
+              brand={LETTER_COLORS}
+              brandNames={COLOR_NAMES}
+              standard={LETTER_STANDARD_TEXT_COLORS}
               current={s.color}
+              fallback={BRAND.ink}
               noneLabel="اللون التلقائي"
               onPick={(hex) => {
                 if (hex) c().setColor(hex).run();
@@ -414,10 +536,12 @@ function Toolbar({ editor, children, full, setFull, finding, setFinding }: { edi
         </Drop>
         <Drop title="تظليل النص" active={!!s.bg} icon={<span className="relative">{EdIcon.highlight}<span className="absolute inset-x-0.5 -bottom-0.5 h-1 rounded" style={{ background: s.bg ?? BRAND.goldSoft }} /></span>}>
           {(close) => (
-            <Swatches
-              colors={LETTER_HIGHLIGHTS}
-              names={HL_NAMES}
+            <ColorPicker
+              brand={LETTER_HIGHLIGHTS}
+              brandNames={HL_NAMES}
+              standard={LETTER_STANDARD_HIGHLIGHTS}
               current={s.bg}
+              fallback={BRAND.goldSoft}
               noneLabel="بلا تظليل"
               onPick={(hex) => {
                 if (hex) c().setBackgroundColor(hex).run();
