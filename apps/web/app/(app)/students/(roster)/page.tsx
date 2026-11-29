@@ -1,19 +1,20 @@
 import { checkedAll } from '@/lib/server/query';
 import { normalizeArabic } from '@/lib/arabic';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { Badge, btnGhost, btnPrimary, Card, Empty, inputCls, PageHeader, Table, td } from '@/components/ui';
 import { can, centersWith, isAttendanceManager, studentsView } from '@/lib/me';
 import { notFound } from 'next/navigation';
-import { TeacherStudentCards, type TeacherStudentsOverview } from './TeacherStudentCards';
+import { TeacherStudentCards, type TeacherStudentsOverview } from '../TeacherStudentCards';
 import { requireSession } from '@/lib/server/session';
 import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
-import { StudentCreateForm } from './StudentCreateForm';
+import { CenterFilter, CreateInCenter } from './RosterCenters';
 import { getTemplate } from '@/lib/server/template';
 import { Kpi } from '@/components/PageKit';
 import { cell, DataTable, field, FilterBar, ListHeader, Pager, primaryLink } from '@/components/ListKit';
 import { formatQuarters } from '@/lib/quarters';
-import { PlanAlertBadge, TeacherCircleBar, type PlanAlert } from './TeacherStudentsBar';
-import { TransferRequests, type TransferRequestRow } from '../circles/[id]/TransferRequest';
+import { PlanAlertBadge, TeacherCircleBar, type PlanAlert } from '../TeacherStudentsBar';
+import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
 
 /** قسم «طلبات النقل» (D154): ما ينتظر قراري وطلباتي القائمة أولاً، والسجل تحتها مطوياً */
 function TransfersSection({ rows }: { rows: TransferRequestRow[] }) {
@@ -79,13 +80,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     return { students, enrollments, circleSel, myCircles };
   }
 
-  const [{ students, enrollments, circleSel, myCircles }, transfers, summary, alerts, template, { data: centers }] = await Promise.all([
+  const [{ students, enrollments, circleSel, myCircles }, transfers, summary, alerts, template] = await Promise.all([
     loadRoster(),
     supabase.rpc('my_transfer_requests'),
     teacherOnly ? supabase.rpc('teacher_students_overview') : Promise.resolve({ data: null }),
     teacherOnly ? supabase.rpc('teacher_plan_alerts').throwOnError() : Promise.resolve({ data: [] }),
     getTemplate(),
-    supabase.from('centers').select('id, name').order('name').throwOnError(),
   ]);
   const transferRows = (transfers.data ?? []) as TransferRequestRow[];
   const overview = summary.data as TeacherStudentsOverview | null;
@@ -97,8 +97,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   }
 
   const creatable = centersWith(me, 'users.create_student');
-  const createCenters = (centers ?? []).filter((c) => creatable === 'all' || creatable.includes(c.id));
-  const canCreate = can(me, 'users.create_student') && createCenters.length > 0;
   const alertOf = new Map(((alertRows ?? []) as { student_id: string; alert: PlanAlert | null }[]).filter((a) => a.alert).map((a) => [a.student_id, a.alert!]));
 
   const planOnly = teacherOnly && plan === 'review';
@@ -162,10 +160,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <ListHeader
           title={teacherOnly ? 'طلابي' : 'الطلاب'}
           subtitle={teacherOnly ? undefined : 'طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر'}
-          action={canCreate || teacherOnly ? (
+          action={teacherOnly ? (
             <div className="flex flex-wrap gap-2">
               <Link href="/students/new" className={primaryLink}>إضافة طالب</Link>
             </div>
+          ) : can(me, 'users.create_student') ? (
+            <Suspense><CreateInCenter allowed={creatable}><Link href="/students/new" className={primaryLink}>إضافة طالب</Link></CreateInCenter></Suspense>
           ) : null}
         />
         <TransfersSection rows={transferRows} />
@@ -183,10 +183,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <FilterBar action="/students" clearHref="/students">
           {Object.entries(teacherKeep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <input name="q" defaultValue={search ?? ''} placeholder="بحث بالاسم" className={`${field} min-w-52`} />
-          <select name="center" defaultValue={center ?? ''} className={`${field} min-w-40`}>
-            <option value="">كل المراكز</option>
-            {centers?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <CenterFilter selected={center} className={`${field} min-w-40`}/>
           <select name="status" defaultValue={status ?? ''} className={`${field} min-w-32`}>
             <option value="">كل الحالات</option>
             {Object.entries(STATUS_AR).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -245,7 +242,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         ) : undefined}
       />
       {transferRows.length ? <div className="mb-5"><TransfersSection rows={transferRows} /></div> : null}
-      {can(me, 'users.create_student') && createCenters.length ? <div className="mb-5"><StudentCreateForm centers={createCenters} defaultCenterId={center} /></div> : null}
+      {can(me, 'users.create_student') ? <Suspense><CreateInCenter allowed={creatable} defaultCenterId={center} /></Suspense> : null}
       {teacherOnly && myCircles.length > 1 ? <div className="mb-5"><TeacherCircleBar circles={myCircles} current={circleSel} keep={planOnly ? { plan: 'review' } : {}} /></div> : null}
       {overview ? <div className="mb-5"><TeacherStudentCards o={overview} /></div> : null}
       <Card>
@@ -258,14 +255,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-ink-muted">المركز</span>
-            <select name="center" defaultValue={center ?? ''} className={`${inputCls} min-w-40`}>
-              <option value="">كل المراكز</option>
-              {centers?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <CenterFilter selected={center} className={`${inputCls} min-w-40`}/>
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-ink-muted">الحالة</span>
