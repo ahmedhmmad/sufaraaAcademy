@@ -82,10 +82,12 @@ export interface AcademyTransferData {
   today: string;
   can_record: boolean;
   can_manual: boolean;
+  can_reverse: boolean;
   accounts: { id: string; name: string; currency: string }[];
   transfers: (TransferTerms & {
     id: string; number: number; date: string; source: string; destination: string;
-    reference: string; receipt_id: string; rates_fixed: boolean;
+    reference: string; receipt_id: string; rates_fixed: boolean; destination_intact: boolean;
+    reversal: { reason: string; date: string; actor: string | null; entries: { number: number; currency: string }[] } | null;
   })[];
 }
 

@@ -61,7 +61,8 @@ select is(pg_temp.err($$ select pg_temp.move(1,2,6,null,null,null,'2025-06-01') 
 select is(pg_temp.err($$ select pg_temp.move(1,4,1) $$),'validation_failed|finance_transfer_cashbox','a center box is rejected');
 select is(pg_temp.err($$ select pg_temp.move(1,1,1) $$),'validation_failed|finance_transfer_fields','same account is rejected');
 select is(pg_temp.move(1,2,23)->>'rate','1','same currency previews rate one without a quote');
-select is(jsonb_array_length(public.finance_academy_transfer_data()->'transfers'),0,'preview writes no transfer');
+select is((select count(*)::int from jsonb_array_elements(public.finance_academy_transfer_data()->'transfers') t
+  where t->>'reference'='مرجع التحويل 111'),0,'preview writes no transfer');
 insert into results values ('same',pg_temp.move(1,2,23,'fb000000-0000-0000-0000-000000000001',23));
 select is((pg_temp.f('same')->>'destination_amount')::numeric,23::numeric,'same currency moves the exact amount');
 select is(jsonb_array_length(pg_temp.f('same')->'source_lots'),1,'tracked lots and unreserved cash can fund one transfer');
@@ -88,7 +89,10 @@ select is(pg_temp.f('exchange')->>'quote_id','eb000000-0000-0000-0000-0000000000
 select is((select count(*)::int from jsonb_array_elements(public.finance_workflows('academy-revenue')->'receipts') x
   where x->>'method'='transfer'),0,'internal transfers are excluded from revenue receipts');
 select is((select count(*)::int from jsonb_array_elements(public.finance_workflows('academy-revenue')->'balances') x
-  where x->>'method'='transfer'),2,'destination lots appear in available balances');
+  where x->>'method'='transfer' and exists (
+    select 1 from jsonb_array_elements(x->'lots') l
+    where l->>'id' in (pg_temp.f('same')->>'destination_receipt_id',pg_temp.f('exchange')->>'destination_receipt_id'))),
+  2,'destination lots appear in available balances');
 select is(public.record_finance_receipt(p_center:=null,p_id:=(pg_temp.f('same')->>'destination_receipt_id')::uuid,
   p_quote:='eb000000-0000-0000-0000-000000000001') #>> '{rates,EGP}','50','same-currency lot can gain rates for later spending');
 insert into results values ('voucher',public.save_finance_expense(null,'مصروف من صندوق التحويل',60,'EGP',gen_random_uuid()));

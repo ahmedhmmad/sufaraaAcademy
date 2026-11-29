@@ -166,7 +166,7 @@ erDiagram
 
 ### دفعات التوريد والسندات الجديدة
 
-- يحمل `finance_academy_transfers` الصندوقين والتاريخ والمبلغين والسعر والمرجع ولقطة الأسعار والدفعات المخصومة. ترتبط حركة التحويل بدفعة الصندوق المستلم في `finance_receipts` بمصدر `transfer`، وبقيد أو قيدين في الدفاتر.
+- يحمل `finance_academy_transfers` الصندوقين والتاريخ والمبلغين والسعر والمرجع ولقطة الأسعار والدفعات المخصومة. ترتبط حركة التحويل بدفعة الصندوق المستلم في `finance_receipts` بمصدر `transfer`، وبقيد أو قيدين في الدفاتر. يحمل `finance_academy_transfer_reversals` سجلًا واحدًا لكل تحويل مع السبب والفاعل وتاريخ العكس. يرتبط كل قيد عكسي بقيده الأصلي في `journal_entries.reverses_id`.
 
 - يحمل مصروف الأكاديمية `finance_vouchers.center_id = null`، ويُثبت في حساب مصروفات الأكاديمية للعملة (`5400-<currency>`). يُحفظ `paid_from_academy` في السند والعكس لتحديد دفعات الصرف الأصلية. يبدأ `centers.finance_disbursement_enabled` بالقيمة `false`.
 
