@@ -1,6 +1,6 @@
 -- spec/43: محاضر الاجتماعات كالكتب (ترقيم «م»، وحقول المحضر، والإرسال للحاضرين)، وقوائم التبويبات بصفحات وأعدادها
 begin;
-select plan(13);
+select plan(15);
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
 $$;
@@ -18,7 +18,9 @@ create temp table m as select (public.save_letter(null, 'minutes', 'محضر ا�
   '[{"user_id":"a0000000-0000-0000-0000-000000000002","title":"رئيس الاجتماع"}]',
   '{"meeting_date":"2026-11-18","attendees":[{"name":"مشرف أ","user_id":"a0000000-0000-0000-0000-000000000003"},{"name":"ضيف"}],"decisions":[{"x":"قرار"}]}') ->> 'id')::uuid id;
 select is((select meta -> 'decisions' -> 0 ->> 'x' from public.letters where id = (select id from m)), 'قرار', 'حقول المحضر محفوظة');
-select is((select count(*)::int from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000002' and kind = 'letter_sign' and link like '/correspondence/minutes?tab=drafts'), 1, 'الموقّع يُبلَّغ برابط تبويب المسودات');
+select is((select count(*)::int from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000002' and kind = 'letter_sign' and link like '/correspondence/minutes?tab=drafts'), 0, 'D204: الحفظ لا يُشعر الموقّع');
+select lives_ok($$ select public.request_letter_signing((select id from m)) $$, 'إرسال المحضر للتوقيع');
+select is((select count(*)::int from public.notifications where user_id = 'a0000000-0000-0000-0000-000000000002' and kind = 'letter_sign' and link like '/correspondence/minutes?tab=drafts'), 1, 'الموقّع يُبلَّغ عند الإرسال');
 select is((public.letters_page('minutes', 'drafts', null, 20, 0) -> 'items' -> 0 ->> 'meeting_date'), '2026-11-18', 'المسودة في تبويب مسودات المحاضر');
 select is(jsonb_array_length(public.letters_page('letters', 'drafts', null, 20, 0) -> 'items'), 0, 'ولا تظهر مع الكتب');
 
