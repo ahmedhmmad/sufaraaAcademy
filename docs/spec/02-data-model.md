@@ -301,3 +301,6 @@ erDiagram
 
 ## إضافة 2026-11-29 (D218): الخط واللون الحر في قطع `letters.body`
 - لا جدول جديد. القطعة `{x, b, u, i, s, z, c, hl, f}`: `c` و`hl` مفتاح لون من الهوية أو `#rrggbb`؛ و`f` من `tajawal` و`naskh` و`kufi` و`cairo`. `private.letter_runs_ok` يتحقق منها بـ`private.json_hex_color`. الهجرة `20261129001501_letter_fonts_colors.sql`.
+
+## إضافة 2026-11-29 (D221): نقل الحلقة إلى مركز آخر
+- `circles.transferred_from uuid` FK إلى `circles`، وفهرس فريد جزئي (للحلقة القديمة نظير واحد على الأكثر). يُملأ في الحلقة الجديدة عند النقل، ولا يتغير `center_id` لأي حلقة أو سجل.
