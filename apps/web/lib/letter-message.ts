@@ -24,3 +24,11 @@ export function letterMessageTemplate(l: LetterMessageInput, base = siteBase()):
 export function fillName(template: string, name: string): string {
   return template.replace('{name}', name);
 }
+
+/** رسالة الحث على التوقيع (D209): قالب فيه {name}، والرابط إلى المسودات مصفّاةً بعنوان الكتاب حيث زر «اعتماد وتوقيع» */
+export function letterSignMessageTemplate(l: { kind: string; title: string; subject: string | null }, base = siteBase()): string {
+  const kind = LETTER_KIND_AR[l.kind] ?? 'كتاب';
+  const page = l.kind === 'minutes' ? 'minutes' : 'circulars';
+  const link = `${base.replace(/\/+$/, '')}/correspondence/${page}?tab=drafts&q=${encodeURIComponent(l.title.slice(0, 100))}`;
+  return `السلام عليكم ورحمة الله {name}،\n${kind} بعنوان «${l.title}»${l.subject ? ` ${l.subject}` : ''} بانتظار توقيعك.\nيُرجى الدخول إلى موقع الأكاديمية ومراجعته واعتماده بتوقيعك:\n${link}`;
+}
