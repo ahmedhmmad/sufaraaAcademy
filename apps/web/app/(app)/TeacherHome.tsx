@@ -45,7 +45,7 @@ function Heading({ eyebrow, title, extra }: { eyebrow: string; title: string; ex
   );
 }
 
-function Stat({ href, icon, value, label, note, prefetch }: { href: string; icon: IconKey; value: ReactNode; label: string; note: string | null; prefetch?: boolean }) {
+function Stat({ href, icon, value, label, note, prefetch = false }: { href: string; icon: IconKey; value: ReactNode; label: string; note: string | null; prefetch?: boolean }) {
   return (
     <Link href={href} prefetch={prefetch} className="relative flex min-h-[112px] items-start gap-4 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold/70 active:scale-[0.99]">
       <LinkPending />
@@ -169,7 +169,7 @@ export function TeacherHome({
       {openCircle && data.circles.length === 0 ? (
         <section aria-label="افتتاح حلقة" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold bg-gold-soft p-5">
           <p className="font-bold text-navy">ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.</p>
-          <Link href="/circles/open" className="rounded-xl bg-gold-gradient px-5 py-2.5 text-sm font-bold text-navy shadow-card">افتتاح حلقة تحفيظ</Link>
+          <Link prefetch={false} href="/circles/open" className="rounded-xl bg-gold-gradient px-5 py-2.5 text-sm font-bold text-navy shadow-card">افتتاح حلقة تحفيظ</Link>
         </section>
       ) : null}
 
@@ -180,7 +180,7 @@ export function TeacherHome({
           <h2 className="mt-0.5 text-xl font-extrabold text-navy sm:text-2xl">ابدأ حلقة اليوم</h2>
         </span>
         {canStart ? (
-          <Link href={entry} className="relative inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-navy px-6 text-sm font-bold text-white shadow-lift transition hover:bg-navy-700 sm:w-auto">
+          <Link prefetch={false} href={entry} className="relative inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-navy px-6 text-sm font-bold text-white shadow-lift transition hover:bg-navy-700 sm:w-auto">
             <LinkPending />
             بدء الحلقة الآن
             {Icon.arrow('h-5 w-5')}
@@ -195,7 +195,7 @@ export function TeacherHome({
       </section>
 
       <section aria-label="ملخص الحلقة" className="grid gap-3 md:grid-cols-3 md:gap-4">
-        <Stat href="/students" icon="students" value={data.enrolled} label="الطلاب المسجلون" note={null} prefetch={data.enrolled <= 100 ? true : undefined} />
+        <Stat href="/students" icon="students" value={data.enrolled} label="الطلاب المسجلون" note={null} prefetch={data.enrolled <= 100} />
         <Stat href="/students" icon="star" value={activeMonth} label="الطلاب النشطون" note="خلال هذا الشهر" />
         <Stat
           href="/reports/plan"
@@ -230,7 +230,7 @@ export function TeacherHome({
             <ul className="mt-5 space-y-2">
               {shownReview.map((s) => (
                 <li key={s.id}>
-                  <Link href={`/students/${s.id}/edit`} className="relative flex w-full items-center gap-3 rounded-[13px] border border-line bg-paper p-3 transition hover:border-gold/60">
+                  <Link prefetch={false} href={`/students/${s.id}/edit`} className="relative flex w-full items-center gap-3 rounded-[13px] border border-line bg-paper p-3 transition hover:border-gold/60">
                     <LinkPending />
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-navy-50 font-extrabold text-navy">{s.name.trim().charAt(0)}</span>
                     <span className="min-w-0 flex-1">
@@ -246,7 +246,7 @@ export function TeacherHome({
               ))}
               {shownOther.map((p, i) => (
                 <li key={`${p.link}-${i}`}>
-                  <Link href={p.link} className="relative flex w-full items-center justify-between gap-3 rounded-[13px] border border-line bg-paper p-3 text-[13px] font-bold text-ink transition hover:border-gold/60">
+                  <Link prefetch={false} href={p.link} className="relative flex w-full items-center justify-between gap-3 rounded-[13px] border border-line bg-paper p-3 text-[13px] font-bold text-ink transition hover:border-gold/60">
                     <LinkPending />
                     <span className="min-w-0 truncate">{p.title}</span>
                     <span className="shrink-0 text-gold-700">{Icon.arrow('h-4 w-4')}</span>
@@ -256,12 +256,12 @@ export function TeacherHome({
               {review.length > shownReview.length || pending.length > shownOther.length ? (
                 <li className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs font-bold text-gold-700">
                   {review.length > shownReview.length ? (
-                    <Link href="/students?plan=review" className="hover:underline">
+                    <Link prefetch={false} href="/students?plan=review" className="hover:underline">
                       كل الخطط التي تحتاج مراجعة ({review.length})
                     </Link>
                   ) : null}
                   {pending.length > shownOther.length ? (
-                    <Link href="/pending" className="hover:underline">
+                    <Link prefetch={false} href="/pending" className="hover:underline">
                       بانتظار إجرائي ({pending.length})
                     </Link>
                   ) : null}
@@ -281,7 +281,7 @@ export function TeacherHome({
         <Heading eyebrow="اختصارات مفيدة" title="إجراءات سريعة" />
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           {actions.map(([label, icon, href]) => (
-            <Link key={label} href={href} className="relative flex min-h-[72px] items-center gap-3 rounded-[13px] border border-line bg-white p-3 text-ink transition hover:border-gold-400 hover:bg-gold-50">
+            <Link prefetch={false} key={label} href={href} className="relative flex min-h-[72px] items-center gap-3 rounded-[13px] border border-line bg-white p-3 text-ink transition hover:border-gold-400 hover:bg-gold-50">
               <LinkPending />
               <IconBox icon={icon} />
               <b className="min-w-0 flex-1 text-[14px]">{label}</b>
@@ -292,7 +292,7 @@ export function TeacherHome({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <nav aria-label="التقارير" className="flex min-w-0 flex-wrap gap-2">
             {REPORTS.map(([label, href]) => (
-              <Link key={href} href={href} className="relative inline-flex h-9 items-center rounded-[10px] border border-line bg-paper px-3 text-[13px] font-bold text-navy transition hover:border-gold-400 hover:bg-gold-50">
+              <Link prefetch={false} key={href} href={href} className="relative inline-flex h-9 items-center rounded-[10px] border border-line bg-paper px-3 text-[13px] font-bold text-navy transition hover:border-gold-400 hover:bg-gold-50">
                 <LinkPending />
                 {label}
               </Link>
