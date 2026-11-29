@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AcademyIcon, type AcademyIconName } from '@/components/AcademyIcon';
 import { btnGold, btnGhost, btnPrimary } from '@/components/ui';
+import { useHydrated } from '@/components/useHydrated';
 
 export function FinanceDialog({ title, description, trigger, triggerLabel, triggerClass, initiallyOpen, children }: {
   title: string;
@@ -13,6 +14,7 @@ export function FinanceDialog({ title, description, trigger, triggerLabel, trigg
   initiallyOpen?: boolean;
   children: ReactNode;
 }) {
+  const ready = useHydrated();
   const heading = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -27,7 +29,7 @@ export function FinanceDialog({ title, description, trigger, triggerLabel, trigg
 
   return (
     <>
-      <button ref={opener} type="button" aria-label={triggerLabel} className={triggerClass}
+      <button ref={opener} type="button" aria-label={triggerLabel} disabled={!ready} className={triggerClass}
         onClick={() => { setVisited(true); dialog.current?.showModal(); }}>{trigger}</button>
       <dialog ref={dialog} dir="rtl" aria-labelledby={heading} onClose={() => opener.current?.focus({ preventScroll: true })}
         className="m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-navy/60">
