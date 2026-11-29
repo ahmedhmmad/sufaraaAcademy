@@ -1,4 +1,4 @@
--- D213: «إرسال للتوقيع» يعيد للمُعِدّ الموقّعين الآخرين الذين لهم رقم واتساب
+-- D214: «إرسال للتوقيع» يعيد للمُعِدّ الموقّعين الآخرين الذين لهم رقم واتساب
 begin;
 select plan(3);
 insert into public.profiles (id, full_name, username, account_kind, phone) values
