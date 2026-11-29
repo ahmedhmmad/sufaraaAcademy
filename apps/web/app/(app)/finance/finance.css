@@ -1,0 +1,70 @@
+/* بنية شاشة المالية وأبعادها من مرجع Figma. الألوان من رموز هوية الأكاديمية. */
+.finance-workspace { --finance-sidebar: 248px; line-height: 1.45; }
+.finance-sidebar {
+  @apply fixed inset-y-0 start-0 z-40 flex flex-col overflow-y-auto bg-navy px-4 pb-[18px] pt-6 text-white;
+  width: var(--finance-sidebar);
+}
+.finance-brand { @apply flex items-center gap-3 border-b border-white/10 px-2 pb-6 leading-snug; }
+.finance-brand img { @apply h-[43px] w-[43px] shrink-0 rounded-full border border-gold/70 object-contain; }
+.finance-brand strong { @apply block text-base font-extrabold; }
+.finance-brand small { @apply mt-1 block text-[11px] text-white/70; }
+.finance-nav-heading { @apply px-3 pb-2 pt-[22px] text-xs font-bold text-white/70; }
+.finance-sidebar-link {
+  @apply relative flex min-h-[45px] items-center gap-3 rounded-lg px-3 text-sm text-white/85 transition hover:bg-white/10 hover:text-white;
+}
+.finance-sidebar-link[aria-current="page"] { @apply bg-white/10 font-bold text-white; }
+.finance-sidebar-link[aria-current="page"]::after {
+  content: '';
+  @apply absolute -start-4 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-gold;
+}
+.finance-user { @apply mt-4 flex items-center gap-2 border-t border-white/10 pt-4 text-xs; }
+.finance-user > span { @apply grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-navy; }
+.finance-user small { @apply text-[11px] text-white/70; }
+.finance-main { margin-inline-start: var(--finance-sidebar); }
+.finance-topbar { @apply sticky top-0 z-20 flex h-[68px] items-center justify-between gap-2 border-b border-line bg-white px-[34px] text-sm; }
+.finance-crumb { @apply text-xs text-ink-muted; }
+.finance-role { @apply flex items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-xs font-bold text-navy; }
+.finance-role small { @apply text-ink-muted; }
+.finance-icon-button { @apply grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line bg-white text-navy hover:bg-navy-50; }
+.finance-mobile-menu, .finance-mobile-close, .finance-scrim { display: none; }
+.finance-page { @apply mx-auto max-w-[1500px] px-[34px] pb-[50px] pt-7; }
+.finance-heading { @apply mb-[27px] flex flex-wrap items-end justify-between gap-3; }
+.finance-heading h1 { @apply my-1 text-[26px] font-extrabold leading-tight text-navy; }
+.finance-heading p, .finance-section-heading p { @apply text-[13px] leading-relaxed text-ink-muted; }
+.finance-section-heading { @apply mb-3.5 flex flex-wrap items-end justify-between gap-2; }
+.finance-section-heading h2 { @apply text-base font-extrabold leading-snug text-navy; }
+.finance-section-heading > a svg { @apply rotate-180; }
+.finance-panel { @apply min-w-0 rounded-[10px] border border-line bg-white px-5 py-[18px]; }
+.finance-primary { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[7px] border border-navy bg-navy px-4 text-sm font-bold text-white shadow-sm hover:bg-navy-900 disabled:opacity-60; }
+.finance-page .ui-btn-primary { @apply rounded-[7px] bg-navy hover:bg-navy-900; }
+.finance-page .ui-btn-ghost { @apply rounded-[7px]; }
+.finance-page .ui-card { @apply rounded-[10px] border-line shadow-none; }
+.finance-page [role="status"] { @apply rounded-[10px]; }
+.finance-treasury-grid { @apply grid grid-cols-3 gap-3.5; }
+.finance-treasury-card { @apply min-w-0 rounded-[10px] border border-line bg-white px-[19px] py-[18px] shadow-sm; }
+.finance-treasury-card[data-featured="true"] { @apply border-t-[3px] border-t-gold; }
+.finance-action-grid { @apply grid items-stretch gap-[15px]; grid-template-columns: 1.08fr .92fr; }
+.finance-quick-item { @apply grid min-w-0 grid-cols-[32px_1fr] items-center gap-x-2 rounded-lg border border-line bg-white/70 p-3 text-navy hover:border-gold hover:bg-white; }
+.finance-treasury-icon { @apply grid h-[35px] w-[35px] shrink-0 place-items-center rounded-lg bg-gold-soft text-gold-700; }
+.finance-row-table { @apply w-full border-collapse text-start text-sm; }
+.finance-row-table th { @apply whitespace-nowrap bg-white/60 px-4 py-2.5 text-start text-xs font-bold text-navy; }
+.finance-row-table td { @apply border-t border-line px-4 py-3 align-middle; }
+.finance-modal { @apply m-auto max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-[680px] overflow-y-auto rounded-xl border border-line bg-white p-0 text-ink shadow-2xl backdrop:bg-navy-900/60; }
+.finance-modal::backdrop { backdrop-filter: blur(2px); }
+@media (max-width: 1050px) {
+  .finance-treasury-grid { @apply grid-cols-2; }
+  .finance-action-grid { @apply grid-cols-1; }
+}
+@media (max-width: 760px) {
+  .finance-main { margin-inline-start: 0; }
+  .finance-sidebar[data-open="false"] { display: none; }
+  .finance-mobile-menu { display: grid; }
+  .finance-mobile-close { @apply absolute end-3 top-3 grid h-8 w-8 place-items-center rounded-md bg-white/10; }
+  .finance-scrim { @apply fixed inset-0 z-[35] block bg-navy-900/60; }
+  .finance-topbar { @apply h-[60px] px-[15px]; }
+  .finance-topbar .finance-search, .finance-role small, .finance-crumb { display: none; }
+  .finance-page { @apply px-[15px] pb-10 pt-5; }
+  .finance-heading { @apply mb-[22px]; }
+  .finance-treasury-grid { @apply grid-cols-1; }
+  .finance-panel { @apply px-4; }
+}

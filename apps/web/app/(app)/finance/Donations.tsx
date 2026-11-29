@@ -1,10 +1,10 @@
 'use client';
 
 import { PdfDownload } from '@/components/PdfDownload';
-import { Section } from '@/components/PageKit';
+import { AcademyIcon } from '@/components/AcademyIcon';
 import { FinanceLaunch } from './FinanceDialog';
 import { useState } from 'react';
-import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
+import { Badge, btnGhost, btnPrimary, Empty, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import type { Account } from './FinanceForms';
@@ -89,24 +89,42 @@ export function Donations({ donations, accounts, canRecord, openRecord }: { dona
           </button>
         </FinanceLaunch>
       ) : null}
-      <Section title="سجل التبرعات والإيصالات">
-      {donations.length ? (
-        <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-          {donations.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-              <span>
-                <b className="text-navy">{d.donor}</b> · {d.date} · <span dir="ltr">{d.kind === 'cash' ? `${d.amount} ${d.currency}` : d.description}</span>
-              </span>
-              <a href={`/donation-print/${d.id}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-gold-700 hover:underline">
-                الإيصال {d.receipt_no}
-              </a>
-              <PdfDownload path={`/donation-print/${d.id}`} label="تنزيل" className="text-xs font-bold text-navy hover:underline disabled:opacity-60" />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
-      </Section>
+      <dl className="finance-panel grid grid-cols-3 divide-x divide-x-reverse divide-line text-center">
+        {[
+          ['التبرعات المسجلة', donations.length],
+          ['تبرعات نقدية', donations.filter((donation) => donation.kind === 'cash').length],
+          ['تبرعات عينية', donations.filter((donation) => donation.kind === 'in_kind').length],
+        ].map(([label, count]) => <div key={label} className="px-1">
+          <dt className="text-xs text-ink-muted">{label}</dt>
+          <dd className="text-xl font-extrabold text-navy">{count}</dd>
+        </div>)}
+      </dl>
+      <section className="finance-panel" aria-labelledby="finance-donations">
+        <div className="finance-section-heading"><div>
+          <h2 id="finance-donations">سجل التبرعات والإيصالات</h2>
+          <p>التبرعات المسجلة وإيصالاتها المرقّمة.</p>
+        </div></div>
+        {donations.length ? (
+          <ul className="divide-y divide-line text-sm">
+            {donations.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-3 py-3">
+                <span className="finance-treasury-icon"><AcademyIcon name={d.kind === 'cash' ? 'money' : 'award'} size={18} /></span>
+                <div className="min-w-32 flex-1">
+                  <span className="block font-extrabold text-navy">{d.donor ?? 'فاعل خير'}</span>
+                  <span className="text-xs text-ink-muted">{d.date}</span>
+                </div>
+                <Badge tone={d.kind === 'cash' ? 'green' : 'navy'}>{d.kind === 'cash' ? 'نقدي' : 'عيني'}</Badge>
+                <span className="font-bold text-navy">{d.kind === 'cash' ? <bdi dir="ltr">{d.amount} {d.currency}</bdi> : d.description}</span>
+                <a href={`/donation-print/${d.id}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-gold-700 hover:underline">
+                  الإيصال {d.receipt_no}
+                </a>
+                <PdfDownload path={`/donation-print/${d.id}`} label="تنزيل" className="text-xs font-bold text-navy hover:underline disabled:opacity-60" />
+              </li>
+            ))}
+          </ul>
+        ) : <Empty>لا توجد تبرعات مسجلة.</Empty>}
+        {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+      </section>
     </div>
   );
 }

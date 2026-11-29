@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AcademyIcon, type AcademyIconName } from '@/components/AcademyIcon';
-import { btnGold, btnGhost, btnPrimary } from '@/components/ui';
+import { btnGhost, btnPrimary } from '@/components/ui';
 import { useHydrated } from '@/components/useHydrated';
 
 export function FinanceDialog({ title, description, trigger, triggerLabel, triggerClass, initiallyOpen, children }: {
@@ -32,10 +32,10 @@ export function FinanceDialog({ title, description, trigger, triggerLabel, trigg
       <button ref={opener} type="button" aria-label={triggerLabel} disabled={!ready} className={triggerClass}
         onClick={() => { setVisited(true); dialog.current?.showModal(); }}>{trigger}</button>
       <dialog ref={dialog} dir="rtl" aria-labelledby={heading} onClose={() => opener.current?.focus({ preventScroll: true })}
-        className="m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-navy/60">
+        className="finance-modal">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-white p-4 sm:px-6">
           <div>
-            <h2 id={heading} className="text-xl font-extrabold text-navy">{title}</h2>
+            <h2 id={heading} className="text-[19px] font-extrabold text-navy">{title}</h2>
             {description ? <p className="text-sm text-ink-muted">{description}</p> : null}
           </div>
           <button type="button" onClick={() => dialog.current?.close()} aria-label="إغلاق"
@@ -54,7 +54,7 @@ export function FinanceLaunch({ label, description, icon, children, initiallyOpe
   label: string; description?: string; icon: AcademyIconName; children: ReactNode; initiallyOpen?: boolean;
 }) {
   return (
-    <FinanceDialog title={label} description={description} initiallyOpen={initiallyOpen} triggerClass={btnGold}
+    <FinanceDialog title={label} description={description} initiallyOpen={initiallyOpen} triggerClass="finance-primary"
       trigger={<><AcademyIcon name={icon} size={18} />{label}</>}>
       {children}
     </FinanceDialog>

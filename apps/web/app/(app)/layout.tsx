@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import './figma.css';
-import { BackButton } from '@/components/BackButton';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
@@ -193,7 +192,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div data-theme={template} className="min-h-screen bg-paper">
     <AppShell groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens} roleSwitcher={switcher}>
-      <BackButton />
       {children}
     </AppShell>
     <LiveMessages />

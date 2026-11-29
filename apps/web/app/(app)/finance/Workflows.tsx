@@ -503,14 +503,22 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
   const preview = () => action.run(() => rpc<AllocationPlan>('pay_finance_voucher', { p_id: v.id }), {
     refresh: false, onOk: setPlan,
   });
-  return <Card title={v.title} className="min-w-0">
+  return <Card className="min-w-0">
     <div id={`voucher-${v.id}`} className="scroll-mt-24 space-y-3">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <FinanceStatus status={v.status} /><span>سند صرف {v.number}</span><span>{v.center}</span>
-        {v.funded_by_academy ? <span className="font-bold text-navy">خزينة الأكاديمية</span> : null}
-        <span dir="ltr" className="font-bold">{financeTotals(v.amounts)}</span>
-        <span>{v.paid_on ?? v.created_at.slice(0, 10)}</span>
-        {v.methods ? <span>{v.methods.map((m) => COLLECTION_METHODS[m]).join('، ')}</span> : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div>
+          <p className="text-xs font-bold text-gold-700">سند صرف {v.number}</p>
+          <h3 className="text-base font-extrabold text-navy">{v.title}</h3>
+          <p className="flex flex-wrap gap-2 text-xs text-ink-muted">
+            <span>{v.center}</span><bdi dir="ltr">{v.paid_on ?? v.created_at.slice(0, 10)}</bdi>
+            {v.funded_by_academy ? <span>خزينة الأكاديمية</span> : null}
+            {v.methods ? <span>{v.methods.map((m) => COLLECTION_METHODS[m]).join('، ')}</span> : null}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 sm:flex-col sm:items-end">
+          <bdi dir="ltr" className="text-lg font-extrabold text-navy">{financeTotals(v.amounts)}</bdi>
+          <FinanceStatus status={v.status} />
+        </div>
       </div>
       <details>
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold text-navy">عرض تفاصيل السند</summary>

@@ -1,10 +1,15 @@
 import { PdfDownload } from '@/components/PdfDownload';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { Card, Empty, Notice, btnGhost, btnGold } from '@/components/ui';
+import type { ReactNode } from 'react';
+import { AcademyIcon, type AcademyIconName } from '@/components/AcademyIcon';
+import { Icon } from '@/components/icons';
+import { Empty, Notice, btnGhost } from '@/components/ui';
 import { Section } from '@/components/PageKit';
 import { cell, DataTable, field } from '@/components/ListKit';
-import { can, centersWith } from '@/lib/me';
+import { can, centersWith, studentsView } from '@/lib/me';
+import { getRoleTitles } from '@/lib/server/role-titles';
+import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { requireSession } from '@/lib/server/session';
 import { Payroll, type PayrollData } from './Payroll';
 import { Advances, Rewards, type RA } from './RewardsAdvances';
@@ -15,12 +20,12 @@ import { AcademyTransfers, ExpenseWorkflows, FinanceFilters, RevenueWorkflows } 
 import { financeAmount, type AcademyTransferData, type FinanceData } from '@/lib/finance-workflows';
 import { UUID_RE } from '@/lib/uuid';
 import { FinanceSetup, JournalForm, PeriodClose, SimpleMoney, type Account, type CenterOpt } from './FinanceForms';
-import { FinanceLaunch } from './FinanceDialog';
-import { FinanceFrame, OverviewActions, OverviewQueue, RecentEntries, TreasuryCards, type FinanceEntry, type LegacyExpenses } from './FinancePresentation';
+import { FinanceDialog, FinanceLaunch } from './FinanceDialog';
+import { FinanceFrame, FinanceTile, OverviewActions, OverviewQueue, RecentEntries, TreasuryCards, type FinanceEntry, type FinanceOperator, type LegacyExpenses } from './FinancePresentation';
 
 const TYPE_AR: Record<string, string> = { asset: 'أصول', liability: 'التزامات', income: 'إيرادات', expense: 'مصروفات', equity: 'حقوق' };
 const PRIMARY_TABS = ['revenue', 'expenses', 'payroll'];
-const FINANCE_TABS = ['overview', 'transfers', 'expenses-legacy', 'donations', 'rewards', 'payroll-legacy', 'reports', 'tools'];
+const FINANCE_TABS = ['overview', 'treasuries', 'transfers', 'expenses-legacy', 'donations', 'rewards', 'payroll-legacy', 'reports', 'tools'];
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const filters = await searchParams;
@@ -29,6 +34,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const financeAccess = can(me, 'finance.read');
   if (!financeAccess && !can(me, 'payroll.read')) notFound();
   const academyAccess = centersWith(me, 'finance.read') === 'all';
+  const [roleTitles, notificationResult] = await Promise.all([getRoleTitles(supabase), supabase.rpc('unread_notification_count')]);
+  const roles = me.available_roles.map((role) => ({ key: role, label: roleTitles[role] ?? role }));
+  const operator: FinanceOperator = {
+    name: me.profile.full_name,
+    role: roles.find((role) => role.key === me.active_role)?.label ?? 'حساب الأكاديمية',
+    date: new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'full' }).format(new Date()),
+    notifications: typeof notificationResult.data === 'number' ? notificationResult.data : 0,
+    studentSearch: studentsView(me) !== 'none',
+    roleSwitcher: roles.length > 1 && me.active_role ? <RoleSwitcher options={roles} active={me.active_role} /> : undefined,
+  };
   const tab = [...PRIMARY_TABS, ...FINANCE_TABS].find((key) => key === tabParam) ?? (financeAccess ? 'overview' : 'payroll');
   if (PRIMARY_TABS.includes(tab)) {
     const validDate = (value?: string) => value && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -42,7 +57,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     const data = workflowData as FinanceData;
     const filter = <FinanceFilters key={JSON.stringify(filters)} tab={tab} data={data} values={filters} />;
     return (
-      <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}>
+      <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess} operator={operator}>
         {tab === 'revenue' ? <RevenueWorkflows data={data} filter={filter} openRecord={filters.action === 'record'} /> : null}
         {tab === 'expenses' ? <ExpenseWorkflows data={data} filter={filter} openRequest={filters.action === 'request'} /> : null}
         {tab === 'payroll' ? <CenterPayroll data={data} filter={filter} /> : null}
@@ -54,7 +69,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     if (!academyAccess) notFound();
     const { data, error } = await supabase.rpc('finance_academy_transfer_data');
     if (error) throw new Error(error.message);
-    return <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}>
+    return <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess} operator={operator}>
       <AcademyTransfers data={data as AcademyTransferData} openRecord={filters.action === 'record'} />
     </FinanceFrame>;
   }
@@ -62,20 +77,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   const canDonate = can(me, 'donations.record');
   const canPost = can(me, 'finance.post_entry');
-  if (tab === 'overview') {
+  if (tab === 'overview' || tab === 'treasuries') {
     const [overview, revenueResult, expensesResult, payrollResult, legacyExpenses, rewards] = await Promise.all([
       supabase.rpc('finance_overview', { p_limit: 100 }),
       supabase.rpc('finance_workflows', { p_tab: 'revenue' }),
-      supabase.rpc('finance_workflows', { p_tab: 'expenses' }),
-      supabase.rpc('finance_workflows', { p_tab: 'payroll', p_status: 'submitted' }),
-      supabase.rpc('expenses_data'),
-      supabase.rpc('rewards_advances_data'),
+      tab === 'overview' ? supabase.rpc('finance_workflows', { p_tab: 'expenses' }) : null,
+      tab === 'overview' ? supabase.rpc('finance_workflows', { p_tab: 'payroll', p_status: 'submitted' }) : null,
+      tab === 'overview' ? supabase.rpc('expenses_data') : null,
+      tab === 'overview' ? supabase.rpc('rewards_advances_data') : null,
     ]);
     if (overview.error) throw new Error(overview.error.message);
     const { accounts, entries, centers } = overview.data as { accounts: Account[]; entries: FinanceEntry[]; centers: CenterOpt[] };
     const revenue = revenueResult.data as FinanceData | null;
-    const expenses = expensesResult.data as FinanceData | null;
-    const payroll = payrollResult.data as FinanceData | null;
+    const expenses = (expensesResult?.data ?? null) as FinanceData | null;
+    const payroll = (payrollResult?.data ?? null) as FinanceData | null;
     const treasuries = accounts.filter((a) => a.subtype === 'treasury' || a.subtype === 'bank');
     const academyBalances = revenue?.academy_cashboxes ?? [];
     const balances = [
@@ -85,19 +100,45 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       })),
     ];
     const canRecord = revenue?.academy?.can_record || revenue?.centers.some((c) => c.can_record);
+    const canTransfer = academyAccess && !!revenue?.academy?.can_record && academyBalances.length > 1;
+    const canDirect = canPost && treasuries.length > 0;
+    const canRegister = canRecord || canTransfer || canDirect;
+    const allTreasuries = tab === 'treasuries';
+
+    const registerChoices = (
+      <div className="grid gap-3 sm:grid-cols-3">
+        {canRecord ? <Link href="/finance?tab=revenue&action=record" className="finance-quick-item">
+          <FinanceTile icon="money" label="تسجيل إيراد" description="استلام مبلغ في الخزينة" />
+        </Link> : null}
+        {canDirect ? <Link href="/finance?tab=tools&action=direct" className="finance-quick-item">
+          <FinanceTile icon="wallet" label="حركة دفترية مباشرة" description="استلام أو صرف أو نقل بالقيد" />
+        </Link> : null}
+        {canTransfer ? <Link href="/finance?tab=transfers&action=record" className="finance-quick-item">
+          <FinanceTile icon="transfer" label="نقل بين صندوقين" description="تحويل داخل خزينة الأكاديمية" />
+        </Link> : null}
+      </div>
+    );
     return (
-      <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}
-        action={canRecord ? <Link href="/finance?tab=revenue&action=record" className={btnGold}>تسجيل إيراد</Link> : null}>
+      <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess} operator={operator}
+        action={canRegister ? (
+          <FinanceDialog title="تسجيل عملية" description="اختر نوع العملية التي تريد تسجيلها." triggerClass="finance-primary"
+            trigger={<>{Icon.plus('h-4 w-4')}تسجيل عملية</>}>
+            {registerChoices}
+          </FinanceDialog>
+        ) : null}>
         {revenueResult.error ? <Notice kind="error">تعذّر تحميل بيانات الإيرادات ورصيد خزينة الأكاديمية.</Notice> : null}
-        <TreasuryCards balances={balances} />
+        <TreasuryCards balances={balances} showAll={allTreasuries} />
         {canPost && !treasuries.length ? <FinanceLaunch label="إعداد دليل العملة" icon="settings"><FinanceSetup centers={centers} /></FinanceLaunch> : null}
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          <OverviewQueue expenses={expenses} payroll={payroll} legacyExpenses={legacyExpenses.data as LegacyExpenses | null}
-            rewards={rewards.data as RA | null} />
-          <OverviewActions revenue={revenue} expenses={expenses} canDonate={canDonate}
-            canTransfer={academyAccess && !!revenue?.academy?.can_record && academyBalances.length > 1} />
-        </div>
-        <RecentEntries entries={entries} canReverse={can(me, 'finance.reverse')} />
+        {!allTreasuries ? <div className="finance-action-grid">
+          <OverviewQueue expenses={expenses} payroll={payroll} legacyExpenses={(legacyExpenses?.data ?? null) as LegacyExpenses | null}
+            rewards={(rewards?.data ?? null) as RA | null} />
+          <OverviewActions expenses={expenses} canDonate={canDonate} canPreparePayroll={!!payroll?.centers.some((c) => c.can_prepare)}
+            register={canRegister ? <FinanceDialog title="تسجيل عملية" description="اختر نوع العملية التي تريد تسجيلها."
+              triggerClass="finance-quick-item text-start" trigger={<FinanceTile icon="transfer" label="تسجيل عملية" description="استلام أو صرف مباشر أو نقل" />}>
+              {registerChoices}
+            </FinanceDialog> : undefined} />
+        </div> : null}
+        <RecentEntries entries={entries} canReverse={can(me, 'finance.reverse')} showAll={allTreasuries} />
       </FinanceFrame>
     );
   }
@@ -122,7 +163,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const ex = (expensesResult?.data ?? { expenses: [], can_decide: false, can_pay: false }) as LegacyExpenses;
 
   return (
-    <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess}>
+    <FinanceFrame tab={tab} academyAccess={academyAccess} financeAccess={financeAccess} operator={operator}>
       {tab === 'expenses-legacy' ? (
         <Section title="المصروفات السابقة">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
@@ -161,32 +202,32 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </Section>
       ) : null}
 
-      {tab === 'reports' ? <FinanceReports accounts={accounts} /> : null}
+      {tab === 'reports' ? <FinanceReports accounts={accounts} selectedAccount={filters.account} /> : null}
 
       {tab === 'tools' && canPost && treasuries.length ? (
-        <FinanceLaunch label="تسجيل حركة دفترية مباشرة" icon="wallet"
+        <FinanceLaunch label="تسجيل حركة دفترية مباشرة" icon="wallet" initiallyOpen={filters.action === 'direct'}
           description="للاستلام أو الصرف المباشر أو النقل بالقيد الدفتري. استخدم تبويبي الإيرادات والمصروفات لتسجيل السندات.">
           <SimpleMoney accounts={accounts} />
         </FinanceLaunch>
       ) : null}
       {tab === 'tools' ? (
-        <div className="space-y-6">
+        <div className="space-y-3">
           {canPost ? (
-            <Section title="إعداد دليل عملة">
-              <div className="rounded-2xl border border-line bg-white p-5 shadow-card"><FinanceSetup centers={centers} /></div>
-            </Section>
+            <FinanceTool title="إعداد دليل عملة" icon="money" description="أضف عملة وخزينة للأكاديمية أو أحد المراكز.">
+              <FinanceSetup centers={centers} />
+            </FinanceTool>
           ) : null}
           {can(me, 'finance.close_period') ? (
-            <Section title="إقفال الفترات">
-              <div className="rounded-2xl border border-line bg-white p-5 shadow-card"><PeriodClose closed={(closedResult?.data ?? []) as { year: number; month: number }[]} /></div>
-            </Section>
+            <FinanceTool title="إقفال الفترات" icon="lock" description="أقفل شهرًا ماليًا أو أعد فتحه.">
+              <PeriodClose closed={(closedResult?.data ?? []) as { year: number; month: number }[]} />
+            </FinanceTool>
           ) : null}
           {canPost && accounts.length ? (
-            <Section title="قيد يدوي">
-              <div className="rounded-2xl border border-line bg-white p-5 shadow-card"><JournalForm accounts={accounts} /></div>
-            </Section>
+            <FinanceTool title="قيد يدوي" icon="edit" description="أدخل قيدًا مدينًا ودائنًا في دفتر الحسابات.">
+              <JournalForm accounts={accounts} />
+            </FinanceTool>
           ) : null}
-          <Section title="دليل الحسابات">
+          <FinanceTool title="دليل الحسابات" icon="book" description="راجع الحسابات وأرصدتها.">
             {accounts.length ? (
               <DataTable head={['الرمز', 'الحساب', 'النوع', 'المركز', 'الرصيد']}>
                 {accounts.map((a) => (
@@ -202,17 +243,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             ) : (
               <Empty>لا حسابات بعد.</Empty>
             )}
-          </Section>
+          </FinanceTool>
         </div>
       ) : null}
     </FinanceFrame>
   );
 }
 
-function FinanceReports({ accounts }: { accounts: Account[] }) {
+function FinanceReports({ accounts, selectedAccount }: { accounts: Account[]; selectedAccount?: string }) {
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
-      <Card title="التقرير المالي">
+    <div className="grid items-start gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+      <FinanceReportCard title="التقرير المالي" icon="report">
         <form action="/finance-print" target="_blank" className="space-y-4">
           <p className="text-sm text-ink-muted">الإيرادات والمصروفات لكل عملة خلال الفترة المختارة.</p>
           <ReportDates />
@@ -222,21 +263,21 @@ function FinanceReports({ accounts }: { accounts: Account[] }) {
             <button type="submit" name="kind" value="report" formAction="/finance-excel" formTarget="_self" className={btnGhost}>تنزيل Excel</button>
           </div>
         </form>
-      </Card>
-      <Card title="قائمة المتبرعين">
+      </FinanceReportCard>
+      <FinanceReportCard title="قائمة المتبرعين" icon="users">
         <form action="/finance-excel" className="space-y-4">
           <input type="hidden" name="kind" value="donors" />
           <p className="text-sm text-ink-muted">بيانات المتبرعين خلال الفترة المختارة.</p>
           <ReportDates />
           <button className={btnGhost}>تنزيل Excel</button>
         </form>
-      </Card>
-      <Card title="كشف حساب أو خزينة">
+      </FinanceReportCard>
+      <FinanceReportCard title="كشف حساب أو خزينة" icon="wallet">
         <form action="/finance-excel" className="space-y-4">
           <input type="hidden" name="kind" value="statement" />
           <p className="text-sm text-ink-muted">الرصيد الافتتاحي والحركات والرصيد بعد كل حركة.</p>
           <label className="block text-sm font-bold text-gold-700">الحساب
-            <select name="account" required className={`${field} block w-full`}>
+            <select name="account" defaultValue={accounts.some((account) => account.id === selectedAccount) ? selectedAccount : ''} required className={`${field} block w-full`}>
               <option value="">اختر الحساب</option>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({a.currency})</option>)}
             </select>
@@ -244,7 +285,7 @@ function FinanceReports({ accounts }: { accounts: Account[] }) {
           <ReportDates />
           <button className={btnGhost}>تنزيل Excel</button>
         </form>
-      </Card>
+      </FinanceReportCard>
     </div>
   );
 }
@@ -255,5 +296,29 @@ function ReportDates() {
       <label className="text-sm font-bold text-gold-700">من تاريخ <input type="date" name="from" className={`${field} block w-full min-w-0`} /></label>
       <label className="text-sm font-bold text-gold-700">إلى تاريخ <input type="date" name="to" className={`${field} block w-full min-w-0`} /></label>
     </div>
+  );
+}
+
+
+function FinanceReportCard({ title, icon, children }: { title: string; icon: AcademyIconName; children: ReactNode }) {
+  return (
+    <section className="finance-panel">
+      <span className="finance-treasury-icon mb-3"><AcademyIcon name={icon} /></span>
+      <h2 className="mb-1 text-base font-extrabold text-navy">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function FinanceTool({ title, icon, description, children }: { title: string; icon: AcademyIconName; description: string; children: ReactNode }) {
+  return (
+    <details className="finance-panel group !p-0">
+      <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="finance-treasury-icon"><AcademyIcon name={icon} size={18} /></span>
+        <span className="flex-1"><strong className="block text-navy">{title}</strong><small className="block text-xs text-ink-muted">{description}</small></span>
+        <span className="text-gold-700 group-open:-rotate-90"><AcademyIcon name="chevron" size={16} /></span>
+      </summary>
+      <div className="space-y-3 border-t border-line p-4">{children}</div>
+    </details>
   );
 }
