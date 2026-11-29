@@ -1,4 +1,4 @@
--- D209: «إرسال للتوقيع» يعيد للمُعِدّ (من يدير الكتاب) الموقّعين وأرقام واتسابهم ليُرسل لهم رسالة الحث على التوقيع.
+-- D213: «إرسال للتوقيع» يعيد للمُعِدّ (من يدير الكتاب) الموقّعين وأرقام واتسابهم ليُرسل لهم رسالة الحث على التوقيع.
 create or replace function private.request_letter_signing(p_id uuid) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
