@@ -10,7 +10,7 @@ import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { DailyReportShare } from '../circles/[id]/day/DailyReportShare';
 import { AttendanceButton } from './AttendanceButton';
 import { DayPicker } from './DayPicker';
-import { RefreshOnSwitch } from './RefreshOnSwitch';
+import { RefreshStalePrefetch } from '@/components/RefreshStalePrefetch';
 import { TeacherBoard, type HistoryItem } from './TeacherBoard';
 
 interface TeacherDay {
@@ -95,7 +95,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-5">
-      <RefreshOnSwitch key={`${day.date}/${active?.id ?? ''}`} fetchedAt={fetchedAt} />
+      <RefreshStalePrefetch key={`${day.date}/${active?.id ?? ''}`} fetchedAt={fetchedAt} />
       <EntityHero
         back={{ href: '/', label: 'الرئيسية' }}
         title={isCourse ? 'حضور الدورة اليومي' : 'الحفظ والمراجعة اليومية'}
