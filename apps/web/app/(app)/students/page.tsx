@@ -52,27 +52,40 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     const circleSel = myCircles.find((c) => c.id === circleParam)?.id ?? null;
+    // Use primary-key lookups for ordinary groups. The joined query handles larger
+    // rosters without putting an unbounded list of UUIDs in a PostgREST URL.
+    const maxIds = 100;
+    const members = circleSel
+      ? (await supabase.from('enrollments').select('student_id').eq('circle_id', circleSel).eq('status', 'active').limit(maxIds + 1).throwOnError()).data
+      : null;
+    const ids = members && members.length <= maxIds ? members.map((member) => member.student_id) : null;
+    if (ids?.length === 0) return { students: [], enrollments: [], circleSel, myCircles };
     const fields = 'id, status, home_center_id, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)';
     const table = supabase.from('students');
-    let q = (circleSel
-      ? table.select(`${fields}, selected:enrollments!inner(circle_id)`).eq('selected.circle_id', circleSel).eq('selected.status', 'active')
-      : table.select(fields))
+    let q = (ids
+      ? table.select(fields).in('id', ids)
+      : circleSel
+        ? table.select(`${fields}, selected:enrollments!inner(circle_id)`).eq('selected.circle_id', circleSel).eq('selected.status', 'active')
+        : table.select(fields))
       .order('created_at', { ascending: false }).limit(3000);
     if (center) q = q.eq('home_center_id', center);
     if (status && STATUS_AR[status]) q = q.eq('status', status);
     if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
-    const { data: students } = await q.throwOnError();
-    return { students, circleSel, myCircles };
+    const memberships = supabase.from('enrollments').select('student_id, circle_id, circles(name)').eq('status', 'active');
+    const [{ data: students }, { data: enrollments }] = await checkedAll([
+      q,
+      ids ? memberships.in('student_id', ids) : memberships,
+    ]);
+    return { students, enrollments, circleSel, myCircles };
   }
 
-  const [{ students, circleSel, myCircles }, transfers, summary, alerts, template, { data: centers }, { data: enrollments }] = await Promise.all([
+  const [{ students, enrollments, circleSel, myCircles }, transfers, summary, alerts, template, { data: centers }] = await Promise.all([
     loadRoster(),
     supabase.rpc('my_transfer_requests'),
     teacherOnly ? supabase.rpc('teacher_students_overview') : Promise.resolve({ data: null }),
     teacherOnly ? supabase.rpc('teacher_plan_alerts').throwOnError() : Promise.resolve({ data: [] }),
     getTemplate(),
     supabase.from('centers').select('id, name').order('name').throwOnError(),
-    supabase.from('enrollments').select('student_id, circle_id, circles(name)').eq('status', 'active').throwOnError(),
   ]);
   const transferRows = (transfers.data ?? []) as TransferRequestRow[];
   const overview = summary.data as TeacherStudentsOverview | null;
