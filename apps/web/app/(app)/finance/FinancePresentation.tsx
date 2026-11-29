@@ -2,12 +2,13 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AcademyIcon, type AcademyIconName } from '@/components/AcademyIcon';
 import { Badge, Empty } from '@/components/ui';
-import { financeAmount, type FinanceData } from '@/lib/finance-workflows';
+import { financeAmount, sumFinanceAmounts, type Amounts, type FinanceData } from '@/lib/finance-workflows';
 import { FinanceDialog } from './FinanceDialog';
 import { FinanceShell } from './FinanceShell';
 import './finance.css';
 import { ReverseEntry } from './FinanceForms';
 import type { Expense } from './Expenses';
+import type { Donation } from './Donations';
 import type { RA } from './RewardsAdvances';
 
 export interface LegacyExpenses {
@@ -45,7 +46,6 @@ const links = [
   ['treasuries', 'الخزائن والعمليات', 'wallet'],
   ['revenue', 'الإيرادات', 'money'],
   ['expenses', 'المصروفات', 'plan'],
-  ['donations', 'التبرعات', 'award'],
   ['rewards', 'المكافآت والسلف', 'users'],
   ['payroll', 'الرواتب', 'calendar'],
   ['reports', 'التقارير', 'report'],
@@ -64,7 +64,6 @@ const headings: Record<string, [string, string]> = {
   revenue: ['الإيرادات', 'سجّل الإيرادات وتابع الدفعات والأرصدة المتاحة.'],
   expenses: ['المصروفات وسندات الصرف', 'تابع المصروف من الطلب والاعتماد حتى الصرف وإرفاق الفاتورة.'],
   payroll: ['الرواتب', 'أعدّ كشوف المراكز وتابع اعتمادها وسندات صرفها.'],
-  donations: ['التبرعات', 'سجّل التبرعات النقدية والعينية واعرض إيصالاتها.'],
   rewards: ['المكافآت والسلف', 'تابع مكافآت الطلاب وسلف الموظفين.'],
   reports: ['التقارير المالية', 'اختر التقرير أو كشف الحساب الذي تحتاج إليه.'],
   transfers: ['تحويلات خزينة الأكاديمية', 'انقل مبلغًا بين صندوقين وتابع سجل التحويلات.'],
@@ -133,7 +132,7 @@ export function OverviewActions({ register, expenses, canDonate, canPreparePayro
   const canRequest = expenses?.academy?.can_create || expenses?.centers.some((c) => c.can_create);
   const launchers = [
     { show: canRequest, icon: 'plan', label: 'طلب مصروف', description: 'يرسل للموافقة قبل الصرف', url: href('expenses', '&action=request') },
-    { show: canDonate, icon: 'award', label: 'تسجيل تبرع', description: 'نقدي أو عيني مع إيصال', url: href('donations', '&action=record') },
+    { show: canDonate, icon: 'award', label: 'تسجيل تبرع', description: 'نقدي أو عيني مع إيصال', url: href('revenue', '&action=donation#finance-donations-section') },
     { show: canPreparePayroll, icon: 'calendar', label: 'كشف الرواتب', description: 'إعداد كشف المركز', url: href('payroll') },
   ] satisfies { show: boolean | undefined; icon: AcademyIconName; label: string; description: string; url: string }[];
   const available = launchers.filter((item) => item.show);
@@ -217,6 +216,70 @@ export function OverviewQueue({ expenses, payroll, legacyExpenses, rewards }: {
         </ul>
       ) : !unavailable ? <p className="mt-2 text-sm text-ink-muted">لا توجد أعمال تنتظر إجراءً منك.</p> : null}
     </section>
+  );
+}
+
+export function OverviewFinancialCards({ academyBalances, revenue, expenses, donations }: {
+  academyBalances?: TreasuryBalance[]; revenue: FinanceData | null; expenses: FinanceData | null; donations: Donation[] | null;
+}) {
+  const receipts = revenue?.receipts.filter((receipt) => receipt.method !== 'opening' && receipt.method !== 'transfer'
+    && !revenue.receipt_reversal_metadata?.[receipt.id]?.reversal) ?? [];
+  const cashDonations = donations?.filter((donation) => donation.kind === 'cash' && donation.amount !== null) ?? [];
+  const paid = expenses?.vouchers.filter((voucher) => voucher.status === 'paid' || voucher.status === 'awaiting_invoice') ?? [];
+  const pending = expenses?.vouchers.filter((voucher) => voucher.status === 'pending').length ?? 0;
+  const approved = expenses?.vouchers.filter((voucher) => voucher.status === 'approved').length ?? 0;
+
+  return (
+    <section aria-label="ملخص الخزينة والإيرادات والمصروفات" className="grid items-start gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+      {academyBalances ? (
+        <FinanceOverviewCard title="الخزينة المركزية" icon="wallet" link={href('treasuries')}
+          amounts={sumFinanceAmounts(academyBalances.map((account) => [account.currency, account.amount]))}>
+          <p>أرصدة صناديق الأكاديمية بحسب العملة.</p>
+          <details className="mt-2">
+            <summary className="cursor-pointer font-bold text-navy">تفاصيل الصناديق</summary>
+            <ul className="mt-2 space-y-1">
+              {academyBalances.map((account) => <li key={account.id} className="flex flex-wrap justify-between gap-x-2">
+                <span>{account.name}</span><bdi dir="ltr">{financeAmount(account.amount)} {account.currency}</bdi>
+              </li>)}
+            </ul>
+          </details>
+        </FinanceOverviewCard>
+      ) : null}
+      <FinanceOverviewCard title="الإيرادات" icon="money" link={href('revenue')}
+        amounts={revenue && donations ? sumFinanceAmounts([
+          ...receipts.map((receipt) => [receipt.currency, receipt.amount] as const),
+          ...cashDonations.map((donation) => [donation.currency, donation.amount!] as const),
+        ]) : null}>
+        <p>{receipts.length} سند إيراد · {cashDonations.length} تبرع نقدي</p>
+        {donations?.some((donation) => donation.kind === 'in_kind') ? <p>التبرعات العينية تُعرض في سجل التبرعات.</p> : null}
+      </FinanceOverviewCard>
+      <FinanceOverviewCard title="المصروفات" icon="plan" link={href('expenses')}
+        amounts={expenses ? sumFinanceAmounts(paid.flatMap((voucher) => Object.entries(voucher.amounts))) : null}>
+        <p>{paid.length} سند منفَّذ · {pending} بانتظار الموافقة · {approved} جاهز للصرف</p>
+      </FinanceOverviewCard>
+    </section>
+  );
+}
+
+function FinanceOverviewCard({ title, icon, link, amounts, children }: {
+  title: string; icon: AcademyIconName; link: string; amounts: Amounts | null; children: ReactNode;
+}) {
+  return (
+    <article className="finance-panel">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="finance-treasury-icon"><AcademyIcon name={icon} size={18} /></span>
+        <h2 className="flex-1 font-extrabold text-navy">{title}</h2>
+        <Link href={link} aria-label={`عرض ${title}`} className="text-xs font-bold text-gold-700 hover:underline">عرض</Link>
+      </div>
+      {amounts === null ? <p className="text-sm text-ink-muted">تعذّر تحميل الإجمالي.</p> : (
+        <ul className="mb-2 flex flex-wrap gap-2">
+          {Object.entries(amounts).length ? Object.entries(amounts).map(([currency, amount]) => (
+            <li key={currency} className="rounded-md bg-paper px-2 py-1 font-bold text-navy"><bdi dir="ltr">{amount} {currency}</bdi></li>
+          )) : <li className="text-sm text-ink-muted">لا مبالغ مسجلة.</li>}
+        </ul>
+      )}
+      {amounts !== null ? <div className="text-xs text-ink-muted">{children}</div> : null}
+    </article>
   );
 }
 

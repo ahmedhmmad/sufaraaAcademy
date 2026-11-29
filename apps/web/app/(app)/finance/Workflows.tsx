@@ -8,7 +8,7 @@ import { Section } from '@/components/PageKit';
 import { Badge, Card, Empty, Field, Notice, btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import {
-  COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeTotals,
+  COLLECTION_METHODS, FINANCE_CURRENCIES, FINANCE_SOURCE_LABELS, FINANCE_STATUS, financeAmount, financeShortfall, financeTotals,
   type AcademyReversalRecord, type AcademyTransferData, type Allocation, type AllocationPlan, type ExpenseOwner, type FinanceCenter, type FinanceData, type FinanceMethod, type Receipt, type RevenueOwner, type TransferTerms, type Voucher, type VoucherMetadata,
 } from '@/lib/finance-workflows';
 import { useAction } from '@/lib/use-action';
@@ -81,7 +81,9 @@ export function FinanceStatus({ status }: { status: string }) {
   </Badge>;
 }
 
-async function rateQuote(date: string, center: string): Promise<Result<{ id: string }>> {
+interface RateQuote { id: string; date: string; rates: Record<string, string> }
+
+async function rateQuote(date: string, center: string): Promise<Result<RateQuote>> {
   const params = new URLSearchParams({ date, center });
   try {
     const result = await fetch(`/api/v1/finance/fx?${params}`);
@@ -91,6 +93,22 @@ async function rateQuote(date: string, center: string): Promise<Result<{ id: str
   } catch {
     return { ok: false, code: 'rate', message: 'تعذّر الاتصال للحصول على أسعار الصرف' };
   }
+}
+
+function RatePreview({ date, rates, currency }: { date: string; rates: Record<string, string>; currency?: string }) {
+  return (
+    <div className="rounded-lg border border-line bg-navy-50 px-3 py-2 text-sm">
+      <p className="font-bold text-navy">أسعار الصرف بتاريخ {date}</p>
+      <p className="text-xs text-ink-muted">قيمة دولار أمريكي واحد بكل عملة</p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {FINANCE_CURRENCIES.filter((code) => code !== 'USD' && rates[code]).map((code) => (
+          <li key={code} className={`rounded-md px-2 py-1 ${code === currency ? 'bg-gold-soft font-bold text-gold-700' : 'bg-white text-navy'}`}>
+            <bdi dir="ltr">1 USD = {financeAmount(String(rates[code]))} {code}</bdi>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function ManualFields() {
@@ -124,6 +142,7 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
   const [date, setDate] = useState(scope?.today ?? '');
   const [manual, setManual] = useState(false);
   const [canSavePending, setCanSavePending] = useState(false);
+  const [quote, setQuote] = useState<RateQuote | null>(null);
   const operation = useRef<string | null>(null);
   const prefix = `${academy ? 'academy-' : ''}${opening ? 'opening' : 'in'}`;
   const title = opening ? 'الرصيد الافتتاحي' : academy ? 'إيراد الأكاديمية' : 'التوريد';
@@ -135,6 +154,14 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const pending = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'pending';
+    if (!manual && !pending && !quote) {
+      void action.run(async () => {
+        const result = await rateQuote(date, center);
+        setCanSavePending(!result.ok);
+        return result;
+      }, { refresh: false, onOk: setQuote });
+      return;
+    }
     const args = {
       p_center: ownerId, p_on: date, p_currency: currency, p_amount: String(form.get('amount')),
       p_account: form.get('account') || null, p_operation: operation.current ??= crypto.randomUUID(),
@@ -145,23 +172,21 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
     void action.run(async () => {
       if (manual) return rpc(command, { ...args, ...manualRates(form) });
       if (pending) return rpc(command, args);
-      const quote = await rateQuote(date, center);
-      if (!quote.ok) { setCanSavePending(true); return quote; }
-      return rpc(command, { ...args, p_quote: quote.data.id });
+      return rpc(command, { ...args, p_quote: quote?.id });
     }, { success: pending ? `حُفظ ${title} بانتظار سعر الصرف` : `حُفظ ${title} وثُبّت سعر الصرف`,
-      onOk: () => { operation.current = null; setManual(false); setCanSavePending(false); if (opening) { element.reset(); setOpeningMode(''); } } });
+      onOk: () => { operation.current = null; setManual(false); setQuote(null); setCanSavePending(false); if (opening) { element.reset(); setOpeningMode(''); } } });
   }
 
   return (
-    <Card title={opening ? `تسجيل رصيد افتتاحي${academy ? ' للأكاديمية' : ''}` : academy ? 'تسجيل إيراد للأكاديمية' : 'تسجيل إيراد لمركز'}>
+    <Card title={opening ? (academy ? 'رصيد افتتاحي لخزينة الأكاديمية' : 'رصيد افتتاحي لخزينة مركز') : academy ? 'تسجيل إيراد للأكاديمية' : 'تسجيل إيراد لمركز'}>
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <fieldset disabled={action.busy} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {!academy ? <Field label="المركز" htmlFor={`${prefix}-center`}><select id={`${prefix}-center`} value={center} className={inputCls} onChange={(e) => {
             setCenter(e.target.value); setDate(centers.find((c) => c.id === e.target.value)?.today ?? '');
-            setManual(false); setCanSavePending(false);
+            setManual(false); setQuote(null); setCanSavePending(false);
           }}>{centers.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}</select></Field> : null}
           <Field label={opening ? 'تاريخ الرصيد الافتتاحي' : 'تاريخ التوريد'} htmlFor={`${prefix}-date`}><input id={`${prefix}-date`} type="date" value={date} max={scope?.today} required className={inputCls}
-            onChange={(e) => { setDate(e.target.value); setCanSavePending(false); }} /></Field>
+            onChange={(e) => { setDate(e.target.value); setQuote(null); setCanSavePending(false); }} /></Field>
           <Field label="المبلغ" htmlFor={`${prefix}-amount`}><input id={`${prefix}-amount`} name="amount" type="number" min="0.01" step="0.01" dir="ltr" required className={inputCls} /></Field>
           <Field label="العملة" htmlFor={`${prefix}-cur`}><select id={`${prefix}-cur`} value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>{optionCurrency}</select></Field>
           {!opening ? <Field label="طريقة التحصيل" htmlFor={`${prefix}-method`}><select id={`${prefix}-method`} name="method" className={inputCls}>
@@ -195,12 +220,12 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
               </button>
             </div> : null}
           </> : null}
-        </div>
-        {manual ? <ManualFields /> : null}
+        </fieldset>
+        {manual ? <ManualFields /> : quote ? <RatePreview {...quote} currency={currency} /> : null}
         <div className="flex flex-wrap gap-2">
-          <button className={btnPrimary} disabled={!action.ready || action.busy}>{manual ? 'حفظ بالسعر اليدوي' : `جلب السعر وحفظ ${title}`}</button>
+          <button className={btnPrimary} disabled={!action.ready || action.busy}>{manual ? 'حفظ بالسعر اليدوي' : quote ? `تأكيد حفظ ${title}` : 'جلب ومعاينة أسعار الصرف'}</button>
           {canSavePending && !manual ? <button value="pending" className={btnGhost} disabled={action.busy}>حفظ بانتظار السعر</button> : null}
-          {scope?.can_manual ? <button type="button" className={btnGhost} onClick={() => setManual(!manual)} disabled={action.busy}>{manual ? 'استخدام المصدر التلقائي' : 'إدخال السعر يدوياً'}</button> : null}
+          {scope?.can_manual ? <button type="button" className={btnGhost} onClick={() => { setManual(!manual); setQuote(null); setCanSavePending(false); }} disabled={action.busy}>{manual ? 'استخدام المصدر التلقائي' : 'إدخال السعر يدوياً'}</button> : null}
         </div>
         {action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}
       </form>
@@ -211,21 +236,25 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
 function CompleteReceipt({ receipt, allowManual }: { receipt: Pick<Receipt, 'id' | 'received_on' | 'center_id'>; allowManual: boolean }) {
   const action = useAction();
   const [manual, setManual] = useState(false);
+  const [quote, setQuote] = useState<RateQuote | null>(null);
   const args = { p_center: receipt.center_id, p_id: receipt.id };
   return (
     <form className="space-y-2" onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
+      if (!manual && !quote) {
+        void action.run(() => rateQuote(receipt.received_on, receipt.center_id ?? 'academy'), { refresh: false, onOk: setQuote });
+        return;
+      }
       void action.run(async () => {
         if (manual) return rpc('record_finance_receipt', { ...args, ...manualRates(form) });
-        const quote = await rateQuote(receipt.received_on, receipt.center_id ?? 'academy');
-        return quote.ok ? rpc('record_finance_receipt', { ...args, p_quote: quote.data.id }) : quote;
+        return rpc('record_finance_receipt', { ...args, p_quote: quote?.id });
       });
     }}>
-      {manual ? <ManualFields /> : null}
+      {manual ? <ManualFields /> : quote ? <RatePreview {...quote} /> : null}
       <div className="flex flex-wrap gap-2">
-        <button className={btnGhost} disabled={!action.ready || action.busy}>{manual ? 'تثبيت السعر' : 'إعادة جلب السعر'}</button>
-        {allowManual ? <button type="button" className={btnGhost} onClick={() => setManual(!manual)}>{manual ? 'رجوع' : 'إدخال يدوي'}</button> : null}
+        <button className={btnGhost} disabled={!action.ready || action.busy}>{manual || quote ? 'تأكيد تثبيت السعر' : 'جلب ومعاينة أسعار الصرف'}</button>
+        {allowManual ? <button type="button" className={btnGhost} disabled={action.busy} onClick={() => { setManual(!manual); setQuote(null); }}>{manual ? 'رجوع' : 'إدخال يدوي'}</button> : null}
       </div>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
     </form>
@@ -253,13 +282,15 @@ export function RevenueWorkflows({ data, filter, openRecord }: { data: FinanceDa
       </Section> : null}
       {data.academy?.can_record ? <>
         <details className="space-y-3">
-          <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل رصيد افتتاحي للأكاديمية</summary>
+          <summary className="cursor-pointer text-sm font-bold text-navy">رصيد افتتاحي لخزينة الأكاديمية</summary>
+          <p className="text-sm text-ink-muted">استخدمه عندما يكون الرصيد في صندوق تتبعه الأكاديمية مباشرة.</p>
           <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy opening />
         </details>
       </> : null}
       {recorders.length > 0 ? <>
         <details className="space-y-3">
-          <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل رصيد افتتاحي</summary>
+          <summary className="cursor-pointer text-sm font-bold text-navy">رصيد افتتاحي لخزينة مركز</summary>
+          <p className="text-sm text-ink-muted">اختر المركز الذي يتبعه الصندوق ثم حدّد رصيده الافتتاحي.</p>
           <ReceiptForm centers={recorders} accounts={data.accounts} opening />
         </details>
       </> : null}
@@ -293,9 +324,11 @@ export function RevenueWorkflows({ data, filter, openRecord }: { data: FinanceDa
               <td className={cell}>{r.center}<br />{r.account} · {FINANCE_SOURCE_LABELS[r.method]}</td>
               <td className={cell}><b dir="ltr">{financeAmount(r.amount)} {r.currency}</b><br />المتبقي {financeAmount(r.remaining)}</td>
               <td className={cell}>{r.rates ? <details>
-                <summary className="cursor-pointer">{r.rate_source} · {r.received_on}</summary>
-                <p>وحدات العملة لكل 1 USD</p>
-                <p dir="ltr">{financeTotals(r.rates)}</p>
+                <summary className="cursor-pointer">
+                  {r.currency !== 'USD' && r.rates[r.currency] ? <bdi dir="ltr">1 USD = {financeAmount(String(r.rates[r.currency]))} {r.currency}</bdi> : 'عرض أسعار الصرف المثبّتة'}
+                </summary>
+                <p className="text-xs text-ink-muted">{r.rate_source}</p>
+                <RatePreview date={r.received_on} rates={r.rates} currency={r.currency} />
                 {r.rate_reason ? <p>{r.rate_reason} · {r.rate_user} · {r.rate_at && stamp(r.rate_at)}</p> : null}
               </details> : metadata?.reversal ? '—' : <div className="space-y-2">
                 <FinanceStatus status="missing" />
@@ -520,6 +553,7 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
           <FinanceStatus status={v.status} />
         </div>
       </div>
+      <Link href={`/finance-voucher-print/${v.id}?center=${v.center_id ?? 'academy'}`} target="_blank" rel="noreferrer" className={btnGhost}>طباعة سند الصرف</Link>
       <details>
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-bold text-navy">عرض تفاصيل السند</summary>
         <div className="flex flex-wrap gap-3 text-sm text-ink-muted">
@@ -591,7 +625,10 @@ function VoucherCard({ voucher: v, scope, metadata }: { voucher: Voucher; scope?
               action.run(() => rpc('pay_finance_voucher', { p_id: v.id, p_plan: plan, p_methods: chosen }), {
                 success: 'تم تنفيذ الصرف', onOk: () => setPlan(null),
               })}>تأكيد الصرف</button>
-          </> : <Notice kind="error">الرصيد غير كافٍ. العجز <span dir="ltr">{financeTotals(Object.fromEntries(Object.entries(plan.shortfall).filter(([, x]) => Number(x) > 0)))}</span></Notice>}
+          </> : <Notice kind="error">
+            <p>الرصيد المتاح في مصدر الصرف المحدد لا يغطي مبلغ السند. العجز <bdi dir="ltr">{financeShortfall(plan.shortfall)}</bdi>.</p>
+            <p className="mt-1 text-xs">تُستخدم الدفعات بعملة السند أولًا. وتحتاج الدفعات بالعملات الأخرى إلى سعر صرف مثبّت للدفعة.</p>
+          </Notice>}
         </> : null}
       </div> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : action.done ? <Notice kind="success">{action.done}</Notice> : null}

@@ -123,3 +123,33 @@ export function financeAmount(value: string) {
 export function financeTotals(amounts: Amounts) {
   return Object.entries(amounts).map(([currency, amount]) => `${financeAmount(amount)} ${currency}`).join(' · ');
 }
+
+/** Format a positive shortage to two places for display. Confirmation uses the exact plan. */
+export function financeShortfall(amounts: Amounts) {
+  return Object.entries(amounts).flatMap(([currency, amount]) => {
+    const [whole = '0', fraction = ''] = amount.split('.');
+    if (!/^\d+$/.test(whole) || !/^\d*$/.test(fraction) || !/[1-9]/.test(amount)) return [];
+    const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0').slice(0, 2)) + (Number(fraction[2] ?? '0') >= 5 ? 1n : 0n);
+    if (!cents) return [`< 0.01 ${currency}`];
+    return [`${cents / 100n}.${String(cents % 100n).padStart(2, '0')} ${currency}`];
+  }).join(' · ');
+}
+
+/** Sum decimal amounts in their original currency without binary floating-point arithmetic. */
+export function sumFinanceAmounts(values: Iterable<readonly [string, string | number]>): Amounts {
+  const totals = new Map<string, { units: bigint; scale: number }>();
+  for (const [currency, value] of values) {
+    const [, sign, whole, fraction = ''] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value)) ?? [];
+    if (!whole) continue;
+    const current = totals.get(currency) ?? { units: 0n, scale: 0 };
+    const scale = Math.max(current.scale, fraction.length);
+    const units = current.units * 10n ** BigInt(scale - current.scale)
+      + BigInt(`${sign}${whole}${fraction.padEnd(scale,'0')}`);
+    totals.set(currency, { units, scale });
+  }
+  return Object.fromEntries(Array.from(totals, ([currency, { units, scale }]) => {
+    const absolute = String(units < 0n ? -units : units).padStart(scale + 1, '0');
+    const amount = scale ? `${absolute.slice(0, -scale)}.${absolute.slice(-scale)}` : absolute;
+    return [currency, `${units < 0n ? '-' : ''}${financeAmount(amount)}`];
+  }));
+}
