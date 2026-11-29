@@ -94,8 +94,9 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
   const [manual, setManual] = useState(false);
   const [canSavePending, setCanSavePending] = useState(false);
   const operation = useRef<string | null>(null);
-  const prefix = academy ? 'academy-in' : opening ? 'opening' : 'in';
-  const title = academy ? 'إيراد الأكاديمية' : opening ? 'الرصيد الافتتاحي' : 'التوريد';
+  const prefix = `${academy ? 'academy-' : ''}${opening ? 'opening' : 'in'}`;
+  const title = opening ? 'الرصيد الافتتاحي' : academy ? 'إيراد الأكاديمية' : 'التوريد';
+  const ownerLabel = academy ? 'الأكاديمية' : 'المركز';
   const ownerId = academy ? null : center;
   const availableAccounts = accounts.filter((a) => a.currency === currency && a.center_id === ownerId);
 
@@ -121,7 +122,7 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
   }
 
   return (
-    <Card title={academy ? 'تسجيل إيراد للأكاديمية' : opening ? 'تسجيل رصيد افتتاحي' : 'تسجيل إيراد لمركز'}>
+    <Card title={opening ? `تسجيل رصيد افتتاحي${academy ? ' للأكاديمية' : ''}` : academy ? 'تسجيل إيراد للأكاديمية' : 'تسجيل إيراد لمركز'}>
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {!academy ? <Field label="المركز" htmlFor={`${prefix}-center`}><select id={`${prefix}-center`} value={center} className={inputCls} onChange={(e) => {
@@ -141,15 +142,15 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
             {availableAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select></Field>
           {opening ? <>
-            <Field label="حالة الرصيد في الدفاتر" htmlFor="opening-mode">
-              <select id="opening-mode" required value={openingMode} onChange={(e) => setOpeningMode(e.target.value)} className={inputCls}>
+            <Field label="حالة الرصيد في الدفاتر" htmlFor={`${prefix}-mode`}>
+              <select id={`${prefix}-mode`} required value={openingMode} onChange={(e) => setOpeningMode(e.target.value)} className={inputCls}>
                 <option value="">اختر حالة الرصيد</option>
                 <option value="existing">رصيد مقيّد في الصندوق بالفعل</option>
                 <option value="equity">رصيد يحتاج قيدًا افتتاحيًا</option>
               </select>
             </Field>
-            <Field label="مرجع الرصيد الافتتاحي" htmlFor="opening-reference">
-              <input id="opening-reference" name="reference" className={inputCls} minLength={3} maxLength={500}
+            <Field label="مرجع الرصيد الافتتاحي" htmlFor={`${prefix}-reference`}>
+              <input id={`${prefix}-reference`} name="reference" className={inputCls} minLength={3} maxLength={500}
                 placeholder="رقم محضر الجرد أو كشف الحساب" required />
             </Field>
             <p className="col-span-full text-sm text-ink-muted">{openingMode === 'existing'
@@ -158,8 +159,8 @@ function ReceiptForm({ centers, accounts, opening = false, academy = false }: {
               : 'حدّد هل سبق تسجيل المبلغ في رصيد الصندوق.'}</p>
             {!availableAccounts.length ? <div className="col-span-full">
               <button type="button" className={btnGhost} disabled={!action.ready || action.busy}
-                onClick={() => action.run(() => rpc('create_finance_cashbox', { p_center: center, p_currency: currency }), { success: 'أُعدّت خزينة المركز' })}>
-                إعداد خزينة المركز بهذه العملة
+                onClick={() => action.run(() => rpc('create_finance_cashbox', { p_center: ownerId, p_currency: currency }), { success: `أُعدّت خزينة ${ownerLabel}` })}>
+                إعداد خزينة {ownerLabel} بهذه العملة
               </button>
             </div> : null}
           </> : null}
@@ -211,7 +212,13 @@ export function RevenueWorkflows({ data }: { data: FinanceData }) {
           </tr>)}
         </DataTable> : <Empty>لا توجد صناديق أو حسابات بهذه العملة.</Empty>}
       </Section> : null}
-      {data.academy?.can_record ? <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy /> : null}
+      {data.academy?.can_record ? <>
+        <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy />
+        <details className="space-y-3">
+          <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل رصيد افتتاحي للأكاديمية</summary>
+          <ReceiptForm centers={[data.academy]} accounts={data.accounts} academy opening />
+        </details>
+      </> : null}
       {recorders.length > 0 ? <>
         <ReceiptForm centers={recorders} accounts={data.accounts} />
         <details className="space-y-3">
