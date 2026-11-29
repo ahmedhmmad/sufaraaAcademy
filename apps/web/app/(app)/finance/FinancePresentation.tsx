@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { AcademyIcon, type AcademyIconName } from '@/components/AcademyIcon';
 import { Badge, Empty } from '@/components/ui';
-import { financeAmount, sumFinanceAmounts, type Amounts, type FinanceData } from '@/lib/finance-workflows';
+import { financeAmount, financeTotals, sumFinanceAmounts, type Amounts, type FinanceData } from '@/lib/finance-workflows';
 import { FinanceDialog } from './FinanceDialog';
 import { FinanceShell } from './FinanceShell';
 import './finance.css';
@@ -228,9 +228,27 @@ export function OverviewFinancialCards({ academyBalances, revenue, expenses, don
   const paid = expenses?.vouchers.filter((voucher) => voucher.status === 'paid' || voucher.status === 'awaiting_invoice') ?? [];
   const pending = expenses?.vouchers.filter((voucher) => voucher.status === 'pending').length ?? 0;
   const approved = expenses?.vouchers.filter((voucher) => voucher.status === 'approved').length ?? 0;
+  const recentRevenue = [
+    ...receipts.map((receipt) => ({
+      id: `receipt-${receipt.id}`,
+      label: `سند إيراد رقم ${receipt.number}`,
+      date: receipt.received_on,
+      amount: `${financeAmount(receipt.amount)} ${receipt.currency}`,
+    })),
+    ...cashDonations.map((donation) => ({
+      id: `donation-${donation.id}`,
+      label: `تبرع نقدي رقم ${donation.receipt_no}`,
+      date: donation.date,
+      amount: `${financeAmount(String(donation.amount))} ${donation.currency}`,
+    })),
+  ];
+  const recentExpenses = paid.flatMap((voucher) => {
+    const date = voucher.paid_on ?? voucher.paid_at?.slice(0, 10);
+    return date ? [{ id: voucher.id, label: voucher.title, date, amount: financeTotals(voucher.amounts) }] : [];
+  });
 
   return (
-    <section aria-label="ملخص الخزينة والإيرادات والمصروفات" className="grid items-start gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+    <section aria-label="ملخص الخزينة والإيرادات والمصروفات" className="grid gap-3.5 sm:auto-rows-fr sm:grid-cols-2 xl:grid-cols-3">
       {academyBalances ? (
         <FinanceOverviewCard title="الخزينة المركزية" icon="wallet" link={href('treasuries')}
           amounts={sumFinanceAmounts(academyBalances.map((account) => [account.currency, account.amount]))}>
@@ -252,12 +270,38 @@ export function OverviewFinancialCards({ academyBalances, revenue, expenses, don
         ]) : null}>
         <p>{receipts.length} سند إيراد · {cashDonations.length} تبرع نقدي</p>
         {donations?.some((donation) => donation.kind === 'in_kind') ? <p>التبرعات العينية تُعرض في سجل التبرعات.</p> : null}
+        <OverviewRecentTransactions title="آخر الإيرادات" transactions={recentRevenue} />
       </FinanceOverviewCard>
       <FinanceOverviewCard title="المصروفات" icon="plan" link={href('expenses')}
         amounts={expenses ? sumFinanceAmounts(paid.flatMap((voucher) => Object.entries(voucher.amounts))) : null}>
         <p>{paid.length} سند منفَّذ · {pending} بانتظار الموافقة · {approved} جاهز للصرف</p>
+        <OverviewRecentTransactions title="آخر المصروفات المنفَّذة" transactions={recentExpenses} />
       </FinanceOverviewCard>
     </section>
+  );
+}
+
+const OVERVIEW_RECENT_LIMIT = 5;
+
+function OverviewRecentTransactions({ title, transactions }: {
+  title: string;
+  transactions: { id: string; label: string; date: string; amount: string }[];
+}) {
+  const recent = [...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, OVERVIEW_RECENT_LIMIT);
+
+  return (
+    <div className="mt-3 border-t border-line pt-2">
+      <h3 className="font-extrabold text-navy">{title}</h3>
+      {recent.length ? <ul className="mt-1 divide-y divide-line">
+        {recent.map(({ id, label, date, amount }) => (
+          <li key={id} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-1.5">
+            <span className="min-w-0 flex-1 break-words font-bold text-navy">{label}</span>
+            <bdi dir="ltr" className="max-w-full break-words font-bold text-navy">{amount}</bdi>
+            <time dateTime={date} dir="ltr" className="w-full text-right tabular-nums">{date}</time>
+          </li>
+        ))}
+      </ul> : <p className="mt-1">لا توجد عمليات لعرضها.</p>}
+    </div>
   );
 }
 
