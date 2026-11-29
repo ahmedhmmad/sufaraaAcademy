@@ -344,7 +344,7 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
   const unread = l.status === 'issued' && l.to_me && l.my_read_at === null;
   const noun = l.kind === 'minutes' ? 'المحضر' : 'الكتاب';
 
-  // D209: إشعار داخل الموقع + واتساب للموقّعين برابط التوقيع
+  // D213: إشعار داخل الموقع + واتساب للموقّعين برابط التوقيع
   async function requestSigning() {
     if (!window.confirm(`إرسال «${l.title}» للتوقيع؟ يصل للموقّعين إشعار ورسالة واتساب برابط التوقيع. (يمكنك الطباعة والإصدار دون توقيع)`)) return;
     setIssuing(true);
