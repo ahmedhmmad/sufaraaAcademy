@@ -1,6 +1,6 @@
 -- إصلاح D160: السحب الفردي يسري على نطاقات الدور المحلية (المعلم في حلقته، والطالب لنفسه، وولي الأمر لأبنائه)
 begin;
-select plan(10);
+select plan(12);
 
 insert into public.centers (id, name, code, country_code, currency, timezone) values
   ('b9000000-0000-0000-0000-000000000001', 'مركز السحب', 'TDN', 'EG', 'EGP', 'UTC');
@@ -53,6 +53,13 @@ select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.
 select is((select count(*)::int from pg_proc where proname in ('record_teacher_attendance', 'list_teacher_day', 'teacher_offline_snapshot')
             and prosrc like '%private.actor_scope_allows(v_actor, ''teacher'', ''teacher_attendance.record'', ''self'')%'), 3,
   'وحضور المعلم يحترم السحب الفردي');
+
+insert into public.user_permission_denials (user_id, permission, created_by) values
+  ('b9000000-0000-0000-0000-000000000002', 'students.read', 'b9000000-0000-0000-0000-000000000005');
+select set_config('request.jwt.claims', json_build_object('sub', 'b9000000-0000-0000-0000-000000000003', 'role', 'authenticated')::text, true);
+select is(cardinality(private.small_teacher_roster_ids()), 1, 'قائمة طلاب المعلم الآخر فيها طالب حلقته');
+select set_config('request.jwt.claims', json_build_object('sub', 'b9000000-0000-0000-0000-000000000002', 'role', 'authenticated')::text, true);
+select is(private.small_teacher_roster_ids(), array[]::uuid[], 'والمسحوب منه «students.read» قائمته فارغة');
 
 select * from finish();
 rollback;

@@ -29,13 +29,16 @@ begin
        and p.proname not in ('actor_scope_allows', 'role_scope_allows')
   loop
     -- المستخدم المفحوص في الدالة: p_actor في دوال has_*_perm_for، وv_actor في دوال المعلم
-    v_actor := case when r.prosrc ~ '\mp_actor\M' then 'p_actor' when r.prosrc ~ '\mv_actor\M' then 'v_actor' end;
+    -- وactor في small_teacher_roster_ids (قائمة طلاب المعلم، مرآة فرع المعلم في has_student_perm_for)
+    v_actor := case when r.prosrc ~ '\mp_actor\M' then 'p_actor' when r.prosrc ~ '\mv_actor\M' then 'v_actor'
+                    when r.prosrc ~ '\mactor\M' then 'actor' end;
     if v_actor is null then raise exception 'لا متغير للمستخدم في %', r.sig; end if;
     v_def := replace(pg_get_functiondef(r.oid), 'private.role_scope_allows(', 'private.actor_scope_allows(' || v_actor || ', ');
     execute v_def;
     v_n := v_n + 1;
   end loop;
-  -- has_circle_perm_for، وhas_student_perm_for، وrecord_teacher_attendance، وlist_teacher_day، وteacher_offline_snapshot
-  if v_n <> 5 then raise exception 'المتوقع 5 دوال، وُجد %', v_n; end if;
+  -- has_circle_perm_for، وhas_student_perm_for، وrecord_teacher_attendance، وlist_teacher_day، وteacher_offline_snapshot،
+  -- وsmall_teacher_roster_ids
+  if v_n <> 6 then raise exception 'المتوقع 6 دوال، وُجد %', v_n; end if;
 end
 $patch$;
