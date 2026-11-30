@@ -96,8 +96,25 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     // A bounded, unfiltered teacher roster fits on one page. Fetch its row details
     // alongside names and memberships once the authorized IDs are available.
     const earlyIds = teacherOnly && ids && ids.length <= 100 && !center && !status && !search && !plan && !pendingOnly && !unassignedOnly && !circleParam && await templateReady === 'figma' ? ids : null;
+    async function loadStudentRows() {
+      if (!earlyIds) return q.throwOnError();
+      const { data: rows } = await table.select('id, profile_id, status, home_center_id, pending_identity')
+        .in('id', earlyIds).order('created_at', { ascending: false }).throwOnError();
+      if (!rows.length) return { data: [] };
+      const centerIds = [...new Set(rows.map(row => row.home_center_id).filter((id): id is string => !!id))];
+      const [profiles, centers] = await checkedAll([
+        supabase.from('profiles').select('id, full_name, username, gender').in('id', rows.map(row => row.profile_id)),
+        centerIds.length ? supabase.from('centers').select('id, name').in('id', centerIds) : { data: [] },
+      ]);
+      const profileById = new Map(profiles.data?.map(profile => [profile.id, profile]));
+      const centerById = new Map(centers.data?.map(center => [center.id, center]));
+      return { data: rows.flatMap(row => {
+        const profile = profileById.get(row.profile_id);
+        return profile ? [{ ...row, profiles: profile, centers: centerById.get(row.home_center_id) ?? null }] : [];
+      }) };
+    }
     const [{ data: students }, { data: enrollments }, details] = await checkedAll([
-      q,
+      loadStudentRows(),
       ids ? memberships.in('student_id', ids) : memberships,
       earlyIds ? checkedAll([progressQuery().in('student_id', earlyIds), workQuery().in('student_id', earlyIds).limit(20000)]) : null,
     ]);
