@@ -2,7 +2,7 @@
 -- والتطبيق لـ service_role وحده؛ الشعب (ربط وإعادة تسمية «قراءة عربية - <الشعبة>»، ودورة جديدة بلا معلم، وحلقة تحفيظ بمحفّظها)،
 -- والطلاب (الهوية آلياً، والشبيه للمراجعة، والجديد يُنشأ)، وقاعدة التعارض، والهوية، والنقل والفصل، والحضور في الدورة والحلقة، والجدولة.
 begin;
-select plan(84);
+select plan(89);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -308,6 +308,39 @@ update private.rakeeza_settings set last_scheduled_at = now();
 set local role service_role;
 select is(public.admin_rakeeza_begin('timer', null) ->> 'skipped', 'not_due', 'المؤقّت لا يبدأ قبل الموعد التالي');
 reset role;
+
+-- D232: دورات قائمة لا تحمل اسم الشعبة (كما في الإنتاج): «(الصف X)»، ثم بطلاب الشعبة، وبلا مطابقة مراجعة لا إنشاء
+insert into public.circles (id, center_id, name, type) values
+  ('b2300000-0000-0000-0000-000000000c06', 'b2300000-0000-0000-0000-000000000001', 'دورة القراءة العربية', 'course'),
+  ('b2300000-0000-0000-0000-000000000c07', 'b2300000-0000-0000-0000-000000000001', 'دورة القراءة العربية (الصف السابع)', 'course'),
+  ('b2300000-0000-0000-0000-000000000c08', 'b2300000-0000-0000-0000-000000000001', 'دورة القراءة العربية', 'course');
+insert into public.profiles (id, full_name, username, account_kind) values
+  ('b2300000-0000-0000-0000-0000000000b6', 'طالب السادس', 'test.rk.s6', 'student'),
+  ('b2300000-0000-0000-0000-0000000000b7', 'مرشح السادس', 'test.rk.s7', 'student');
+insert into public.students (id, profile_id, home_center_id) values
+  ('b2300000-0000-0000-0000-0000000000d6', 'b2300000-0000-0000-0000-0000000000b6', 'b2300000-0000-0000-0000-000000000001'),
+  ('b2300000-0000-0000-0000-0000000000d7', 'b2300000-0000-0000-0000-0000000000b7', 'b2300000-0000-0000-0000-000000000001');
+insert into public.enrollments (student_id, circle_id, start_date) values
+  ('b2300000-0000-0000-0000-0000000000d6', 'b2300000-0000-0000-0000-000000000c06', '2026-10-15'),
+  ('b2300000-0000-0000-0000-0000000000d7', 'b2300000-0000-0000-0000-000000000c06', '2026-10-15');
+insert into private.rakeeza_links (kind, rakeeza_id, sufraa_id, status, data) values
+  ('student', 'b2300000-0000-0000-0000-00000000ae61', 'b2300000-0000-0000-0000-0000000000d6', 'linked', '{"sections":["السادس"]}'),
+  ('student', 'b2300000-0000-0000-0000-00000000ae62', null, 'review', '{"sections":["السادس"],"candidates":[{"rank":1,"student_id":"b2300000-0000-0000-0000-0000000000d7"}]}');
+set local role service_role;
+select is(public.admin_rakeeza_programs('b2300000-0000-0000-0000-0000000000a1', $j$[
+  {"id":"b2300000-0000-0000-0000-00000000ab03","kind":"course","name":"قراءة عربية","deleted":false,"sections":[
+     {"id":"b2300000-0000-0000-0000-00000000ac06","name":"السادس","active":true,"deleted":false},
+     {"id":"b2300000-0000-0000-0000-00000000ac07","name":"السابع","active":true,"deleted":false},
+     {"id":"b2300000-0000-0000-0000-00000000ac08","name":"الثامن","active":true,"deleted":false}]}
+]$j$) ->> 'courses_created', '0', 'لا دورة جديدة والمركز فيه دورات غير مربوطة');
+reset role;
+select is((select sufraa_id from private.rakeeza_links where kind = 'section' and rakeeza_id = 'b2300000-0000-0000-0000-00000000ac07'),
+  'b2300000-0000-0000-0000-000000000c07'::uuid, '«السابع» ← «دورة القراءة العربية (الصف السابع)»');
+select is((select sufraa_id from private.rakeeza_links where kind = 'section' and rakeeza_id = 'b2300000-0000-0000-0000-00000000ac06'),
+  'b2300000-0000-0000-0000-000000000c06'::uuid, '«السادس» ← الدورة التي فيها طلابه (المربوط والمرشَّح الأول)');
+select is((select name from public.circles where id = 'b2300000-0000-0000-0000-000000000c06'), 'قراءة عربية - السادس', 'وتُسمّى باسم الشعبة');
+select is((select status || '|' || coalesce(sufraa_id::text, '-') from private.rakeeza_links where kind = 'section' and rakeeza_id = 'b2300000-0000-0000-0000-00000000ac08'),
+  'review|-', '«الثامن» بلا مطابقة: مراجعة في «ربط الشعب» لا دورة جديدة');
 
 select * from finish();
 rollback;
