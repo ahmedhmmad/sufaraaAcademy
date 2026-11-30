@@ -121,6 +121,19 @@ describe('تفسير الخلايا', () => {
     expect(v.issues).toEqual([]);
   });
 
+  it('خلايا صورة المالك بكل صيغها (ومنها علامات الاتجاه الخفية) تُقرأ بآيتها', () => {
+    const cells: [string, number, number][] = [
+      ['الانشقاق', 84, 1], ['الشرح', 94, 1], ['الصف', 61, 1], ['العلق', 96, 1], ['الأعلى', 87, 1], ['الجن', 72, 13],
+      ['المطففين', 83, 34], ['المجادلة', 58, 22], ['الليل', 92, 15], ['النبأ', 78, 40], ['نوح', 71, 28],
+    ];
+    for (const [s, surah, a] of cells) {
+      const ar = String(a).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]!);
+      for (const t of [`${s} - ${a}`, `${a} - ${s}`, `${s}-${a}`, `${a}-${s}`, `${s} ${a}`, `${a} ${s}`, `‏${s} - ${a}‏`, `${s} - ${a}‎`, `‫${a} - ${s}‬`, `${s} - ${a}`, `${s} – ${a}`, `${s} - ${ar}`]) {
+        expect(parseEnd(t), JSON.stringify(t)).toMatchObject({ kind: 'quran', end: { surah, ayah: a } });
+      }
+    }
+  });
+
   it('أخطاء تُعرض للتصحيح: برنامج مركّب، وحفظ بنطاق صفحات، وطرف فارغ، وحضور يزيد على الدوام، وملاحظة فيها حدث', () => {
     expect(interpretRow(raw({ program: 'حفظ وقراءة عربية', from: 'صفحة 4', to: 'صفحة 12' }), 21).issues.some((i) => i.level === 'error' && i.field === 'program')).toBe(true);
     expect(interpretRow(raw({ program: 'حفظ', from: 'صقحة 4', to: 'صفحة 12' }), 21).issues.map((i) => i.message)).toEqual(
