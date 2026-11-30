@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { LinkPending } from './LinkPending';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
@@ -80,12 +81,13 @@ function NavList({ groups, pathname, onNavigate, prefetch }: { groups: NavGroup[
                     prefetch={prefetch}
                     onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
-                    className={`ui-navitem group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
+                    className={`ui-navitem group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
                       active ? 'bg-gold-gradient text-navy-900 shadow-md' : 'text-white/90 hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     <span className={active ? 'text-navy-900' : 'text-gold-300 group-hover:text-gold-200'}>{Icon[it.icon]()}</span>
                     {it.label}
+                    {it.href === '/students' && pathname === '/' ? <LinkPending /> : null}
                   </Link>
                 </li>
               );
