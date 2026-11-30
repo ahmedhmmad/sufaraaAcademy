@@ -7,6 +7,7 @@ import { PdfDownload } from '@/components/PdfDownload';
 import { useRouter } from 'next/navigation';
 import { btnGhost, inputCls } from '@/components/ui';
 import { headerFields, hifzCells, reportTitle, type CircleExport } from '@/lib/reports/circle-export';
+import { TeacherSheetUpload } from './TeacherSheetUpload';
 
 const th = 'border border-navy bg-gold px-2 py-1.5 text-center text-xs font-extrabold text-navy';
 const td = 'border border-navy px-2 py-1 text-center text-sm text-navy';
@@ -22,6 +23,7 @@ export function HifzSheet({ d, circleId, month }: { d: CircleExport; circleId: s
         <PdfDownload path={`/report-print/${circleId}?m=${month}`} className={btnGhost} />
         <a className={btnGhost} href={`/reports/export/${circleId}/excel?m=${month}`}>Excel</a>
       </div>
+      <TeacherSheetUpload d={d} month={month} />
       <div className="rounded-2xl border border-line bg-white p-4 shadow-card">
         <h3 className="mb-3 text-center text-lg font-extrabold text-navy">{reportTitle(d.period)}</h3>
         <div className="grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">

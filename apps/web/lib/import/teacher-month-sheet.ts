@@ -1,0 +1,425 @@
+// تقرير شهر المعلم بنموذج الأكاديمية كما يرسله (D225، spec/91 م-1): يُقرأ بلا قالب ولا ورقة meta.
+// الترويسة بتسمياتها («اسم المحفظ/ـة : …»)، وأعمدة الجدول بنص رأسها لا برقمها، والخلايا المدموجة تُقرأ من خليتها الأولى.
+// هنا القراءة والتفسير والمطابقة فقط، بلا كتابة؛ والحفظ في م-2.
+import { normalizeArabic } from '@/lib/arabic';
+import { SURAHS, type Surah } from '@/lib/quran';
+import { surahFromName } from '@/lib/reports/notes-range';
+
+export type Grid = string[][]; // grid[r][c]، والصفوف والأعمدة من 0؛ الخلية التابعة لدمج فارغة
+
+export interface SheetHeader {
+  teacher: string | null;
+  phone: string | null;
+  time: string | null;
+  center: string | null;
+  working_days: number | null;
+  teacher_absence: number | null;
+  /** «خطة شهر 12» في رأس العمود: الشهر التالي لشهر التقرير */
+  plan_month: number | null;
+}
+
+export type ColKey = 'no' | 'name' | 'program' | 'from' | 'to' | 'pages' | 'review' | 'juz' | 'attendance' | 'plan' | 'notes';
+export interface RawRow {
+  /** رقم الصف في Excel (من 1) */
+  row: number;
+  cells: Record<ColKey, string>;
+}
+export interface ParsedSheet {
+  header: SheetHeader;
+  rows: RawRow[];
+  missing: ColKey[];
+}
+
+export type Level = 'ok' | 'warn' | 'error';
+export interface Issue {
+  field: ColKey | 'student' | 'header';
+  level: Exclude<Level, 'ok'>;
+  message: string;
+}
+export type ProgramCode = 'hifz' | 'arabic_reading' | 'tathbeet' | 'tajweed_improvement';
+export interface QuranEnd {
+  surah: number;
+  name: string;
+  /** null حين كُتبت السورة بلا آية */
+  ayah: number | null;
+  /** «تمت» بعد اسم السورة */
+  done: boolean;
+}
+export type Range = { kind: 'quran'; from: QuranEnd; to: QuranEnd; descending: boolean } | { kind: 'pages'; from: number; to: number };
+export interface RowValue {
+  row: number;
+  name: string;
+  status: string | null;
+  program: ProgramCode | null;
+  program_text: string;
+  range: Range | null;
+  pages: number | null;
+  review: number | null;
+  juz: number | null;
+  attendance: number | null;
+  plan: number | null;
+  notes: string;
+  issues: Issue[];
+}
+
+const COLS: ColKey[] = ['no', 'name', 'program', 'from', 'to', 'pages', 'review', 'juz', 'attendance', 'plan', 'notes'];
+const AR = '٠١٢٣٤٥٦٧٨٩';
+const latin = (s: string) => s.replace(/[٠-٩]/g, (d) => String(AR.indexOf(d))).replace(/[٫]/g, '.');
+const n = (s: string) => normalizeArabic(s).replace(/ـ/g, '');
+
+// ---------------------------------------------------------------- القراءة
+
+/** الترويسة من «التسمية : القيمة» في الخلية نفسها، أو القيمة في أول خلية غير فارغة بعدها */
+function headerValue(grid: Grid, upto: number, label: RegExp): string | null {
+  for (let r = 0; r < upto; r++) {
+    const row = grid[r] ?? [];
+    for (let c = 0; c < row.length; c++) {
+      const t = (row[c] ?? '').trim();
+      if (!label.test(n(t))) continue;
+      const after = t.includes(':') ? t.slice(t.indexOf(':') + 1).trim() : '';
+      if (after) return after;
+      const next = row.slice(c + 1).find((x) => x && x.trim());
+      return next ? next.trim() : null;
+    }
+  }
+  return null;
+}
+
+const intOf = (s: string | null): number | null => {
+  const m = latin(s ?? '').match(/\d+/);
+  return m ? Number(m[0]) : null;
+};
+
+export function parseGrid(grid: Grid): ParsedSheet | { error: string } {
+  const headerRow = grid.findIndex((row) => row.some((c) => /اسم الطالب/.test(n(c ?? ''))));
+  if (headerRow < 0) return { error: 'لم يُعثر على عمود «اسم الطالب»: هل هذا نموذج تقرير الشهر؟' };
+  const col: Partial<Record<ColKey, number>> = {};
+  let planMonth: number | null = null;
+  const top = grid[headerRow] ?? [];
+  const sub = grid[headerRow + 1] ?? [];
+  const width = Math.max(top.length, sub.length);
+  for (let c = 0; c < width; c++) {
+    const t = n(top[c] ?? '');
+    const s = n(sub[c] ?? '');
+    if (!t && !s) continue;
+    if (t === 'م' && col.no === undefined) col.no = c;
+    else if (/اسم الطالب/.test(t)) col.name = c;
+    else if (/برنامج/.test(t)) col.program = c;
+    else if (/^من /.test(s) || /^من السوره/.test(s)) col.from ??= c;
+    else if (/^الي /.test(s) || /^الي السوره/.test(s)) col.to ??= c;
+    else if (/عدد الصفحات/.test(s) && !/مراجعه/.test(t)) col.pages ??= c;
+    else if (/مراجعه/.test(t)) col.review = c;
+    else if (/الاجزاء|اجزاء/.test(t)) col.juz = c;
+    else if (/الحضور/.test(t)) col.attendance = c;
+    else if (/خطه/.test(t)) {
+      col.plan = c;
+      planMonth = intOf(t);
+    } else if (/ملاحظات/.test(t)) col.notes = c;
+  }
+  const missing = (['name', 'from', 'to', 'pages', 'attendance'] as ColKey[]).filter((k) => col[k] === undefined);
+  if (missing.includes('name')) return { error: 'عمود «اسم الطالب» غير موجود' };
+  const firstData = headerRow + (col.from !== undefined && (grid[headerRow + 1] ?? []).some((x) => /^من/.test(n(x ?? ''))) ? 2 : 1);
+
+  const header: SheetHeader = {
+    teacher: headerValue(grid, headerRow, /اسم المحفظ/),
+    phone: headerValue(grid, headerRow, /رقم الواتس|الجوال/),
+    time: headerValue(grid, headerRow, /وقت التحفيظ/),
+    center: headerValue(grid, headerRow, /اسم المركز/),
+    working_days: intOf(headerValue(grid, headerRow, /ايام الدوام/)),
+    teacher_absence: intOf(headerValue(grid, headerRow, /ايام الغياب/)),
+    plan_month: planMonth,
+  };
+  const rows: RawRow[] = [];
+  for (let r = firstData; r < grid.length; r++) {
+    const row = grid[r] ?? [];
+    const cells = Object.fromEntries(COLS.map((k) => [k, col[k] === undefined ? '' : (row[col[k]!] ?? '').trim()])) as Record<ColKey, string>;
+    if (!cells.name || cells.name.includes(':')) continue;
+    rows.push({ row: r + 1, cells });
+  }
+  return { header, rows, missing: missing.filter((k) => k !== 'name') };
+}
+
+/** ورقة exceljs إلى شبكة نصوص: الخلية التابعة لدمج فارغة، والقيم المركّبة (نص منسَّق، معادلة، تاريخ) نصاً */
+export function gridFromWorksheet(ws: {
+  rowCount: number;
+  columnCount: number;
+  getRow(r: number): { getCell(c: number): { value: unknown; isMerged: boolean; master: { address: string }; address: string } };
+}): Grid {
+  const grid: Grid = [];
+  for (let r = 1; r <= ws.rowCount; r++) {
+    const out: string[] = [];
+    for (let c = 1; c <= ws.columnCount; c++) {
+      const cell = ws.getRow(r).getCell(c);
+      out.push(cell.isMerged && cell.master.address !== cell.address ? '' : cellText(cell.value));
+    }
+    grid.push(out);
+  }
+  return grid;
+}
+
+function cellText(v: unknown): string {
+  if (v == null) return '';
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'object') {
+    const o = v as { richText?: { text: string }[]; text?: unknown; result?: unknown };
+    if (o.richText) return o.richText.map((t) => t.text).join('').trim();
+    if (o.text != null) return String(o.text).trim();
+    if (o.result != null) return String(o.result).trim();
+    return '';
+  }
+  return String(v).trim();
+}
+
+// ---------------------------------------------------------------- التفسير
+
+/** مسافة التحرير (للإملاء المتقارب: «البقيرة» ← «البقرة») */
+export function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length]![b.length]!;
+}
+
+const SURAH_KEYS = SURAHS.map((s) => [n(s.name).replace(/^ال/, ''), s] as const);
+
+/** السورة من اسمها، ثم بالإملاء المتقارب (حرف واحد، أو حرفان لاسم طويل) إن كان أقربها وحيداً */
+export function resolveSurah(name: string): { surah: Surah; fuzzy: boolean } | null {
+  const exact = surahFromName(name);
+  if (exact) return { surah: exact, fuzzy: false };
+  const key = n(name).replace(/^سوره\s+/, '').replace(/^ال/, '');
+  if (key.length < 3) return null;
+  const max = key.length >= 6 ? 2 : 1;
+  const scored = SURAH_KEYS.map(([k, s]) => ({ s, d: editDistance(key, k) })).filter((x) => x.d <= max).sort((a, b) => a.d - b.d);
+  if (!scored.length || (scored[1] && scored[1].d === scored[0]!.d)) return null;
+  return { surah: scored[0]!.s, fuzzy: true };
+}
+
+const DONE_RE = /\s*(تمت|تم|كامله|كاملة|كاملا|كاملاً)\s*$/;
+const PAGE_RE = /^(?:ص|صفحه|صفحة|صقحه|صقحة|صحفه|صحفة)\s*\.?\s*(\d{1,3})$/;
+
+type EndResult = { kind: 'quran'; end: QuranEnd; fuzzy: boolean } | { kind: 'page'; page: number; typo: boolean } | { kind: 'error'; message: string } | null;
+
+export function parseEnd(text: string): EndResult {
+  const raw = latin(text).replace(/\s+/g, ' ').trim();
+  if (!raw || /^[-–*]+$/.test(raw)) return null;
+  const pm = raw.replace(/\s+/g, ' ').match(PAGE_RE);
+  if (pm) return { kind: 'page', page: Number(pm[1]), typo: /^ص[قح][حف]/.test(raw) && !/^صفح/.test(raw) };
+  const done = DONE_RE.test(raw);
+  const body = raw.replace(DONE_RE, '').replace(/\(\s*(\d{1,3})\s*\)/g, ' $1').trim();
+  const m = body.match(/^(.*?)\s*(\d{1,3})?$/);
+  const name = (m?.[1] ?? '').replace(/[\s\-–،,:]*(?:الآية|آية|ايه|اية)?[\s\-–،,:]*$/, '').trim();
+  const r = resolveSurah(name);
+  if (!r) return { kind: 'error', message: `سورة غير معروفة: «${name || raw}»` };
+  const ayah = m?.[2] ? Number(m[2]) : done ? r.surah.count : null;
+  if (ayah !== null && (ayah < 1 || ayah > r.surah.count)) return { kind: 'error', message: `الآية ${ayah} خارج سورة ${r.surah.name} (آياتها ${r.surah.count})` };
+  return { kind: 'quran', end: { surah: r.surah.number, name: r.surah.name, ayah, done }, fuzzy: r.fuzzy };
+}
+
+/** رقم المقدار: كسور مقبولة، و«-» صفر، والفارغ null */
+export function parseAmount(text: string, max: number): { value: number | null; error?: string } {
+  const t = latin(text).replace(/\s+/g, '').replace(/صفحات|صفحه|صفحة|ص|جزء|اجزاء|أجزاء|يوم|ايام|أيام/g, '');
+  if (!t) return { value: null };
+  if (/^[-–*]+$/.test(t)) return { value: 0 };
+  if (!/^\d+(\.\d+)?$/.test(t)) return { value: null, error: `ليس رقماً: «${text}»` };
+  const v = Number(t);
+  if (v > max) return { value: v, error: `${v} أكبر من المسموح (${max})` };
+  return { value: v };
+}
+
+export function programOf(text: string): { code: ProgramCode | null; composite: boolean } {
+  const t = n(text);
+  const found: ProgramCode[] = [];
+  if (/تثبيت/.test(t)) found.push('tathbeet');
+  if (/قراءه عربيه|القراءه العربيه|عربي/.test(t)) found.push('arabic_reading');
+  if (/تحسين|تلاوه/.test(t)) found.push('tajweed_improvement');
+  if (/حفظ|تحفيظ/.test(t) && !found.includes('tathbeet')) found.push('hifz');
+  return { code: found.length === 1 ? found[0]! : null, composite: found.length > 1 };
+}
+
+const STATUS_RE = /\(\s*([^)]*?)\s*\)\s*$/;
+const EVENT_RE = /انسحب|ترك|انقطع|توقف|غادر|نقل|بدا|بدأ|التحق|ختم/;
+
+export function interpretRow(raw: RawRow, workingDays: number | null): RowValue {
+  const c = raw.cells;
+  const issues: Issue[] = [];
+  const sm = c.name.match(STATUS_RE);
+  const name = c.name.replace(STATUS_RE, '').replace(/\s+/g, ' ').trim();
+  const program = programOf(c.program);
+  if (program.composite) issues.push({ field: 'program', level: 'error', message: `برنامج مركّب «${c.program}»: اختر برنامجاً واحداً` });
+  else if (c.program && !program.code) issues.push({ field: 'program', level: 'error', message: `برنامج غير معروف «${c.program}»` });
+
+  let range: Range | null = null;
+  const a = parseEnd(c.from);
+  const b = parseEnd(c.to);
+  for (const [k, e] of [['from', a], ['to', b]] as const) if (e?.kind === 'error') issues.push({ field: k, level: 'error', message: e.message });
+  if (a?.kind === 'page' && b?.kind === 'page') {
+    range = { kind: 'pages', from: a.page, to: b.page };
+    if (a.typo || b.typo) issues.push({ field: 'from', level: 'warn', message: 'صُحّحت «صقحة» إلى «صفحة»' });
+    if (b.page < a.page) issues.push({ field: 'to', level: 'error', message: `صفحة النهاية ${b.page} قبل البداية ${a.page}` });
+  } else if (a?.kind === 'quran' && b?.kind === 'quran') {
+    const from = a.end.ayah === null ? { ...a.end, ayah: a.end.done ? a.end.ayah : 1 } : a.end;
+    // النهاية بلا آية («الناس»، «الشرح»): حتى آخر السورة، كما يقصده المعلم (ختم «علي الزهري» عند «الناس»)
+    const to = b.end.ayah === null ? { ...b.end, ayah: SURAHS[b.end.surah - 1]!.count, done: true } : b.end;
+    range = { kind: 'quran', from, to, descending: a.end.surah > b.end.surah };
+    if (a.end.ayah === null) issues.push({ field: 'from', level: 'warn', message: `«${a.end.name}» بلا آية: من أول السورة` });
+    if (a.end.done) issues.push({ field: 'from', level: 'warn', message: `«${a.end.name} تمت» في البداية: يبدأ الشهر بعد إتمامها` });
+    if (b.end.ayah === null) issues.push({ field: 'to', level: 'warn', message: `«${b.end.name}» بلا آية في النهاية: حتى آخر السورة` });
+    for (const [k, e] of [['from', a], ['to', b]] as const) if (e.fuzzy) issues.push({ field: k, level: 'warn', message: `صُحّحت «${k === 'from' ? c.from : c.to}» إلى «${e.end.name}»` });
+  } else if (a && b && a.kind !== 'error' && b.kind !== 'error') {
+    issues.push({ field: 'from', level: 'error', message: 'البداية والنهاية من نوعين مختلفين (سورة وصفحة)' });
+  } else if (!!a !== !!b) {
+    issues.push({ field: a ? 'to' : 'from', level: 'error', message: 'أحد طرفي النطاق فارغ' });
+  }
+  // البرنامج والنطاق متسقان: القراءة العربية بالصفحات، وغيرها بالسور
+  if (range && program.code) {
+    if (program.code === 'arabic_reading' && range.kind === 'quran') issues.push({ field: 'program', level: 'error', message: 'البرنامج «قراءة عربية» والنطاق سور' });
+    if (program.code !== 'arabic_reading' && range.kind === 'pages') issues.push({ field: 'program', level: 'error', message: `البرنامج «${c.program}» والنطاق صفحات كتاب` });
+  }
+
+  const amt = (k: ColKey, max: number) => {
+    const r = parseAmount(c[k], max);
+    if (r.error) issues.push({ field: k, level: 'error', message: r.error });
+    return r.value;
+  };
+  const pages = amt('pages', 604);
+  const review = amt('review', 604);
+  const juz = amt('juz', 30);
+  const attendance = amt('attendance', 31);
+  const plan = amt('plan', 604);
+  if (juz !== null && !Number.isInteger(juz)) issues.push({ field: 'juz', level: 'error', message: `الأجزاء المحفوظة عدد صحيح (${juz})` });
+  if (attendance !== null && !Number.isInteger(attendance)) issues.push({ field: 'attendance', level: 'error', message: `أيام الحضور عدد صحيح (${attendance})` });
+  if (attendance !== null && workingDays !== null && attendance > workingDays) issues.push({ field: 'attendance', level: 'warn', message: `الحضور ${attendance} أكثر من أيام الدوام ${workingDays}` });
+  if (range && pages === null) issues.push({ field: 'pages', level: 'warn', message: 'عدد الصفحات فارغ' });
+  if (c.notes && EVENT_RE.test(c.notes)) issues.push({ field: 'notes', level: 'warn', message: `ملاحظة فيها حدث: «${c.notes}» (لا يتغير التسجيل آلياً)` });
+
+  return {
+    row: raw.row, name, status: sm ? sm[1]!.trim() || null : null, program: program.code, program_text: c.program, range,
+    pages, review, juz, attendance, plan, notes: c.notes, issues,
+  };
+}
+
+// ---------------------------------------------------------------- المطابقة
+
+export interface RosterStudent {
+  id: string;
+  name: string;
+  /** له رصد يومي في الشهر (حفظ أو مراجعة أو قراءة أو حضور) */
+  has_month_records: boolean;
+}
+export type Match =
+  | { kind: 'exact'; student: RosterStudent }
+  | { kind: 'close'; student: RosterStudent; reason: string }
+  | { kind: 'none'; suggestions: RosterStudent[] };
+
+const tokens = (s: string) => n(s).split(' ').filter(Boolean);
+
+/** كلمات الاسم الأقصر كلها في الأطول بترتيبها، والأول نفسه («عبد الله الزق» في «عبد الله محمد الزق») */
+function subsequence(short: string[], long: string[]): boolean {
+  if (!short.length || short[0] !== long[0]) return false;
+  let i = 0;
+  for (const t of long) if (t === short[i]) i++;
+  return i === short.length;
+}
+
+export function matchStudent(name: string, roster: RosterStudent[]): Match {
+  const key = tokens(name).join(' ');
+  const exact = roster.filter((s) => tokens(s.name).join(' ') === key);
+  if (exact.length === 1) return { kind: 'exact', student: exact[0]! };
+  if (exact.length > 1) return { kind: 'none', suggestions: exact };
+  const t = tokens(name);
+  const sub = roster.filter((s) => {
+    const u = tokens(s.name);
+    return t.length >= 2 && (subsequence(t, u) || subsequence(u, t));
+  });
+  if (sub.length === 1) return { kind: 'close', student: sub[0]!, reason: 'اسم أقصر أو أطول' };
+  const scored = roster
+    .map((s) => {
+      const k = tokens(s.name).join(' ');
+      return { s, r: 1 - editDistance(key, k) / Math.max(key.length, k.length, 1) };
+    })
+    .sort((x, y) => y.r - x.r);
+  const best = scored[0];
+  if (best && best.r >= 0.85 && !(scored[1] && scored[1].r === best.r) && sub.length === 0) return { kind: 'close', student: best.s, reason: 'إملاء متقارب' };
+  return { kind: 'none', suggestions: (sub.length ? sub : scored.filter((x) => x.r >= 0.5).map((x) => x.s)).slice(0, 3) };
+}
+
+export interface PreviewRow extends RowValue {
+  match: Match;
+  level: Level;
+}
+
+export interface Preview {
+  header: SheetHeader;
+  headerIssues: Issue[];
+  rows: PreviewRow[];
+  counts: Record<Level, number>;
+}
+
+export function buildPreview(
+  sheet: ParsedSheet,
+  ctx: { roster: RosterStudent[]; teacher: string | null; center: string | null; month: number },
+): Preview {
+  const headerIssues: Issue[] = [];
+  const same = (a: string | null, b: string | null) => {
+    if (!a || !b) return true;
+    const x = n(a).replace(/^مركز /, '');
+    const y = n(b).replace(/^مركز /, '');
+    return x.includes(y) || y.includes(x) || subsequence(tokens(x), tokens(y)) || subsequence(tokens(y), tokens(x));
+  };
+  if (!same(sheet.header.teacher, ctx.teacher)) headerIssues.push({ field: 'header', level: 'warn', message: `المحفظ في الملف «${sheet.header.teacher}» ومعلم الحلقة «${ctx.teacher}»` });
+  if (!same(sheet.header.center, ctx.center)) headerIssues.push({ field: 'header', level: 'warn', message: `المركز في الملف «${sheet.header.center}» والحلقة في «${ctx.center}»` });
+  if (sheet.header.plan_month !== null && sheet.header.plan_month !== (ctx.month % 12) + 1) {
+    headerIssues.push({ field: 'header', level: 'warn', message: `الملف فيه «خطة شهر ${sheet.header.plan_month}»، والشهر المختار ${ctx.month}` });
+  }
+  for (const k of sheet.missing) headerIssues.push({ field: 'header', level: 'warn', message: `عمود غير موجود في الملف: ${COL_AR[k]}` });
+
+  const rows: PreviewRow[] = sheet.rows.map((raw) => {
+    const v = interpretRow(raw, sheet.header.working_days);
+    const match = matchStudent(v.name, ctx.roster);
+    const issues = [...v.issues];
+    if (match.kind === 'none') issues.push({ field: 'student', level: 'error', message: 'لم يُعثر على الطالب في الحلقة: يُربط أو يُنشأ من قائمة المراجعة' });
+    if (match.kind === 'close') issues.push({ field: 'student', level: 'warn', message: `مطابقة تقريبية (${match.reason}) بـ«${match.student.name}»` });
+    if (match.kind !== 'none' && match.student.has_month_records) {
+      issues.push({ field: 'student', level: 'error', message: 'له رصد يومي في هذا الشهر: يُختار بين الرصد والملف' });
+    }
+    return { ...v, issues, match, level: 'ok' as Level };
+  });
+  // طالب واحد لصفين في الملف
+  const seen = new Map<string, PreviewRow[]>();
+  for (const r of rows) if (r.match.kind !== 'none') seen.set(r.match.student.id, [...(seen.get(r.match.student.id) ?? []), r]);
+  for (const list of seen.values()) if (list.length > 1) for (const r of list) r.issues.push({ field: 'student', level: 'error', message: `طالب واحد لأكثر من صف (الصفوف ${list.map((x) => x.row).join('، ')})` });
+  for (const r of rows) r.level = r.issues.some((i) => i.level === 'error') ? 'error' : r.issues.length ? 'warn' : 'ok';
+  const counts = { ok: 0, warn: 0, error: 0 } as Record<Level, number>;
+  for (const r of rows) counts[r.level]++;
+  return { header: sheet.header, headerIssues, rows, counts };
+}
+
+export const COL_AR: Record<ColKey, string> = {
+  no: 'م', name: 'اسم الطالب', program: 'البرنامج', from: 'من', to: 'إلى', pages: 'عدد الصفحات', review: 'صفحات المراجعة',
+  juz: 'الأجزاء المحفوظة', attendance: 'أيام الحضور', plan: 'خطة الشهر التالي', notes: 'ملاحظات',
+};
+
+/** عرض طرف النطاق: «البقرة 5»، و«الأنبياء (تمت)» */
+export function formatQuranEnd(e: QuranEnd): string {
+  return e.done ? `${e.name} (تمت)` : e.ayah === null ? e.name : `${e.name} ${e.ayah}`;
+}
+
+/** يقرأ ملف .xlsx في المتصفح (أول ورقة فيها «اسم الطالب») */
+export async function parseTeacherSheetFile(file: File): Promise<ParsedSheet | { error: string }> {
+  if (file.size > 5 * 1024 * 1024) return { error: 'الملف أكبر من 5 ميغابايت' };
+  const ExcelJS = (await import('exceljs')).default;
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(await file.arrayBuffer());
+  } catch {
+    return { error: 'تعذّرت قراءة الملف: تأكد أنه ملف Excel (.xlsx) سليم' };
+  }
+  let last: { error: string } = { error: 'لا ورقة في الملف' };
+  for (const ws of wb.worksheets) {
+    const r = parseGrid(gridFromWorksheet(ws as unknown as Parameters<typeof gridFromWorksheet>[0]));
+    if (!('error' in r)) return r;
+    last = r;
+  }
+  return last;
+}
