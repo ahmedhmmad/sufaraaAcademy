@@ -5,6 +5,7 @@ export const AUDIT_TABLES: Record<string, string> = {
   accounts: 'الحسابات المالية',
   activity_honorees: 'المكرَّمون في الأنشطة',
   activity_photos: 'صور الأنشطة',
+  ai_settings: 'إعداد الذكاء الاصطناعي',
   app_settings: 'إعدادات النظام',
   archive_documents: 'وثائق الأرشيف',
   center_memberships: 'عضويات المراكز',
@@ -98,6 +99,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   'finance.payroll_document.view': 'عرض مستند رواتب',
   'finance.invoice.view': 'عرض فاتورة شراء',
   'finance.voucher_file.view': 'عرض مستند سند صرف',
+  ai_settings_updated: 'تعديل إعداد الذكاء الاصطناعي',
+  ai_key_set: 'ضبط مفتاح OpenRouter',
+  ai_key_cleared: 'حذف مفتاح OpenRouter',
   insert: 'إضافة',
   update: 'تعديل',
   delete: 'حذف',
@@ -138,6 +142,10 @@ export const ACTION_FILTERS: [string, string][] = [
 
 export const AUDIT_FIELDS: Record<string, string> = {
   id: 'المعرّف',
+  api_key: 'مفتاح OpenRouter',
+  model: 'النموذج المجاني',
+  fallback_model: 'النموذج الاحتياطي المدفوع',
+  monthly_limit: 'الحد الشهري للطلبات',
   name: 'الاسم',
   transferred_from: 'منقولة من',
   full_name: 'الاسم الكامل',
