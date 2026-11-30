@@ -42,7 +42,9 @@ select is((select book_pages from public.hifz_programs where code = 'arabic_read
 -- الحلقة تقدّم البرنامج الجديد، ولا تقبل رمزاً غير موجود
 insert into public.circles (id, center_id, name, type, gender, programs) values
   ('c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'حلقة أ1', 'hifz', 'mixed', array['hifz', 'arabic_reading', 'talqeen']);
-select is(pg_temp.err($$update public.circles set programs = array['hifz', 'nope'] where id = 'c1000000-0000-0000-0000-00000000000a'$$), 'validation_failed', 'لا برنامج غير موجود في الحلقة');
+-- D229: حلقة التحفيظ تأخذ القائمة الكاملة أياً كان ما أُرسل، فلا يدخلها رمز غير موجود
+update public.circles set programs = array['hifz', 'nope'] where id = 'c1000000-0000-0000-0000-00000000000a';
+select is((select programs from public.circles where id = 'c1000000-0000-0000-0000-00000000000a'), private.hifz_circle_programs(), 'لا برنامج غير موجود في الحلقة (D229: القائمة الكاملة)');
 insert into public.circle_schedule_slots (circle_id, weekday, valid_from) select 'c1000000-0000-0000-0000-00000000000a', d, current_date - 30 from generate_series(1, 7) d;
 insert into public.enrollments (student_id, circle_id, program, start_date) values
   ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'talqeen', current_date - 10),

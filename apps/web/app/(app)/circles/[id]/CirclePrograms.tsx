@@ -1,41 +1,25 @@
 'use client';
 
-// البرامج المسموحة داخل حلقة التحفيظ (D104، والقائمة من «برامج التحفيظ» D128): تحفيظ، قراءة عربية، تثبيت، وما تضيفه الإدارة.
-import { useState } from 'react';
-import { btnPrimary, Notice } from '@/components/ui';
+// برامج حلقة التحفيظ (D229، يعدّل D104): كل برامج التحفيظ النشطة مسموحة في كل حلقة تحفيظ،
+// والقائمة تُضبط في القاعدة من «برامج التحفيظ» (D128) في الإعدادات، فلا اختيار هنا.
 import { useHifzPrograms } from '@/lib/use-hifz-programs';
-import { rpc } from '@/lib/client-api';
-import { useAction } from '@/lib/use-action';
 
-export function CirclePrograms({ circleId, programs }: { circleId: string; programs: string[] }) {
-  const { busy, error, done, ready, run } = useAction();
-  const [sel, setSel] = useState<string[]>(programs);
+export function CirclePrograms({ programs }: { programs: string[] }) {
   const { rows } = useHifzPrograms();
-  // النشطة، وما في الحلقة وإن أوقف
-  const list = rows.filter((r) => r.active || programs.includes(r.code));
-  const toggle = (p: string) => setSel((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]));
+  const list = rows.filter((r) => programs.includes(r.code));
   return (
     <div className="space-y-2">
       <p className="text-sm font-bold text-navy">برامج الحلقة</p>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-2">
         {list.map((p) => (
-          <label key={p.code} className="inline-flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={sel.includes(p.code)} onChange={() => toggle(p.code)} />
+          <span key={p.code} className="inline-flex items-center rounded-full border border-line bg-gold-soft px-3 py-1 text-sm font-bold text-navy">
             {p.name}{p.measure === 'book' ? ` (كتاب «${p.book_title}» ${p.book_pages} صفحة)` : ''}
-          </label>
+          </span>
         ))}
       </div>
-      <p className="text-xs text-ink-muted">لكل طالب في الحلقة برنامج واحد من هذه البرامج يُحدَّد عند تسجيله ويمكن تعديله بعد ذلك.</p>
-      <button
-        type="button"
-        className={btnPrimary}
-        disabled={busy || !ready || !sel.length}
-        onClick={() => run(() => rpc('set_circle_programs', { p_circle: circleId, p_programs: sel }), { success: 'حُفظت برامج الحلقة' })}
-      >
-        {busy ? 'جارٍ الحفظ…' : 'حفظ البرامج'}
-      </button>
-      {done ? <Notice kind="success">{done}</Notice> : null}
-      {error ? <Notice kind="error">{error}</Notice> : null}
+      <p className="text-xs text-ink-muted">
+        كل برامج التحفيظ متاحة في كل حلقة تحفيظ، ولكل طالب برنامج واحد منها يُحدَّد عند تسجيله ويمكن تعديله. وتُضاف البرامج أو تُوقف من «برامج التحفيظ» في الإعدادات.
+      </p>
     </div>
   );
 }

@@ -10,7 +10,6 @@ import { rpc } from '@/lib/client-api';
 import { DELIVERY_MODE, WEEKDAYS_ORDERED } from '@/lib/labels';
 import { openCircleArgs, type OpenCircleCenter } from '@/lib/teacher-open-circle';
 import { useAction } from '@/lib/use-action';
-import { useHifzPrograms } from '@/lib/use-hifz-programs';
 
 const chip =
   'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-sm has-[:checked]:border-navy has-[:checked]:bg-navy has-[:checked]:text-white';
@@ -18,7 +17,6 @@ const chip =
 export function TeacherCircleForm({ centers, initialCenter }: { centers: OpenCircleCenter[]; initialCenter?: string }) {
   const router = useRouter();
   const { busy, error, ready, run } = useAction();
-  const { rows: hifzPrograms } = useHifzPrograms();
   const [opId] = useState(() => crypto.randomUUID());
   const [center, setCenter] = useState(initialCenter ?? (centers.length === 1 ? centers[0]!.id : ''));
   const [program, setProgram] = useState('');
@@ -26,7 +24,8 @@ export function TeacherCircleForm({ centers, initialCenter }: { centers: OpenCir
   const [gender, setGender] = useState('mixed');
   const [level, setLevel] = useState('');
   const [capacity, setCapacity] = useState('');
-  const [programs, setPrograms] = useState<string[]>(['hifz']);
+  // D229: برامج حلقة التحفيظ كلها تضبطها القاعدة (كل برامج التحفيظ النشطة)، فلا اختيار هنا
+  const programs = ['hifz'];
   const [weekdays, setWeekdays] = useState<number[]>([]);
   const [delivery, setDelivery] = useState('in_person');
   const [location, setLocation] = useState('');
@@ -102,18 +101,7 @@ export function TeacherCircleForm({ centers, initialCenter }: { centers: OpenCir
           <input id="tc-cap" type="number" min={1} max={500} value={capacity} onChange={(e) => setCapacity(e.target.value)} className={inputCls} />
         </Field>
 
-        <fieldset className="sm:col-span-2">
-          <legend className="mb-2 text-sm font-bold text-gold-700">برامج الحلقة</legend>
-          <div className="flex flex-wrap gap-2">
-            {hifzPrograms.filter((p) => p.active).map((p) => (
-              <label key={p.code} className={chip}>
-                <input type="checkbox" className="sr-only" checked={programs.includes(p.code)} onChange={() => setPrograms((s) => toggle(s, p.code))} />
-                {p.name}
-              </label>
-            ))}
-          </div>
-          <p className="mt-1 text-xs text-ink-muted">لكل طالب برنامج واحد منها يُحدَّد عند تسجيله.</p>
-        </fieldset>
+        <p className="sm:col-span-2 text-xs text-ink-muted">كل برامج التحفيظ (تحفيظ، وتثبيت، وقراءة عربية، وغيرها) متاحة في الحلقة، ويُحدَّد برنامج كل طالب عند تسجيله.</p>
 
         <fieldset className="sm:col-span-2">
           <legend className="mb-2 text-sm font-bold text-gold-700">أيام انعقاد الحلقة ({weekdays.length} {weekdays.length === 1 ? 'يوم' : 'أيام'} في الأسبوع)</legend>
