@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inlineHtml, LETTER_TABLE_FIT_JS, letterBodyHtml, letterBodyText, parseLetterBody } from './letters';
+import { inlineHtml, LETTER_CONTENT_WIDTH_PX, LETTER_SIG_FIT_JS, LETTER_SIGS_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyHtml, letterBodyText, parseLetterBody } from './letters';
 
 describe('نص الكتاب الرسمي (D124)', () => {
   it('الأقسام والبنود والفقرات كما في التعميم المرفق', () => {
@@ -51,6 +51,14 @@ describe('تنسيق نص الكتاب والصور (D143)', () => {
     expect(html).toContain('class="lt-img lt-half"');
     expect(html).toContain('<figcaption>حفل التكريم</figcaption>');
     expect(letterBodyHtml([{ t: 'img', n: 3 }])).toContain('صورة 3 غير مرفوعة');
+  });
+});
+
+describe('أسماء الموقّعين سطر واحد (طلب المالك 2026-11-30)', () => {
+  it('دالة الملاءمة نص JS صالح، وجدول التوقيعات أعرض من المنطقة الآمنة بـ20mm', () => {
+    const fit = new Function(`${LETTER_SIG_FIT_JS}; return sufraaFitSigs;`)();
+    expect(typeof fit).toBe('function');
+    expect(Math.round(LETTER_SIGS_WIDTH_PX - LETTER_CONTENT_WIDTH_PX)).toBe(76);
   });
 });
 

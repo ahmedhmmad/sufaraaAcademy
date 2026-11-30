@@ -321,6 +321,28 @@ export const LETTER_TABLE_FIT_JS = `function sufraaFitTables(root, width) {
 
 /** عرض المنطقة الآمنة في ورقة الكتاب: A4 ناقص هامشي 18mm (letter-render) */
 export const LETTER_CONTENT_WIDTH_PX = ((210 - 36) * 96) / 25.4;
+/** جدول التوقيعات يتمدد 10mm في كل هامش (letter-render: table.sigs) */
+export const LETTER_SIGS_WIDTH_PX = LETTER_CONTENT_WIDTH_PX + (20 * 96) / 25.4;
+
+/**
+ * اسم الموقّع وصفته سطر واحد دائماً (طلب المالك 2026-11-30): يُصغَّر خط الأسماء (ثم الصفات) بحجم موحّد للصف كله
+ * حتى يتسع أطولها لخانته، لا أقل من 8pt. يُقاس الجدول بعرضه في الصفحة المطبوعة (width) لا بعرض نافذة Playwright.
+ */
+export const LETTER_SIG_FIT_JS = `function sufraaFitSigs(root, width) {
+  var MIN = 8 * 96 / 72, STEP = 0.25;
+  Array.prototype.slice.call(root.querySelectorAll('table.sigs')).forEach(function (t) {
+    t.style.width = width + 'px';
+    ['n', 't'].forEach(function (c) {
+      var els = Array.prototype.slice.call(t.querySelectorAll('.' + c));
+      if (!els.length) return;
+      els.forEach(function (e) { e.style.fontSize = ''; });
+      var s = parseFloat(getComputedStyle(els[0]).fontSize);
+      var over = function () { return els.some(function (e) { return e.scrollWidth > e.clientWidth + 0.5; }); };
+      while (s > MIN && over()) { s = Math.max(MIN, s - STEP); els.forEach(function (e) { e.style.fontSize = s + 'px'; }); }
+    });
+    t.style.width = '';
+  });
+}`;
 
 /** أنماط الكتل الجديدة (الهوية البصرية): تُضاف إلى ورقة الـPDF والمعاينة */
 export function letterBodyCss(c: { navy: string; gold: string; navyLight: string; inkMuted: string }): string {
