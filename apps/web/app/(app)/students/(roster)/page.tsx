@@ -98,20 +98,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const earlyIds = teacherOnly && ids && ids.length <= 100 && !center && !status && !search && !plan && !pendingOnly && !unassignedOnly && !circleParam && await templateReady === 'figma' ? ids : null;
     async function loadStudentRows() {
       if (!earlyIds) return q.throwOnError();
-      const { data: rows } = await table.select('id, profile_id, status, home_center_id, pending_identity')
-        .in('id', earlyIds).order('created_at', { ascending: false }).throwOnError();
+      const { data } = await supabase.rpc('bounded_roster_records').throwOnError();
+      const rows = (data ?? []) as { id: string; status: string; home_center_id: string; pending_identity: boolean; full_name: string; username: string | null }[];
       if (!rows.length) return { data: [] };
       const centerIds = [...new Set(rows.map(row => row.home_center_id).filter((id): id is string => !!id))];
-      const [profiles, centers] = await checkedAll([
-        supabase.from('profiles').select('id, full_name, username, gender').in('id', rows.map(row => row.profile_id)),
-        centerIds.length ? supabase.from('centers').select('id, name').in('id', centerIds) : { data: [] },
-      ]);
-      const profileById = new Map(profiles.data?.map(profile => [profile.id, profile]));
+      const centers = centerIds.length ? await supabase.from('centers').select('id, name').in('id', centerIds).throwOnError() : { data: [] };
       const centerById = new Map(centers.data?.map(center => [center.id, center]));
-      return { data: rows.flatMap(row => {
-        const profile = profileById.get(row.profile_id);
-        return profile ? [{ ...row, profiles: profile, centers: centerById.get(row.home_center_id) ?? null }] : [];
-      }) };
+      return { data: rows.map(row => ({ ...row, profiles: { full_name: row.full_name, username: row.username }, centers: centerById.get(row.home_center_id) ?? null })) };
     }
     const [{ data: students }, { data: enrollments }, details] = await checkedAll([
       loadStudentRows(),
