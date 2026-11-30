@@ -11,7 +11,7 @@ import { CONTACT_ICON_D } from '@/lib/contact-icons';
 import { hijriLine } from '@/lib/date-line';
 import { readCertFile } from './cert-files';
 import { readArchiveFile } from './archive-files';
-import { LETTER_CONTENT_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, usedLetterFonts, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
+import { LETTER_CONTENT_WIDTH_PX, LETTER_SIG_FIT_JS, LETTER_SIGS_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, usedLetterFonts, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
 import { letterFontFaceCss, letterFontFiles } from '@/lib/letter-fonts';
 
 export interface MinutesMeta {
@@ -165,7 +165,9 @@ table.decisions { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; fon
 table.decisions th { background: ${BRAND.gold}; color: ${BRAND.navy}; font-weight: 700; border: 0.3mm solid ${BRAND.navy}; padding: 1mm 2mm; }
 table.decisions td { border: 0.3mm solid ${BRAND.navy}; padding: 1mm 2mm; vertical-align: top; } table.decisions td.c { text-align: center; }
 table.decisions tbody tr:nth-child(even) td { background: ${BRAND.navyLight}; } table.decisions tr { break-inside: avoid; }
-table.sigs { width: 100%; margin-top: 5mm; border-collapse: collapse; table-layout: fixed; }
+/* اسم الموقّع وصفته سطر واحد دائماً (طلب المالك 2026-11-30): الجدول يتمدد 10mm في كل هامش، وما بقي أعرض من خانته يُصغَّر خطه بـLETTER_SIG_FIT_JS */
+table.sigs { width: calc(100% + 20mm); margin: 5mm -10mm 0; border-collapse: collapse; table-layout: fixed; }
+table.sigs .t, table.sigs .n { white-space: nowrap; }
 table.sigwrap { width: 100%; border-collapse: collapse; } table.sigwrap > tbody > tr > td { padding: 0; }
 table.sigwrap tr, table.sigs tr { break-inside: avoid; page-break-inside: avoid; }
 table.sigs td { padding: 0 2mm; text-align: center; vertical-align: top; line-height: 1.4; }
@@ -204,7 +206,8 @@ ${d.preview ? `<div class="draftmark">مسودة للمعاينة — غير م�
 ${barcodePage && !d.preview ? `<div class="verify" style="top: ${(barcodePage - 1) * 297 + 259}mm">${barcode}<bdi dir="ltr">${esc(d.verify_code)}</bdi></div>` : ''}
 ${footerHtml(contacts)}
 <script>${LETTER_TABLE_FIT_JS}
-(function () { var f = function () { sufraaFitTables(document, ${LETTER_CONTENT_WIDTH_PX}); }; f(); if (document.fonts) document.fonts.ready.then(f); })();</script>
+${LETTER_SIG_FIT_JS}
+(function () { var f = function () { sufraaFitTables(document, ${LETTER_CONTENT_WIDTH_PX}); sufraaFitSigs(document, ${LETTER_SIGS_WIDTH_PX}); }; f(); if (document.fonts) document.fonts.ready.then(f); })();</script>
 </body></html>`;
 }
 
