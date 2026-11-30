@@ -114,6 +114,23 @@ describe('تفسير الخلايا', () => {
     expect(v.issues.map((i) => i.level)).toEqual(['warn', 'warn']);
   });
 
+  it('«من» و«إلى» على عمودين (السورة | الآية) برأس مدموج أو مكرر: تُجمع الخليتان', () => {
+    const head1 = ['م', 'اسم الطالب/ـة رباعي', 'برنامج الطالب', 'الحفظ الجديد', '', '', '', '', 'عدد صفحات المراجعة', 'عدد أيام الحضور'];
+    for (const repeat of [false, true]) {
+      const head2 = ['', '', '', 'من السورة آية رقم', repeat ? 'من السورة آية رقم' : '', 'إلى السورة آية رقم', repeat ? 'إلى السورة آية رقم' : '', 'عدد الصفحات', '', ''];
+      const p = parseGrid([head1, head2, ['1', 'طالب تجريبي', 'تحفيظ', 'النمل', '1', 'النمل', '7', '0.5', '0', '2']]);
+      if ('error' in p) throw new Error(p.error);
+      expect(p.rows[0]!.cells).toMatchObject({ from: 'النمل 1', to: 'النمل 7', pages: '0.5', review: '0', attendance: '2' });
+      expect(interpretRow(p.rows[0]!, 21).issues).toEqual([]);
+    }
+  });
+
+  it('شرطة زائدة بعد الآية أو قبلها («الحجر1-»، «التوبة ٩٤-»)', () => {
+    expect(parseEnd('الحجر1-')).toMatchObject({ kind: 'quran', end: { surah: 15, ayah: 1 } });
+    expect(parseEnd('التوبة ٩٤-')).toMatchObject({ kind: 'quran', end: { surah: 9, ayah: 94 } });
+    expect(parseEnd('-المائدة 46')).toMatchObject({ kind: 'quran', end: { surah: 5, ayah: 46 } });
+  });
+
   it('الآية قبل اسم السورة («1 الشعراء» يظهر في الخلية «الشعراء 1») تُقرأ آيةً', () => {
     expect(parseEnd('1 الشعراء')).toMatchObject({ kind: 'quran', end: { surah: 26, ayah: 1 } });
     expect(parseEnd('32 - الفرقان')).toMatchObject({ kind: 'quran', end: { surah: 25, ayah: 32 } });
