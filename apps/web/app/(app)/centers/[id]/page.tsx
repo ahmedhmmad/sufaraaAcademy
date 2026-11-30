@@ -80,6 +80,9 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
   // مشرف المركز يُعيَّن من بطاقته (D101): مشرف واحد يحلّ الجديد محل السابق، فلا يُعرض دوراً في نموذج الإضافة
   const canAppoint = can(me, 'centers.assign_supervisor', id);
+  // رابط «مزامنة الركيزة» في مركز الركيزة وحده (D231 ب)
+  const rk = can(me, 'sync.rakeeza', id) || can(me, 'settings.rakeeza') ? await supabase.rpc('rakeeza_sync_status') : null;
+  const isRakeezaCenter = !!rk && !rk.error && (rk.data as { center_id: string | null } | null)?.center_id === id;
   const supervisorRow = (staff ?? []).find((m) => m.role === 'center_supervisor' && !m.amir_group_id) ?? null;
   const amirRow = (staff ?? []).find((m) => m.role === 'center_supervisor' && m.amir_group_id) ?? null;
   const amirName = (amirRow?.profiles as unknown as { full_name: string } | null)?.full_name ?? null;
@@ -164,7 +167,18 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
             {amirName ? <span className="ms-3">{amirTitle}: {amirName}</span> : null}
           </>
         }
-        actions={!center.active ? <Badge tone="red">المركز متوقف</Badge> : undefined}
+        actions={
+          !center.active || isRakeezaCenter ? (
+            <>
+              {isRakeezaCenter ? (
+                <Link href="/settings/rakeeza" className={btnPrimary}>
+                  مزامنة الركيزة
+                </Link>
+              ) : null}
+              {!center.active ? <Badge tone="red">المركز متوقف</Badge> : null}
+            </>
+          ) : undefined
+        }
       />
 
       {/* أربعة مؤشرات للشهر الحالي، لكل منها لون ومعنى */}

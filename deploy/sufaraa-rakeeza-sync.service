@@ -1,0 +1,10 @@
+# مزامنة مدرسة الركيزة اليومية (D231، spec/93 §5): يستدعي مسار الويب الداخلي برمزه السري.
+# فشله يظهر في: systemctl status sufaraa-rakeeza-sync و journalctl -u sufaraa-rakeeza-sync، وفي «الإعدادات ← التكامل مع الركيزة».
+[Unit]
+Description=Sufaraa Rakeeza school sync
+After=network-online.target sufraa-web.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sufaraa/rakeeza-sync.env
+ExecStart=/usr/bin/curl -fsS --max-time 600 -X POST -H "x-cron-secret: ${RAKEEZA_CRON_SECRET}" http://127.0.0.1:3000/api/v1/internal/rakeeza-sync
