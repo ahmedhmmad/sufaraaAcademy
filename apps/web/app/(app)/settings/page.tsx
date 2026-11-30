@@ -13,6 +13,7 @@ import { ContactsForm } from './ContactsForm';
 import { LetterFontForm } from './LetterFontForm';
 import { GuardianMonthlyAutoForm, GuardianWaForm, type GuardianWaSettings } from './GuardianWaForm';
 import { HifzProgramsForm, type HifzProgram } from './HifzProgramsForm';
+import { AiSettingsForm, type AiSettings } from './AiSettingsForm';
 import type { AcademyContacts } from '@/lib/contacts';
 
 interface Policy {
@@ -113,6 +114,14 @@ export default async function SettingsPage() {
           </div>
         </div>
       </Section>
+
+      {can(me, 'settings.ai') ? (
+        <Section title="الذكاء الاصطناعي (OpenRouter)" subtitle="لقراءة الخلايا غير المفهومة في تقارير المعلمين المرفوعة (D225)؛ المفتاح يُحفظ مشفّراً ولا يُعرض">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <AiSettingsForm initial={((await supabase.rpc('get_ai_settings')).data as AiSettings | null) ?? { enabled: false, model: 'meta-llama/llama-3.3-70b-instruct:free', fallback_model: null, monthly_limit: 500, has_key: false, key_last4: null, key_set_at: null, key_set_by: null, used_this_month: 0 }} />
+          </div>
+        </Section>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="قالب التصميم" subtitle="يغيّر الشكل فقط؛ العمل والصلاحيات والبيانات كما هي، ويسري على الجميع فوراً">
