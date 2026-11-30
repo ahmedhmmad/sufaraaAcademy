@@ -114,6 +114,13 @@ describe('تفسير الخلايا', () => {
     expect(v.issues.map((i) => i.level)).toEqual(['warn', 'warn']);
   });
 
+  it('الآية قبل اسم السورة («1 الشعراء» يظهر في الخلية «الشعراء 1») تُقرأ آيةً', () => {
+    expect(parseEnd('1 الشعراء')).toMatchObject({ kind: 'quran', end: { surah: 26, ayah: 1 } });
+    expect(parseEnd('32 - الفرقان')).toMatchObject({ kind: 'quran', end: { surah: 25, ayah: 32 } });
+    const v = interpretRow(raw({ from: '1 الشعراء', to: 'الفرقان 32', pages: '13' }), 21);
+    expect(v.issues).toEqual([]);
+  });
+
   it('أخطاء تُعرض للتصحيح: برنامج مركّب، وحفظ بنطاق صفحات، وطرف فارغ، وحضور يزيد على الدوام، وملاحظة فيها حدث', () => {
     expect(interpretRow(raw({ program: 'حفظ وقراءة عربية', from: 'صفحة 4', to: 'صفحة 12' }), 21).issues.some((i) => i.level === 'error' && i.field === 'program')).toBe(true);
     expect(interpretRow(raw({ program: 'حفظ', from: 'صقحة 4', to: 'صفحة 12' }), 21).issues.map((i) => i.message)).toEqual(
