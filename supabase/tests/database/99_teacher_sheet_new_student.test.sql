@@ -1,6 +1,6 @@
 -- D225 ن-1 (spec/92): تسجيل طالب غير مسجل من تقرير المعلم باسم مستخدم مؤقت، وإكمال هويته لاحقاً
 begin;
-select plan(25);
+select plan(27);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -87,6 +87,15 @@ select throws_ok($$select public.authorize_admin_action('users.change_username',
 select is(public.authorize_admin_action('users.create', 'b8000000-0000-0000-0000-000000000001',
   jsonb_build_object('kind', 'student', 'full_name', 'طالب عادي جديد', 'username', 'test.tns.new'), '20000000-0000-0000-0000-00000000000a') ->> 'status',
   'authorized', 'والإنشاء العادي باقٍ كما كان');
+
+-- ن-2: سياق الرفع يحمل صلاحية التسجيل ومركز الحلقة
+reset role;
+select pg_temp.login('b8000000-0000-0000-0000-000000000002');
+set local role authenticated;
+select is((public.teacher_sheet_context('b8000000-0000-0000-0000-000000000021', date_trunc('month', current_date)::date) ->> 'can_create_student')::boolean, true,
+  'السياق: معلم الحلقة يسجل طلاباً جدداً');
+select is(public.teacher_sheet_context('b8000000-0000-0000-0000-000000000021', date_trunc('month', current_date)::date) ->> 'center_id', 'b8000000-0000-0000-0000-000000000001',
+  'ومركز الحلقة');
 
 -- ---------------------------------------------------------------- التنفيذ
 reset role;
