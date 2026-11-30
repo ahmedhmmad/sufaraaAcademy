@@ -102,6 +102,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   ai_settings_updated: 'تعديل إعداد الذكاء الاصطناعي',
   ai_key_set: 'ضبط مفتاح OpenRouter',
   ai_key_cleared: 'حذف مفتاح OpenRouter',
+  teacher_sheet_imported: 'رفع تقرير شهر المعلم',
   insert: 'إضافة',
   update: 'تعديل',
   delete: 'حذف',

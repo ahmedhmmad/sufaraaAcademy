@@ -2,8 +2,9 @@
 // أسماء وهمية: ملفات المعلمين الحقيقية فيها أسماء طلاب فلا تدخل المستودع (spec/91 §7).
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
+import { quranIndex } from '@/lib/quran';
 import {
-  buildPreview, gridFromWorksheet, interpretRow, matchStudent, parseAmount, parseEnd, parseGrid, programOf, resolveSurah,
+  buildPreview, gridFromWorksheet, interpretRow, matchStudent, parseAmount, parseEnd, parseGrid, programOf, resolveSurah, toImportRow, matchCircle, namesMatch,
   type ParsedSheet, type RawRow, type RosterStudent,
 } from './teacher-month-sheet';
 
@@ -182,5 +183,60 @@ describe('المعاينة', () => {
     const pv = buildPreview(p, { roster: [{ id: 'a', name: 'أحمد سالم محمد التجريبي', has_month_records: false }], teacher: 'معلم تجريبي أول', center: 'مركز النور', month: 11 });
     expect(pv.headerIssues).toEqual([]);
     expect(pv.rows[0]!.level).toBe('ok');
+  });
+});
+
+describe('صف الحفظ بحسب طريقة قياس البرنامج (م-2)', () => {
+  it('التحفيظ: حفظ بنطاقه وأرباعه، ومراجعة، واتجاه، وأجزاء، وخطة بالأرباع', () => {
+    const v = interpretRow(raw({ from: 'الناس', to: 'البلد تمت', pages: '11', review: '5', juz: '0', attendance: '18', plan: '0.5', notes: 'جيد' }), 22);
+    const { row, blockers } = toImportRow(v, { student_id: 's', measure: 'quran' });
+    expect(blockers).toEqual([]);
+    expect(row).toEqual({
+      row: 11, student_id: 's', new: { start_idx: quranIndex(114, 1), end_idx: quranIndex(90, 20), quarters: 44 }, direction: 'desc',
+      review_quarters: 20, memorized_juz: 0, attendance: 18, plan_quarters: 2, notes: 'جيد',
+    });
+  });
+  it('«السورة تمت» في البداية: من أول السورة التالية في الاتجاه', () => {
+    const v = interpretRow(raw({ from: 'المرسلات تمت', to: 'الملك 1', pages: '20' }), 22);
+    expect(toImportRow(v, { student_id: 's', measure: 'quran' }).row?.new).toEqual({ start_idx: quranIndex(76, 1), end_idx: quranIndex(67, 1), quarters: 80 });
+  });
+  it('الكتاب: قراءة من صفحة إلى صفحة، والمراجعة لا تُكتب', () => {
+    const r = toImportRow(interpretRow(raw({ program: 'قراءة عربية', from: 'ص 6', to: 'ص 12', pages: '7', review: '2' }), 22), { student_id: 's', measure: 'book' });
+    expect(r.row?.reading).toEqual({ from: 6, to: 12 });
+    expect(r.dropped).toEqual(['المراجعة']);
+  });
+  it('التثبيت: صفحات ونطاقه، والأجزاء', () => {
+    const r = toImportRow(interpretRow(raw({ program: 'تثبيت', from: 'آل عمران 14', to: 'النساء 23', pages: '30', juz: '30' }), 22), { student_id: 's', measure: 'pages' });
+    expect(r.row?.tathbeet).toEqual({ start_idx: quranIndex(3, 14), end_idx: quranIndex(4, 23), quarters: 120 });
+    expect(r.row?.memorized_juz).toBe(30);
+  });
+  it('ما يمنع الحفظ: صفحات كتاب لبرنامج بالسور، وصفحات فارغة، وخطأ في النطاق', () => {
+    expect(toImportRow(interpretRow(raw({ from: 'صفحة 4', to: 'صفحة 12', pages: '8' }), 22), { student_id: 's', measure: 'quran' }).blockers[0]).toContain('النطاق صفحات');
+    expect(toImportRow(interpretRow(raw({ from: 'نوح 1', to: 'القلم 40' }), 22), { student_id: 's', measure: 'quran' }).blockers).toEqual(['عدد الصفحات فارغ']);
+    const bad = toImportRow(interpretRow(raw({ from: 'سورة مجهولة جداً 3', to: 'القلم 40', pages: '2' }), 22), { student_id: 's', measure: 'quran' });
+    expect(bad.row).toBeNull();
+    expect(bad.blockers[0]).toContain('سورة غير معروفة');
+  });
+});
+
+describe('حلقة الملف من ترويسته (م-4)', () => {
+  const circles = [
+    { id: 'c1', name: 'حلقة العصر', center: 'أبو الدرداء', teachers: ['محمد إبراهيم كمال التجريبي'] },
+    { id: 'c2', name: 'حلقة المغرب', center: 'أبو الدرداء', teachers: ['أنس طه سعيد التجريبي'] },
+    { id: 'c3', name: 'حلقة ثانية', center: 'النور', teachers: ['أنس طه سعيد التجريبي'] },
+  ];
+  it('المعلم والمركز يحددانها، و«مركز» في أول الاسم لا يُحسب', () => {
+    expect(matchCircle({ teacher: 'محمد ابراهيم كمال التجريبي', center: 'مركز أبو الدرداء' }, circles).circle?.id).toBe('c1');
+    expect(matchCircle({ teacher: 'أنس طه سعيد التجريبي', center: 'مركز ابو الدرداء' }, circles).circle?.id).toBe('c2');
+  });
+  it('معلم بحلقتين بلا مركز: لا تتحدد، والمرشحتان', () => {
+    const m = matchCircle({ teacher: 'أنس التجريبي', center: null }, circles);
+    expect(m.circle).toBeNull();
+    expect(m.candidates.map((c) => c.id)).toEqual(['c2', 'c3']);
+  });
+  it('اسم بخطأ في وسطه («طع» بدل «طه»): بالاسم الأول والأخير، واسم آخر لا يطابق', () => {
+    expect(matchCircle({ teacher: 'أنس طع سعيد التجريبي', center: 'أبو الدرداء' }, circles).circle?.id).toBe('c2');
+    expect(matchCircle({ teacher: 'زيد عمرو', center: 'أبو الدرداء' }, circles).circle).toBeNull();
+    expect(namesMatch('مركز النور', 'النور')).toBe(true);
   });
 });
