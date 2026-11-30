@@ -102,10 +102,19 @@ export function parseGrid(grid: Grid): ParsedSheet | { error: string } {
   const top = grid[headerRow] ?? [];
   const sub = grid[headerRow + 1] ?? [];
   const width = Math.max(top.length, sub.length);
+  // العمود الذي تحت رأس مدموج (فارغ الرأس) يتبع الرأس قبله: «من السورة آية رقم» على عمودين (السورة | الآية)
+  const owner: (ColKey | null)[] = [];
+  let lastKey: ColKey | null = null;
   for (let c = 0; c < width; c++) {
     const t = n(top[c] ?? '');
     const s = n(sub[c] ?? '');
-    if (!t && !s) continue;
+    // أو الرأس نفسه مكرراً في العمود التالي بلا دمج («من السورة آية رقم» في D وE)
+    if ((!t && !s) || (c > 0 && s && s === n(sub[c - 1] ?? '') && (!t || t === n(top[c - 1] ?? '')))) {
+      owner[c] = lastKey;
+      continue;
+    }
+    const before = { ...col };
+    owner[c] = null;
     if (t === 'م' && col.no === undefined) col.no = c;
     else if (/اسم الطالب/.test(t)) col.name = c;
     else if (/برنامج/.test(t)) col.program = c;
@@ -119,6 +128,8 @@ export function parseGrid(grid: Grid): ParsedSheet | { error: string } {
       col.plan = c;
       planMonth = intOf(t);
     } else if (/ملاحظات/.test(t)) col.notes = c;
+    lastKey = (Object.keys(col) as ColKey[]).find((k) => col[k] === c && before[k] !== c) ?? null;
+    owner[c] = lastKey;
   }
   const missing = (['name', 'from', 'to', 'pages', 'attendance'] as ColKey[]).filter((k) => col[k] === undefined);
   if (missing.includes('name')) return { error: 'عمود «اسم الطالب» غير موجود' };
@@ -136,7 +147,12 @@ export function parseGrid(grid: Grid): ParsedSheet | { error: string } {
   const rows: RawRow[] = [];
   for (let r = firstData; r < grid.length; r++) {
     const row = grid[r] ?? [];
-    const cells = Object.fromEntries(COLS.map((k) => [k, col[k] === undefined ? '' : (row[col[k]!] ?? '').trim()])) as Record<ColKey, string>;
+    // قيمة الحقل = خلايا أعمدته كلها بالترتيب («النمل» + «1» = «النمل 1»)
+    const cellOf = (k: ColKey) =>
+      col[k] === undefined
+        ? ''
+        : owner.map((o, c) => (c === col[k] || (c > col[k]! && o === k) ? (row[c] ?? '').trim() : '')).filter(Boolean).join(' ');
+    const cells = Object.fromEntries(COLS.map((k) => [k, cellOf(k)])) as Record<ColKey, string>;
     if (!cells.name || cells.name.includes(':')) continue;
     rows.push({ row: r + 1, cells });
   }
@@ -205,7 +221,8 @@ const PAGE_RE = /^(?:ص|صفحه|صفحة|صقحه|صقحة|صحفه|صحفة)\s
 type EndResult = { kind: 'quran'; end: QuranEnd; fuzzy: boolean } | { kind: 'page'; page: number; typo: boolean } | { kind: 'error'; message: string } | null;
 
 export function parseEnd(text: string): EndResult {
-  const raw = latin(text).replace(/\s+/g, ' ').trim();
+  // شرطة زائدة في الطرفين («الحجر1-»، «-التوبة ٩٤») لا معنى لها
+  const raw = latin(text).replace(/\s+/g, ' ').trim().replace(/^[-–ـ\s]+(?=\S)|(?<=\S)[-–ـ\s]+$/g, '');
   if (!raw || /^[-–*]+$/.test(raw)) return null;
   const pm = raw.replace(/\s+/g, ' ').match(PAGE_RE);
   if (pm) return { kind: 'page', page: Number(pm[1]), typo: /^ص[قح][حف]/.test(raw) && !/^صفح/.test(raw) };
