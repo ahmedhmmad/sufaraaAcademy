@@ -1,14 +1,14 @@
 'use client';
 
 // برامج التحفيظ (spec/46، D128): تحفيظ وقراءة عربية وتثبيت وما تضيفه الإدارة، ولكل برنامج طريقة قياس.
-// طريقة القياس لا تتغيّر بعد الإنشاء لأن الأعمال المسجّلة تعتمد عليها.
+// طريقة القياس تتغيّر بعد الإنشاء (D230): الأعمال السابقة تبقى بوحدتها، ويُعاد حساب التقدّم بالطريقة الجديدة.
 import { useState } from 'react';
 import { Badge, btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
 export interface HifzProgram { code: string; name: string; measure: 'quran' | 'book' | 'pages'; book_title: string | null; book_pages: number | null; active: boolean }
-export const MEASURE: Record<HifzProgram['measure'], string> = { quran: 'بالقرآن (من سورة/آية إلى سورة/آية)', book: 'بكتاب (من صفحة إلى صفحة)', pages: 'بصفحات حرة' };
+export const MEASURE: Record<HifzProgram['measure'], string> = { quran: 'بالقرآن حفظاً ومراجعة (من سورة/آية إلى سورة/آية)', book: 'بكتاب (من صفحة إلى صفحة)', pages: 'بالقرآن تثبيتاً (من سورة/آية إلى سورة/آية، فرع مستقل لا يُحسب حفظاً ولا مراجعة)' };
 
 function Editor({ p, onDone }: { p: HifzProgram | null; onDone: () => void }) {
   const { busy, error, ready, run } = useAction();
@@ -16,13 +16,14 @@ function Editor({ p, onDone }: { p: HifzProgram | null; onDone: () => void }) {
   const [measure, setMeasure] = useState<HifzProgram['measure']>(p?.measure ?? 'quran');
   const [title, setTitle] = useState(p?.book_title ?? '');
   const [pages, setPages] = useState(p?.book_pages ? String(p.book_pages) : '');
+  const changed = !!p && measure !== p.measure;
   const ok = name.trim().length >= 2 && (measure !== 'book' || (title.trim().length >= 2 && Number(pages) >= 1));
   return (
     <div className="space-y-3 rounded-xl border border-gold bg-gold-soft p-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="اسم البرنامج" htmlFor="hp-n"><input id="hp-n" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} placeholder="مثل: تلقين" /></Field>
-        <Field label="طريقة القياس" htmlFor="hp-m" hint={p ? 'لا تتغيّر بعد الإنشاء' : undefined}>
-          <select id="hp-m" value={measure} disabled={!!p} onChange={(e) => setMeasure(e.target.value as HifzProgram['measure'])} className={inputCls}>
+        <Field label="طريقة القياس" htmlFor="hp-m" hint={changed ? 'الأعمال المسجّلة سابقاً تبقى كما سُجّلت، والتسجيل من الآن بالطريقة الجديدة، ويُعاد حساب تقدّم الطلاب بها' : undefined}>
+          <select id="hp-m" value={measure} onChange={(e) => setMeasure(e.target.value as HifzProgram['measure'])} className={inputCls}>
             {(Object.keys(MEASURE) as HifzProgram['measure'][]).map((m) => <option key={m} value={m}>{MEASURE[m]}</option>)}
           </select>
         </Field>
@@ -35,7 +36,11 @@ function Editor({ p, onDone }: { p: HifzProgram | null; onDone: () => void }) {
       </div>
       <div className="flex gap-2">
         <button type="button" className={btnPrimary} disabled={busy || !ready || !ok}
-          onClick={() => run(() => rpc('save_hifz_program', { p_code: p?.code ?? null, p_name: name, p_measure: measure, p_book_title: measure === 'book' ? title : null, p_book_pages: measure === 'book' ? Number(pages) : null, p_active: p?.active ?? true }), { success: 'حُفظ البرنامج', onOk: onDone })}>
+          onClick={() => {
+            if (changed && !window.confirm(`تغيير طريقة قياس «${p!.name}» من «${MEASURE[p!.measure]}» إلى «${MEASURE[measure]}»؟
+الأعمال السابقة تبقى كما سُجّلت، والتسجيل من الآن بالطريقة الجديدة.`)) return;
+            void run(() => rpc('save_hifz_program', { p_code: p?.code ?? null, p_name: name, p_measure: measure, p_book_title: measure === 'book' ? title : null, p_book_pages: measure === 'book' ? Number(pages) : null, p_active: p?.active ?? true }), { success: 'حُفظ البرنامج', onOk: onDone });
+          }}>
           حفظ
         </button>
         <button type="button" className={btnGhost} onClick={onDone}>إلغاء</button>
