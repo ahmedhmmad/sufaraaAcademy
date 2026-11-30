@@ -343,7 +343,7 @@ class _Paper extends StatelessWidget {
   static Color? colorOf(Object? v, Map<String, Color> brand) {
     if (v is! String) return null;
     final m = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(v);
-    return brand[v] ?? (m == null ? null : Color(0xFF000000 | int.parse(m.group(1)!, radix: 16)));
+    return brand[v] ?? (m == null ? null : Color(int.parse('FF${m.group(1)}', radix: 16)));
   }
 
   static TextAlign align(Map<String, dynamic> b, TextAlign fallback) => switch (b['align']) {
