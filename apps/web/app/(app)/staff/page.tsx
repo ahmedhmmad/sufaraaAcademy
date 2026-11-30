@@ -1,3 +1,4 @@
+import { circleName } from '@/lib/circle-label';
 import { checkedAll } from '@/lib/server/query';
 import { arabicIncludes } from '@/lib/arabic';
 import Link from 'next/link';
@@ -65,7 +66,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   if ((await getTemplate()) === 'figma') {
     const userIds = [...new Set((members ?? []).map((m) => m.user_id))];
     const { data: teaching } = userIds.length
-      ? await supabase.from('circle_teachers').select('user_id, circle_id, circles(name)').in('user_id', userIds).is('valid_to', null)
+      ? await supabase.from('circle_teachers').select('user_id, circle_id, circles(name, group_note)').in('user_id', userIds).is('valid_to', null)
       : { data: [] as { user_id: string; circle_id: string; circles: unknown }[] };
     const circleIds = [...new Set((teaching ?? []).map((t) => t.circle_id))];
     const { data: enr } = circleIds.length
@@ -74,7 +75,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     const studentsIn = new Map<string, number>();
     for (const e of enr ?? []) studentsIn.set(e.circle_id, (studentsIn.get(e.circle_id) ?? 0) + 1);
     const circlesOf = new Map<string, { id: string; name: string }[]>();
-    for (const t of teaching ?? []) circlesOf.set(t.user_id, [...(circlesOf.get(t.user_id) ?? []), { id: t.circle_id, name: (t.circles as unknown as { name: string } | null)?.name ?? '—' }]);
+    for (const t of teaching ?? []) circlesOf.set(t.user_id, [...(circlesOf.get(t.user_id) ?? []), { id: t.circle_id, name: circleName(t.circles) }]);
     const teachers = (members ?? []).filter((m) => m.role === 'teacher');
     const idle = teachers.filter((m) => !circlesOf.get(m.user_id)?.length);
     const disabled = (members ?? []).filter((m) => !(m.profiles as unknown as { active: boolean } | null)?.active);

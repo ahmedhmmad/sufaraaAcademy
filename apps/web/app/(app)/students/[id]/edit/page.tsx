@@ -1,3 +1,4 @@
+import { circleName } from '@/lib/circle-label';
 // تعديل الطالب (D147، D148، وD173: لكل الأدوار بصلاحية students.edit في نطاقها): حقوله كلها، و«الحفظ والاتجاه» بصلاحية
 // students.edit_progress، وتحتها التسجيل وأولياء الأمور والحساب.
 import { notFound } from 'next/navigation';
@@ -23,7 +24,7 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
     supabase.rpc('get_student_details', { p_student: id }),
     supabase
       .from('enrollments')
-      .select('id, status, circle_id, program, course_program_id, start_date, end_date, circles(name, type, programs, center_id)')
+      .select('id, status, circle_id, program, course_program_id, start_date, end_date, circles(name, group_note, type, programs, center_id)')
       .eq('student_id', id)
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
@@ -97,7 +98,7 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
                 const c = e.circles as unknown as { name: string; type: string } | null;
                 return (
                   <tr key={e.id}>
-                    <td className={td}>{c ? <span className="flex flex-wrap items-center gap-2"><b className="text-navy">{c.name}</b><KindTag type={c.type} short /></span> : '—'}</td>
+                    <td className={td}>{c ? <span className="flex flex-wrap items-center gap-2"><b className="text-navy">{circleName(c)}</b><KindTag type={c.type} short /></span> : '—'}</td>
                     <td className={`${td} tabular-nums`}>{e.start_date}</td>
                     <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>
                     <td className={td}><Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge></td>
