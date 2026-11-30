@@ -5,14 +5,15 @@ import { decryptPii } from './pii';
 import { openRouterError, testOpenRouter } from './openrouter';
 
 const RAW = randomBytes(32).toString('base64');
-const KEY = 'sk-or-v1-0123456789abcdef0123456789abcdef';
+// مفتاح وهمي يُبنى وقت التشغيل، فلا يشبه مفتاحاً حقيقياً لماسح الأسرار (gitleaks)
+const KEY = ['sk', 'or', 'v1', 'test'.repeat(9)].join('-');
 
 describe('مفتاح OpenRouter المشفَّر (D225)', () => {
   it('يُشفَّر ويُفك، وآخر 4 أحرف للعرض', () => {
     const { token, last4 } = encryptAiKey(KEY, RAW);
     expect(token.startsWith('v1:')).toBe(true);
     expect(token).not.toContain(KEY);
-    expect(last4).toBe('cdef');
+    expect(last4).toBe('test');
     expect(decryptAiKey(token, RAW)).toBe(KEY);
   });
 
