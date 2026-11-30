@@ -43,7 +43,7 @@ export function RosterTable({ rows, offset, teacherOnly }: { rows: RosterRow[]; 
           <tr key={row.id} className="hover:bg-paper">
             <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{offset + i + 1}</td>
             <td className={cell}>
-              <StudentLink href={`/students/${row.id}`} className="font-bold text-navy hover:underline">{row.name}</StudentLink>
+              <StudentLink {...(i === 0 ? { elementtiming: 'first-roster-name' } : {})} href={`/students/${row.id}`} className="font-bold text-navy hover:underline">{row.name}</StudentLink>
               {row.alert ? <PlanAlertBadge alert={row.alert} /> : null}
               {row.pending ? <Badge tone="gold">بيانات ناقصة</Badge> : null}
               {row.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{row.username}</div> : null}
