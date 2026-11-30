@@ -51,6 +51,8 @@ export default async function SettingsPage() {
     { href: '/settings/data-quality', title: 'جودة البيانات ونقطة الانطلاق', text: 'ما يحتاج إكمالاً قبل يناير: حلقات بلا جدول أو معلم، وطلاب بلا موضع، وتقارير فيها أخطاء، وتطبيق نقطة الانطلاق', icon: 'clipboard', show: true },
     // D196: لمدير النظام وحده (لا تُمنح من شاشة الصلاحيات)
     { href: '/settings/purge', title: 'حذف البيانات بين تاريخين', text: 'حذف نهائي لما أُدخل في مدة تختارها: حضور الطلاب أو المعلمين، أو أعمال التسميع، أو سجلات التسجيل، بعد معاينة ونسخة Excel', icon: 'alert', show: me.global_roles.includes('admin') },
+    // D230: مزامنة مدرسة الركيزة عبر واجهة تصديرها (المفتاح، وربط الشعب والمحفّظين والطلاب، وسجل التشغيلات)
+    { href: '/settings/rakeeza', title: 'التكامل مع الركيزة', text: 'مفتاح واجهة الركيزة، والمزامنة اليومية للشعب والمحفّظين والطلاب والحضور، وربط ما يحتاج قراراً', icon: 'import', show: can(me, 'settings.rakeeza') },
     { href: '/import', title: 'الاستيراد من Excel', text: 'المعلمون والطلاب (مع حلقاتهم)، وأعمال الطلاب، وحضور المعلمين', icon: 'import', show: can(me, 'users.create_student') || can(me, 'users.create_staff') },
   ];
 

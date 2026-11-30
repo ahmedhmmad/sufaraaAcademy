@@ -4,7 +4,7 @@
 export const PERMISSION_GROUPS: readonly { title: string; codes: readonly string[] }[] = [
   {
     title: 'الحسابات والإدارة',
-    codes: ['users.create_staff', 'users.create_student', 'users.create_guardian', 'users.disable', 'staff.reset_password', 'students.reset_password', 'guardians.reset_password', 'users.reset_mfa', 'roles.assign_global', 'centers.assign_supervisor', 'permissions.grant', 'settings.manage', 'settings.ai', 'role_titles.manage', 'center_settings.manage', 'devices.revoke', 'audit.read'],
+    codes: ['users.create_staff', 'users.create_student', 'users.create_guardian', 'users.disable', 'staff.reset_password', 'students.reset_password', 'guardians.reset_password', 'users.reset_mfa', 'roles.assign_global', 'centers.assign_supervisor', 'permissions.grant', 'settings.manage', 'settings.ai', 'settings.rakeeza', 'role_titles.manage', 'center_settings.manage', 'devices.revoke', 'audit.read'],
   },
   {
     title: 'المراكز والحلقات والطلاب والطاقم',
@@ -50,6 +50,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'permissions.grant': 'المنح الفردية للصلاحيات',
   'settings.manage': 'إعدادات الأكاديمية',
   'settings.ai': 'إعداد الذكاء الاصطناعي (OpenRouter)',
+  'settings.rakeeza': 'التكامل مع الركيزة (مفتاحها ومزامنتها)',
   'role_titles.manage': 'تعديل مسمّيات الأدوار',
   'center_settings.manage': 'إعدادات المركز',
   'devices.revoke': 'إلغاء أجهزة الدخول',

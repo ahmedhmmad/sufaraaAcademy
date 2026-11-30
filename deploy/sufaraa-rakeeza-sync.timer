@@ -1,0 +1,10 @@
+# يومياً الساعة 21:00 بتوقيت القاهرة، بعد الدوام (D230). لا يعمل والمزامنة موقوفة في الإعدادات.
+[Unit]
+Description=Sufaraa Rakeeza school sync daily at 21:00 Cairo
+
+[Timer]
+OnCalendar=*-*-* 21:00:00 Africa/Cairo
+Persistent=true
+
+[Install]
+WantedBy=timers.target
