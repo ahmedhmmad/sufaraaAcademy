@@ -145,6 +145,13 @@ describe('مطابقة الطلاب بأسماء الحلقة (D129)', () => {
     expect(matchStudent('أحمد سالم محمد التجريبى', roster).kind).toBe('exact');
     expect(matchStudent('أحمد سالم محمد التجريب', roster)).toMatchObject({ kind: 'close', reason: 'إملاء متقارب' });
   });
+  it('اسم أول مختلف لا يُربط آلياً ولو تقارب الإملاء (أخوان)', () => {
+    const r2 = [...roster, { id: '6', name: 'أحمد هيثم جرادة', has_month_records: false }];
+    const m = matchStudent('محمود هيثم جرادة', r2);
+    expect(m.kind).toBe('none');
+    if (m.kind === 'none') expect(m.suggestions.map((s) => s.id)).toContain('6');
+    expect(matchStudent('احمد هيثم جراده', r2)).toMatchObject({ kind: 'exact', student: { id: '6' } });
+  });
   it('غير الموجود وغير المحسوم: لا مطابقة، مع اقتراحات', () => {
     expect(matchStudent('زيد عمرو', roster)).toMatchObject({ kind: 'none' });
     const m = matchStudent('محمد علي', roster);

@@ -32,7 +32,8 @@ interface Ctx {
   students: CtxStudent[];
 }
 interface Decision {
-  student?: string;
+  /** معرّف الطالب، أو null إن فكّ الرافع الربط المقترح */
+  student?: string | null;
   program?: string;
   mode?: 'keep' | 'file_total';
   skip?: boolean;
@@ -75,10 +76,10 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
     const errors: string[] = [];
     const warns: string[] = r.issues.filter((i) => i.level === 'warn' && i.field !== 'student' && i.field !== 'program').map((i) => i.message);
     for (const k of ['from', 'to', 'program'] as const) if (fixes[`${r.row}:${k}`]) warns.push(`قراءة مقترحة آلياً ومقبولة: «${r.cells[k]}»`);
-    const sid = d.student ?? (r.match.kind === 'none' ? null : r.match.student.id);
+    const sid = d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id;
     const student = sid ? ctx.students.find((s) => s.id === sid) ?? null : null;
     if (d.skip) return { r, state: 'skip', errors, warns, student, payload: null };
-    if (!student) errors.push('لم يُعثر على الطالب في الحلقة: اختر طالباً من القائمة، أو أضفه للحلقة ثم أعد رفع الملف، أو تخطَّ الصف');
+    if (!student) errors.push('لم يُربط بطالب في الحلقة: اختر طالباً من القائمة، أو إن لم يكن مسجلاً فأضفه للحلقة ثم أعد رفع الملف، أو تخطَّ الصف');
     else if (!d.student && r.match.kind === 'close') warns.push(`مطابقة تقريبية (${r.match.reason}) بـ«${student.name}»`);
 
     // البرنامج: اختيار الرافع، وإلا برنامج الملف إن اختلف قياسه عن برنامج التسجيل، وإلا برنامج التسجيل
@@ -325,13 +326,13 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                       <td className={`${td} text-right`}>
                         <select
                           className="w-48 rounded-lg border border-line bg-white px-2 py-1 text-xs text-navy"
-                          value={d.student ?? (r.match.kind === 'none' ? '' : r.match.student.id)}
-                          onChange={(ev) => decide(r.row, { student: ev.target.value || undefined })}
+                          value={(d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id) ?? ''}
+                          onChange={(ev) => decide(r.row, { student: ev.target.value || null })}
                         >
                           <option value="">— اختر طالباً —</option>
                           {ctx.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                         </select>
-                        {r.match.kind === 'none' && r.match.suggestions.length && !d.student ? (
+                        {r.match.kind === 'none' && r.match.suggestions.length > 0 && !d.student ? (
                           <span className="mt-1 block text-ink-muted">أقرب: {r.match.suggestions.map((s) => s.name).join('، ')}</span>
                         ) : null}
                         {e.student?.has_daily ? (
