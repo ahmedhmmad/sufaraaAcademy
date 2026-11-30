@@ -1,3 +1,4 @@
+import { circleLabel } from '@/lib/circle-label';
 import { checkedAll } from '@/lib/server/query';
 import { normalizeArabic } from '@/lib/arabic';
 import { Suspense } from 'react';
@@ -49,11 +50,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const loadOwnIds = () => supabase.rpc('small_teacher_roster_ids').throwOnError();
     const [{ data: myCircleRows }, ownIds] = await Promise.all([
       teacherOnly
-        ? supabase.from('circle_teachers').select('circle_id, circles!inner(name, active)').eq('user_id', me.profile.id).is('valid_to', null).eq('circles.active', true).throwOnError()
+        ? supabase.from('circle_teachers').select('circle_id, circles!inner(name, group_note, active)').eq('user_id', me.profile.id).is('valid_to', null).eq('circles.active', true).throwOnError()
         : { data: [] },
       teacherOnly && !circleParam ? loadOwnIds() : null,
     ]);
-    const myCircles = [...new Map((myCircleRows ?? []).map((r) => [r.circle_id as string, (r.circles as unknown as { name: string }).name])).entries()]
+    const myCircles = [...new Map((myCircleRows ?? []).map((r) => {
+      // «الاسم - الفرعي» يميّز دورتين بالاسم نفسه (D223)
+      const c = r.circles as unknown as { name: string; group_note: string | null };
+      return [r.circle_id as string, circleLabel(c.name, c.group_note)] as const;
+    })).entries()]
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
     const circleSel = myCircles.find((c) => c.id === circleParam)?.id ?? null;
@@ -80,7 +85,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     if (center) q = q.eq('home_center_id', center);
     if (status && STATUS_AR[status]) q = q.eq('status', status);
     if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
-    const memberships = supabase.from('enrollments').select('student_id, circle_id, circles(name)').eq('status', 'active');
+    const memberships = supabase.from('enrollments').select('student_id, circle_id, circles(name, group_note)').eq('status', 'active');
     const [{ data: students }, { data: enrollments }] = await checkedAll([
       q,
       ids ? memberships.in('student_id', ids) : memberships,
@@ -100,7 +105,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const alertRows = alerts.data;
   const circlesOf = new Map<string, string[]>();
   for (const e of enrollments ?? []) {
-    const name = (e.circles as unknown as { name: string } | null)?.name;
+    const c = e.circles as unknown as { name: string; group_note: string | null } | null;
+    const name = c ? circleLabel(c.name, c.group_note) : null;
     if (name) circlesOf.set(e.student_id, [...(circlesOf.get(e.student_id) ?? []), name]);
   }
 

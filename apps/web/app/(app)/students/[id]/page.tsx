@@ -1,3 +1,4 @@
+import { circleLabel, circleName } from '@/lib/circle-label';
 import { KindTag, kindStripe } from '@/components/CircleKind';
 import { QuranMap, type QuranMapData } from '@/components/QuranMap';
 import { circleHref } from '@/lib/circle-href';
@@ -99,12 +100,12 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   // spec/32 ب-3 (D98): سطر الطالب في التقارير الشهرية (السياسة تحصرها في طاقم الحلقة والمركز)
   const { data: mrRows } = await supabase
     .from('monthly_report_rows')
-    .select('report_id, new_quarters, review_quarters, attendance_days, teacher_notes, monthly_reports!inner(period, status, circles(name))')
+    .select('report_id, new_quarters, review_quarters, attendance_days, teacher_notes, monthly_reports!inner(period, status, circles(name, group_note))')
     .eq('student_id', id);
   const monthly = (mrRows ?? [])
     .map((r) => {
       const m = r.monthly_reports as unknown as { period: string; status: string; circles: { name: string } | null };
-      return { id: r.report_id as string, period: m.period, status: m.status, circle: m.circles?.name ?? '', newQ: r.new_quarters as number, reviewQ: r.review_quarters as number, notes: r.teacher_notes as string | null };
+      return { id: r.report_id as string, period: m.period, status: m.status, circle: m.circles ? circleName(m.circles) : '', newQ: r.new_quarters as number, reviewQ: r.review_quarters as number, notes: r.teacher_notes as string | null };
     })
     .sort((a, b) => b.period.localeCompare(a.period));
   // البرامج وسجلها وتقدّمها (D128)
@@ -126,7 +127,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       : Promise.resolve({ data: [] as { id: string; name: string; type: string; capacity: number | null; programs: string[]; circle_teachers: unknown; enrollments: unknown }[] }),
     supabase
       .from('student_work')
-      .select('id, work_date, kind, quarters, note, start_idx, end_idx, circles(name)')
+      .select('id, work_date, kind, quarters, note, start_idx, end_idx, circles(name, group_note)')
       .eq('student_id', id)
       .is('voided_at', null)
       .order('work_date', { ascending: false })
@@ -148,7 +149,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
     }));
   const canCross = can(me, 'enrollments.cross_center') && can(me, 'students.manage', centerId);
   const { data: otherCenters } = canCross ? await supabase.from('centers').select('id, name').eq('active', true).neq('id', centerId).order('name') : { data: [] as { id: string; name: string }[] };
-  const activeEnrollOpts = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => ({ id: e.id as string, name: (e.circles as unknown as { name: string } | null)?.name ?? '—' }));
+  const activeEnrollOpts = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => ({ id: e.id as string, name: circleName(e.circles) }));
   const { data: progressRaw, error: progressError } = await supabase.rpc('get_student_progress', { p_student: id });
   if (progressError && progressError.message !== 'forbidden') throw new Error(progressError.message);
   const { data: attendanceRaw, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });
@@ -156,7 +157,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
 
   const { data: attRows } = await supabase
     .from('student_attendance')
-    .select('id, work_date, status, note, circles(name)')
+    .select('id, work_date, status, note, circles(name, group_note)')
     .eq('student_id', id)
     .gte('work_date', attMonth.first)
     .lte('work_date', `${attMonth.key}-${String(new Date(Date.UTC(Number(attMonth.key.slice(0, 4)), Number(attMonth.key.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`)
@@ -192,7 +193,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   // D173: من يعدّل الطالب (صلاحية في «الصلاحيات» لكل الأدوار افتراضياً) يفتح الشاشة الموحَّدة
   const rights = ((await supabase.rpc('student_edit_rights', { p_student: id })).data ?? {}) as { edit?: boolean; edit_progress?: boolean };
   const editHref = rights.edit ? `/students/${id}/edit` : undefined;
-  const activeCircles = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => (e.circles as unknown as { id: string; name: string } | null)).filter(Boolean) as { id: string; name: string }[];
+  const activeCircles = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => e.circles as unknown as { id: string; name: string; group_note: string | null } | null).filter((c) => !!c).map((c) => ({ id: c.id, name: circleLabel(c.name, c.group_note) }));
 
   // خريطة الأجزاء الثلاثين: مؤكَّد إتمامه، والجزء الحالي، وما بعده
   const done = new Set((progress?.completions ?? []).map((c) => c.juz));
@@ -467,7 +468,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                       <td className={td}><Badge tone={k.tone}>{k.label}</Badge></td>
                       <td className={`${td} font-bold`}>{formatQuarters(w.quarters)}</td>
                       <td className={`${td} text-sm`}>{formatRange(w.start_idx, w.end_idx) ?? '—'}</td>
-                      <td className={td}>{(w.circles as unknown as { name: string } | null)?.name ?? '—'}</td>
+                      <td className={td}>{circleName(w.circles)}</td>
                       <td className={`${td} text-ink-muted`}>{w.note ?? '—'}</td>
                     </tr>
                   );
@@ -493,7 +494,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                   return (
                     <tr key={a.id}>
                       <td className={`${td} tabular-nums`}>{a.work_date}</td>
-                      <td className={td}>{(a.circles as unknown as { name: string } | null)?.name ?? '—'}</td>
+                      <td className={td}>{circleName(a.circles)}</td>
                       <td className={td}><Badge tone={t.tone}>{t.label}</Badge></td>
                       <td className={`${td} text-ink-muted`}>{a.note ?? '—'}</td>
                     </tr>
@@ -573,7 +574,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                     const c = e.circles as unknown as { id: string; name: string; type: string } | null;
                     return (
                       <tr key={e.id}>
-                        <td className={td}>{c ? <span className="flex flex-wrap items-center gap-2"><Link href={`/circles/${c.id}`} className="font-bold text-navy hover:underline">{c.name}</Link><KindTag type={c.type} short /></span> : '—'}</td>
+                        <td className={td}>{c ? <span className="flex flex-wrap items-center gap-2"><Link href={`/circles/${c.id}`} className="font-bold text-navy hover:underline">{circleName(c)}</Link><KindTag type={c.type} short /></span> : '—'}</td>
                         <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} /></td>
                         <td className={`${td} tabular-nums`}>{e.start_date}</td>
                         <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>

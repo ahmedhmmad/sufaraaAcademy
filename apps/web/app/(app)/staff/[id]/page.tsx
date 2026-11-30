@@ -1,3 +1,4 @@
+import { circleLabel } from '@/lib/circle-label';
 import { kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -131,14 +132,14 @@ export default async function StaffMemberPage({ params, searchParams }: { params
     supabase.from('profiles').select('id, full_name, username, phone, email, gender, active, birth_date, honorific').eq('id', id).maybeSingle(),
     supabase.from('center_memberships').select('center_id, role, active, centers(id, name)').eq('user_id', id),
     supabase.from('user_global_roles').select('role').eq('user_id', id),
-    supabase.from('circle_teachers').select('kind, circles(id, name, type, center_id, centers(name))').eq('user_id', id).is('valid_to', null),
+    supabase.from('circle_teachers').select('kind, circles(id, name, group_note, type, center_id, centers(name))').eq('user_id', id).is('valid_to', null),
   ]);
   const p = profile as Profile | null;
   if (!p) notFound();
 
   const teacherMembership = (memberships ?? []).find((m) => m.role === 'teacher' && m.active);
   const circles = (circleRows ?? [])
-    .map((r) => ({ kind: r.kind as string, c: r.circles as unknown as { id: string; name: string; type: string; centers: { name: string } | null } | null }))
+    .map((r) => ({ kind: r.kind as string, c: r.circles as unknown as { id: string; name: string; group_note: string | null; type: string; centers: { name: string } | null } | null }))
     .filter((x) => x.c);
   const circleIds = circles.map((x) => x.c!.id);
 
@@ -157,10 +158,10 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   const assignable =
     teacherMembership && can(me, 'circles.manage')
       ? ((
-          await supabase.from('circles').select('id, name, type, center_id, centers(name)').in('center_id', centerIds).eq('active', true).order('name')
+          await supabase.from('circles').select('id, name, group_note, type, center_id, centers(name)').in('center_id', centerIds).eq('active', true).order('name')
         ).data ?? [])
           .filter((c) => !circleIds.includes(c.id))
-          .map((c) => ({ id: c.id, name: c.name, type: c.type, center: (c.centers as unknown as { name: string } | null)?.name ?? '' }))
+          .map((c) => ({ id: c.id, name: circleLabel(c.name, c.group_note), type: c.type, center: (c.centers as unknown as { name: string } | null)?.name ?? '' }))
       : [];
   const detailsRes = await supabase.rpc('get_staff_details', { p_user: id });
   const details = await withFullNationalId(supabase, user.id, id, detailsRes.error ? null : (detailsRes.data as StaffDetails | null));
@@ -267,7 +268,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
                   <li key={c!.id} className={`rounded-2xl border border-line bg-white p-4 shadow-card ${kindStripe(c!.type)}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <Link href={`/circles/${c!.id}`} className="block truncate text-base font-extrabold text-navy hover:underline">{c!.name}</Link>
+                        <Link href={`/circles/${c!.id}`} className="block truncate text-base font-extrabold text-navy hover:underline">{circleLabel(c!.name, c!.group_note)}</Link>
                         <p className="text-xs text-ink-muted">{c!.type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}{c!.centers?.name ? ` · ${c!.centers.name}` : ''}</p>
                       </div>
                       <Badge tone={kind === 'main' ? 'gold' : 'gray'}>{kind === 'main' ? 'رئيسي' : 'مساعد'}</Badge>

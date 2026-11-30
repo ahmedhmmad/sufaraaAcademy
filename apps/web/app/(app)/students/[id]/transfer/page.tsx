@@ -1,3 +1,4 @@
+import { circleName } from '@/lib/circle-label';
 // «نقل الطالب» (D154، spec/64 §7): لمعلم حلقته أو من يدير التسجيل في مركزه. الوجهات من الخادم (transfer_destinations)
 // لكل تسجيل قائم يحق للمستخدم نقله؛ وإن كان له طلب قائم يُعرض بدل النموذج.
 import Link from 'next/link';
@@ -14,7 +15,7 @@ export default async function StudentTransferPage({ params }: { params: Promise<
   const { supabase } = await requireSession();
   const [{ data: student }, { data: enrollments }, { data: reqs }] = await Promise.all([
     supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('id', id).maybeSingle(),
-    supabase.from('enrollments').select('id, circles(name)').eq('student_id', id).eq('status', 'active'),
+    supabase.from('enrollments').select('id, circles(name, group_note)').eq('student_id', id).eq('status', 'active'),
     supabase.rpc('student_transfer_requests', { p_student: id }),
   ]);
   if (!student) notFound();
@@ -24,7 +25,7 @@ export default async function StudentTransferPage({ params }: { params: Promise<
   const sources: TransferSource[] = [];
   for (const e of enrollments ?? []) {
     const { data } = await supabase.rpc('transfer_destinations', { p_enrollment: e.id });
-    if (Array.isArray(data) && data.length) sources.push({ enrollmentId: e.id as string, circle: (e.circles as unknown as { name: string } | null)?.name ?? '—', centers: data as TransferSource['centers'] });
+    if (Array.isArray(data) && data.length) sources.push({ enrollmentId: e.id as string, circle: circleName(e.circles), centers: data as TransferSource['centers'] });
   }
   if (!sources.length && !open.length) notFound();
 

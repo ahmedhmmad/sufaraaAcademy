@@ -6,3 +6,9 @@ export function circleLabel(name: string, note?: string | null): string {
   const sub = note?.trim();
   return sub ? `${name} - ${sub}` : name;
 }
+
+/** اسم الحلقة المعروض من صف مضمَّن من Supabase (`circles(name, group_note)`)، أو «—» إن لم يُقرأ */
+export function circleName(row: unknown): string {
+  const c = row as { name?: string; group_note?: string | null } | null;
+  return c?.name ? circleLabel(c.name, c.group_note) : '—';
+}
