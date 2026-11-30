@@ -19,6 +19,9 @@ import {
   type RkTeacher,
 } from './rakeeza';
 
+/** إصدار عقد واجهة التصدير الذي كُتب له هذا المحرّك (spec/rakeeza-export-api.md) */
+export const RAKEEZA_SCHEMA_VERSION = 2;
+
 /** بدء دورات الركيزة (D-2026-11-12): أول سحب للحضور منه */
 export const RAKEEZA_ATTENDANCE_START = '2026-10-15';
 const FULL_STUDENTS_EVERY_MS = 30 * 24 * 3600_000;
@@ -32,7 +35,7 @@ export interface SyncResult {
 }
 
 type Runtime = { base_url: string; anon_key: string; key_enc: string };
-type Begin = { run_id?: string; skipped?: string; actor: string; cursors: Record<string, string>; last_seq: number };
+type Begin = { run_id?: string; skipped?: string; actor: string; cursors: Record<string, string>; last_seq: number; full?: boolean };
 
 async function rpc<T>(admin: AdminClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await admin.rpc(fn, args);
@@ -46,11 +49,17 @@ const add = (into: Record<string, number>, from: Record<string, unknown> | undef
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
+/** «مزامنة كاملة»: الحضور من أول الشهر الماضي (spec/93 §4)، ولا يسبق بدء دورات الركيزة */
+export function attendanceFullFrom(now: Date): string {
+  const d = ymd(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)));
+  return d < RAKEEZA_ATTENDANCE_START ? RAKEEZA_ATTENDANCE_START : d;
+}
+
 export async function runRakeezaSync(
   admin: AdminClient,
-  opts: { trigger: 'manual' | 'timer'; by: string | null; now?: Date; deps?: ClientDeps; rawKey?: string },
+  opts: { trigger: 'manual' | 'timer'; by: string | null; full?: boolean; now?: Date; deps?: ClientDeps; rawKey?: string },
 ): Promise<SyncResult> {
-  const begin = await rpc<Begin>(admin, 'admin_rakeeza_begin', { p_trigger: opts.trigger, p_by: opts.by });
+  const begin = await rpc<Begin>(admin, 'admin_rakeeza_begin', { p_trigger: opts.trigger, p_by: opts.by, p_full: opts.full === true });
   if (begin.skipped || !begin.run_id) return { ok: true, skipped: begin.skipped ?? 'disabled', counts: {}, errors: [] };
   const runId = begin.run_id;
   const actor = begin.actor;
@@ -76,6 +85,16 @@ export async function runRakeezaSync(
   try {
     const rt = await rpc<Runtime>(admin, 'admin_rakeeza_runtime', {});
     const client = rakeezaClient({ baseUrl: rt.base_url, anonKey: rt.anon_key, integrationKey: decryptRakeezaKey(rt.key_enc, opts.rawKey) }, opts.deps);
+
+    // 0. إصدار العقد: الأقدم يوقف التشغيل، والأحدث يكمل وينبّه (الإضافات لا تكسر المستهلك)
+    const ping = await client.call<{ schema_version?: number }>('export_ping');
+    const version = Number(ping?.schema_version ?? 0);
+    if (version < RAKEEZA_SCHEMA_VERSION) {
+      throw new RakeezaError(403, 'schema_version', `إصدار عقد الركيزة ${version} أقدم من ${RAKEEZA_SCHEMA_VERSION}: أُوقفت المزامنة`);
+    }
+    if (version > RAKEEZA_SCHEMA_VERSION) {
+      errors.push(`تنبيه: إصدار عقد الركيزة ${version} أحدث من ${RAKEEZA_SCHEMA_VERSION}؛ أكملت المزامنة بالحقول المعروفة (راجع spec/rakeeza-export-api.md)`);
+    }
 
     // 1. المحفّظون (كاملاً كل مرة: قليلون)
     await step('المحفّظون', async () => {
@@ -133,10 +152,14 @@ export async function runRakeezaSync(
       if (full) cursors.students_full_at = now.toISOString();
     });
 
-    // 4. الحضور: آخر 31 يوماً تزايدياً، وأول مرة (أو بعد قرار ربط) من بدء دورات الركيزة
+    // 4. الحضور: آخر 31 يوماً تزايدياً، و«مزامنة كاملة» من أول الشهر الماضي، وأول مرة (أو بعد قرار ربط) من بدء دورات الركيزة
     await step('الحضور', async () => {
       const first = !begin.cursors.attendance;
-      const from = first ? RAKEEZA_ATTENDANCE_START : ymd(new Date(now.getTime() - 31 * 24 * 3600_000));
+      const from = begin.full
+        ? attendanceFullFrom(now)
+        : first
+          ? RAKEEZA_ATTENDANCE_START
+          : ymd(new Date(now.getTime() - 31 * 24 * 3600_000));
       const since = first ? null : sinceWithOverlap(begin.cursors.attendance);
       let latest: string | null = begin.cursors.attendance ?? null;
       // المدى الأقصى عندهم 366 يوماً

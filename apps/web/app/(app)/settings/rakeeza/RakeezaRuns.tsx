@@ -27,7 +27,7 @@ export function RakeezaRuns({ runs }: { runs: Run[] }) {
               <span className="font-bold text-navy">{fmt(r.started_at)}</span>
               <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
               <span className="text-xs text-ink-muted">
-                {r.trigger === 'timer' ? 'يومي' : `يدوي${r.started_by ? `: ${r.started_by}` : ''}`}
+                {r.trigger === 'timer' ? 'مجدول' : `يدوي${r.started_by ? `: ${r.started_by}` : ''}`}
                 {r.finished_at ? ` · ${Math.max(1, Math.round((Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000))} ث` : ''}
                 {` · طلاب ${r.counts.students ?? 0} · حضور ${r.counts.attendance_written ?? 0}`}
                 {r.errors.length ? ` · أخطاء ${r.errors.length}` : ''}

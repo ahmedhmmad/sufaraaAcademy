@@ -1,12 +1,13 @@
 'use client';
 
 // الاتصال بالركيزة (D230، spec/93 §2): مفتاح التكامل يُكتب ولا يُقرأ (آخر 4 أحرف فقط)، والرابط ومفتاح anon العام، والمركز،
-// والتشغيل/الإيقاف، و«اختبار الاتصال» (export_ping)، و«مزامنة الآن».
+// والتشغيل/الإيقاف، والجدولة (يومي/أسبوعي/شهري، D230 ب)، و«اختبار الاتصال» (export_ping). و«مزامنة الآن» في RakeezaSyncPanel.
 import { useState } from 'react';
 import { btnDanger, btnGhost, btnPrimary, inputCls } from '@/components/ui';
-import { rpc, type Result } from '@/lib/client-api';
+import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
-import { COUNT_LABELS } from './labels';
+import { api } from './api';
+import { DOW_LABELS } from './labels';
 
 export interface RakeezaSettings {
   enabled: boolean;
@@ -21,22 +22,11 @@ export interface RakeezaSettings {
   last_seq: number;
   running: boolean;
   pending: Record<string, number> | null;
+  conflicts: number;
+  schedule: { freq: 'daily' | 'weekly' | 'monthly'; hour: number; dow: number; dom: number; last_scheduled_at: string | null };
 }
 
 type Ping = { ok: true; server_time: string; schema_version: number; ms: number } | { ok: false; message: string };
-type SyncOut = { ok: boolean; skipped?: string; counts: Record<string, number>; errors: string[] };
-
-async function api<T>(path: string, method: 'PUT' | 'DELETE' | 'POST', body?: unknown): Promise<Result<T>> {
-  const res = await fetch(path, {
-    method,
-    headers: body ? { 'content-type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  }).catch(() => null);
-  if (!res) return { ok: false, code: 'internal', message: 'تعذّر الاتصال بالخادم' } as Result<T>;
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.ok) return { ok: true, data: json as T };
-  return { ok: false, code: String(json.code ?? 'internal'), message: typeof json.message_ar === 'string' ? json.message_ar : `تعذّر التنفيذ (${res.status})` } as Result<T>;
-}
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' }) : '');
 
@@ -46,15 +36,15 @@ export function RakeezaSettingsForm({ initial, centers }: { initial: RakeezaSett
   const save = useAction();
   const keyAct = useAction();
   const test = useAction();
-  const sync = useAction();
+  const sched = useAction();
   const [ping, setPing] = useState<Ping | null>(null);
-  const [synced, setSynced] = useState<SyncOut | null>(null);
 
   return (
     <div className="space-y-5">
       <p className="text-sm leading-6 text-ink-muted">
         قراءة فقط من نظام الركيزة إلى سفراء: لا يُكتب عندهم شيء. الطالب المطابق برقم الهوية يُربط آلياً، والشبيه يُعرض للمراجعة أدناه، والجديد يُنشأ في المركز المختار
-        باسم دخول = رقم الهوية. والركيزة تغلب في بيانات الطالب وفي الحضور، ولا يُحذف طالب من سفراء: الحذف عندهم ينهي تسجيلاته.
+        باسم دخول = رقم الهوية. والتعديل في سفراء يبقى: ما تغيّر عندهم ولم يُعدَّل هنا يُطبَّق، وما عُدِّل في الطرفين يظهر «تعارضاً» تحسمه أدناه.
+        ولا يُحذف طالب من سفراء: الحذف عندهم ينهي تسجيلاته.
       </p>
 
       <div className="space-y-3 rounded-xl border border-line bg-paper p-4">
@@ -63,7 +53,7 @@ export function RakeezaSettingsForm({ initial, centers }: { initial: RakeezaSett
           {s.has_key ? (
             <span className="font-bold text-navy">
               <span dir="ltr">…{s.key_last4}</span>
-              {s.key_set_by ? <span className="font-normal text-ink-muted"> (ضبطه {s.key_set_by} في {when(s.key_set_at)}، والمزامنة اليومية تُسجَّل باسمه)</span> : null}
+              {s.key_set_by ? <span className="font-normal text-ink-muted"> (ضبطه {s.key_set_by} في {when(s.key_set_at)}، والمزامنة المجدولة تُسجَّل باسمه)</span> : null}
             </span>
           ) : (
             <span className="font-bold text-ink-muted">غير مضبوط</span>
@@ -144,7 +134,7 @@ export function RakeezaSettingsForm({ initial, centers }: { initial: RakeezaSett
         </div>
         <label className="flex items-center gap-2 text-sm font-bold text-navy">
           <input type="checkbox" className="h-4 w-4 accent-gold" checked={s.enabled} disabled={!s.has_key} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
-          تفعيل المزامنة اليومية
+          تفعيل المزامنة المجدولة
           {!s.has_key ? <span className="font-normal text-ink-muted">(احفظ المفتاح أولاً)</span> : null}
         </label>
         {save.error ? <p role="alert" className="text-sm font-bold text-bad-fg">{save.error}</p> : null}
@@ -164,18 +154,6 @@ export function RakeezaSettingsForm({ initial, centers }: { initial: RakeezaSett
           >
             {test.busy ? 'جارٍ الاختبار…' : 'اختبار الاتصال'}
           </button>
-          <button
-            type="button"
-            disabled={sync.busy || !sync.ready || !s.has_key || s.running}
-            className={btnGhost}
-            onClick={() => {
-              if (!window.confirm('تشغيل المزامنة الآن؟ تُكتب بيانات الركيزة (الطلاب والتسجيلات والحضور) في سفراء باسمك.')) return;
-              setSynced(null);
-              void sync.run(() => api<SyncOut>('/api/v1/settings/rakeeza/sync', 'POST'), { onOk: (d) => setSynced(d) });
-            }}
-          >
-            {sync.busy ? 'جارٍ المزامنة… (قد تستغرق دقائق)' : s.running ? 'مزامنة تعمل الآن' : 'مزامنة الآن'}
-          </button>
         </div>
         {test.error ? <p role="alert" className="text-sm font-bold text-bad-fg">{test.error}</p> : null}
         {ping ? (
@@ -183,27 +161,70 @@ export function RakeezaSettingsForm({ initial, centers }: { initial: RakeezaSett
             {ping.ok ? `ناجح: وقت خادمهم ${new Date(ping.server_time).toLocaleString('ar-EG-u-nu-latn')}، إصدار العقد ${ping.schema_version}، ${ping.ms} ملّي ثانية` : ping.message}
           </p>
         ) : null}
-        {sync.error ? <p role="alert" className="text-sm font-bold text-bad-fg">{sync.error}</p> : null}
-        {synced ? (
-          <div className="space-y-2 rounded-xl border border-line bg-paper p-4 text-sm">
-            <p className={`font-bold ${synced.ok ? 'text-ok-fg' : 'text-bad-fg'}`}>{synced.ok ? 'اكتملت المزامنة' : 'لم تكتمل المزامنة'}</p>
-            <ul className="grid gap-1 sm:grid-cols-2">
-              {Object.entries(synced.counts).map(([k, v]) => (
-                <li key={k}>
-                  <span className="text-gold-700">{COUNT_LABELS[k] ?? k} : </span>
-                  <span className="font-bold text-navy">{v}</span>
-                </li>
-              ))}
-            </ul>
-            {synced.errors.length ? (
-              <ul className="list-inside list-disc text-bad-fg">
-                {synced.errors.slice(0, 30).map((e, i) => (
-                  <li key={i}>{e}</li>
+      </form>
+
+      <form
+        className="space-y-3 rounded-xl border border-line bg-paper p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const sc = s.schedule;
+          void sched.run(
+            () => rpc<RakeezaSettings>('set_rakeeza_schedule', { p_freq: sc.freq, p_hour: sc.hour, p_dow: sc.dow, p_dom: sc.dom }),
+            { success: 'حُفظت الجدولة', onOk: (d) => setS(d) },
+          );
+        }}
+      >
+        <p className="text-sm font-bold text-navy">الجدولة (بتوقيت القاهرة)</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-bold text-gold-700">التكرار :</span>
+            <select value={s.schedule.freq} onChange={(e) => setS({ ...s, schedule: { ...s.schedule, freq: e.target.value as RakeezaSettings['schedule']['freq'] } })} className={inputCls}>
+              <option value="daily">يومي</option>
+              <option value="weekly">أسبوعي</option>
+              <option value="monthly">شهري</option>
+            </select>
+          </label>
+          {s.schedule.freq === 'weekly' ? (
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-bold text-gold-700">اليوم :</span>
+              <select value={s.schedule.dow} onChange={(e) => setS({ ...s, schedule: { ...s.schedule, dow: Number(e.target.value) } })} className={inputCls}>
+                {DOW_LABELS.map((d, i) => (
+                  <option key={i} value={i}>
+                    {d}
+                  </option>
                 ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
+              </select>
+            </label>
+          ) : null}
+          {s.schedule.freq === 'monthly' ? (
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-bold text-gold-700">يوم الشهر :</span>
+              <select value={s.schedule.dom} onChange={(e) => setS({ ...s, schedule: { ...s.schedule, dom: Number(e.target.value) } })} className={inputCls}>
+                {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-bold text-gold-700">الساعة :</span>
+            <select value={s.schedule.hour} onChange={(e) => setS({ ...s, schedule: { ...s.schedule, hour: Number(e.target.value) } })} className={inputCls}>
+              {Array.from({ length: 24 }, (_, h) => h).map((h) => (
+                <option key={h} value={h}>
+                  {`${String(h).padStart(2, '0')}:00`}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={sched.busy || !sched.ready} className={btnGhost}>
+            حفظ الجدولة
+          </button>
+        </div>
+        {sched.error ? <p role="alert" className="text-sm font-bold text-bad-fg">{sched.error}</p> : null}
+        {sched.done ? <p className="text-sm font-bold text-ok-fg">{sched.done}</p> : null}
+        <p className="text-xs text-ink-muted">تعمل المزامنة المجدولة إن كانت مفعّلة أعلاه، و«مزامنة الآن» متاحة في أي وقت.</p>
       </form>
     </div>
   );
