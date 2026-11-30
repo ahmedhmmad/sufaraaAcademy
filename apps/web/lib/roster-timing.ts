@@ -12,6 +12,19 @@ export function measureRosterOpening() {
     const link = event.target instanceof Element ? event.target.closest('a') : null;
     if (location.pathname !== '/' || link?.pathname !== '/students' || link.search) return;
     const click = event.timeStamp;
+    // Element Timing reports presentation independently of the second frame callback.
+    if (PerformanceObserver.supportedEntryTypes.includes('element')) {
+      const paintObserver = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & { identifier: string; renderTime: number })[]) {
+          if (entry.identifier !== 'first-roster-name' || entry.renderTime < click) continue;
+          document.documentElement.dataset.rosterNamePaint = String(Math.round(entry.renderTime - click));
+          paintObserver.disconnect();
+        }
+      });
+      delete document.documentElement.dataset.rosterNamePaint;
+      paintObserver.observe({ type: 'element', buffered: true });
+      window.setTimeout(() => paintObserver.disconnect(), 15000);
+    }
     const timeout = window.setTimeout(() => observer.disconnect(), 15000);
     const observer = new MutationObserver(() => {
       if (location.pathname !== '/students' || !document.querySelector('main table tbody tr')) return;
