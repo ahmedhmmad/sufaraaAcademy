@@ -324,6 +324,12 @@ function subsequence(short: string[], long: string[]): boolean {
   return i === short.length;
 }
 
+/** الاسم الأول، و«عبد» مع ما بعده («عبد الرحمن» = «عبدالرحمن») */
+function firstName(s: string): string {
+  const t = tokens(s);
+  return t[0] === 'عبد' && t[1] ? t[0] + t[1] : t[0] ?? '';
+}
+
 export function matchStudent(name: string, roster: RosterStudent[]): Match {
   const key = tokens(name).join(' ');
   const exact = roster.filter((s) => tokens(s.name).join(' ') === key);
@@ -342,7 +348,8 @@ export function matchStudent(name: string, roster: RosterStudent[]): Match {
     })
     .sort((x, y) => y.r - x.r);
   const best = scored[0];
-  if (best && best.r >= 0.85 && !(scored[1] && scored[1].r === best.r) && sub.length === 0) return { kind: 'close', student: best.s, reason: 'إملاء متقارب' };
+  // الإملاء المتقارب لا يربط آلياً إلا والاسم الأول نفسه (بفارق حرف): «محمود هيثم جرادة» ليس «أحمد هيثم جرادة» (أخوان)
+  if (best && best.r >= 0.85 && !(scored[1] && scored[1].r === best.r) && sub.length === 0 && editDistance(firstName(name), firstName(best.s.name)) <= 1) return { kind: 'close', student: best.s, reason: 'إملاء متقارب' };
   return { kind: 'none', suggestions: (sub.length ? sub : scored.filter((x) => x.r >= 0.5).map((x) => x.s)).slice(0, 3) };
 }
 
