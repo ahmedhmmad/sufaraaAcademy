@@ -208,7 +208,10 @@ export function parseEnd(text: string): EndResult {
   const pm = raw.replace(/\s+/g, ' ').match(PAGE_RE);
   if (pm) return { kind: 'page', page: Number(pm[1]), typo: /^ص[قح][حف]/.test(raw) && !/^صفح/.test(raw) };
   const done = DONE_RE.test(raw);
-  const body = raw.replace(DONE_RE, '').replace(/\(\s*(\d{1,3})\s*\)/g, ' $1').trim();
+  let body = raw.replace(DONE_RE, '').replace(/\(\s*(\d{1,3})\s*\)/g, ' $1').trim();
+  // الرقم قبل الاسم («1 الشعراء»، ويظهر في الخلية العربية «الشعراء 1»): يُقرأ كأنه بعده
+  const lead = body.match(/^(\d{1,3})\s*[-–،,:]?\s*(\D.*)$/);
+  if (lead) body = `${lead[2]!.trim()} ${lead[1]}`;
   const m = body.match(/^(.*?)\s*(\d{1,3})?$/);
   const name = (m?.[1] ?? '').replace(/[\s\-–،,:]*(?:الآية|آية|ايه|اية)?[\s\-–،,:]*$/, '').trim();
   const r = resolveSurah(name);
