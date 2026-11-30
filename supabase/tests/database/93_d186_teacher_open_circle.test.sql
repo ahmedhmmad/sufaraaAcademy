@@ -72,7 +72,7 @@ reset role;
 select is((select type from public.circles where id = (select (r ->> 'id')::uuid from opened)), 'hifz', 'نوعها تحفيظ');
 select is((select (gender, level, capacity, delivery_mode, location)::text from public.circles where id = (select (r ->> 'id')::uuid from opened)),
   '(m,مبتدئ,20,hybrid,المسجد)', 'بحقولها كاملة');
-select is((select programs from public.circles where id = (select (r ->> 'id')::uuid from opened)), array['hifz', 'tathbeet'], 'وبرامجها');
+select is((select programs from public.circles where id = (select (r ->> 'id')::uuid from opened)), private.hifz_circle_programs(), 'وبرامجها كل برامج التحفيظ (D229)');
 select is((select array_agg(weekday::int order by weekday) from public.circle_schedule_slots where circle_id = (select (r ->> 'id')::uuid from opened) and valid_to is null),
   array[1, 3, 5], 'وجدولها');
 select is((select user_id from public.circle_teachers where circle_id = (select (r ->> 'id')::uuid from opened) and kind = 'main' and valid_to is null),

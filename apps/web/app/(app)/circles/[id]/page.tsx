@@ -395,7 +395,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
             <details id="edit" className="rounded-2xl border border-line bg-white p-5 shadow-card">
               <summary className="cursor-pointer text-sm font-bold text-navy">تعديل بيانات الحلقة وتفاصيل انعقادها</summary>
               <div className="mt-4 space-y-6">
-                {circle.type === 'hifz' ? <CirclePrograms circleId={id} programs={(circle.programs as string[] | null) ?? ['hifz']} /> : null}
+                {circle.type === 'hifz' ? <CirclePrograms programs={(circle.programs as string[] | null) ?? ['hifz']} /> : null}
                 <CircleEditForm circle={row} />
                 {circle.type === 'course' ? <CircleNoteForm circleId={id} note={(circle.group_note as string | null) ?? null} subCode={(circle.sub_code as string | null) ?? null} /> : null}
                 <CircleDetailsForm circle={circle as never} />

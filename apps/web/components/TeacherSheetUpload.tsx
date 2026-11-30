@@ -6,7 +6,7 @@
 // D228: الصف غير المطابَق يُسجَّل طالباً جديداً بضغطة من الرافع (اسم مستخدم مؤقت وحساب موقوف حتى هويته)، قبل الحفظ.
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Badge, btnPrimary, inputCls } from '@/components/ui';
+import { Badge, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { adminApi, rpc } from '@/lib/client-api';
 import { sha256Hex } from '@/lib/import/work-xlsx';
 import {
@@ -192,6 +192,21 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     setDecisions((x) => ({ ...x, [row]: { ...x[row], ...d } }));
     setConfirmed(false);
   };
+  // D229 (طلب المالك): تسجيل كل غير المطابَقين طلاباً جدداً دفعة واحدة. المطابَقون تقريبياً يبقون للمراجعة صفاً صفاً،
+  // وكل صف يبقى قابلاً للتعديل أو التراجع من قائمته
+  const unmatched = ctx?.can_create_student
+    ? rows.filter((e) => e.r.match.kind === 'none' && !decisions[e.r.row]?.skip && !decisions[e.r.row]?.student).map((e) => e.r)
+    : [];
+  const toCreate = unmatched.filter((r) => decisions[r.row]?.create === undefined);
+  const creating = unmatched.filter((r) => decisions[r.row]?.create !== undefined);
+  const bulkCreate = (on: boolean) => {
+    setDecisions((x) => {
+      const n = { ...x };
+      for (const r of on ? toCreate : creating) n[r.row] = on ? { ...n[r.row], student: null, create: r.name } : { ...n[r.row], create: undefined };
+      return n;
+    });
+    setConfirmed(false);
+  };
 
   // الرفع الجماعي (م-4): الملف مختار مسبقاً، فيُقرأ عند الفتح
   const started = useRef(false);
@@ -349,6 +364,22 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                 </ul>
               ) : null}
               {aiNote ? <p className="text-xs text-warn-fg">{aiNote}</p> : null}
+            </div>
+          ) : null}
+          {unmatched.length ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/60 bg-gold-soft p-3 text-sm">
+              <span className="font-bold text-navy">{unmatched.length} {unmatched.length === 1 ? 'صف' : 'صفوف'} بلا طالب مطابق في الحلقة</span>
+              {toCreate.length ? (
+                <button type="button" className={btnPrimary} disabled={busy} onClick={() => bulkCreate(true)}>
+                  ➕ سجّلهم طلاباً جدداً ({toCreate.length})
+                </button>
+              ) : null}
+              {creating.length ? (
+                <button type="button" className={btnGhost} disabled={busy} onClick={() => bulkCreate(false)}>
+                  تراجع عن تسجيل الجدد ({creating.length})
+                </button>
+              ) : null}
+              <span className="text-xs text-ink-muted">المطابَقون تقريبياً لا يشملهم هذا: راجعهم صفاً صفاً.</span>
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
