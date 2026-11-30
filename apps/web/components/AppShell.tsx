@@ -282,7 +282,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   // The teacher dashboard already prepares the roster; leave other destinations on demand.
-  const prefetch = teacherOnly && pathname === '/' ? false : undefined;
+  const prefetch = teacherOnly && (pathname === '/' || pathname === '/students') ? false : undefined;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
 

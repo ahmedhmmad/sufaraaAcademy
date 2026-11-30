@@ -12,8 +12,8 @@ import { STUDENT_STATUS as STATUS_AR } from '@/lib/labels';
 import { CenterFilter, CreateInCenter } from './RosterCenters';
 import { getTemplate } from '@/lib/server/template';
 import { Kpi } from '@/components/PageKit';
-import { cell, DataTable, field, FilterBar, ListHeader, Pager, primaryLink } from '@/components/ListKit';
-import { formatQuarters } from '@/lib/quarters';
+import { field, FilterBar, ListHeader, Pager, primaryLink } from '@/components/ListKit';
+import { RosterTable } from './RosterTable';
 import { PlanAlertBadge, TeacherCircleBar, type PlanAlert } from '../TeacherStudentsBar';
 import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
 
@@ -211,31 +211,15 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <div id="students-table" className="scroll-mt-24" />
         {planFilter}
         {list.length ? (
-          <DataTable head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
-            {visible.map((s, i) => {
-              const p = s.profiles as unknown as { full_name: string; username: string | null };
-              const st = STATUS_AR[s.status]!;
-              const cs = circlesOf.get(s.id) ?? [];
-              return (
-                <tr key={s.id} className="hover:bg-paper">
-                  <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{offset + i + 1}</td>
-                  <td className={cell}>
-                    <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
-                    {alertOf.get(s.id) ? <PlanAlertBadge alert={alertOf.get(s.id)!} /> : null}
-                    {p.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{p.username}</div> : null}
-                  </td>
-                  <td className={cell}>{(s.centers as unknown as { name: string } | null)?.name ?? '—'}</td>
-                  <td className={cell}>{cs.length ? cs.join('، ') : <span className="font-bold text-gold-700">غير مسجَّل</span>}</td>
-                  <td className={`${cell} tabular-nums`}>{juzOf.get(s.id) ? `الجزء ${juzOf.get(s.id)}` : '—'}</td>
-                  <td className={`${cell} font-bold tabular-nums text-gold-700`}>{monthOf.get(s.id) ? formatQuarters(monthOf.get(s.id)!) : '—'}</td>
-                  <td className={cell}><Badge tone={st.tone}>{st.label}</Badge></td>
-                  <td className={cell}>
-                    <Link href={`/students/${s.id}?tab=info`} className="text-xs font-bold text-gold-700 hover:underline">{cs.length ? 'البيانات' : 'تسجيل في حلقة'}</Link>
-                  </td>
-                </tr>
-              );
-            })}
-          </DataTable>
+          <RosterTable teacherOnly={teacherOnly} offset={offset} rows={visible.map((s) => {
+            const profile = s.profiles as unknown as { full_name: string; username: string | null };
+            return {
+              id: s.id, status: s.status, name: profile.full_name, username: profile.username,
+              center: (s.centers as unknown as { name: string } | null)?.name ?? null,
+              circles: circlesOf.get(s.id) ?? [], juz: juzOf.get(s.id) ?? null,
+              quarters: monthOf.get(s.id) ?? 0, alert: alertOf.get(s.id) ?? null,
+            };
+          })} />
         ) : (
           <Empty>لا طلاب مطابقون.</Empty>
         )}
