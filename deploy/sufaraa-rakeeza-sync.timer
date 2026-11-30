@@ -1,0 +1,11 @@
+# كل ساعة (D231 ب): الخادم يقرر إن حان موعد الجدولة المضبوطة في الإعدادات (يومي/أسبوعي/شهري بساعة بتوقيت القاهرة)،
+# وإلا يرجع not_due بلا تشغيل. لا يعمل والمزامنة موقوفة في الإعدادات.
+[Unit]
+Description=Sufaraa Rakeeza school sync (hourly check of the configured schedule)
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
