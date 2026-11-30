@@ -39,9 +39,11 @@ function TransfersSection({ rows }: { rows: TransferRequestRow[] }) {
 }
 
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string; circle?: string; plan?: string }> }) {
-  const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan } = await searchParams;
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string; circle?: string; plan?: string; pending?: string }> }) {
+  const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan, pending } = await searchParams;
   const unassignedOnly = unassigned === '1';
+  // D228: الطلاب المسجَّلون من تقرير المعلم بلا رقم هوية («بيانات ناقصة»)
+  const pendingOnly = pending === '1';
   const { supabase, me } = await requireSession();
   const view = studentsView(me);
   if (view === 'none') notFound(); // D159
@@ -74,7 +76,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         ? (ownIds ?? await loadOwnIds()).data
         : null;
     if (ids?.length === 0) return { students: [], enrollments: [], circleSel, myCircles };
-    const fields = 'id, status, home_center_id, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)';
+    const fields = 'id, status, home_center_id, pending_identity, centers(name), profiles!students_profile_id_fkey!inner(full_name, username, gender)';
     const table = supabase.from('students');
     let q = (ids
       ? table.select(fields).in('id', ids)
@@ -84,6 +86,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       .order('created_at', { ascending: false }).limit(3000);
     if (center) q = q.eq('home_center_id', center);
     if (status && STATUS_AR[status]) q = q.eq('status', status);
+    if (pendingOnly) q = q.eq('pending_identity', true);
     if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
     const memberships = supabase.from('enrollments').select('student_id, circle_id, circles(name, group_note)').eq('status', 'active');
     const [{ data: students }, { data: enrollments }] = await checkedAll([
@@ -119,7 +122,21 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const scoped = view === 'own' ? (students ?? []).filter((s) => mine.has(s.id)) : (students ?? []);
   const shown = scoped.filter((s) => (!planOnly || alertOf.has(s.id)));
   const reviewCount = scoped.filter((s) => alertOf.has(s.id)).length;
-  const teacherKeep = { ...(circleSel ? { circle: circleSel } : {}), ...(planOnly ? { plan: 'review' } : {}) };
+  const teacherKeep = { ...(circleSel ? { circle: circleSel } : {}), ...(planOnly ? { plan: 'review' } : {}), ...(pendingOnly ? { pending: '1' } : {}) };
+  const pendingCount = scoped.filter((s) => s.pending_identity).length;
+  const pendingBadge = <Badge tone="gold">بيانات ناقصة</Badge>;
+  const pendingFilter = pendingOnly || pendingCount ? (
+    <div className="flex justify-end">
+      <Link
+        href={`/students?${new URLSearchParams({ ...(circleSel ? { circle: circleSel } : {}), ...(center ? { center } : {}), ...(pendingOnly ? {} : { pending: '1' }) }).toString()}#students-table`}
+        aria-pressed={pendingOnly}
+        className={`inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-bold transition ${pendingOnly ? 'border-gold bg-gold-soft text-gold-700' : 'border-line bg-white text-navy hover:border-gold/60'}`}
+      >
+        بيانات ناقصة (بلا رقم هوية)
+        <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-navy px-1.5 text-xs tabular-nums text-white">{pendingCount}</span>
+      </Link>
+    </div>
+  ) : null;
   const planFilter = teacherOnly ? (
     <div className="flex justify-end">
       <Link
@@ -210,6 +227,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         ) : null}
         <div id="students-table" className="scroll-mt-24" />
         {planFilter}
+        {pendingFilter}
         {list.length ? (
           <RosterTable teacherOnly={teacherOnly} offset={offset} rows={visible.map((s) => {
             const profile = s.profiles as unknown as { full_name: string; username: string | null };
@@ -217,7 +235,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
               id: s.id, status: s.status, name: profile.full_name, username: profile.username,
               center: (s.centers as unknown as { name: string } | null)?.name ?? null,
               circles: circlesOf.get(s.id) ?? [], juz: juzOf.get(s.id) ?? null,
-              quarters: monthOf.get(s.id) ?? 0, alert: alertOf.get(s.id) ?? null,
+              quarters: monthOf.get(s.id) ?? 0, alert: alertOf.get(s.id) ?? null, pending: s.pending_identity === true,
             };
           })} />
         ) : (
@@ -245,6 +263,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       {overview ? <div className="mb-5"><TeacherStudentCards o={overview} /></div> : null}
       <Card>
         {planFilter ? <div className="mb-4">{planFilter}</div> : null}
+        {pendingFilter ? <div className="mb-4">{pendingFilter}</div> : null}
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           {Object.entries(teacherKeep).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <label className="text-sm">
@@ -283,6 +302,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
                       {p.full_name}
                     </Link>
                     {alertOf.get(s.id) ? <PlanAlertBadge alert={alertOf.get(s.id)!} /> : null}
+                    {s.pending_identity ? pendingBadge : null}
                   </td>
                   <td className={td} dir="ltr"><span className="font-mono text-xs">{p.username}</span></td>
                   <td className={td}>{(s.centers as unknown as { name: string } | null)?.name}</td>

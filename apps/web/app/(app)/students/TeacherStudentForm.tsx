@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { btnPrimary, inputCls } from '@/components/ui';
-import { adminApi, rpc, saveNationalIdChange } from '@/lib/client-api';
+import { adminApi, rpc, saveNationalIdChange, type CompletedIdentity } from '@/lib/client-api';
 import { AHKAM, DELIVERY } from '@/lib/labels';
 import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
@@ -31,6 +31,8 @@ export interface TeacherFormStudent {
   guardian_hint: string | null;
   plan_pages: string;
   national_id_hint: string | null;
+  /** D228: سُجِّل من تقرير المعلم باسم مستخدم مؤقت، وحسابه موقوف حتى رقم هويته */
+  pending_identity?: boolean;
   birth_date: string | null;
   birth_set: boolean;
   delivery_mode: string | null;
@@ -107,6 +109,8 @@ export function TeacherStudentForm({
         return setError(`آخر موضع: رقم الآية في سورة ${s?.name ?? ''} من 1 إلى ${s?.count ?? ''}`);
       }
     }
+    const completed: { value: CompletedIdentity | null } = { value: null };
+    if (student?.pending_identity && !nidRaw) return setError('أدخل رقم هوية الطالب: حسابه موقوف حتى إدخاله («بيانات ناقصة»)');
     const save = async (id: string) => {
       const saved = await rpc('save_student', {
         p_student: id,
@@ -126,6 +130,8 @@ export function TeacherStudentForm({
       if (!saved.ok) return saved;
       const nid = await saveNationalIdChange(id, nidRaw, false, student?.national_id_hint ?? null);
       if (nid && !nid.ok) return nid;
+      // D228: اكتمل حساب الطالب المؤقت بهويته: يُعرض اسم الدخول وكلمة البداية مرة واحدة
+      if (nid?.ok && nid.data.identity) completed.value = nid.data.identity;
       // الحفظ والاتجاه: يُرسل ما تغيّر منها فقط (تغيير الاتجاه أو البداية يعيد اشتقاق الإتمامات في الخادم)
       const plan = student?.plan;
       if (plan && showDirection && plan.editable) {
@@ -147,7 +153,13 @@ export function TeacherStudentForm({
     };
 
     if (student) {
-      await run(() => save(student.id), { refresh: false, onOk: () => router.push(`/students/${student.id}`) });
+      await run(() => save(student.id), {
+        refresh: false,
+        onOk: () => {
+          if (completed.value) setCreated({ login: completed.value.username, password: completed.value.temporary_password, studentId: student.id });
+          else router.push(`/students/${student.id}`);
+        },
+      });
       return;
     }
     const login = v('username');
@@ -186,7 +198,7 @@ export function TeacherStudentForm({
   if (created)
     return (
       <div className="card space-y-4">
-        <CredentialsBox title="أُنشئ حساب الطالب" login={created.login} password={created.password} onClose={() => setCreated(null)} />
+        <CredentialsBox title={student ? 'اكتملت بيانات الطالب وفُعِّل حسابه: سلّمه اسم الدخول وكلمة المرور' : 'أُنشئ حساب الطالب'} login={created.login} password={created.password} onClose={() => setCreated(null)} />
         <Link className="gold-button inline-flex" href={`/students/${created.studentId}`}>
           فتح ملف الطالب
         </Link>
@@ -243,6 +255,11 @@ export function TeacherStudentForm({
             <input name="username" required dir="ltr" pattern="[a-z0-9._]{4,30}" className={inputCls} />
           </F>
         )}
+        {student?.pending_identity ? (
+          <p role="note" className="rounded-xl border border-gold bg-gold-soft px-3 py-2 text-sm font-bold text-gold-700 sm:col-span-2">
+            بيانات ناقصة: سُجِّل الطالب من تقرير المعلم باسم دخول مؤقت ({student.login}) وحسابه موقوف. أدخل رقم هويته فيصير اسم دخوله رقم الهوية ويُفعَّل حسابه.
+          </p>
+        ) : null}
         <F label="رقم الهوية :">
           <input name="national_id" dir="ltr" maxLength={30} autoComplete="off" onInput={(e) => fillUsernameFromId(e.currentTarget)} placeholder={student?.national_id_hint ?? ''} className={inputCls} />
         </F>

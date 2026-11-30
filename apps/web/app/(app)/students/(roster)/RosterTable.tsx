@@ -19,6 +19,8 @@ interface RosterRow {
   quarters: number;
   status: string;
   alert: PlanAlert | null;
+  /** D228: طالب سُجِّل من تقرير المعلم بلا رقم هوية */
+  pending?: boolean;
 }
 
 // Send the visible row values once; the table markup is shared across rows and visits.
@@ -43,6 +45,7 @@ export function RosterTable({ rows, offset, teacherOnly }: { rows: RosterRow[]; 
             <td className={cell}>
               <StudentLink href={`/students/${row.id}`} className="font-bold text-navy hover:underline">{row.name}</StudentLink>
               {row.alert ? <PlanAlertBadge alert={row.alert} /> : null}
+              {row.pending ? <Badge tone="gold">بيانات ناقصة</Badge> : null}
               {row.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{row.username}</div> : null}
             </td>
             <td className={cell}>{row.center ?? '—'}</td>

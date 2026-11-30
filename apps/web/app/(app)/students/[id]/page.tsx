@@ -286,6 +286,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
             {p?.completed_quran ? <Badge tone="green">أتمّ حفظ القرآن كاملاً</Badge> : null}
             {p ? <Badge tone="gray">{p.direction === 'desc' ? 'حفظ تصاعدي' : 'حفظ تنازلي'} من الجزء {p.start_juz}</Badge> : null}
             {profile.gender ? <Badge tone="gray">{GENDER[profile.gender]}</Badge> : null}
+            {student.pending_identity ? <Badge tone="gold">بيانات ناقصة: رقم الهوية</Badge> : null}
           </>
         }
       />
@@ -626,7 +627,11 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
             {canManage || profile.username ? (
               <Card title="الحساب">
                 {canManage ? <StatusForm studentId={id} status={student.status} version={student.version} /> : null}
-                {profile.username ? (
+                {student.pending_identity ? (
+                  <p className={`text-sm font-bold text-gold-700 ${canManage ? 'mt-4 border-t border-line-soft pt-4' : ''}`}>
+                    حسابه موقوف باسم دخول مؤقت ({profile.username}) حتى يُدخَل رقم هويته من «تعديل البيانات»، فيصير اسم دخوله رقم الهوية ويُفعَّل.
+                  </p>
+                ) : profile.username ? (
                   <div className={canManage ? 'mt-4 border-t border-line-soft pt-4' : ''}>
                     <AccountActions userId={profile.id} login={profile.username} active={profile.active} canReset canToggle={can(me, 'users.disable', centerId)} />
                     {canManage ? (

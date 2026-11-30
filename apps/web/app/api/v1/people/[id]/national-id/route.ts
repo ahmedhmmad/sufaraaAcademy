@@ -4,7 +4,11 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AppError } from '@/lib/errors';
 import { errorResponse, readBearerToken, readJsonBody } from '@/lib/server/route-helpers';
+import { createAdminClient } from '@/lib/server/admin-client';
+import { academyDomain } from '@/lib/server/config';
 import { readNationalId, writeNationalId } from '@/lib/server/national-id';
+import { normalizeNationalId } from '@/lib/server/pii';
+import { completePendingIdentity } from '@/lib/server/student-identity';
 import { createUserClient } from '@/lib/server/user-client';
 import { UUID_RE } from '@/lib/uuid';
 
@@ -25,7 +29,10 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     const { id, user, actorId } = await actor(request, context.params);
     const { national_id } = await readJsonBody(request, body);
     const out = await writeNationalId(user, actorId, id, national_id);
-    return NextResponse.json({ saved: true, last4: out.last4 });
+    // D228: الطالب «بيانات ناقصة» يكتمل حسابه بحفظ هويته (اسم المستخدم = الرقم، وكلمة البداية، ورفع الإيقاف)
+    const normalized = national_id == null ? null : normalizeNationalId(national_id);
+    const identity = normalized ? await completePendingIdentity(createAdminClient(), academyDomain(), actorId, out.person, normalized) : null;
+    return NextResponse.json({ saved: true, last4: out.last4, ...(identity ? { identity } : {}) }, { headers: { 'cache-control': 'private, no-store' } });
   } catch (e) {
     return errorResponse(e);
   }
