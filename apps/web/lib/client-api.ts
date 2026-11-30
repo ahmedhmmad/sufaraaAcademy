@@ -92,7 +92,9 @@ export async function adminApi<T = Record<string, unknown>>(path: string, body: 
 }
 
 /** رقم الهوية المشفر (D82): يُرسل إلى خادم التطبيق ليُشفَّر هناك (لا يمر بـ RPC). id معرّف الحساب أو الطالب؛ null يمسح. */
-export async function saveNationalId(id: string, value: string | null): Promise<Result<{ saved: boolean; last4: string | null }>> {
+/** D228: حفظ هوية طالب «بيانات ناقصة» يكمل حسابه: اسم المستخدم الجديد وكلمة البداية (تُعرض مرة واحدة) */
+export interface CompletedIdentity { username: string; temporary_password: string }
+export async function saveNationalId(id: string, value: string | null): Promise<Result<{ saved: boolean; last4: string | null; identity?: CompletedIdentity }>> {
   const { data } = await createSupabaseBrowser().auth.getSession();
   const token = data.session?.access_token;
   if (!token) return { ok: false, code: 'unauthenticated', message: MESSAGE_AR.unauthenticated };
@@ -102,7 +104,7 @@ export async function saveNationalId(id: string, value: string | null): Promise<
     body: JSON.stringify({ national_id: value }),
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.ok) return { ok: true, data: json as { saved: boolean; last4: string | null } };
+  if (res.ok) return { ok: true, data: json as { saved: boolean; last4: string | null; identity?: CompletedIdentity } };
   const code = typeof json.code === 'string' ? json.code : 'internal';
   return { ok: false, code, message: describe(code, (json.details ?? {}) as Record<string, unknown>) };
 }

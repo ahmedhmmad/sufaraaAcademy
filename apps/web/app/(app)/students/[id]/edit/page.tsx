@@ -20,7 +20,7 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
 
   const opts = await loadTeacherFormOptions(supabase, me.profile.id);
   const [{ data: student }, { data: details, error }, { data: enrollments }, { data: guardians }, { data: prog }, { data: rightsRaw }] = await Promise.all([
-    supabase.from('students').select('id, home_center_id, profiles!students_profile_id_fkey(id, full_name, username, gender, active)').eq('id', id).maybeSingle(),
+    supabase.from('students').select('id, home_center_id, pending_identity, profiles!students_profile_id_fkey(id, full_name, username, gender, active)').eq('id', id).maybeSingle(),
     supabase.rpc('get_student_details', { p_student: id }),
     supabase
       .from('enrollments')
@@ -44,7 +44,7 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
 
   return (
     <>
-      <PageHeader title={`تعديل: ${p.full_name}`} />
+      <PageHeader title={`تعديل: ${p.full_name}`} actions={student.pending_identity ? <Badge tone="gold">بيانات ناقصة</Badge> : undefined} />
       <TeacherStudentForm
         {...opts}
         student={{
@@ -59,6 +59,7 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
           guardian_hint: d.guardian_phone ? d.guardian_phone.replace(/^[+]/, '00') : d.guardian_phone_last4 ? `••••${d.guardian_phone_last4}` : null,
           plan_pages: d.month_plan ? String(Math.round((d.month_plan / 4) * 100) / 100) : '',
           national_id_hint: d.national_id,
+          pending_identity: !!student.pending_identity,
           birth_date: d.birth_date,
           birth_set: !!d.birth_set,
           delivery_mode: d.delivery_mode,
@@ -70,7 +71,7 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
         }}
       />
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        {p.username ? (
+        {p.username && !student.pending_identity ? (
           <Card title="الحساب">
             <AccountActions userId={p.id} login={p.username} active={p.active} canReset canToggle={can(me, 'users.disable', student.home_center_id as string)} />
           </Card>

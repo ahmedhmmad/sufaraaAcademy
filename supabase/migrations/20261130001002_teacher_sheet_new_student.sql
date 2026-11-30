@@ -82,6 +82,11 @@ begin
     return 'validation:username_reserved';
   end if;
   if p_op = 'users.create' and p_payload ? 'start_date' then return 'validation:start_date'; end if;
+  -- حساب الطالب المؤقت لا يُفعَّل ولا تُعاد كلمته ولا يُغيَّر اسمه إلا بإكمال هويته (ن-3)
+  if p_op in ('users.enable', 'users.reset_password', 'users.change_username')
+     and exists (select 1 from public.students s where s.profile_id = nullif(p_payload ->> 'user_id', '')::uuid and s.pending_identity) then
+    return 'validation:identity_pending';
+  end if;
   return private.admin_op_check_d166(p_actor, p_aal, p_op, p_center, p_payload);
 end
 $$;

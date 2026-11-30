@@ -128,6 +128,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   student_progress_edited: 'تعديل إنجاز طالب',
   students_form_import: 'استيراد نموذج الطلاب',
   teacher_login_from_national_id: 'دخول معلم برقم الهوية',
+  student_identity_completed: 'إكمال هوية طالب مؤقت وتفعيل حسابه',
   ui_template_changed: 'تغيير قالب الواجهة',
   use: 'استعمال',
 };

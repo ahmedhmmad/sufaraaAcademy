@@ -1,6 +1,6 @@
 -- D225 ن-1 (spec/92): تسجيل طالب غير مسجل من تقرير المعلم باسم مستخدم مؤقت، وإكمال هويته لاحقاً
 begin;
-select plan(27);
+select plan(30);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -111,6 +111,20 @@ select is((select e.start_date from public.enrollments e where e.student_id = (s
   date_trunc('month', current_date)::date, 'ومسجل في الحلقة من أول الشهر');
 select is((select e.program from public.enrollments e where e.student_id = (select (j ->> 'student_id')::uuid from made)), 'hifz', 'ببرنامج الصف');
 select is((select pending_identity from public.students where id = 'b8000000-0000-0000-0000-000000000014'), false, 'والطلاب القائمون بلا علامة');
+
+-- ن-3: الحساب المؤقت لا يُفعَّل ولا تُعاد كلمته ولا يُغيَّر اسمه إلا بإكمال الهوية (ولو للمدير)
+select pg_temp.login('b8000000-0000-0000-0000-000000000005');
+set local role authenticated;
+select throws_ok($$select public.authorize_admin_action('users.enable', null,
+  jsonb_build_object('user_id', 'b8000000-0000-0000-0000-000000000031', 'reason', 'تفعيل مباشر'), '20000000-0000-0000-0000-000000000011')$$,
+  'P0001', 'validation_failed', 'لا تفعيل للحساب المؤقت قبل الهوية');
+select throws_ok($$select public.authorize_admin_action('users.reset_password', null,
+  jsonb_build_object('user_id', 'b8000000-0000-0000-0000-000000000031'), '20000000-0000-0000-0000-000000000012')$$,
+  'P0001', 'validation_failed', 'ولا إعادة كلمته');
+select throws_ok($$select public.authorize_admin_action('users.change_username', null,
+  jsonb_build_object('user_id', 'b8000000-0000-0000-0000-000000000031', 'username', 'some.name'), '20000000-0000-0000-0000-000000000013')$$,
+  'P0001', 'validation_failed', 'ولا تغيير اسمه');
+reset role;
 
 -- ---------------------------------------------------------------- إكمال الهوية
 select throws_ok($$select private.complete_student_identity('b8000000-0000-0000-0000-000000000002', 'b8000000-0000-0000-0000-000000000031', '400123456')$$,
