@@ -48,6 +48,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const view = studentsView(me);
   if (view === 'none') notFound(); // D159
   const teacherOnly = (me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || view === 'own';
+  const templateReady = getTemplate();
+  const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
+  const progressQuery = () => supabase.from('student_progress').select('student_id, current_juz');
+  const workQuery = () => supabase.from('student_work').select('student_id, quarters').eq('kind', 'new_memorization').gte('work_date', monthStart).is('voided_at', null);
   async function loadRoster() {
     const loadOwnIds = () => supabase.rpc('small_teacher_roster_ids').throwOnError();
     const [{ data: myCircleRows }, ownIds] = await Promise.all([
@@ -89,19 +93,23 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     if (pendingOnly) q = q.eq('pending_identity', true);
     if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
     const memberships = supabase.from('enrollments').select('student_id, circle_id, circles(name, group_note)').eq('status', 'active');
-    const [{ data: students }, { data: enrollments }] = await checkedAll([
+    // A bounded, unfiltered teacher roster fits on one page. Fetch its row details
+    // alongside names and memberships once the authorized IDs are available.
+    const earlyIds = teacherOnly && ids && ids.length <= 100 && !center && !status && !search && !plan && !pendingOnly && !unassignedOnly && !circleParam && await templateReady === 'figma' ? ids : null;
+    const [{ data: students }, { data: enrollments }, details] = await checkedAll([
       q,
       ids ? memberships.in('student_id', ids) : memberships,
+      earlyIds ? checkedAll([progressQuery().in('student_id', earlyIds), workQuery().in('student_id', earlyIds).limit(20000)]) : null,
     ]);
-    return { students, enrollments, circleSel, myCircles };
+    return { students, enrollments, circleSel, myCircles, details, earlyIds };
   }
 
-  const [{ students, enrollments, circleSel, myCircles }, transfers, summary, alerts, template] = await Promise.all([
+  const [{ students, enrollments, circleSel, myCircles, details, earlyIds }, transfers, summary, alerts, template] = await Promise.all([
     loadRoster(),
     supabase.rpc('my_transfer_requests'),
     teacherOnly ? supabase.rpc('teacher_students_overview') : Promise.resolve({ data: null }),
     teacherOnly ? supabase.rpc('teacher_plan_alerts').throwOnError() : Promise.resolve({ data: [] }),
-    getTemplate(),
+    templateReady,
   ]);
   const transferRows = (transfers.data ?? []) as TransferRequestRow[];
   const overview = summary.data as TeacherStudentsOverview | null;
@@ -167,11 +175,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1));
     const offset = (page - 1) * PAGE;
     const visible = list.slice(offset, offset + PAGE);
-    const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
     const pageIds = visible.map((student) => student.id);
-    const progress = supabase.from('student_progress').select('student_id, current_juz');
-    const work = supabase.from('student_work').select('student_id, quarters').eq('kind', 'new_memorization').gte('work_date', monthStart).is('voided_at', null);
-    const [{ data: prog }, { data: monthWork }] = all.length
+    const progress = progressQuery();
+    const work = workQuery();
+    const [{ data: prog }, { data: monthWork }] = details && overview && earlyIds?.length === pageIds.length ? details : all.length
       ? await checkedAll([
           pageIds.length ? progress.in('student_id', pageIds) : Promise.resolve({ data: [] }),
           overview
