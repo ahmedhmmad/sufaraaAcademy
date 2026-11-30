@@ -1,6 +1,6 @@
 // عناصر صفحات القوائم الموحّدة (إعادة الهيكلة بطلب المالك 2026-11-05): ترويسة القائمة، وشريط التصفية، وجدول محاذى.
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 
 export function ListHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
@@ -35,10 +35,10 @@ export function FilterBar({ action, children, clearHref }: { action: string; chi
 }
 
 /** جدول برؤوس وخانات بالمحاذاة نفسها (text-start وحشوة واحدة) */
-export function DataTable({ head, children, minWidth = '48rem' }: { head: ReactNode[]; children: ReactNode; minWidth?: string }) {
+export function DataTable({ head, children, minWidth = '48rem', onClick }: { head: ReactNode[]; children: ReactNode; minWidth?: string; onClick?: MouseEventHandler<HTMLTableElement> }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-card">
-      <table className="w-full text-sm" style={{ minWidth }}>
+      <table onClick={onClick} className="w-full text-sm" style={{ minWidth }}>
         <thead className="bg-navy-50 text-navy">
           <tr>
             {head.map((h, i) => (

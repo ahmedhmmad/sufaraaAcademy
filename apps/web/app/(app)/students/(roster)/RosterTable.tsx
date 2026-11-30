@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import type { MouseEvent } from 'react';
 import { cell, DataTable } from '@/components/ListKit';
 import { Badge } from '@/components/ui';
 import { STUDENT_STATUS } from '@/lib/labels';
@@ -21,16 +23,25 @@ interface RosterRow {
 
 // Send the visible row values once; the table markup is shared across rows and visits.
 export function RosterTable({ rows, offset, teacherOnly }: { rows: RosterRow[]; offset: number; teacherOnly: boolean }) {
-  const prefetch = teacherOnly ? false : undefined;
+  const router = useRouter();
+  const StudentLink = teacherOnly ? 'a' : Link;
+
+  function openStudent(event: MouseEvent<HTMLTableElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+    if (!anchor || anchor.target || anchor.hasAttribute('download') || anchor.origin !== window.location.origin) return;
+    event.preventDefault();
+    router.push(anchor.pathname + anchor.search + anchor.hash);
+  }
   return (
-    <DataTable head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
+    <DataTable onClick={teacherOnly ? openStudent : undefined} head={['م', 'الطالب', 'المركز', 'الحلقة', 'الجزء الحالي', 'حفظ الشهر', 'الحالة', '']}>
       {rows.map((row, i) => {
         const status = STUDENT_STATUS[row.status]!;
         return (
           <tr key={row.id} className="hover:bg-paper">
             <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{offset + i + 1}</td>
             <td className={cell}>
-              <Link href={`/students/${row.id}`} prefetch={prefetch} className="font-bold text-navy hover:underline">{row.name}</Link>
+              <StudentLink href={`/students/${row.id}`} className="font-bold text-navy hover:underline">{row.name}</StudentLink>
               {row.alert ? <PlanAlertBadge alert={row.alert} /> : null}
               {row.username ? <div dir="ltr" className="text-end font-mono text-[11px] text-ink-muted">{row.username}</div> : null}
             </td>
@@ -40,7 +51,7 @@ export function RosterTable({ rows, offset, teacherOnly }: { rows: RosterRow[]; 
             <td className={`${cell} font-bold tabular-nums text-gold-700`}>{row.quarters ? formatQuarters(row.quarters) : '—'}</td>
             <td className={cell}><Badge tone={status.tone}>{status.label}</Badge></td>
             <td className={cell}>
-              <Link href={`/students/${row.id}?tab=info`} prefetch={prefetch} className="text-xs font-bold text-gold-700 hover:underline">{row.circles.length ? 'البيانات' : 'تسجيل في حلقة'}</Link>
+              <StudentLink href={`/students/${row.id}?tab=info`} className="text-xs font-bold text-gold-700 hover:underline">{row.circles.length ? 'البيانات' : 'تسجيل في حلقة'}</StudentLink>
             </td>
           </tr>
         );
