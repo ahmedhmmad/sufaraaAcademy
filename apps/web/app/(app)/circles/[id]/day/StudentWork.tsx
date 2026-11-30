@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Badge, btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 import { parseReadingRange, suggestedFromPage } from '@/lib/reading-pages';
-import { EMPTY_POS, formatRange, parsePos, suggestQuarters, type PosInput } from '@/lib/quran';
+import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfterInDirection, suggestQuarters, type PosInput } from '@/lib/quran';
 import { PosFields } from '../../../today/PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
 
@@ -276,7 +276,7 @@ export function WorkRow({ w }: { w: WorkRecord }) {
 }
 
 
-/** برنامج يُسجَّل بكتاب أو بصفحات حرة (لا بالقرآن) */
+/** برنامج يُسجَّل بكتاب أو تثبيتاً (لا حفظاً ومراجعة) */
 export const isProgramWork = (s: Pick<DayStudent, 'program' | 'program_info'>) =>
   s.program_info ? s.program_info.measure !== 'quran' : s.program === 'arabic_reading' || s.program === 'tathbeet';
 export const isBook = (s: Pick<DayStudent, 'program' | 'program_info'>) => (s.program_info ? s.program_info.measure === 'book' : s.program === 'arabic_reading');
@@ -308,7 +308,7 @@ export function ProgramBar({ student }: { student: DayStudent }) {
   );
 }
 
-/** إدخال القراءة العربية (من صفحة إلى صفحة) أو التثبيت (صفحات بكسور حرة) */
+/** إدخال القراءة العربية (من صفحة إلى صفحة) أو التثبيت (من سورة/آية إلى سورة/آية كالحفظ، فرع مستقل: D230) */
 export function AddProgramWork({ circleId, date, student }: { circleId: string; date: string; student: DayStudent }) {
   const { busy, error, done, ready, run } = useAction();
   const reading = isBook(student);
@@ -323,6 +323,20 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
   const [autoPages, setAutoPages] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const sid = student.student_id;
+  const direction = student.progress?.direction;
+  // التثبيت يبدأ افتراضياً من الآية التي تلي نهاية آخر تثبيت للطالب (اليوم أو السابق)، كالحفظ (D230)
+  const todayEnd = student.work.filter((w) => w.kind === 'tathbeet' && w.end_idx != null).map((w) => w.end_idx as number);
+  const todayLast = todayEnd.length ? Math.max(...todayEnd) : null;
+  useEffect(() => {
+    if (reading) return;
+    if (todayLast != null) { setPos((p) => (isEmptyPos(p) ? posAfterInDirection(todayLast, direction) : p)); return; }
+    let live = true;
+    void rpc<{ items: { kind: string; end_idx: number | null }[] }>('list_student_work', { p_student: sid, p_limit: 30 }).then((r) => {
+      const end = r.ok ? r.data.items.find((w) => w.kind === 'tathbeet' && w.end_idx != null)?.end_idx ?? null : null;
+      if (live && end != null) setPos((p) => (isEmptyPos(p) ? posAfterInDirection(end, direction) : p));
+    });
+    return () => { live = false; };
+  }, [reading, sid, todayLast, direction]);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -339,23 +353,18 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
       );
       if (ok !== null) { setFrom(b < max ? String(b + 1) : ''); setTo(''); }
     } else {
+      // النطاق من سورة/آية إلى سورة/آية لازم كالحفظ (D230)، والمقدار يُقترح منه
+      const r = parsePos(pos);
+      if ('error' in r) return setLocalError(`التثبيت: ${r.error}`);
+      const { start, end } = r;
       const q = pagesToQuarters(pages);
       if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.5 أو 1.3 أو 3)');
-      // الموضع اختياري كالمراجعة: إن بدأ المعلم بإدخاله وجب إكماله
-      let start: number | null = null;
-      let end: number | null = null;
-      if (pos.surah || pos.from.trim() || pos.to.trim()) {
-        const r = parsePos(pos);
-        if ('error' in r) return setLocalError(`التثبيت: ${r.error}`);
-        start = r.start;
-        end = r.end;
-        // تداخل مع تثبيت سابق (البقرة 1–25 بعد 1–20): قد يكون مقصوداً، فيؤكده المعلم
-        const past = await rpc<{ items: { kind: string; start_idx: number | null; end_idx: number | null; work_date: string }[] }>('list_student_work', { p_student: sid, p_limit: 30 });
-        const hit = past.ok ? findOverlap('tathbeet', start, end, past.data.items.map((w) => ({ kind: w.kind, start: w.start_idx, end: w.end_idx, date: w.work_date }))) : null;
-        if (hit && !window.confirm(overlapWarning('التثبيت', start, end, hit))) return;
-      }
+      // تداخل مع تثبيت سابق (البقرة 1–25 بعد 1–20): قد يكون مقصوداً، فيؤكده المعلم
+      const past = await rpc<{ items: { kind: string; start_idx: number | null; end_idx: number | null; work_date: string }[] }>('list_student_work', { p_student: sid, p_limit: 30 });
+      const hit = past.ok ? findOverlap('tathbeet', start, end, past.data.items.map((w) => ({ kind: w.kind, start: w.start_idx, end: w.end_idx, date: w.work_date }))) : null;
+      if (hit && !window.confirm(overlapWarning('التثبيت', start, end, hit))) return;
       const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_start_idx: start, p_end_idx: end, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }), { success: 'تم تسجيل التثبيت ✓' });
-      if (ok !== null) { setPages(''); setPos(EMPTY_POS); setAutoPages(''); }
+      if (ok !== null) { setPages(''); setPos(posAfterInDirection(end, direction)); setAutoPages(''); }
     }
   }
 
@@ -385,8 +394,8 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
         </div>
       ) : (
         <div>
-          <p className="text-sm font-bold text-primary-container">التثبيت <span className="text-xs font-normal text-ink-muted">(السورة والآيات اختيارية)</span></p>
-          <PosFields idp={`tt-${sid}`} value={pos} disabled={false} onChange={onPos} direction={student.progress?.direction} />
+          <p className="text-sm font-bold text-primary-container">التثبيت <span className="text-xs font-normal text-ink-muted">(من سورة/آية إلى سورة/آية، ويمتد إلى سورة أخرى)</span></p>
+          <PosFields idp={`tt-${sid}`} value={pos} disabled={false} onChange={onPos} direction={direction} />
           <Field label="عدد الصفحات (الكسور مقبولة)" htmlFor={`tp-${sid}`}>
             <input id={`tp-${sid}`} value={pages} onChange={(e) => { setPages(e.target.value); setAutoPages(''); }} inputMode="decimal" className={`${inputCls} mt-1.5 max-w-48`} dir="ltr" placeholder="0.5" />
           </Field>

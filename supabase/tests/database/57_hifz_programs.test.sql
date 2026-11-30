@@ -36,7 +36,7 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 select is(pg_temp.err($$select public.save_hifz_program('talqeen', 'تلقين', 'book', 'كتاب التلقين', 10)$$), 'forbidden', 'المشرف لا يضيف برنامجاً');
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 select is(pg_temp.err($$select public.save_hifz_program('talqeen', 'تلقين', 'book', 'كتاب التلقين', 10)$$), 'no_error', 'الإدارة تضيف برنامجاً بكتاب');
-select is(pg_temp.err($$select public.save_hifz_program('talqeen', 'تلقين', 'pages', null, null)$$), 'invalid_state|program_measure_fixed', 'طريقة القياس لا تتغيّر');
+select is(pg_temp.err($$select public.save_hifz_program(null, 'تلقين', 'pages', null, null)$$), 'invalid_state|program_name_taken', 'الاسم المكرر يُرفض برسالة صريحة (D230)');
 select is((select book_pages from public.hifz_programs where code = 'arabic_reading'), 42::smallint, 'القراءة العربية كتاب من 42 صفحة');
 
 -- الحلقة تقدّم البرنامج الجديد، ولا تقبل رمزاً غير موجود
