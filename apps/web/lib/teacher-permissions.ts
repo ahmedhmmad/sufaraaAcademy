@@ -32,6 +32,7 @@ export const TEACHER_PERMISSIONS: readonly string[] = [
   "circulars.send",
   "imports.use",
   "reports.import_teacher_sheet",
+  "students.create_from_sheet",
   "reports.export",
   "activities.propose",
   "activities.read",
