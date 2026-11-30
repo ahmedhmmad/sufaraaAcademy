@@ -1,0 +1,2 @@
+# مفتاح اختبار وهمي في التزام D225 م-0 (a5e8882)، استُبدل ببناء وقت التشغيل؛ يبقى في التاريخ فيُستثنى ببصمته وحدها
+a5e88821dbf23b8cc86bc984dc68aad702df1856:apps/web/lib/server/ai-settings.test.ts:generic-api-key:8
