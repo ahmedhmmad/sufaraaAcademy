@@ -66,7 +66,9 @@ export interface RowValue {
 
 const COLS: ColKey[] = ['no', 'name', 'program', 'from', 'to', 'pages', 'review', 'juz', 'attendance', 'plan', 'notes'];
 const AR = '٠١٢٣٤٥٦٧٨٩';
-const latin = (s: string) => s.replace(/[٠-٩]/g, (d) => String(AR.indexOf(d))).replace(/[٫]/g, '.');
+// علامات الاتجاه الخفية (من النسخ من Word أو واتساب) تُحذف قبل القراءة: «‏الانشقاق - 1‏» = «الانشقاق - 1»
+const latin = (s: string) =>
+  s.replace(/[‎‏‪-‮⁦-⁩؜﻿]/g, '').replace(/[٠-٩]/g, (d) => String(AR.indexOf(d))).replace(/[٫]/g, '.');
 const n = (s: string) => normalizeArabic(s).replace(/ـ/g, '');
 
 // ---------------------------------------------------------------- القراءة
