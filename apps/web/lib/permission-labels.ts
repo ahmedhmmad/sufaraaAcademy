@@ -32,7 +32,7 @@ export const PERMISSION_GROUPS: readonly { title: string; codes: readonly string
   },
   {
     title: 'المراسلات والأرشيف والتقارير',
-    codes: ['circulars.send', 'archive.manage', 'archive.read', 'archive.read_restricted', 'messages.investigate', 'data_requests.create', 'data_requests.approve', 'imports.use', 'reports.export', 'reports.import_teacher_sheet', 'stats.read'],
+    codes: ['circulars.send', 'archive.manage', 'archive.read', 'archive.read_restricted', 'messages.investigate', 'data_requests.create', 'data_requests.approve', 'imports.use', 'reports.export', 'reports.import_teacher_sheet', 'students.create_from_sheet', 'stats.read'],
   },
 ];
 
@@ -159,6 +159,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'imports.use': 'الاستيراد من Excel',
   'reports.export': 'تصدير التقارير',
   'reports.import_teacher_sheet': 'رفع تقرير شهر المعلم (Excel)',
+  'students.create_from_sheet': 'تسجيل طالب غير مسجل من تقرير المعلم (باسم مستخدم مؤقت)',
   'stats.read': 'الإحصاءات والمقاييس',
 };
 

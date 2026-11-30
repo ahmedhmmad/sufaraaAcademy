@@ -151,6 +151,7 @@ permissions:
   - {code: imports.use,               AD: G, GS: G, SE: G, HS: G, CS: G, AC: G, CSup: C, T: O}
   # D80: تصدير تقرير الحلقة/الدورة الشهري (Excel و PDF): مدير الأكاديمية والسكرتير العام للجميع، ومشرف المركز لمركزه، والمعلم لحلقاته
   - {code: reports.import_teacher_sheet, since: 225.2, AD: G, GS: G, SE: G, HS: "G h", CSup: C, T: O}   # D225 م-2: رفع تقرير شهر المعلم كما هو (المعلم لحلقاته)
+  - {code: students.create_from_sheet,  since: 225.3, AD: G, GS: G, SE: G, HS: "G h", CSup: C, T: O}   # D225 ن-1: تسجيل طالب غير مسجل من تقرير المعلم باسم مستخدم مؤقت (spec/92)
   - {code: reports.export,            since: 5, AD: G, SE: G, CSup: C, T: O, GS: G, grants_since: {GS: 87}}
   # D141 (spec/55): أنشطة الحلقة. يُعِدّها معلم الحلقة أو مشرف المركز، ويعتمدها مشرف المركز وحده، ويطّلع عليها المشرفون في نطاقهم
   - {code: activities.propose,        since: 141, CSup: C, T: O}

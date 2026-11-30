@@ -52,7 +52,7 @@ erDiagram
 | `circles` | `center_id` FK NN، و `name`، و `type` CK(hifz, course)، و `gender` CK(m, f, mixed)، و `level`، و `schedule jsonb`، و `capacity`، و `active`، و `archived_at` | U(center_id, name) |
 | `circle_teachers` | `circle_id`، و `user_id`، و `kind` CK(main, assistant)، و `valid_from`، و `valid_to` | حلقة نشطة لها معلم رئيسي نشط واحد بالضبط (trigger مؤجَّل). والمعلم يجب أن تكون له عضوية `teacher` نشطة في مركز الحلقة |
 | `courses` | `circle_id` U FK، و `title`، و `subject`، و `start_date`، و `end_date`، و `syllabus`، و `pass_mark numeric` | الحلقة يجب أن تكون من نوع course |
-| `students` | `profile_id` U FK، و `home_center_id` FK NN، و `joined_at`، و `status` CK(active, suspended, left, graduated)، و `left_at`، و `initial_level text` | — |
+| `students` | `profile_id` U FK، و `home_center_id` FK NN، و `joined_at`، و `status` CK(active, suspended, left, graduated)، و `left_at`، و `initial_level text`، و`pending_identity bool` (D225 ن-1: أُنشئ من تقرير المعلم باسم مستخدم مؤقت `tmp.NNNN` بلا هوية، «بيانات ناقصة») | — |
 | `guardian_students` | `guardian_id` FK profiles، و `student_id` FK، و `relation` CK(father, mother, other)، و `is_primary` | PK(guardian_id, student_id). لكل طالب ولي أساسي واحد على الأكثر |
 | `enrollments` | `student_id`، و `circle_id`، و `center_id` (منسوخ من الحلقة بـ trigger)، و `start_date`، و `end_date`، و `status` CK(active, ended, transferred) | trigger يتحقق أن الحلقة من مركز الطالب الأساسي، **أو** أن المُنشئ يملك `enrollments.cross_center` (D3). وتسجيل نشط واحد لكل (student, circle). وحد أقصى للتسجيلات النشطة لكل نوع حسب الإعداد |
 
