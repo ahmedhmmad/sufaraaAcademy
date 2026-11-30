@@ -43,7 +43,7 @@ export const createUserBody = z
     circle_id: z.string().uuid().optional(),
     // D228: طالب غير مسجل من تقرير المعلم باسم مستخدم مؤقت tmp.NNNN، يُسجَّل في الحلقة من start_date، وحسابه موقوف حتى هويته
     pending_identity: z.literal(true).optional(),
-    start_date: z.string().regex(/^d{4}-d{2}-d{2}$/).optional(),
+    start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     program: z.string().regex(/^[a-z_]{2,40}$/).optional(),
   })
   .strict();
