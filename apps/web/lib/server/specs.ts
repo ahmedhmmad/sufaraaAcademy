@@ -41,6 +41,10 @@ export const createUserBody = z
     guardian_of: z.array(z.string().uuid()).max(10).optional(),
     // D147: طالب يضيفه المعلم في حلقة يدرّسها (تتحقق منها قاعدة البيانات في التفويض)
     circle_id: z.string().uuid().optional(),
+    // D228: طالب غير مسجل من تقرير المعلم باسم مستخدم مؤقت tmp.NNNN، يُسجَّل في الحلقة من start_date، وحسابه موقوف حتى هويته
+    pending_identity: z.literal(true).optional(),
+    start_date: z.string().regex(/^d{4}-d{2}-d{2}$/).optional(),
+    program: z.string().regex(/^[a-z_]{2,40}$/).optional(),
   })
   .strict();
 export type CreateUserBody = z.infer<typeof createUserBody>;

@@ -74,6 +74,24 @@ describe('executeCreateUser', () => {
     expect(out.response).toEqual({ user_id: USER, temporary_password: arg.password, must_change_password: true });
   });
 
+  it('D228: الطالب المؤقت من التقرير: حساب موقوف، ولا كلمة مرور تُعرض', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: USER } }, error: null });
+    admin.rpc.mockResolvedValue({ data: { user_id: USER, student_id: 'st-1' }, error: null });
+    const out = await executeCreateUser(services, ctx({ kind: 'student', full_name: 'محمود هيثم جرادة', username: 'tmp.0001', pending_identity: true, circle_id: 'c', start_date: '2026-11-01' }));
+    const arg = admin.auth.admin.createUser.mock.calls[0]![0];
+    expect(arg.email).toBe('tmp.0001@users.sufraa.org');
+    expect(arg.ban_duration).toBe('876000h');
+    expect(out.response).toEqual({ user_id: USER, student_id: 'st-1', pending_identity: true });
+  });
+
+  it('والطالب العادي بلا إيقاف', async () => {
+    const { admin, services } = fake();
+    admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: USER } }, error: null });
+    await executeCreateUser(services, ctx({ kind: 'student', full_name: 'أحمد', username: 'ahmad.k23' }));
+    expect(admin.auth.admin.createUser.mock.calls[0]![0].ban_duration).toBeUndefined();
+  });
+
   it('ولي الأمر يُنشأ ببريد اصطناعي من جوّاله ولا يُرسل الجوال لـ Auth', async () => {
     const { admin, services } = fake();
     admin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: USER } }, error: null });

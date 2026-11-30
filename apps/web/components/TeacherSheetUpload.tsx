@@ -3,13 +3,14 @@
 // رفع تقرير شهر المعلم كما هو (D225، spec/91 م-1 وم-2): يُقرأ الملف في المتصفح، ويُطابَق بطلاب الحلقة في الشهر (من الخادم:
 // برامجهم ورصدهم اليومي الفعلي وصلاحيات الرافع)، ويُعرض ما سيُكتب لكل طالب بحالته. لكل صف: ربط يدوي بطالب الحلقة، واختيار
 // البرنامج، والاختيار بين الرصد اليومي والملف لمن له رصد، والتخطي؛ ثم «حفظ» يرسل الصفوف الجاهزة والمؤكَّدة في معاملة واحدة.
+// D228: الصف غير المطابَق يُسجَّل طالباً جديداً بضغطة من الرافع (اسم مستخدم مؤقت وحساب موقوف حتى هويته)، قبل الحفظ.
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, btnPrimary, inputCls } from '@/components/ui';
-import { rpc } from '@/lib/client-api';
+import { adminApi, rpc } from '@/lib/client-api';
 import { sha256Hex } from '@/lib/import/work-xlsx';
 import {
-  aiCellsOf, applyCellFixes, buildPreview, formatQuranEnd, interpretRow, parseTeacherSheetFile, toImportRow,
+  aiCellsOf, applyCellFixes, buildPreview, formatQuranEnd, interpretRow, matchStudent, parseTeacherSheetFile, toImportRow,
   type ImportRow, type Measure, type ParsedSheet, type PreviewRow, type ProgramCode,
 } from '@/lib/import/teacher-month-sheet';
 
@@ -27,6 +28,9 @@ interface CtxStudent {
 interface Ctx {
   report_status: string | null;
   can_change_program: boolean;
+  /** D228: تسجيل طالب غير مسجل من التقرير في هذه الحلقة */
+  can_create_student: boolean;
+  center_id: string;
   ai_enabled: boolean;
   circle_programs: { code: string; name: string; measure: Measure }[];
   students: CtxStudent[];
@@ -37,7 +41,12 @@ interface Decision {
   program?: string;
   mode?: 'keep' | 'file_total';
   skip?: boolean;
+  /** D228: يُسجَّل طالباً جديداً بهذا الاسم */
+  create?: string;
 }
+/** معرّف الطالب الجديد في المعاينة قبل تسجيله */
+const NEW = 'new:';
+const NEW_OPTION = '__new';
 type State = 'ok' | 'warn' | 'error' | 'skip';
 
 const th = 'border border-navy bg-gold px-2 py-1.5 text-center text-xs font-extrabold text-navy';
@@ -77,7 +86,21 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
     const warns: string[] = r.issues.filter((i) => i.level === 'warn' && i.field !== 'student' && i.field !== 'program').map((i) => i.message);
     for (const k of ['from', 'to', 'program'] as const) if (fixes[`${r.row}:${k}`]) warns.push(`قراءة مقترحة آلياً ومقبولة: «${r.cells[k]}»`);
     const sid = d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id;
-    const student = sid ? ctx.students.find((s) => s.id === sid) ?? null : null;
+    let student = sid ? ctx.students.find((s) => s.id === sid) ?? null : null;
+    if (d.create !== undefined) {
+      const name = d.create.trim().replace(/\s+/g, ' ');
+      const prog = d.program ?? r.program ?? (ctx.circle_programs.some((p) => p.code === 'hifz') ? 'hifz' : ctx.circle_programs[0]?.code ?? null);
+      student = {
+        id: NEW + r.row, name, program: prog, direction: null, memorized_juz: null, can_edit_progress: true, has_daily: false, imported: false,
+        daily: { new_quarters: 0, review_quarters: 0, reading_pages: 0, tathbeet_quarters: 0, attendance: 0 },
+      };
+      if (!ctx.can_create_student) errors.push('لا تملك تسجيل طلاب جدد من التقرير في هذه الحلقة');
+      else if (name.length < 2) errors.push('اكتب اسم الطالب الجديد');
+      else if (!prog || !ctx.circle_programs.some((p) => p.code === prog)) errors.push('اختر للطالب الجديد برنامجاً من برامج الحلقة');
+      else if (matchStudent(name, ctx.students.map((x) => ({ id: x.id, name: x.name, has_month_records: false }))).kind === 'exact')
+        errors.push(`«${name}» مسجل في الحلقة: اختره من القائمة بدل تسجيله ثانية`);
+      else warns.push(`سيُسجَّل طالباً جديداً في الحلقة باسم «${name}» واسم مستخدم مؤقت، وحسابه موقوف حتى إدخال رقم هويته («بيانات ناقصة»)`);
+    }
     if (d.skip) return { r, state: 'skip', errors, warns, student, payload: null };
     if (!student) errors.push('لم يُربط بطالب في الحلقة: اختر طالباً من القائمة، أو إن لم يكن مسجلاً فأضفه للحلقة ثم أعد رفع الملف، أو تخطَّ الصف');
     else if (!d.student && r.match.kind === 'close') warns.push(`مطابقة تقريبية (${r.match.reason}) بـ«${student.name}»`);
@@ -120,9 +143,10 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
     else errors.push(...r.issues.filter((i) => i.level === 'error' && i.field !== 'student' && i.field !== 'program').map((i) => i.message));
     return { r, state: errors.length ? 'error' : warns.length ? 'warn' : 'ok', errors: [...new Set(errors)], warns, student, payload };
   });
-  // طالب واحد لأكثر من صف
+  // طالب واحد لأكثر من صف (والطالب الجديد باسمه)
   const by = new Map<string, Evaluated[]>();
-  for (const e of out) if (e.student && e.state !== 'skip') by.set(e.student.id, [...(by.get(e.student.id) ?? []), e]);
+  const keyOf = (st: CtxStudent) => (st.id.startsWith(NEW) ? NEW + st.name : st.id);
+  for (const e of out) if (e.student && e.state !== 'skip') by.set(keyOf(e.student), [...(by.get(keyOf(e.student)) ?? []), e]);
   for (const list of by.values())
     if (list.length > 1)
       for (const e of list) {
@@ -222,18 +246,47 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     }
   }
 
+  /** D228: يُسجَّل كل طالب جديد (اسم مستخدم مؤقت، وحساب موقوف، وتسجيل في الحلقة من أول الشهر) ويُعاد معرّفه */
+  async function createStudents(list: Evaluated[], centerId: string): Promise<Map<string, string> | null> {
+    const ids = new Map<string, string>();
+    for (const e of list) {
+      const st = e.student!;
+      const u = await rpc<string>('next_temp_student_username', {});
+      const made = u.ok
+        ? await adminApi<{ student_id: string }>('/users', {
+            kind: 'student', full_name: st.name, center_id: centerId, username: u.data, pending_identity: true,
+            circle_id: circleId, start_date: `${month}-01`, ...(st.program ? { program: st.program } : {}),
+          })
+        : u;
+      if (!made.ok) {
+        const before = ids.size ? `، وسُجِّل ${ids.size} قبله (يُربطون تلقائياً عند إعادة رفع الملف)` : '';
+        setError(`تعذّر تسجيل «${st.name}» طالباً جديداً: ${made.message}${before}. لم يُحفظ شيء من الملف.`);
+        return null;
+      }
+      ids.set(st.id, made.data.student_id);
+    }
+    return ids;
+  }
+
   async function save() {
-    if (!file || !sheet) return;
+    if (!file || !sheet || !ctx) return;
     setBusy(true);
     setError(null);
     try {
+      const ids = await createStudents(sendable.filter((e) => e.student?.id.startsWith(NEW)), ctx.center_id);
+      if (!ids) {
+        router.refresh();
+        return;
+      }
       const res = await rpc<{ applied: number; skipped: { row: number; reason: string }[] }>('import_teacher_month_sheet', {
         p_circle: circleId, p_period: `${month}-01`, p_file_sha256: file.sha, p_file_name: file.name.slice(0, 200),
-        p_memorization_time: sheet.header.time, p_rows: sendable.map((e) => e.payload),
+        p_memorization_time: sheet.header.time,
+        p_rows: sendable.map((e) => (e.payload && ids.has(e.payload.student_id) ? { ...e.payload, student_id: ids.get(e.payload.student_id)! } : e.payload)),
       });
-      if (!res.ok) return setError(res.message);
+      if (!res.ok) return setError(res.message + (ids.size ? ` (سُجِّل ${ids.size} طالباً جديداً؛ يُربطون تلقائياً عند إعادة رفع الملف)` : ''));
       const sk = res.data.skipped.length ? `؛ وتُخطّيت الأجزاء والخطة لـ${res.data.skipped.length} (بلا صلاحية)` : '';
-      setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.`);
+      const nw = ids.size ? `، منهم ${ids.size} طالباً جديداً «بيانات ناقصة» (يُكمل رقم هويته من ملفه)` : '';
+      setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${nw}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.`);
       setSheet(null);
       router.refresh();
     } finally {
@@ -326,12 +379,22 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                       <td className={`${td} text-right`}>
                         <select
                           className="w-48 rounded-lg border border-line bg-white px-2 py-1 text-xs text-navy"
-                          value={(d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id) ?? ''}
-                          onChange={(ev) => decide(r.row, { student: ev.target.value || null })}
+                          value={d.create !== undefined ? NEW_OPTION : (d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id) ?? ''}
+                          onChange={(ev) => decide(r.row, ev.target.value === NEW_OPTION ? { student: null, create: r.name } : { student: ev.target.value || null, create: undefined })}
                         >
                           <option value="">— اختر طالباً —</option>
                           {ctx.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          {ctx.can_create_student && r.match.kind !== 'exact' ? <option value={NEW_OPTION}>➕ سجّله طالباً جديداً</option> : null}
                         </select>
+                        {d.create !== undefined ? (
+                          <input
+                            className="mt-1 block w-48 rounded-lg border border-gold bg-gold-soft px-2 py-1 text-xs text-navy"
+                            value={d.create}
+                            maxLength={120}
+                            aria-label="اسم الطالب الجديد"
+                            onChange={(ev) => decide(r.row, { create: ev.target.value })}
+                          />
+                        ) : null}
                         {r.match.kind === 'none' && r.match.suggestions.length > 0 && !d.student ? (
                           <span className="mt-1 block text-ink-muted">أقرب: {r.match.suggestions.map((s) => s.name).join('، ')}</span>
                         ) : null}

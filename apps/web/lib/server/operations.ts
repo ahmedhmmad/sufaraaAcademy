@@ -19,6 +19,9 @@ interface AuthIdentity {
 }
 
 /** كيف يُخزَّن الحساب في Supabase Auth حسب نوعه (spec/11 §2). */
+/** حساب الطالب المؤقت موقوف حتى إكمال هويته (D228): مدة طويلة بدل «دائم» الذي لا تعرفه Auth */
+export const PENDING_BAN = '876000h';
+
 export function buildAuthIdentity(payload: Json, academyDomain: string): AuthIdentity {
   const kind = payload.kind;
   const username = typeof payload.username === 'string' ? payload.username : undefined;
@@ -59,7 +62,9 @@ export async function executeCreateUser(s: Services, ctx: OperationContext): Pro
 
   // الكلمة الافتراضية الموحَّدة إن ضُبطت (D170)، إلا لحساب يُنشأ بدور عام فيبقى بكلمة عشوائية
   const globalRoles = Array.isArray(ctx.payload.global_roles) ? ctx.payload.global_roles : [];
-  const password = startingPassword(globalRoles.length > 0);
+  // D228: الطالب المؤقت (بلا هوية) حسابه موقوف وبكلمة عشوائية لا تُعرض؛ تُضبط الافتراضية عند إكمال هويته
+  const pending = ctx.payload.pending_identity === true;
+  const password = startingPassword(pending || globalRoles.length > 0);
   const appMetadata = { idempotency_key: ctx.idempotencyKey, intent_id: ctx.intentId };
 
   let userId: string;
@@ -68,6 +73,7 @@ export async function executeCreateUser(s: Services, ctx: OperationContext): Pro
     password,
     email_confirm: true,
     app_metadata: appMetadata,
+    ...(pending ? { ban_duration: PENDING_BAN } : {}),
   });
 
   if (created.error) {
@@ -75,7 +81,7 @@ export async function executeCreateUser(s: Services, ctx: OperationContext): Pro
     // محاولة سابقة لنفس الطلب أنشأت الحساب ثم انقطعت؟ نعيد استخدامه ونضبط كلمة مرور جديدة.
     const orphan = await findOrphanByKey(s.admin, ctx.idempotencyKey);
     if (!orphan) throw new AppError('conflict', { field: identity.email ? 'username_or_email' : 'phone' });
-    const reset = await s.admin.auth.admin.updateUserById(orphan, { password });
+    const reset = await s.admin.auth.admin.updateUserById(orphan, { password, ...(pending ? { ban_duration: PENDING_BAN } : {}) });
     if (reset.error) throw new AppError('internal', { stage: 'auth_reuse' });
     userId = orphan;
   } else {
@@ -95,6 +101,7 @@ export async function executeCreateUser(s: Services, ctx: OperationContext): Pro
   }
 
   const studentId = (applied.data as { student_id?: string | null } | null)?.student_id ?? null;
+  if (pending) return { response: { user_id: userId, student_id: studentId, pending_identity: true } };
   return {
     response: {
       user_id: userId,
