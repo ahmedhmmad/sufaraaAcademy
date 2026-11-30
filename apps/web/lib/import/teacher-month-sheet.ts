@@ -2,7 +2,7 @@
 // الترويسة بتسمياتها («اسم المحفظ/ـة : …»)، وأعمدة الجدول بنص رأسها لا برقمها، والخلايا المدموجة تُقرأ من خليتها الأولى.
 // هنا القراءة والتفسير والمطابقة فقط، بلا كتابة؛ والحفظ في م-2.
 import { normalizeArabic } from '@/lib/arabic';
-import { SURAHS, type Surah } from '@/lib/quran';
+import { SURAHS, quranIndex, type Surah } from '@/lib/quran';
 import { surahFromName } from '@/lib/reports/notes-range';
 
 export type Grid = string[][]; // grid[r][c]، والصفوف والأعمدة من 0؛ الخلية التابعة لدمج فارغة
@@ -60,6 +60,8 @@ export interface RowValue {
   plan: number | null;
   notes: string;
   issues: Issue[];
+  /** نصوص الخلايا كما في الملف (لاقتراح القراءة، م-3) */
+  cells: Record<ColKey, string>;
 }
 
 const COLS: ColKey[] = ['no', 'name', 'program', 'from', 'to', 'pages', 'review', 'juz', 'attendance', 'plan', 'notes'];
@@ -295,7 +297,7 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
 
   return {
     row: raw.row, name, status: sm ? sm[1]!.trim() || null : null, program: program.code, program_text: c.program, range,
-    pages, review, juz, attendance, plan, notes: c.notes, issues,
+    pages, review, juz, attendance, plan, notes: c.notes, issues, cells: c,
   };
 }
 
@@ -344,6 +346,32 @@ export function matchStudent(name: string, roster: RosterStudent[]): Match {
   return { kind: 'none', suggestions: (sub.length ? sub : scored.filter((x) => x.r >= 0.5).map((x) => x.s)).slice(0, 3) };
 }
 
+/** اسمان للشخص أو المركز نفسه بعد التوحيد: أحدهما يحوي الآخر، أو كلماته بترتيبها (و«مركز» في أوله لا تُحسب) */
+export function namesMatch(a: string, b: string): boolean {
+  const x = n(a).replace(/^مركز /, '');
+  const y = n(b).replace(/^مركز /, '');
+  if (!x || !y) return false;
+  return x.includes(y) || y.includes(x) || subsequence(tokens(x), tokens(y)) || subsequence(tokens(y), tokens(x));
+}
+
+export interface SheetCircle {
+  id: string;
+  name: string;
+  center: string;
+  teachers: string[];
+}
+
+/** حلقة الملف من ترويسته (م-4): معلم يطابق «اسم المحفظ» ومركز يطابق «اسم المركز»؛ وحيدة أو لا شيء */
+export function matchCircle(header: Pick<SheetHeader, 'teacher' | 'center'>, circles: SheetCircle[]): { circle: SheetCircle | null; candidates: SheetCircle[] } {
+  // ثم الاسم الأول والأخير وحدهما (خطأ كتابة في الوسط: «أنس طع سعيد الحتو»)، إن لم يطابق شيء غيرهما
+  const firstLast = (s: string) => { const t = tokens(s); return t.length >= 2 ? `${t[0]} ${t[t.length - 1]}` : null; };
+  let byTeacher = header.teacher ? circles.filter((c) => c.teachers.some((t) => namesMatch(t, header.teacher!))) : [];
+  if (!byTeacher.length && header.teacher && firstLast(header.teacher)) byTeacher = circles.filter((c) => c.teachers.some((t) => firstLast(t) === firstLast(header.teacher!)));
+  const both = header.center ? byTeacher.filter((c) => namesMatch(c.center, header.center!)) : byTeacher;
+  const candidates = both.length ? both : byTeacher;
+  return { circle: candidates.length === 1 ? candidates[0]! : null, candidates };
+}
+
 export interface PreviewRow extends RowValue {
   match: Match;
   level: Level;
@@ -361,12 +389,7 @@ export function buildPreview(
   ctx: { roster: RosterStudent[]; teacher: string | null; center: string | null; month: number },
 ): Preview {
   const headerIssues: Issue[] = [];
-  const same = (a: string | null, b: string | null) => {
-    if (!a || !b) return true;
-    const x = n(a).replace(/^مركز /, '');
-    const y = n(b).replace(/^مركز /, '');
-    return x.includes(y) || y.includes(x) || subsequence(tokens(x), tokens(y)) || subsequence(tokens(y), tokens(x));
-  };
+  const same = (a: string | null, b: string | null) => !a || !b || namesMatch(a, b);
   if (!same(sheet.header.teacher, ctx.teacher)) headerIssues.push({ field: 'header', level: 'warn', message: `المحفظ في الملف «${sheet.header.teacher}» ومعلم الحلقة «${ctx.teacher}»` });
   if (!same(sheet.header.center, ctx.center)) headerIssues.push({ field: 'header', level: 'warn', message: `المركز في الملف «${sheet.header.center}» والحلقة في «${ctx.center}»` });
   if (sheet.header.plan_month !== null && sheet.header.plan_month !== (ctx.month % 12) + 1) {
@@ -422,4 +445,118 @@ export async function parseTeacherSheetFile(file: File): Promise<ParsedSheet | {
     last = r;
   }
   return last;
+}
+
+/** خلايا يُقترح لها بالذكاء الاصطناعي (م-3): طرف نطاق لم يُفهم، أو برنامج غير معروف (لا المركّب: اختياره للرافع) */
+export function aiCellsOf(rows: RowValue[]): { id: string; column: 'range' | 'program'; text: string }[] {
+  const out: { id: string; column: 'range' | 'program'; text: string }[] = [];
+  for (const r of rows) {
+    for (const k of ['from', 'to'] as const) {
+      const t = r.cells[k];
+      if (t && parseEnd(t)?.kind === 'error') out.push({ id: `${r.row}:${k}`, column: 'range', text: t.slice(0, 80) });
+    }
+    if (r.cells.program && !programOf(r.cells.program).code && !programOf(r.cells.program).composite) {
+      out.push({ id: `${r.row}:program`, column: 'program', text: r.cells.program.slice(0, 80) });
+    }
+  }
+  return out.slice(0, 50);
+}
+
+/** الملف بعد قبول اقتراحات: نص الخلية يُستبدل («الصف:العمود» ← القيمة؛ البرنامج رمزه يُكتب باسمه) */
+export function applyCellFixes(sheet: ParsedSheet, fixes: Record<string, string>): ParsedSheet {
+  const NAME: Record<string, string> = { hifz: 'حفظ', arabic_reading: 'قراءة عربية', tathbeet: 'تثبيت', tajweed_improvement: 'تحسين تلاوة' };
+  if (!Object.keys(fixes).length) return sheet;
+  return {
+    ...sheet,
+    rows: sheet.rows.map((r) => {
+      const cells = { ...r.cells };
+      for (const k of ['from', 'to', 'program'] as const) {
+        const v = fixes[`${r.row}:${k}`];
+        if (v) cells[k] = k === 'program' ? NAME[v] ?? v : v;
+      }
+      return { ...r, cells };
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- صف الحفظ (م-2)
+
+export type Measure = 'quran' | 'book' | 'pages';
+export interface ImportRow {
+  row: number;
+  student_id: string;
+  mode?: 'file_total';
+  program?: string;
+  new?: { start_idx: number; end_idx: number; quarters: number };
+  review_quarters?: number;
+  reading?: { from: number; to: number };
+  tathbeet?: { start_idx: number | null; end_idx: number | null; quarters: number };
+  direction?: 'asc' | 'desc';
+  memorized_juz?: number;
+  attendance?: number;
+  plan_quarters?: number;
+  notes?: string;
+}
+
+/** نطاق السور إلى فهرسي الآيات. «السورة تمت» في البداية: يبدأ الشهر بأول السورة التالية في اتجاه الحفظ */
+export function quranIdxRange(r: Extract<Range, { kind: 'quran' }>): { start: number; end: number } | null {
+  let fs = r.from.surah;
+  let fa = r.from.ayah ?? 1;
+  if (r.from.done) {
+    fs = r.descending ? fs - 1 : fs + 1;
+    fa = 1;
+  }
+  const start = quranIndex(fs, fa);
+  const end = r.to.ayah === null ? null : quranIndex(r.to.surah, r.to.ayah);
+  return start === null || end === null ? null : { start, end };
+}
+
+const FIX_FIELDS: ColKey[] = ['from', 'to', 'pages', 'review', 'juz', 'attendance', 'plan'];
+const q4 = (pages: number) => Math.round(pages * 4 * 1000) / 1000;
+
+/**
+ * ما يُرسل للخادم لصف واحد بحسب طريقة قياس البرنامج: التحفيظ (بالسور) حفظ جديد ومراجعة واتجاه، والكتاب قراءة من صفحة إلى صفحة،
+ * والتثبيت صفحات (ونطاقه إن كُتب). blockers: ما يمنع الحفظ حتى يُصحَّح الملف؛ dropped: ما لا يُكتب لهذا البرنامج.
+ */
+export function toImportRow(
+  v: RowValue,
+  o: { student_id: string; measure: Measure; program?: string; mode?: 'file_total' },
+): { row: ImportRow | null; blockers: string[]; dropped: string[] } {
+  const blockers = v.issues.filter((i) => i.level === 'error' && FIX_FIELDS.includes(i.field as ColKey)).map((i) => i.message);
+  const dropped: string[] = [];
+  const out: ImportRow = { row: v.row, student_id: o.student_id };
+  if (o.mode) out.mode = o.mode;
+  if (o.program) out.program = o.program;
+  const pages = v.pages ?? 0;
+  const range = v.range;
+  if (o.measure === 'quran') {
+    if (range?.kind === 'pages') blockers.push('النطاق صفحات كتاب والبرنامج بالسور: اختر برنامج الكتاب أو صحّح النطاق');
+    else if (range?.kind === 'quran' && pages > 0) {
+      const idx = quranIdxRange(range);
+      if (!idx) blockers.push('تعذّر تحديد آيتي البداية والنهاية');
+      else out.new = { start_idx: idx.start, end_idx: idx.end, quarters: q4(pages) };
+      // الاتجاه لا يُعرف من نطاق داخل سورة واحدة
+      if (range.from.surah !== range.to.surah) out.direction = range.descending ? 'desc' : 'asc';
+    } else if (range?.kind === 'quran' && v.pages === null) blockers.push('عدد الصفحات فارغ');
+    else if (!range && pages > 0) blockers.push('صفحات الحفظ بلا نطاق «من» و«إلى»');
+    if ((v.review ?? 0) > 0) out.review_quarters = q4(v.review!);
+    if (v.juz !== null) out.memorized_juz = v.juz;
+  } else if (o.measure === 'book') {
+    if (range?.kind === 'quran') blockers.push('النطاق سور والبرنامج بكتاب: اختر برنامجاً بالسور أو صحّح النطاق');
+    else if (range?.kind === 'pages') out.reading = { from: range.from, to: range.to };
+    if ((v.review ?? 0) > 0) dropped.push('المراجعة');
+  } else {
+    if (range && v.pages === null) blockers.push('عدد الصفحات فارغ');
+    else if (pages > 0) {
+      const idx = range?.kind === 'quran' ? quranIdxRange(range) : null;
+      if (range?.kind === 'pages') blockers.push('التثبيت بالسور لا بصفحات الكتاب');
+      else out.tathbeet = { start_idx: idx?.start ?? null, end_idx: idx?.end ?? null, quarters: q4(pages) };
+    }
+    if ((v.review ?? 0) > 0) dropped.push('المراجعة');
+    if (v.juz !== null) out.memorized_juz = v.juz;
+  }
+  if (v.attendance !== null) out.attendance = v.attendance;
+  if (v.plan !== null) out.plan_quarters = Math.round(v.plan * 4);
+  if (v.notes) out.notes = v.notes.slice(0, 1000);
+  return { row: blockers.length ? null : out, blockers, dropped };
 }

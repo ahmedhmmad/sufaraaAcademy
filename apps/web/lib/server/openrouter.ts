@@ -31,3 +31,28 @@ export async function testOpenRouter(apiKey: string, model: string, fetcher: typ
   if (!res.ok) return { ok: false, message: openRouterError(res.status, typeof json.error?.message === 'string' ? json.error.message : '') };
   return { ok: true, model: typeof json.model === 'string' ? json.model : model, ms: Date.now() - t0 };
 }
+
+/** طلب محادثة واحد؛ يعيد نص الرد أو رسالة الخطأ. temperature 0 للقراءة الحتمية */
+export async function chatOpenRouter(
+  apiKey: string,
+  model: string,
+  system: string,
+  user: string,
+  fetcher: typeof fetch = fetch,
+): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
+  let res: Response;
+  try {
+    res = await fetcher(ENDPOINT, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model, temperature: 0, max_tokens: 1500, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+      signal: AbortSignal.timeout(45_000),
+    });
+  } catch {
+    return { ok: false, message: 'تعذّر الوصول إلى OpenRouter من الخادم' };
+  }
+  const json = (await res.json().catch(() => ({}))) as { choices?: { message?: { content?: unknown } }[]; error?: { message?: unknown } };
+  if (!res.ok) return { ok: false, message: openRouterError(res.status, typeof json.error?.message === 'string' ? json.error.message : '') };
+  const text = json.choices?.[0]?.message?.content;
+  return typeof text === 'string' ? { ok: true, text } : { ok: false, message: 'رد OpenRouter فارغ' };
+}

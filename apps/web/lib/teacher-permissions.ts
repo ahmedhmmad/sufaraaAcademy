@@ -31,6 +31,7 @@ export const TEACHER_PERMISSIONS: readonly string[] = [
   "payslip.read_own",
   "circulars.send",
   "imports.use",
+  "reports.import_teacher_sheet",
   "reports.export",
   "activities.propose",
   "activities.read",

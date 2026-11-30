@@ -1,0 +1,402 @@
+'use client';
+
+// رفع تقرير شهر المعلم كما هو (D225، spec/91 م-1 وم-2): يُقرأ الملف في المتصفح، ويُطابَق بطلاب الحلقة في الشهر (من الخادم:
+// برامجهم ورصدهم اليومي الفعلي وصلاحيات الرافع)، ويُعرض ما سيُكتب لكل طالب بحالته. لكل صف: ربط يدوي بطالب الحلقة، واختيار
+// البرنامج، والاختيار بين الرصد اليومي والملف لمن له رصد، والتخطي؛ ثم «حفظ» يرسل الصفوف الجاهزة والمؤكَّدة في معاملة واحدة.
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Badge, btnPrimary, inputCls } from '@/components/ui';
+import { rpc } from '@/lib/client-api';
+import { sha256Hex } from '@/lib/import/work-xlsx';
+import {
+  aiCellsOf, applyCellFixes, buildPreview, formatQuranEnd, interpretRow, parseTeacherSheetFile, toImportRow,
+  type ImportRow, type Measure, type ParsedSheet, type PreviewRow, type ProgramCode,
+} from '@/lib/import/teacher-month-sheet';
+
+interface CtxStudent {
+  id: string;
+  name: string;
+  program: string | null;
+  direction: string | null;
+  memorized_juz: number | null;
+  can_edit_progress: boolean;
+  has_daily: boolean;
+  imported: boolean;
+  daily: { new_quarters: number; review_quarters: number; reading_pages: number; tathbeet_quarters: number; attendance: number };
+}
+interface Ctx {
+  report_status: string | null;
+  can_change_program: boolean;
+  ai_enabled: boolean;
+  circle_programs: { code: string; name: string; measure: Measure }[];
+  students: CtxStudent[];
+}
+interface Decision {
+  student?: string;
+  program?: string;
+  mode?: 'keep' | 'file_total';
+  skip?: boolean;
+}
+type State = 'ok' | 'warn' | 'error' | 'skip';
+
+const th = 'border border-navy bg-gold px-2 py-1.5 text-center text-xs font-extrabold text-navy';
+const td = 'border border-navy px-2 py-1 text-center text-xs text-navy align-top';
+const KNOWN: Record<ProgramCode, Measure> = { hifz: 'quran', tajweed_improvement: 'quran', arabic_reading: 'book', tathbeet: 'pages' };
+const STATE: Record<State, { tone: 'green' | 'gold' | 'red' | 'gray'; label: string }> = {
+  ok: { tone: 'green', label: 'جاهز' },
+  warn: { tone: 'gold', label: 'يحتاج تأكيداً' },
+  error: { tone: 'red', label: 'لا يُكتب حتى يُحسم' },
+  skip: { tone: 'gray', label: 'متخطّى' },
+};
+const DASH = '—';
+const num = (v: number | null) => (v === null ? DASH : v);
+
+function rangeCells(r: PreviewRow): [string, string] {
+  if (!r.range) return [DASH, DASH];
+  if (r.range.kind === 'pages') return [`صفحة ${r.range.from}`, `صفحة ${r.range.to}`];
+  return [formatQuranEnd(r.range.from), formatQuranEnd(r.range.to) + (r.range.descending ? ' ↓' : '')];
+}
+
+interface Evaluated {
+  r: PreviewRow;
+  state: State;
+  errors: string[];
+  warns: string[];
+  student: CtxStudent | null;
+  payload: ImportRow | null;
+}
+
+function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decision>, fixes: Record<string, string>): Evaluated[] {
+  const measureOf = (code: string | null | undefined): Measure | null =>
+    code ? ctx.circle_programs.find((p) => p.code === code)?.measure ?? KNOWN[code as ProgramCode] ?? null : null;
+  const nameOf = (code: string | null | undefined) => ctx.circle_programs.find((p) => p.code === code)?.name ?? code ?? DASH;
+  const out = rows.map((r): Evaluated => {
+    const d = decisions[r.row] ?? {};
+    const errors: string[] = [];
+    const warns: string[] = r.issues.filter((i) => i.level === 'warn' && i.field !== 'student' && i.field !== 'program').map((i) => i.message);
+    for (const k of ['from', 'to', 'program'] as const) if (fixes[`${r.row}:${k}`]) warns.push(`قراءة مقترحة آلياً ومقبولة: «${r.cells[k]}»`);
+    const sid = d.student ?? (r.match.kind === 'none' ? null : r.match.student.id);
+    const student = sid ? ctx.students.find((s) => s.id === sid) ?? null : null;
+    if (d.skip) return { r, state: 'skip', errors, warns, student, payload: null };
+    if (!student) errors.push('لم يُعثر على الطالب في الحلقة: اختر طالباً من القائمة، أو أضفه للحلقة ثم أعد رفع الملف، أو تخطَّ الصف');
+    else if (!d.student && r.match.kind === 'close') warns.push(`مطابقة تقريبية (${r.match.reason}) بـ«${student.name}»`);
+
+    // البرنامج: اختيار الرافع، وإلا برنامج الملف إن اختلف قياسه عن برنامج التسجيل، وإلا برنامج التسجيل
+    let program = d.program ?? null;
+    if (!program) {
+      if (!r.program && r.program_text) errors.push(`البرنامج «${r.program_text}» غير محدد: اختر برنامجاً واحداً`);
+      else if (r.program && student && measureOf(r.program) !== measureOf(student.program)) program = r.program;
+      else program = student?.program ?? r.program;
+    }
+    const change = !!student && !!program && program !== student.program;
+    if (change) {
+      if (!ctx.circle_programs.some((p) => p.code === program)) errors.push(`برنامج «${nameOf(program)}» غير مسموح في الحلقة`);
+      else if (!ctx.can_change_program) errors.push(`البرنامج في النظام «${nameOf(student!.program)}» وفي الملف «${nameOf(program)}»: تغييره يحتاج صلاحية إدارة التسجيل`);
+      else warns.push(`سيتغير البرنامج من «${nameOf(student!.program)}» إلى «${nameOf(program)}»`);
+    }
+    let mode: 'file_total' | undefined;
+    if (student?.has_daily) {
+      if (d.mode === 'keep') return { r, state: 'skip', errors: [], warns: ['أُبقي الرصد اليومي'], student, payload: null };
+      if (d.mode === 'file_total') {
+        mode = 'file_total';
+        warns.push('الملف إجمالي الشهر: يُضاف الفرق عن الرصد اليومي');
+      } else errors.push('له رصد يومي في هذا الشهر: اختر «أبقِ الرصد اليومي» أو «الملف إجمالي الشهر»');
+    }
+    if (student && !student.can_edit_progress && (r.juz !== null || r.plan !== null)) warns.push('لن تُكتب الأجزاء المحفوظة والخطة (تحتاج صلاحية تعديل حفظ الطالب)');
+    if (student?.imported) warns.push('رُفع له تقرير هذا الشهر سابقاً: يُستبدل');
+    let payload: ImportRow | null = null;
+    const measure = measureOf(program);
+    if (student && measure && !errors.length) {
+      const m = toImportRow(r, { student_id: student.id, measure, program: change ? program! : undefined, mode });
+      errors.push(...m.blockers);
+      if (m.dropped.length) warns.push(`لا يُكتب لهذا البرنامج: ${m.dropped.join('، ')}`);
+      if (m.row?.direction && student.direction && m.row.direction !== student.direction) {
+        const dirAr = (x: string) => (x === 'desc' ? 'من الناس' : 'من الفاتحة');
+        warns.push(`سيتغير اتجاه الحفظ من «${dirAr(student.direction)}» إلى «${dirAr(m.row.direction)}» (كما في نطاق الملف)`);
+      }
+      payload = m.row;
+    } else if (student && !measure && !errors.length) errors.push('برنامج الطالب غير معروف');
+    else errors.push(...r.issues.filter((i) => i.level === 'error' && i.field !== 'student' && i.field !== 'program').map((i) => i.message));
+    return { r, state: errors.length ? 'error' : warns.length ? 'warn' : 'ok', errors: [...new Set(errors)], warns, student, payload };
+  });
+  // طالب واحد لأكثر من صف
+  const by = new Map<string, Evaluated[]>();
+  for (const e of out) if (e.student && e.state !== 'skip') by.set(e.student.id, [...(by.get(e.student.id) ?? []), e]);
+  for (const list of by.values())
+    if (list.length > 1)
+      for (const e of list) {
+        e.errors.push(`طالب واحد لأكثر من صف (الصفوف ${list.map((x) => x.r.row).join('، ')}): غيّر الربط أو تخطَّ أحدها`);
+        e.state = 'error';
+        e.payload = null;
+      }
+  return out;
+}
+
+export function TeacherSheetUpload({ circleId, month, teacher, center, initialFile }: { circleId: string; month: string; teacher: string | null; center: string | null; initialFile?: File }) {
+  const router = useRouter();
+  const [sheet, setSheet] = useState<ParsedSheet | null>(null);
+  const [ctx, setCtx] = useState<Ctx | null>(null);
+  const [file, setFile] = useState<{ name: string; sha: string } | null>(null);
+  const [decisions, setDecisions] = useState<Record<number, Decision>>({});
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<'all' | State>('all');
+  const [fixes, setFixes] = useState<Record<string, string>>({});
+  const [suggest, setSuggest] = useState<{ id: string; value: string; model: string; from: string }[] | null>(null);
+  const [aiNote, setAiNote] = useState<string | null>(null);
+  const monthNo = Number(month.slice(5, 7));
+
+  const preview = useMemo(() => {
+    if (!sheet || !ctx) return null;
+    return buildPreview(applyCellFixes(sheet, fixes), {
+      roster: ctx.students.map((s) => ({ id: s.id, name: s.name, has_month_records: false })),
+      teacher, center, month: monthNo,
+    });
+  }, [sheet, ctx, teacher, center, monthNo, fixes]);
+  const rows = useMemo(() => (preview && ctx ? evaluate(preview.rows, ctx, decisions, fixes) : []), [preview, ctx, decisions, fixes]);
+  const aiCells = useMemo(() => (sheet ? aiCellsOf(sheet.rows.map((r) => interpretRow(r, sheet.header.working_days))) : []), [sheet]);
+  const counts = { ok: 0, warn: 0, error: 0, skip: 0 } as Record<State, number>;
+  for (const e of rows) counts[e.state]++;
+  const sendable = rows.filter((e) => e.payload && (e.state === 'ok' || e.state === 'warn'));
+  const needsConfirm = sendable.some((e) => e.state === 'warn');
+  const approved = ctx?.report_status === 'approved';
+  const shown = rows.filter((e) => filter === 'all' || e.state === filter);
+  const decide = (row: number, d: Partial<Decision>) => {
+    setDecisions((x) => ({ ...x, [row]: { ...x[row], ...d } }));
+    setConfirmed(false);
+  };
+
+  // الرفع الجماعي (م-4): الملف مختار مسبقاً، فيُقرأ عند الفتح
+  const started = useRef(false);
+  useEffect(() => {
+    if (initialFile && !started.current) {
+      started.current = true;
+      void onFile(initialFile);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
+
+  async function onFile(f: File | undefined) {
+    setSheet(null);
+    setError(null);
+    setDone(null);
+    setDecisions({});
+    setConfirmed(false);
+    setFixes({});
+    setSuggest(null);
+    setAiNote(null);
+    if (!f) return;
+    setBusy(true);
+    try {
+      const [parsed, c, sha] = await Promise.all([
+        parseTeacherSheetFile(f),
+        rpc<Ctx>('teacher_sheet_context', { p_circle: circleId, p_period: `${month}-01` }),
+        f.arrayBuffer().then(sha256Hex),
+      ]);
+      if (!c.ok) return setError(c.message);
+      if ('error' in parsed) return setError(parsed.error);
+      setCtx(c.data);
+      setSheet(parsed);
+      setFile({ name: f.name, sha });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function askAi() {
+    setBusy(true);
+    setAiNote(null);
+    try {
+      const res = await fetch('/api/v1/ai/sheet-cell', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ circle_id: circleId, cells: aiCells }) }).catch(() => null);
+      const json = (await res?.json().catch(() => ({}))) as { suggestions?: { id: string; value: string; model: string }[]; errors?: string[]; message_ar?: string };
+      if (!res?.ok) return setAiNote(json.message_ar ?? 'تعذّر طلب الاقتراح');
+      const byId = new Map(aiCells.map((c) => [c.id, c.text]));
+      setSuggest((json.suggestions ?? []).map((x) => ({ ...x, from: byId.get(x.id) ?? '' })));
+      const missed = aiCells.length - (json.suggestions?.length ?? 0);
+      setAiNote([missed > 0 ? `${missed} خلية بلا اقتراح مقبول: تُصحَّح في الملف` : '', ...(json.errors ?? [])].filter(Boolean).join(' · ') || null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!file || !sheet) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await rpc<{ applied: number; skipped: { row: number; reason: string }[] }>('import_teacher_month_sheet', {
+        p_circle: circleId, p_period: `${month}-01`, p_file_sha256: file.sha, p_file_name: file.name.slice(0, 200),
+        p_memorization_time: sheet.header.time, p_rows: sendable.map((e) => e.payload),
+      });
+      if (!res.ok) return setError(res.message);
+      const sk = res.data.skipped.length ? `؛ وتُخطّيت الأجزاء والخطة لـ${res.data.skipped.length} (بلا صلاحية)` : '';
+      setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.`);
+      setSheet(null);
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-line bg-white p-4 shadow-card">
+      <div className={`flex flex-wrap items-end gap-3 ${initialFile ? 'hidden' : ''}`}>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-bold text-gold-700">رفع تقرير المعلم (Excel) لشهر {monthNo} :</span>
+          <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className={inputCls} disabled={busy} onChange={(e) => void onFile(e.target.files?.[0])} />
+        </label>
+        {busy ? <span className="text-sm text-ink-muted">جارٍ العمل…</span> : null}
+      </div>
+      <p className="text-xs text-ink-muted">الملف كما عبّأه المعلم بنموذج الأكاديمية، بلا قالب ولا تحضير. يُقرأ على جهازك ويُعرض للمراجعة، ولا يُحفظ شيء قبل «حفظ».</p>
+      {error ? <p role="alert" className="text-sm font-bold text-bad-fg">{error}</p> : null}
+      {done ? <p className="text-sm font-bold text-ok-fg">{done}</p> : null}
+
+      {preview && ctx ? (
+        <div className="space-y-3">
+          <div className="grid gap-x-8 gap-y-1 text-sm sm:grid-cols-3">
+            {[
+              ['الملف', file?.name],
+              ['اسم المحفظ/ـة', preview.header.teacher],
+              ['اسم المركز', preview.header.center],
+              ['وقت التحفيظ', preview.header.time],
+              ['عدد أيام الدوام', preview.header.working_days],
+              ['خطة الشهر', preview.header.plan_month],
+            ].map(([k, v]) => (
+              <div key={String(k)}><span className="font-bold text-gold-700">{k} : </span><span className="font-bold text-navy">{v ?? DASH}</span></div>
+            ))}
+          </div>
+          {approved ? <p role="alert" className="rounded-xl border border-bad-bd bg-bad-bg px-3 py-2 text-sm font-bold text-bad-fg">تقرير شهر {monthNo} لهذه الحلقة معتمد: لا يُعدَّل.</p> : null}
+          {preview.headerIssues.length ? (
+            <ul className="space-y-1 rounded-xl border border-warn-bd bg-warn-bg px-3 py-2 text-sm text-warn-fg">
+              {preview.headerIssues.map((i) => <li key={i.message}>{i.message}</li>)}
+            </ul>
+          ) : null}
+          {ctx.ai_enabled && aiCells.length ? (
+            <div className="space-y-2 rounded-xl border border-line bg-gold-soft p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-bold text-navy">{aiCells.length} خلية لم يفهمها النظام.</span>
+                <button type="button" className={btnPrimary} disabled={busy} onClick={() => void askAi()}>اقتراح قراءتها بالذكاء الاصطناعي</button>
+                <span className="text-xs text-ink-muted">يُرسل نص الخلية وحده بلا أسماء، ولا يُطبَّق الاقتراح قبل قبوله.</span>
+              </div>
+              {suggest?.length ? (
+                <ul className="space-y-1">
+                  {suggest.map((x) => (
+                    <li key={x.id} className="flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-1">
+                        <input type="checkbox" className="accent-gold" checked={fixes[x.id] === x.value}
+                          onChange={(ev) => { setFixes((m) => { const n = { ...m }; if (ev.target.checked) n[x.id] = x.value; else delete n[x.id]; return n; }); setConfirmed(false); }} />
+                        الصف {x.id.split(':')[0]} ({x.id.endsWith(':program') ? 'البرنامج' : x.id.endsWith(':from') ? 'من' : 'إلى'}): «{x.from}» ← «{x.value}»
+                      </label>
+                      <span className="text-xs text-ink-muted">{x.model}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {aiNote ? <p className="text-xs text-warn-fg">{aiNote}</p> : null}
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {(['all', 'ok', 'warn', 'error', 'skip'] as const).map((k) => (
+              <button key={k} type="button" onClick={() => setFilter(k)} className={`rounded-full border px-3 py-1 text-xs font-bold ${filter === k ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}>
+                {k === 'all' ? `الكل (${rows.length})` : `${STATE[k].label} (${counts[k]})`}
+              </button>
+            ))}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[80rem] border-collapse">
+              <thead>
+                <tr>
+                  {['الصف', 'الاسم في الملف', 'الطالب في الحلقة', 'البرنامج', 'من', 'إلى', 'الصفحات', 'المراجعة', 'الأجزاء', 'الحضور', 'الخطة', 'الملاحظات', 'الحالة'].map((h) => (
+                    <th key={h} className={th}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((e, i) => {
+                  const r = e.r;
+                  const d = decisions[r.row] ?? {};
+                  const [from, to] = rangeCells(r);
+                  return (
+                    <tr key={r.row} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
+                      <td className={`${td} tabular-nums`}>{r.row}</td>
+                      <td className={`${td} text-right font-bold`}>{r.name}{r.status ? <span className="block font-normal text-ink-muted">({r.status})</span> : null}</td>
+                      <td className={`${td} text-right`}>
+                        <select
+                          className="w-48 rounded-lg border border-line bg-white px-2 py-1 text-xs text-navy"
+                          value={d.student ?? (r.match.kind === 'none' ? '' : r.match.student.id)}
+                          onChange={(ev) => decide(r.row, { student: ev.target.value || undefined })}
+                        >
+                          <option value="">— اختر طالباً —</option>
+                          {ctx.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                        {r.match.kind === 'none' && r.match.suggestions.length && !d.student ? (
+                          <span className="mt-1 block text-ink-muted">أقرب: {r.match.suggestions.map((s) => s.name).join('، ')}</span>
+                        ) : null}
+                        {e.student?.has_daily ? (
+                          <span className="mt-1 flex flex-col gap-0.5">
+                            {(['keep', 'file_total'] as const).map((m) => (
+                              <label key={m} className="flex items-center gap-1">
+                                <input type="radio" className="accent-gold" name={`mode-${r.row}`} checked={d.mode === m} onChange={() => decide(r.row, { mode: m })} />
+                                {m === 'keep' ? 'أبقِ الرصد اليومي' : 'الملف إجمالي الشهر'}
+                              </label>
+                            ))}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className={td}>
+                        <select
+                          className="w-28 rounded-lg border border-line bg-white px-2 py-1 text-xs text-navy"
+                          value={d.program ?? ''}
+                          onChange={(ev) => decide(r.row, { program: ev.target.value || undefined })}
+                        >
+                          <option value="">{r.program_text || 'كما في النظام'}</option>
+                          {ctx.circle_programs.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+                        </select>
+                      </td>
+                      <td className={td}>{from}</td>
+                      <td className={td}>{to}</td>
+                      <td className={`${td} tabular-nums`}>{num(r.pages)}</td>
+                      <td className={`${td} tabular-nums`}>{num(r.review)}</td>
+                      <td className={`${td} tabular-nums`}>{num(r.juz)}</td>
+                      <td className={`${td} tabular-nums`}>{num(r.attendance)}</td>
+                      <td className={`${td} tabular-nums`}>{num(r.plan)}</td>
+                      <td className={`${td} text-right`}>{r.notes || DASH}</td>
+                      <td className={`${td} text-right`}>
+                        <Badge tone={STATE[e.state].tone}>{STATE[e.state].label}</Badge>
+                        <ul className="mt-1 space-y-0.5">
+                          {e.errors.map((x) => <li key={x} className="text-bad-fg">{x}</li>)}
+                          {e.warns.map((x) => <li key={x} className="text-warn-fg">{x}</li>)}
+                        </ul>
+                        <label className="mt-1 flex items-center gap-1 text-ink-muted">
+                          <input type="checkbox" className="accent-gold" checked={!!d.skip} onChange={(ev) => decide(r.row, { skip: ev.target.checked })} />
+                          تخطَّ الصف
+                        </label>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="space-y-2 rounded-xl border border-line bg-paper p-3">
+            <p className="text-sm text-navy">
+              يُحفظ <b>{sendable.length}</b> طالباً؛ و{counts.error} لا يُكتبون حتى يُحسموا، و{counts.skip} متخطَّون. كل طالب: عمل واحد لكل نوع بتاريخ آخر الشهر،
+              وسطره في التقرير الشهري (مسودة يكملها المعلم)، وموضعه وأجزاؤه وخطة الشهر التالي. إعادة رفع الملف بعد تصحيحه تستبدل ما رُفع ولا تكرره.
+            </p>
+            {needsConfirm ? (
+              <label className="flex items-center gap-2 text-sm font-bold text-navy">
+                <input type="checkbox" className="h-4 w-4 accent-gold" checked={confirmed} onChange={(ev) => setConfirmed(ev.target.checked)} />
+                راجعت الصفوف التي تحتاج تأكيداً (الأصفر) وأؤكدها
+              </label>
+            ) : null}
+            <button type="button" className={btnPrimary} disabled={busy || approved || !sendable.length || (needsConfirm && !confirmed)} onClick={() => void save()}>
+              حفظ {sendable.length} طالباً
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

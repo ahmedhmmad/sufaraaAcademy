@@ -8,6 +8,8 @@ import { requireSession } from '@/lib/server/session';
 import { ImportClient } from './ImportClient';
 import { StudentsFormImport, type Batch } from './StudentsFormImport';
 import { WorkImportClient, type ImportJob } from './WorkImportClient';
+import { TeacherSheetsBulk } from './TeacherSheetsBulk';
+import type { SheetCircle } from '@/lib/import/teacher-month-sheet';
 
 /**
  * الاستيراد من Excel (إعادة هيكلة بطلب المالك، spec/32): دليل الترتيب الصحيح لمركز جديد،
@@ -21,7 +23,9 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const work = centersWith(me, 'work.record_past_day');
   const attendance = centersWith(me, 'teacher_attendance.correct');
   const summary = centersWith(me, 'circles.manage');
-  const any = [students, staff, work, attendance, summary].some((s) => s === 'all' || s.length > 0);
+  // D225 م-4: تقارير المعلمين الشهرية كما هي (المعلم يرفع من صفحة حلقته، والتبويب للرفع الجماعي)
+  const sheets = centersWith(me, 'reports.import_teacher_sheet');
+  const any = [students, staff, work, attendance, summary, sheets].some((s) => s === 'all' || s.length > 0);
   if (!any) notFound();
 
   const { data: centers, error } = await supabase.from('centers').select('id, name').order('name');
@@ -35,6 +39,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
     const { data, error: jobsError } = await supabase
       .from('import_jobs')
       .select('id, kind, center_id, row_count, status, created_at')
+      .neq('kind', 'teacher_sheet')
       .order('created_at', { ascending: false })
       .limit(20);
     if (jobsError) throw new Error(jobsError.message);
@@ -56,7 +61,7 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
     batches = (data ?? []).map((b) => ({ ...b, by: nm.get(b.created_by ?? '') ?? '—' })) as Batch[];
   }
 
-  const TABS = [...(canAccounts ? [['accounts', 'المعلمون والطلاب']] : []), ...(canForm ? [['form', 'بيانات الطلاب (نموذج)']] : []), ...(canWorkImport ? [['records', 'السجلات السابقة']] : [])] as [string, string][];
+  const TABS = [...(canAccounts ? [['accounts', 'المعلمون والطلاب']] : []), ...(canForm ? [['form', 'بيانات الطلاب (نموذج)']] : []), ...(canWorkImport ? [['records', 'السجلات السابقة']] : []), ...(sheets === 'all' || sheets.length ? [['sheets', 'تقارير المعلمين الشهرية']] : [])] as [string, string][];
   const tab = TABS.some(([k]) => k === tabParam) ? (tabParam as string) : TABS[0]![0];
 
   const steps: [string, string, string | null][] = [
@@ -115,6 +120,12 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
             </Notice>
           ) : null}
           <StudentsFormImport centers={pick(students)} history={batches} />
+        </Section>
+      ) : null}
+
+      {tab === 'sheets' ? (
+        <Section title="تقارير المعلمين الشهرية" subtitle="ملفات Excel كما عبّأها المعلمون بنموذج الأكاديمية: تُقرأ وتُعاين ثم تُحفظ في سجلات طلاب الشهر">
+          <TeacherSheetsBulk circles={(((await supabase.rpc('teacher_sheet_circles')).data as SheetCircle[] | null) ?? [])} defaultMonth={new Date().toISOString().slice(0, 7)} />
         </Section>
       ) : null}
 
