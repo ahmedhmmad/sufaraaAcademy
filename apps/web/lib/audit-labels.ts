@@ -109,6 +109,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   circle_default_program_set: 'تغيير البرنامج الافتراضي للحلقة',
   student_login_to_national_id: 'اعتماد رقم الهوية اسماً لدخول الطالب',
   rakeeza_section_program: 'تغيير برنامج شعب الركيزة',
+  enrollments_program_bulk: 'تغيير برنامج عدة طلاب دفعة واحدة',
   rakeeza_link_set: 'قرار ربط في التكامل مع الركيزة',
   rakeeza_section_type: 'نوع شعبة في التكامل مع الركيزة',
   rakeeza_program_type: 'نوع برنامج في التكامل مع الركيزة',
