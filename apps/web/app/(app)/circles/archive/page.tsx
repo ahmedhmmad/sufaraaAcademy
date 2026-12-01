@@ -11,7 +11,7 @@ import { ArchiveCircle } from '../[id]/ArchiveCircle';
 export default async function CirclesArchivePage() {
   const { supabase, me } = await requireSession();
   const [{ data: circles }, { data: teachers }, { data: enrolled }] = await checkedAll([
-    supabase.from('circles').select('id, name, type, center_id, archived_at, start_date, centers(name)').not('archived_at', 'is', null).order('archived_at', { ascending: false }),
+    supabase.from('circles').select('id, name, type, center_id, archived_at, start_date, centers(name)').not('archived_at', 'is', null).is('deleted_at', null).order('archived_at', { ascending: false }),
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('enrollments').select('circle_id').eq('status', 'active'),
   ]);
@@ -23,7 +23,12 @@ export default async function CirclesArchivePage() {
   return (
     <div className="space-y-5">
       <PageHeader title="أرشيف الحلقات والدورات" subtitle="لا تظهر في القوائم والكشوف والتقارير، وطلابها وتقدمهم محفوظون؛ والاستعادة تعيدها كما كانت" />
-      <Link href="/circles" className="text-sm font-bold text-gold-700 hover:underline">← الحلقات والدورات</Link>
+      <div className="flex flex-wrap gap-4">
+        <Link href="/circles" className="text-sm font-bold text-gold-700 hover:underline">← الحلقات والدورات</Link>
+        {me.global_roles.includes('admin') ? (
+          <Link href="/circles/deleted" className="text-sm font-bold text-gold-700 hover:underline">المحذوفات (مدير النظام)</Link>
+        ) : null}
+      </div>
       {!circles?.length ? <Empty>لا حلقات ولا دورات في الأرشيف.</Empty> : (
         <div className="space-y-3">
           {circles.map((c) => (

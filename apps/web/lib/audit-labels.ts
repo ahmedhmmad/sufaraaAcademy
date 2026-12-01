@@ -118,6 +118,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   audit_exported: 'تصدير سجل التعديلات',
   admin_intent_authorized: 'اعتماد عملية حساسة',
   'admin_intent_users.delete': 'حذف مستخدم',
+  student_erased: 'مسح طالب نهائياً بطلبه',
   circle_type_changed: 'تغيير نوع الحلقة',
   'circle.transfer_center': 'نقل حلقة إلى مركز آخر',
   data_purge: 'حذف بيانات بين تاريخين',

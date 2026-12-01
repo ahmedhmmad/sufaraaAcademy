@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { btnDanger, btnGhost, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
+import { AdminDeleteCircle } from './AdminDeleteCircle';
 
 export interface CircleRecords {
   attendance: number;
@@ -15,7 +16,7 @@ export interface CircleRecords {
 }
 
 /**
- * حذف حلقة أو دورة (D113، D115). تُفرَّغ من الطلاب أولاً (رابط إلى تبويب الطلاب). وما له سجلات لا يحذفه إلا المدير
+ * حذف حلقة أو دورة (D113، D115؛ ومدير النظام بـAdminDeleteCircle، spec/94). تُفرَّغ من الطلاب أولاً (رابط إلى تبويب الطلاب). وما له سجلات لا يحذفه إلا المدير
  * بتحذير صريح وكتابة كلمة «حذف»؛ ولغيره رابط إلى إيقافها (إلغاء «نشطة») بدل الحذف.
  */
 export function DeleteCircle({
@@ -40,7 +41,9 @@ export function DeleteCircle({
   const [confirm, setConfirm] = useState(false);
   const [typed, setTyped] = useState('');
   const word = isCourse ? 'الدورة' : 'الحلقة';
-  const total = records.attendance + records.work + records.reports + records.exams;
+  // مدير النظام: حذف ناعم بطلابها أو بدونهم، والنهائي من «المحذوفات» (spec/94)
+  if (isAdmin) return <AdminDeleteCircle circleId={circleId} name={name} isCourse={isCourse} activeStudents={activeStudents} />;
+  const total =records.attendance + records.work + records.reports + records.exams;
   const parts = [
     records.attendance ? `${records.attendance} سجل حضور` : '',
     records.work ? `${records.work} عمل (حفظ/مراجعة)` : '',

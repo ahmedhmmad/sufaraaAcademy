@@ -19,6 +19,7 @@ import { AuditLink } from '@/components/AuditLink';
 import { MonthBar, monthOf } from '@/app/(app)/attendance/parts';
 import { type AttendanceSummary, type ProgressData } from './ProgressSummary';
 import { AccountActions } from '@/components/AccountActions';
+import { StudentErase } from './StudentErase';
 import { ChangeUsername } from '@/components/ChangeUsername';
 import { TransferStudentCenter, TransferStudentCircle } from '@/components/TransferForms';
 import { StudentDetailsCard, type StudentDetailsData } from './StudentDetails';
@@ -76,14 +77,16 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
 
   const { data: student } = await supabase
     .from('students')
-    .select('*, centers(name), profiles!students_profile_id_fkey(id, full_name, username, gender, birth_date, active)')
+    .select('*, centers(name), profiles!students_profile_id_fkey(id, full_name, username, gender, birth_date, active, pseudonymized_at)')
     .eq('id', id)
     .maybeSingle()
     .throwOnError();
   if (!student) notFound();
 
   const centerId = student.home_center_id as string;
-  const profile = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; birth_date: string | null; active: boolean };
+  const profile = student.profiles as unknown as { id: string; full_name: string; username: string | null; gender: string | null; birth_date: string | null; active: boolean; pseudonymized_at: string | null };
+  // الطالب الممسوح بطلبه (spec/94) لم تعد له صفحة: يبقى منه بديل بلا اسم لشهاداته أو مكافآته فقط
+  if (profile.pseudonymized_at) notFound();
 
   // نتائج الاختبارات المعتمدة فقط (الطاقم يرى المرصود قبل الاعتماد في صفحة الاختبار)
   const { data: exRows } = await supabase
@@ -641,6 +644,12 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                     ) : null}
                   </div>
                 ) : null}
+              </Card>
+            ) : null}
+
+            {me.global_roles.includes('admin') ? (
+              <Card title="مسح الطالب بطلبه">
+                <StudentErase studentId={id} profileId={profile.id} />
               </Card>
             ) : null}
           </aside>

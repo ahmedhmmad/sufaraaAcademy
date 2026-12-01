@@ -134,6 +134,7 @@ export default function PrivacyPage() {
               'نتحقق من هوية صاحب الطلب قبل تنفيذه، وننفّذه خلال 30 يوماً ونُبلغك بذلك.',
               <><b>ما يُحذف</b>: حساب الدخول (فلا يمكن الدخول به بعدها)، وبياناتك الشخصية: الهوية والجوال والبريد والصور والتوقيع، وأجهزتك المسجّلة وإشعاراتك.</>,
               <><b>ما يبقى</b>: السجلات التعليمية والمالية مرتبطة بمعرّف مجهول لا يدل عليك، لصحة تقارير الحلقات والحسابات النظامية؛ والشهادات الصادرة (ويمكنك طلب إخفاء اسمك من صفحة التحقق العامة)؛ وسطور سجل التدقيق بلا محتوى شخصي.</>,
+              <><b>الطالب</b>: إن طلب الطالب أو ولي أمره حذفه بسجله، يُمسح نهائياً مع سجلاته التعليمية كلها (الحضور والحفظ والمراجعة والاختبارات والتقدم والتقارير)، ولا يبقى إلا الشهادات الصادرة والمكافآت المصروفة بلا اسمه.</>,
               'تزول البيانات المحذوفة من النسخ الاحتياطية خلال 12 شهراً على الأكثر، ولا تُستعاد بعد الحذف.',
             ]}
           />
@@ -181,6 +182,7 @@ export default function PrivacyPage() {
             <li>We verify the requester&apos;s identity and complete the request within 30 days, and confirm to you.</li>
             <li><b>Deleted</b>: your sign-in account, and your personal data (ID number, phones, email, photos, signature), registered devices and notifications.</li>
             <li><b>Kept</b>: educational and financial records linked to an anonymous identifier, so circle reports and statutory accounts stay correct; issued certificates (you may ask to hide your name on the public verification page); audit-log lines without personal content.</li>
+            <li><b>Students</b>: when a student or their guardian asks to delete the student with their record, the student is erased permanently together with all educational records (attendance, memorization and review, tests, progress, reports); only issued certificates and paid rewards remain, without the name.</li>
             <li>Deleted data disappears from backups within 12 months at most and is not restored.</li>
           </ul>
 

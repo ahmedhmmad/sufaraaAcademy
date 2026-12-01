@@ -157,6 +157,19 @@ export async function executeDeleteUser(s: Services, ctx: OperationContext): Pro
   return { response: { user_id: userId, deleted: true } };
 }
 
+/**
+ * مسح الطالب نهائياً بطلبه (spec/94): يُحذف حساب الدخول أولاً، ثم يمسح finish_admin_intent كل سجلاته في معاملة واحدة
+ * (erase_student). إن فشل المسح بعد حذف الحساب فإعادة المحاولة آمنة: حذف حساب غير موجود يُتجاوز.
+ */
+export async function executeEraseStudent(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  await revokeSessions(s.admin, userId);
+  const del = await s.admin.auth.admin.deleteUser(userId);
+  if (del.error && !/not.?found/i.test(del.error.message ?? '')) throw new AppError('internal', { stage: 'auth_delete' });
+  await ctx.finish({ user_id: userId });
+  return { response: { student_id: ctx.payload.student_id ?? null, erased: true } };
+}
+
 export async function executeResetPassword(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
   const userId = targetUserId(ctx);
   const password = startingPassword(await hasGlobalRole(s.admin, userId));
