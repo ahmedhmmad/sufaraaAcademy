@@ -2,7 +2,7 @@
 // الترويسة بتسمياتها («اسم المحفظ/ـة : …»)، وأعمدة الجدول بنص رأسها لا برقمها، والخلايا المدموجة تُقرأ من خليتها الأولى.
 // هنا القراءة والتفسير والمطابقة فقط، بلا كتابة؛ والحفظ في م-2.
 import { normalizeArabic } from '@/lib/arabic';
-import { SURAHS, quranIndex, type Surah } from '@/lib/quran';
+import { SURAHS, pagesOfRange, quranIndex, type Surah } from '@/lib/quran';
 import { surahFromName } from '@/lib/reports/notes-range';
 
 export type Grid = string[][]; // grid[r][c]، والصفوف والأعمدة من 0؛ الخلية التابعة لدمج فارغة
@@ -264,6 +264,25 @@ export function programOf(text: string): { code: ProgramCode | null; composite: 
 const STATUS_RE = /\(\s*([^)]*?)\s*\)\s*$/;
 const EVENT_RE = /انسحب|ترك|انقطع|توقف|غادر|نقل|بدا|بدأ|التحق|ختم/;
 
+/** صفحات نطاق الحفظ في مصحف المدينة؛ التنازلي سورةً سورة (من «من» إلى آخر سورتها، ثم ما قبلها كاملة، حتى «إلى») */
+export function quranRangePages(r: { from: QuranEnd; to: QuranEnd; descending: boolean }): number | null {
+  if (r.from.ayah === null || r.to.ayah === null) return null;
+  if (!r.descending) {
+    const a = quranIndex(r.from.surah, r.from.ayah);
+    const b = quranIndex(r.to.surah, r.to.ayah);
+    return a !== null && b !== null && b >= a ? pagesOfRange(a, b) : null;
+  }
+  let total = 0;
+  for (let s = r.from.surah; s >= r.to.surah; s--) {
+    const sur = SURAHS[s - 1]!;
+    const a = quranIndex(s, s === r.from.surah ? r.from.ayah : 1);
+    const b = quranIndex(s, s === r.to.surah ? r.to.ayah : sur.count);
+    if (a === null || b === null || b < a) return null;
+    total += pagesOfRange(a, b);
+  }
+  return total;
+}
+
 export function interpretRow(raw: RawRow, workingDays: number | null): RowValue {
   const c = raw.cells;
   const issues: Issue[] = [];
@@ -315,6 +334,11 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
   if (attendance !== null && !Number.isInteger(attendance)) issues.push({ field: 'attendance', level: 'error', message: `أيام الحضور عدد صحيح (${attendance})` });
   if (attendance !== null && workingDays !== null && attendance > workingDays) issues.push({ field: 'attendance', level: 'warn', message: `الحضور ${attendance} أكثر من أيام الدوام ${workingDays}` });
   if (range && pages === null) issues.push({ field: 'pages', level: 'warn', message: 'عدد الصفحات فارغ' });
+  // اتساق الصف: الصفحات المكتوبة والمسافة بين «من» و«إلى» في مصحف المدينة (فرق كبير = خطأ في أحدهما على الأرجح)
+  const est = range?.kind === 'quran' ? quranRangePages(range) : null;
+  if (est !== null && pages !== null && pages > 0 && Math.abs(est - pages) > Math.max(2, pages * 0.5)) {
+    issues.push({ field: 'pages', level: 'warn', message: `عدد الصفحات ${pages} لا يوافق النطاق (نحو ${Math.round(est * 2) / 2} صفحة)` });
+  }
   if (c.notes && EVENT_RE.test(c.notes)) issues.push({ field: 'notes', level: 'warn', message: `ملاحظة فيها حدث: «${c.notes}» (لا يتغير التسجيل آلياً)` });
 
   return {
@@ -477,15 +501,30 @@ export async function parseTeacherSheetFile(file: File): Promise<ParsedSheet | {
 }
 
 /** خلايا يُقترح لها بالذكاء الاصطناعي (م-3): طرف نطاق لم يُفهم، أو برنامج غير معروف (لا المركّب: اختياره للرافع) */
-export function aiCellsOf(rows: RowValue[]): { id: string; column: 'range' | 'program'; text: string }[] {
-  const out: { id: string; column: 'range' | 'program'; text: string }[] = [];
+// ويُرسل معها سياق صفها بلا اسم الطالب (البرنامج و«من» و«إلى» والصفحات) وسبب الإرسال، فيستنتج من الخلايا المجاورة
+// ما يحتاج تأكيداً لا ما فشل فقط («إلى» بلا آية، تصحيح إملاء، صفحات لا توافق النطاق). الاقتراح لا يُطبَّق قبل قبوله.
+export interface AiCellInput {
+  id: string;
+  column: 'range' | 'program';
+  text: string;
+  reason?: string;
+  context?: { program: string; from: string; to: string; pages: string };
+}
+
+export function aiCellsOf(rows: RowValue[]): AiCellInput[] {
+  const out: AiCellInput[] = [];
+  const cut = (s: string) => s.slice(0, 80);
   for (const r of rows) {
+    const context = { program: cut(r.cells.program), from: cut(r.cells.from), to: cut(r.cells.to), pages: cut(r.cells.pages) };
+    const pagesIssue = r.issues.find((i) => i.field === 'pages' && /لا يوافق/.test(i.message));
     for (const k of ['from', 'to'] as const) {
       const t = r.cells[k];
-      if (t && parseEnd(t)?.kind === 'error') out.push({ id: `${r.row}:${k}`, column: 'range', text: t.slice(0, 80) });
+      if (!t) continue;
+      const issue = r.issues.find((i) => i.field === k) ?? pagesIssue;
+      if (issue) out.push({ id: `${r.row}:${k}`, column: 'range', text: cut(t), reason: issue.message.slice(0, 160), context });
     }
     if (r.cells.program && !programOf(r.cells.program).code && !programOf(r.cells.program).composite) {
-      out.push({ id: `${r.row}:program`, column: 'program', text: r.cells.program.slice(0, 80) });
+      out.push({ id: `${r.row}:program`, column: 'program', text: cut(r.cells.program), reason: 'برنامج غير معروف', context });
     }
   }
   return out.slice(0, 50);

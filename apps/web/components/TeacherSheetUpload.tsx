@@ -169,7 +169,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<'all' | State>('all');
   const [fixes, setFixes] = useState<Record<string, string>>({});
-  const [suggest, setSuggest] = useState<{ id: string; value: string; model: string; from: string }[] | null>(null);
+  const [suggest, setSuggest] = useState<{ id: string; value: string; model: string; from: string; why?: string }[] | null>(null);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const monthNo = Number(month.slice(5, 7));
 
@@ -250,7 +250,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     setAiNote(null);
     try {
       const res = await fetch('/api/v1/ai/sheet-cell', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ circle_id: circleId, cells: aiCells }) }).catch(() => null);
-      const json = (await res?.json().catch(() => ({}))) as { suggestions?: { id: string; value: string; model: string }[]; errors?: string[]; message_ar?: string };
+      const json = (await res?.json().catch(() => ({}))) as { suggestions?: { id: string; value: string; model: string; why?: string }[]; errors?: string[]; message_ar?: string };
       if (!res?.ok) return setAiNote(json.message_ar ?? 'تعذّر طلب الاقتراح');
       const byId = new Map(aiCells.map((c) => [c.id, c.text]));
       setSuggest((json.suggestions ?? []).map((x) => ({ ...x, from: byId.get(x.id) ?? '' })));
@@ -345,9 +345,9 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
           {ctx.ai_enabled && aiCells.length ? (
             <div className="space-y-2 rounded-xl border border-line bg-gold-soft p-3 text-sm">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-bold text-navy">{aiCells.length} خلية لم يفهمها النظام.</span>
+                <span className="font-bold text-navy">{aiCells.length} خلية لم يفهمها النظام أو تحتاج تأكيداً.</span>
                 <button type="button" className={btnPrimary} disabled={busy} onClick={() => void askAi()}>اقتراح قراءتها بالذكاء الاصطناعي</button>
-                <span className="text-xs text-ink-muted">يُرسل نص الخلية وحده بلا أسماء، ولا يُطبَّق الاقتراح قبل قبوله.</span>
+                <span className="text-xs text-ink-muted">يُرسل نص الخلية مع خلايا صفها (البرنامج والنطاق والصفحات) بلا أسماء، ولا يُطبَّق الاقتراح قبل قبوله.</span>
               </div>
               {suggest?.length ? (
                 <ul className="space-y-1">
@@ -358,6 +358,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                           onChange={(ev) => { setFixes((m) => { const n = { ...m }; if (ev.target.checked) n[x.id] = x.value; else delete n[x.id]; return n; }); setConfirmed(false); }} />
                         الصف {x.id.split(':')[0]} ({x.id.endsWith(':program') ? 'البرنامج' : x.id.endsWith(':from') ? 'من' : 'إلى'}): «{x.from}» ← «{x.value}»
                       </label>
+                      {x.why ? <span className="text-xs text-navy">{x.why}</span> : null}
                       <span className="text-xs text-ink-muted">{x.model}</span>
                     </li>
                   ))}

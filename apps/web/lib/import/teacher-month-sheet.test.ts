@@ -4,6 +4,8 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { quranIndex } from '@/lib/quran';
 import {
+  aiCellsOf,
+  quranRangePages,
   buildPreview, gridFromWorksheet, interpretRow, matchStudent, parseAmount, parseEnd, parseGrid, programOf, resolveSurah, toImportRow, matchCircle, namesMatch,
   type ParsedSheet, type RawRow, type RosterStudent,
 } from './teacher-month-sheet';
@@ -282,5 +284,19 @@ describe('حلقة الملف من ترويسته (م-4)', () => {
     expect(matchCircle({ teacher: 'أنس طع سعيد التجريبي', center: 'أبو الدرداء' }, circles).circle?.id).toBe('c2');
     expect(matchCircle({ teacher: 'زيد عمرو', center: 'أبو الدرداء' }, circles).circle).toBeNull();
     expect(namesMatch('مركز النور', 'النور')).toBe(true);
+  });
+  it('اتساق الصفحات مع النطاق، وخلايا الذكاء بسياق صفها بلا اسم', () => {
+    expect(quranRangePages({ from: { surah: 73, name: 'المزمل', ayah: 1, done: false }, to: { surah: 73, name: 'المزمل', ayah: 20, done: false }, descending: false })).toBeCloseTo(1, 0);
+    const desc = quranRangePages({ from: { surah: 90, name: 'البلد', ayah: 1, done: false }, to: { surah: 78, name: 'النبأ', ayah: 40, done: false }, descending: true })!;
+    expect(desc).toBeGreaterThan(9);
+    expect(desc).toBeLessThan(15);
+    const ok = interpretRow(raw({ name: 'طالب تجريبي', program: 'تحفيظ', from: 'المزمل 1', to: 'المزمل 20', pages: '1' }), 22);
+    expect(ok.issues).toEqual([]);
+    const bad = interpretRow(raw({ name: 'طالب تجريبي', program: 'تحفيظ', from: 'البقرة 1', to: 'البقرة 20', pages: '15' }), 22);
+    expect(bad.issues.map((i) => i.field)).toEqual(['pages']);
+    const cells = aiCellsOf([bad]);
+    expect(cells.map((c) => c.id)).toEqual([`${bad.row}:from`, `${bad.row}:to`]);
+    expect(cells[0]!.context).toEqual({ program: 'تحفيظ', from: 'البقرة 1', to: 'البقرة 20', pages: '15' });
+    expect(JSON.stringify(cells)).not.toContain('طالب');
   });
 });
