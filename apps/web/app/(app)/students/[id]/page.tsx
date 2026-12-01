@@ -113,8 +113,10 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
     .sort((a, b) => b.period.localeCompare(a.period));
   // البرامج وسجلها وتقدّمها (D128)
   const { data: progHist } = await supabase.rpc('student_programs_history', { p_student: id });
-  const programs = (progHist as ProgramsHistory | null) ?? { enrollments: [], changes: [], progress: [] };
+  const programs = (progHist as ProgramsHistory | null) ?? { enrollments: [], periods: [], changes: [], progress: [] };
   const programOf = new Map(programs.enrollments.map((e) => [e.id, programLabel(e)]));
+  const programToday = new Map(programs.enrollments.map((e) => [e.id, e.today]));
+  const canManageEnroll = can(me, 'enrollments.manage', centerId);
   // طلبات النقل (D130): المشرف يعتمد أو يرفض هنا
   const { data: trRaw } = await supabase.rpc('student_transfer_requests', { p_student: id });
   const transfers = (trRaw as TransferRequestRow[] | null) ?? [];
@@ -403,7 +405,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
 
       {programs.progress.length || programs.changes.length || programs.enrollments.some((e) => e.status !== 'active') ? (
         <Section title="البرامج والتقدّم" subtitle="تقدّم الطالب في كل برنامج، وسجل برامجه السابقة">
-          <StudentPrograms h={programs} />
+          <StudentPrograms h={programs} canCancel={canManageEnroll} />
         </Section>
       ) : null}
 
@@ -579,7 +581,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                     return (
                       <tr key={e.id}>
                         <td className={td}>{c ? <span className="flex flex-wrap items-center gap-2"><Link href={`/circles/${c.id}`} className="font-bold text-navy hover:underline">{circleName(c)}</Link><KindTag type={c.type} short /></span> : '—'}</td>
-                        <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} /></td>
+                        <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} today={programToday.get(e.id) ?? e.start_date} minDate={can(me, 'settings.manage') ? e.start_date : (programToday.get(e.id) ?? e.start_date)} /></td>
                         <td className={`${td} tabular-nums`}>{e.start_date}</td>
                         <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>
                         <td className={td}><Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge></td>

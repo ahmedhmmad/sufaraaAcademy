@@ -320,3 +320,6 @@ erDiagram
 ## إضافة 2026-12-01 (D236، spec/97): نوع شعبة الركيزة
 - `private.rakeeza_settings.program_types jsonb` (افتراضي `{}`): نوع كل برنامج اختاره المدير (`program_id` ← `hifz` أو `course`).
 - `rakeeza_links.data` للشعبة: `target_type` (`hifz`/`course`) إن اختاره المدير، و`previous_circle` و`reason` بعد تغيير نوع المربوطة حتى تُنشأ، و`admin_skip` لتخطٍّ بقرار المدير.
+## إضافة 2026-12-01 (D237، spec/98): فترات برنامج الطالب
+- `enrollment_program_periods` (المفتاح `(enrollment_id, valid_from)`، و`program` و`course_program_id` و`student_id` و`set_by` و`set_at`)؛ تُحذف بحذف التسجيل أو الطالب، ومدقَّقة، ويقرؤها من يرى الطالب.
+- `enrollments.program` يبقى البرنامج النافذ اليوم، وتطابقه مهمة `apply-scheduled-programs` كل ساعة. و`enrollment_program_log` باقٍ كما هو.
