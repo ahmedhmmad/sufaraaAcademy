@@ -1,5 +1,6 @@
 'use client';
 
+import { defaultProgramOf } from '@/lib/default-program';
 import { useState, type FormEvent } from 'react';
 import { ConfirmButton } from '@/components/ConfirmButton';
 import { CredentialsBox } from '@/components/CredentialsBox';
@@ -140,6 +141,7 @@ export interface EnrollOption {
   enrolled: number;
   capacity: number | null;
   programs: string[];
+  default_program?: string | null;
 }
 
 export function EnrollInCircle({ studentId, circles }: { studentId: string; circles: EnrollOption[] }) {
@@ -188,7 +190,7 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
       </Field>
       {progs.length ? (
         <Field label="برنامج الطالب" htmlFor="ec-program" hint="يمكن تغييره بعد التسجيل">
-          <select id="ec-program" name="program" defaultValue={progs.includes('hifz') ? 'hifz' : progs[0]} className={`${inputCls} min-w-44`}>
+          <select key={chosen?.id} id="ec-program" name="program" defaultValue={defaultProgramOf(progs, chosen?.default_program)} className={`${inputCls} min-w-44`}>
             {progs.map((p) => <option key={p} value={p}>{programName(p)}</option>)}
           </select>
         </Field>

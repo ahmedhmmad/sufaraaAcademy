@@ -41,7 +41,7 @@ export default async function NewStudentPage() {
 
   const [{ data: centers }, { data: circles }] = await checkedAll([
     supabase.from('centers').select('id, name').eq('active', true).order('name'),
-    supabase.from('circles').select('id, name, type, programs, sub_code, group_note, center_id, centers(name), course:program_id(code, name)').eq('active', true).order('name'),
+    supabase.from('circles').select('id, name, type, programs, default_program, sub_code, group_note, center_id, centers(name), course:program_id(code, name)').eq('active', true).order('name'),
   ]);
   const scope = centersWith(me, 'users.create_student');
   const allowed = (centers ?? []).filter((c) => scope === 'all' || scope.includes(c.id));
@@ -56,6 +56,7 @@ export default async function NewStudentPage() {
         center: c.center_id as string,
         type: c.type as 'hifz' | 'course',
         programs: (c.programs as string[] | null) ?? [],
+        default_program: (c.default_program as string | null) ?? null,
         course: course ? [course.code, course.name].filter(Boolean).join(' ') : null,
       };
     });

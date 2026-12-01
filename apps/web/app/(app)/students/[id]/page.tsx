@@ -128,8 +128,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
     can(me, 'enrollments.manage', centerId)
-      ? supabase.from('circles').select('id, name, type, capacity, programs, circle_teachers(kind, valid_to, profiles(full_name)), enrollments(status)').eq('center_id', centerId).eq('active', true).order('name')
-      : Promise.resolve({ data: [] as { id: string; name: string; type: string; capacity: number | null; programs: string[]; circle_teachers: unknown; enrollments: unknown }[] }),
+      ? supabase.from('circles').select('id, name, type, capacity, programs, default_program, circle_teachers(kind, valid_to, profiles(full_name)), enrollments(status)').eq('center_id', centerId).eq('active', true).order('name')
+      : Promise.resolve({ data: [] as { id: string; name: string; type: string; capacity: number | null; programs: string[]; default_program: string | null; circle_teachers: unknown; enrollments: unknown }[] }),
     supabase
       .from('student_work')
       .select('id, work_date, kind, quarters, note, start_idx, end_idx, circles(name, group_note)')
@@ -149,6 +149,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       type: c.type,
       capacity: c.capacity,
       programs: (c.programs as string[] | null) ?? [],
+      default_program: (c.default_program as string | null) ?? null,
       teacher: ((c.circle_teachers as { kind: string; valid_to: string | null; profiles: { full_name: string } | null }[] | null) ?? []).find((t) => t.kind === 'main' && !t.valid_to)?.profiles?.full_name ?? null,
       enrolled: ((c.enrollments as { status: string }[] | null) ?? []).filter((e) => e.status === 'active').length,
     }));
