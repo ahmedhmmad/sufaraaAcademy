@@ -244,24 +244,67 @@ export function MemorizationPlanForm({ studentId, startJuz, direction }: { stude
   );
 }
 
-/** تعديل برنامج الطالب في تسجيل قائم (D104) */
-export function EnrollmentProgram({ enrollmentId, version, program, options, editable }: { enrollmentId: string; version: number; program: string | null; options: string[]; editable: boolean }) {
-  const { busy, error, ready, run } = useAction();
+/**
+ * تعديل برنامج الطالب في تسجيل قائم (D104)، بتاريخ نفاذ (spec/98): اليوم افتراضياً، أو تاريخ قادم (تغيير مجدول)،
+ * أو ماضٍ للإدارة وحدها (minDate = بداية التسجيل لها، واليوم لغيرها؛ والخادم يتحقق).
+ */
+export function EnrollmentProgram({ enrollmentId, version, program, options, editable, today, minDate }: {
+  enrollmentId: string; version: number; program: string | null; options: string[]; editable: boolean; today: string; minDate: string;
+}) {
+  const { busy, error, done, ready, run } = useAction();
   const { name: programName } = useHifzPrograms();
+  const [choice, setChoice] = useState(program ?? '');
+  const [from, setFrom] = useState(today);
   if (!program) return <span className="text-ink-muted">—</span>;
   if (!editable || options.length < 2) return <span>{programName(program)}</span>;
+  const changed = choice !== program || from !== today;
   return (
     <span className="inline-flex flex-col gap-1">
-      <select
-        aria-label="برنامج الطالب"
-        defaultValue={program}
-        disabled={busy || !ready}
-        onChange={(e) => run(() => rpc('set_enrollment_program', { p_enrollment: enrollmentId, p_program: e.target.value, p_expected_version: version }))}
-        className={`${inputCls} h-9 min-w-40 py-0`}
-      >
-        {options.map((p) => <option key={p} value={p}>{programName(p)}</option>)}
-      </select>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <select aria-label="برنامج الطالب" value={choice} disabled={busy || !ready} onChange={(e) => setChoice(e.target.value)} className={`${inputCls} h-9 min-w-40 py-0`}>
+          {options.map((p) => <option key={p} value={p}>{programName(p)}</option>)}
+        </select>
+        {changed ? (
+          <>
+            <label className="inline-flex items-center gap-1 text-xs font-bold text-gold-700">
+              من تاريخ :
+              <input type="date" aria-label="تاريخ نفاذ البرنامج" value={from} min={minDate} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} h-9 w-40 py-0`} />
+            </label>
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={busy || !ready || !from}
+              onClick={() =>
+                run(() => rpc('set_enrollment_program', { p_enrollment: enrollmentId, p_program: choice, p_expected_version: version, p_valid_from: from }), {
+                  success: from > today ? `يصبح البرنامج «${programName(choice)}» من ${from}` : 'حُفظ البرنامج',
+                })
+              }
+            >
+              {busy ? '…' : 'حفظ'}
+            </button>
+          </>
+        ) : null}
+      </span>
       {error ? <Notice kind="error">{error}</Notice> : null}
+      {done ? <Notice kind="success">{done}</Notice> : null}
     </span>
+  );
+}
+
+/** إلغاء تغيير برنامج مجدول لم يحلّ تاريخه (spec/98) */
+export function CancelScheduledProgram({ enrollmentId, from }: { enrollmentId: string; from: string }) {
+  const { busy, error, ready, run } = useAction();
+  return (
+    <>
+      <button
+        type="button"
+        className="text-xs font-bold text-navy underline disabled:opacity-50"
+        disabled={busy || !ready}
+        onClick={() => run(() => rpc('cancel_scheduled_program', { p_enrollment: enrollmentId, p_valid_from: from }))}
+      >
+        {busy ? '…' : 'إلغاء'}
+      </button>
+      {error ? <span className="text-xs text-bad"> {error}</span> : null}
+    </>
   );
 }
