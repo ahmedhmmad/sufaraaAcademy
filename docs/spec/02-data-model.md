@@ -316,3 +316,7 @@ erDiagram
 ## إضافة 2026-12-01 (D235، spec/96): الحلقة المحذوفة والركيزة
 - `circles_hifz_name_key` فريد على `(center_id, name)` لحلقات التحفيظ **غير المحذوفة** (`deleted_at is null`).
 - رابط شعبة الركيزة لحلقة محذوفة: `status = review` و`sufraa_id = null` و`data.unlinked_circle` = الحلقة المحذوفة (للاستعادة).
+
+## إضافة 2026-12-01 (D236، spec/97): نوع شعبة الركيزة
+- `private.rakeeza_settings.program_types jsonb` (افتراضي `{}`): نوع كل برنامج اختاره المدير (`program_id` ← `hifz` أو `course`).
+- `rakeeza_links.data` للشعبة: `target_type` (`hifz`/`course`) إن اختاره المدير، و`previous_circle` و`reason` بعد تغيير نوع المربوطة حتى تُنشأ، و`admin_skip` لتخطٍّ بقرار المدير.
