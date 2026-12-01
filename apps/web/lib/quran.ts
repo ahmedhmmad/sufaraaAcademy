@@ -47,7 +47,7 @@ const AYAHS_ON_PAGE: number[] = new Array(605).fill(0);
 for (const p of PAGE_OF) AYAHS_ON_PAGE[p]!++;
 
 /** صفحات نطاق آيات [from, to]: لكل صفحة حصة آيات النطاق منها (كحساب الإنجاز في الخادم، D174) */
-function pagesOfRange(from: number, to: number): number {
+export function pagesOfRange(from: number, to: number): number {
   let pages = 0;
   for (let i = from; i <= to; i++) pages += 1 / AYAHS_ON_PAGE[PAGE_OF[i - 1]!]!;
   return pages;

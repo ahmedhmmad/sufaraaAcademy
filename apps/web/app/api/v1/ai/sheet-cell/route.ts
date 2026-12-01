@@ -1,4 +1,4 @@
-// اقتراح قراءة خلايا تقرير المعلم غير المفهومة (D225 م-3، spec/91 §4): نص الخلية ونوع عمودها فقط، بلا اسم ولا بيانات شخصية.
+// اقتراح قراءة خلايا تقرير المعلم (D225 م-3، spec/91 §4): نص الخلية ونوع عمودها وسببها وخلايا صفها، بلا اسم ولا بيانات شخصية.
 // الصلاحية والحد الشهري في القاعدة بجلسة المستخدم (teacher_sheet_ai_consume)، والمفتاح يُقرأ بـ service_role ويُفك هنا ولا يغادر الخادم.
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/server/admin-client';
@@ -16,6 +16,14 @@ const REASON: Record<string, string> = {
   ai_limit_reached: 'بلغت طلبات الذكاء الاصطناعي حدها الشهري (من الإعدادات)',
 };
 
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+/** سياق الصف: أربعة نصوص قصيرة فقط (لا اسم الطالب ولا غيره) */
+function ctxOf(v: unknown): AiCell['context'] {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as Record<string, unknown>;
+  return { program: str(o.program, 80) ?? '', from: str(o.from, 80) ?? '', to: str(o.to, 80) ?? '', pages: str(o.pages, 80) ?? '' };
+}
+
 export async function POST(request: Request) {
   const supabase = await createSupabaseServer();
   const {
@@ -30,7 +38,7 @@ export async function POST(request: Request) {
           const x = c as AiCell;
           return typeof x?.id === 'string' && x.id.length <= 20 && (x.column === 'range' || x.column === 'program') && typeof x.text === 'string' && x.text.trim().length > 0 && x.text.length <= 80;
         })
-        .map((c) => ({ id: c.id, column: c.column, text: c.text.trim() }))
+        .map((c) => ({ id: c.id, column: c.column, text: c.text.trim(), reason: str(c.reason, 160), context: ctxOf(c.context) }))
     : [];
   if (!circle || !cells.length || cells.length > 50) return fail(400, 'validation_failed', 'لا خلايا صالحة للاقتراح');
 

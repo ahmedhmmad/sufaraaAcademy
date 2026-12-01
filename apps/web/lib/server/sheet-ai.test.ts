@@ -54,4 +54,17 @@ describe('اقتراح قراءة الخلايا (D225 م-3)', () => {
     expect(stopped).toEqual({ suggestions: [], errors: ['بلغ الحد'] });
     expect(calls).toBe(1);
   });
+  it('سياق الصف: يُرسل بلا اسم، ولا يُقبل رقم غير مكتوب في الصف إلا 1 للبداية وآخر السورة للنهاية', () => {
+    const context = { program: 'تحفيظ', from: 'المزمل', to: 'المزمل 20', pages: '1.5' };
+    const from: AiCell = { id: '61:from', column: 'range', text: 'المزمل', reason: 'تنبيه', context };
+    const to: AiCell = { id: '61:to', column: 'range', text: 'الناس', reason: 'بلا آية', context };
+    expect(JSON.parse(userPrompt([from])).cells[0]).toEqual({ id: '61:from', column: 'range', text: 'المزمل', reason: 'تنبيه', context });
+    expect(acceptValue(from, 'المزمل 1')).toBe('المزمل 1');
+    expect(acceptValue(from, 'المزمل 20')).toBe('المزمل 20');
+    expect(acceptValue(from, 'المزمل 7')).toBeNull();
+    expect(acceptValue(to, 'الناس 6')).toBe('الناس 6');
+    expect(acceptValue(to, 'الناس 3')).toBeNull();
+    const out = parseModelOutput('{"results":[{"id":"61:from","value":"المزمل 1","why":"البداية من أول السورة"}]}', [from], 'm');
+    expect(out).toEqual([{ id: '61:from', value: 'المزمل 1', model: 'm', why: 'البداية من أول السورة' }]);
+  });
 });
