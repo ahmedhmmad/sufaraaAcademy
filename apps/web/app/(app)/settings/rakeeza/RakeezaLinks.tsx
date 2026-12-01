@@ -8,6 +8,7 @@ import { KindTag } from '@/components/CircleKind';
 import { Badge, btnGhost, btnPrimary, Empty, inputCls } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
+import { useHifzPrograms } from '@/lib/use-hifz-programs';
 
 type Status = 'linked' | 'review' | 'skipped' | 'create';
 type SectionType = 'hifz' | 'course';
@@ -38,6 +39,11 @@ export interface LinkItem {
     sections?: string[];
   };
 }
+/** spec/99 ج: البرنامج الفرعي المختار لكل شعبة (رمز تحفيظ أو معرّف دورة الكتالوج)، ودورات الكتالوج */
+export interface SectionPrograms {
+  map: Record<string, string>;
+  courses: { id: string; name: string }[];
+}
 export interface LinkList {
   items: LinkItem[];
   options: { id: string; name: string; type?: SectionType }[];
@@ -53,7 +59,7 @@ const STATUS: Record<Status, { label: string; tone: 'green' | 'gold' | 'gray' | 
 };
 const MATCH: Record<string, string> = { id: 'الهوية', exact: 'الاسم', spacing: 'الاسم (المسافات)', first_last: 'الاسم الأول والأخير', phone: 'الجوال' };
 
-function Row({ kind, item, options }: { kind: 'section' | 'teacher' | 'student'; item: LinkItem; options: LinkList['options'] }) {
+function Row({ kind, item, options, programs }: { kind: 'section' | 'teacher' | 'student'; item: LinkItem; options: LinkList['options']; programs: SectionPrograms | null }) {
   const act = useAction();
   const [target, setTarget] = useState(item.sufraa_id ?? '');
   const set = (action: 'link' | 'create' | 'skip' | 'review', t?: string) =>
@@ -126,6 +132,7 @@ function Row({ kind, item, options }: { kind: 'section' | 'teacher' | 'student';
           {item.data.reason && item.status !== 'linked' ? <span className="text-xs font-bold text-warn-fg">{item.data.reason}</span> : null}
         </div>
       ) : null}
+      {kind === 'section' && programs ? <SectionProgram ids={[item.rakeeza_id]} type={type} programs={programs} /> : null}
 
       {kind === 'student' ? (
         <div className="space-y-2">
@@ -196,7 +203,35 @@ function Row({ kind, item, options }: { kind: 'section' | 'teacher' | 'student';
 }
 
 // نوع البرنامج كله: يغيّر كل شعبه، والجديدة فيه لاحقاً تأخذه
-function ProgramTypes({ items }: { items: LinkItem[] }) {
+/** spec/99 ج: البرنامج الفرعي لشعبة أو لكل شعب نوع في برنامج: التحفيظ يصير افتراضي حلقتها، والدورة تُنشأ بدورة الكتالوج المختارة */
+function SectionProgram({ ids, type, programs, label }: { ids: string[]; type: SectionType; programs: SectionPrograms; label?: string }) {
+  const act = useAction();
+  const { rows } = useHifzPrograms();
+  const values = ids.map((i) => programs.map[i] ?? '');
+  const [value, setValue] = useState(values.every((v) => v === values[0]) ? values[0] : '');
+  const options = type === 'hifz' ? rows.filter((r) => r.active).map((r) => ({ id: r.code, name: r.name })) : programs.courses;
+  const choose = (next: string) => {
+    if (ids.length > 1 && !window.confirm(`تجعل برنامج ${ids.length} شعبة «${options.find((o) => o.id === next)?.name ?? 'الافتراضي'}»؟ لا يتغير برنامج الطلاب الحاليين.`)) return;
+    const prev = value;
+    setValue(next);
+    void act.run(() => rpc('rakeeza_section_program', { p_rakeeza_ids: ids, p_program: next || null }), {
+      success: type === 'hifz' ? 'حُفظ: يأخذه طلاب الحلقة الجدد' : 'حُفظ: تُنشأ به الدورة في المزامنة',
+    }).then((ok) => { if (ok === null) setValue(prev); });
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-gold-700">{label ?? (type === 'hifz' ? 'برنامج طلابها' : 'دورة الكتالوج')} : </span>
+      <select value={value} disabled={act.busy || !act.ready} onChange={(e) => choose(e.target.value)} className={`${inputCls} w-auto min-w-48`}>
+        <option value="">{type === 'hifz' ? 'تحفيظ (الافتراضي)' : 'القراءة العربية (الافتراضي)'}</option>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+      {act.error ? <span role="alert" className="text-xs font-bold text-bad-fg">{act.error}</span> : null}
+      {act.done ? <span className="text-xs font-bold text-ok-fg">{act.done}</span> : null}
+    </div>
+  );
+}
+
+function ProgramTypes({ items, sp }: { items: LinkItem[]; sp: SectionPrograms | null }) {
   const act = useAction();
   const programs = new Map<string, { name: string; hifz: number; course: number }>();
   for (const i of items) {
@@ -234,6 +269,10 @@ function ProgramTypes({ items }: { items: LinkItem[] }) {
             <button type="button" className={btnGhost} disabled={act.busy || !act.ready || p.hifz === 0} onClick={() => apply(id, p.name, 'course', linkedOther('course'))}>
               طبّق «دورة» على كل شعبه
             </button>
+            {sp ? (['hifz', 'course'] as const).map((t) => {
+              const ids = items.filter((i) => i.data.program_id === id && (i.target_type === 'hifz' ? 'hifz' : 'course') === t).map((i) => i.rakeeza_id);
+              return ids.length ? <SectionProgram key={t} ids={ids} type={t} programs={sp} label={`برنامج شعب ${t === 'hifz' ? 'التحفيظ' : 'الدورات'} فيه (${ids.length})`} /> : null;
+            }) : null}
           </div>
         );
       })}
@@ -243,7 +282,7 @@ function ProgramTypes({ items }: { items: LinkItem[] }) {
   );
 }
 
-export function RakeezaLinks({ kind, list, pending }: { kind: 'section' | 'teacher' | 'student'; list: LinkList; pending: number }) {
+export function RakeezaLinks({ kind, list, pending, programs }: { kind: 'section' | 'teacher' | 'student'; list: LinkList; pending: number; programs?: SectionPrograms | null }) {
   const [all, setAll] = useState(false);
   if (!list.items.length) {
     return <Empty>{kind === 'student' ? 'لا طلاب ينتظرون المراجعة.' : 'لا شيء بعد: شغّل المزامنة مرة لتظهر بيانات الركيزة هنا.'}</Empty>;
@@ -251,7 +290,7 @@ export function RakeezaLinks({ kind, list, pending }: { kind: 'section' | 'teach
   const shown = all ? list.items : list.items.filter((i) => i.status !== 'linked');
   return (
     <div className="space-y-3">
-      {kind === 'section' ? <ProgramTypes items={list.items} /> : null}
+      {kind === 'section' ? <ProgramTypes items={list.items} sp={programs ?? null} /> : null}
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-gold-700">ينتظر قرارك : </span>
         <span className="font-bold text-navy">{pending}</span>
@@ -264,7 +303,7 @@ export function RakeezaLinks({ kind, list, pending }: { kind: 'section' | 'teach
       {shown.length ? (
         <ul className="space-y-2">
           {shown.map((i) => (
-            <Row key={i.rakeeza_id} kind={kind} item={i} options={list.options} />
+            <Row key={i.rakeeza_id} kind={kind} item={i} options={list.options} programs={programs ?? null} />
           ))}
         </ul>
       ) : (
