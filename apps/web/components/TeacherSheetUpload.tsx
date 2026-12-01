@@ -35,6 +35,12 @@ interface Ctx {
   circle_programs: { code: string; name: string; measure: Measure }[];
   students: CtxStudent[];
 }
+/** طالب قائم في مركز الحلقة غير مسجل فيها (D118: لا حساب ثانٍ له)، وحلقته النشطة من النوع نفسه إن وُجدت */
+interface CenterStudent {
+  id: string;
+  name: string;
+  other_circle: string | null;
+}
 interface Decision {
   /** معرّف الطالب، أو null إن فكّ الرافع الربط المقترح */
   student?: string | null;
@@ -43,10 +49,14 @@ interface Decision {
   skip?: boolean;
   /** D228: يُسجَّل طالباً جديداً بهذا الاسم */
   create?: string;
+  /** الطالب القائم في المركز يُسجَّل في الحلقة (ويُنقل من حلقته الأخرى من النوع نفسه) */
+  existing?: string;
 }
 /** معرّف الطالب الجديد في المعاينة قبل تسجيله */
 const NEW = 'new:';
 const NEW_OPTION = '__new';
+/** معرّف الطالب القائم في المركز قبل تسجيله في الحلقة */
+const EX = 'ex:';
 type State = 'ok' | 'warn' | 'error' | 'skip';
 
 const th = 'border border-navy bg-gold px-2 py-1.5 text-center text-xs font-extrabold text-navy';
@@ -76,7 +86,7 @@ interface Evaluated {
   payload: ImportRow | null;
 }
 
-function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decision>, fixes: Record<string, string>): Evaluated[] {
+function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decision>, fixes: Record<string, string>, center: CenterStudent[]): Evaluated[] {
   const measureOf = (code: string | null | undefined): Measure | null =>
     code ? ctx.circle_programs.find((p) => p.code === code)?.measure ?? KNOWN[code as ProgramCode] ?? null : null;
   const nameOf = (code: string | null | undefined) => ctx.circle_programs.find((p) => p.code === code)?.name ?? code ?? DASH;
@@ -87,7 +97,17 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
     for (const k of ['from', 'to', 'program'] as const) if (fixes[`${r.row}:${k}`]) warns.push(`قراءة مقترحة آلياً ومقبولة: «${r.cells[k]}»`);
     const sid = d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id;
     let student = sid ? ctx.students.find((s) => s.id === sid) ?? null : null;
-    if (d.create !== undefined) {
+    const ex = d.existing ? center.find((x) => x.id === d.existing) ?? null : null;
+    if (ex) {
+      const prog = d.program ?? r.program ?? (ctx.circle_programs.some((p) => p.code === 'hifz') ? 'hifz' : ctx.circle_programs[0]?.code ?? null);
+      student = {
+        id: EX + ex.id, name: ex.name, program: prog, direction: null, memorized_juz: null, can_edit_progress: true, has_daily: false, imported: false,
+        daily: { new_quarters: 0, review_quarters: 0, reading_pages: 0, tathbeet_quarters: 0, attendance: 0 },
+      };
+      if (!prog || !ctx.circle_programs.some((p) => p.code === prog)) errors.push('اختر للطالب برنامجاً من برامج الحلقة');
+      else if (ex.other_circle) warns.push(`«${ex.name}» مسجل في حلقة «${ex.other_circle}»: سيُنقل منها إلى هذه الحلقة من أول الشهر`);
+      else warns.push(`«${ex.name}» موجود في المركز: سيُسجَّل حسابه القائم في هذه الحلقة من أول الشهر`);
+    } else if (d.create !== undefined) {
       const name = d.create.trim().replace(/\s+/g, ' ');
       const prog = d.program ?? r.program ?? (ctx.circle_programs.some((p) => p.code === 'hifz') ? 'hifz' : ctx.circle_programs[0]?.code ?? null);
       student = {
@@ -171,6 +191,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
   const [fixes, setFixes] = useState<Record<string, string>>({});
   const [suggest, setSuggest] = useState<{ id: string; value: string; model: string; from: string; why?: string }[] | null>(null);
   const [aiNote, setAiNote] = useState<string | null>(null);
+  const [centerStudents, setCenter] = useState<CenterStudent[]>([]);
   const monthNo = Number(month.slice(5, 7));
 
   const preview = useMemo(() => {
@@ -180,7 +201,12 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
       teacher, center, month: monthNo,
     });
   }, [sheet, ctx, teacher, center, monthNo, fixes]);
-  const rows = useMemo(() => (preview && ctx ? evaluate(preview.rows, ctx, decisions, fixes) : []), [preview, ctx, decisions, fixes]);
+  const rows = useMemo(() => (preview && ctx ? evaluate(preview.rows, ctx, decisions, fixes, centerStudents) : []), [preview, ctx, decisions, fixes, centerStudents]);
+  /** الاسم غير المطابَق في الحلقة يُبحث عنه في المركز: المطابق تماماً يُقترح بدل الإنشاء */
+  const centerMatch = (name: string) => {
+    const m = matchStudent(name, centerStudents.map((x) => ({ id: x.id, name: x.name, has_month_records: false })));
+    return m.kind === 'exact' ? centerStudents.find((x) => x.id === m.student.id) ?? null : null;
+  };
   const aiCells = useMemo(() => (sheet ? aiCellsOf(sheet.rows.map((r) => interpretRow(r, sheet.header.working_days))) : []), [sheet]);
   const counts = { ok: 0, warn: 0, error: 0, skip: 0 } as Record<State, number>;
   for (const e of rows) counts[e.state]++;
@@ -197,12 +223,15 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
   const unmatched = ctx?.can_create_student
     ? rows.filter((e) => e.r.match.kind === 'none' && !decisions[e.r.row]?.skip && !decisions[e.r.row]?.student).map((e) => e.r)
     : [];
-  const toCreate = unmatched.filter((r) => decisions[r.row]?.create === undefined);
-  const creating = unmatched.filter((r) => decisions[r.row]?.create !== undefined);
+  const toCreate = unmatched.filter((r) => decisions[r.row]?.create === undefined && !decisions[r.row]?.existing);
+  const creating = unmatched.filter((r) => decisions[r.row]?.create !== undefined || !!decisions[r.row]?.existing);
   const bulkCreate = (on: boolean) => {
     setDecisions((x) => {
       const n = { ...x };
-      for (const r of on ? toCreate : creating) n[r.row] = on ? { ...n[r.row], student: null, create: r.name } : { ...n[r.row], create: undefined };
+      for (const r of on ? toCreate : creating) {
+        const ex = on ? centerMatch(r.name) : null;
+        n[r.row] = !on ? { ...n[r.row], create: undefined, existing: undefined } : ex ? { ...n[r.row], student: null, existing: ex.id, create: undefined } : { ...n[r.row], student: null, create: r.name };
+      }
       return n;
     });
     setConfirmed(false);
@@ -235,6 +264,8 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
         rpc<Ctx>('teacher_sheet_context', { p_circle: circleId, p_period: `${month}-01` }),
         f.arrayBuffer().then(sha256Hex),
       ]);
+      const cs = await rpc<CenterStudent[]>('teacher_sheet_center_students', { p_circle: circleId });
+      setCenter(cs.ok ? cs.data : []);
       if (!c.ok) return setError(c.message);
       if ('error' in parsed) return setError(parsed.error);
       setCtx(c.data);
@@ -324,6 +355,21 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     setError(null);
     try {
       const ids = await createStudents(sendable.filter((e) => e.student?.id.startsWith(NEW)), ctx.center_id);
+      if (ids) {
+        for (const e of sendable.filter((x) => x.student?.id.startsWith(EX))) {
+          const sid = e.student!.id.slice(EX.length);
+          const ex = centerStudents.find((x) => x.id === sid);
+          const r = await rpc<{ student_id: string }>('teacher_sheet_enroll_existing', {
+            p_circle: circleId, p_student: sid, p_start: `${month}-01`, p_program: e.student!.program, p_transfer: !!ex?.other_circle,
+          });
+          if (!r.ok) {
+            setError(`تعذّر تسجيل «${e.student!.name}» في الحلقة: ${r.message}. لم يُحفظ شيء من الملف.`);
+            router.refresh();
+            return;
+          }
+          ids.set(e.student!.id, sid);
+        }
+      }
       if (!ids) {
         router.refresh();
         return;
@@ -456,11 +502,21 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                       <td className={`${td} text-right`}>
                         <select
                           className="w-48 rounded-lg border border-line bg-white px-2 py-1 text-xs text-navy"
-                          value={d.create !== undefined ? NEW_OPTION : (d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id) ?? ''}
-                          onChange={(ev) => decide(r.row, ev.target.value === NEW_OPTION ? { student: null, create: r.name } : { student: ev.target.value || null, create: undefined })}
+                          value={d.existing ? EX + d.existing : d.create !== undefined ? NEW_OPTION : (d.student !== undefined ? d.student : r.match.kind === 'none' ? null : r.match.student.id) ?? ''}
+                          onChange={(ev) => {
+                            const v = ev.target.value;
+                            decide(r.row, v === NEW_OPTION ? { student: null, create: r.name, existing: undefined } : v.startsWith(EX) ? { student: null, create: undefined, existing: v.slice(EX.length) } : { student: v || null, create: undefined, existing: undefined });
+                          }}
                         >
                           <option value="">— اختر طالباً —</option>
                           {ctx.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          {centerStudents.length && r.match.kind !== 'exact' ? (
+                            <optgroup label="موجود في المركز (يُسجَّل حسابه القائم)">
+                              {centerStudents.map((x) => (
+                                <option key={x.id} value={EX + x.id}>📌 {x.name}{x.other_circle ? ` (في «${x.other_circle}»: يُنقل)` : ''}</option>
+                              ))}
+                            </optgroup>
+                          ) : null}
                           {ctx.can_create_student && r.match.kind !== 'exact' ? <option value={NEW_OPTION}>➕ سجّله طالباً جديداً</option> : null}
                         </select>
                         {d.create !== undefined ? (
@@ -471,6 +527,12 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                             aria-label="اسم الطالب الجديد"
                             onChange={(ev) => decide(r.row, { create: ev.target.value })}
                           />
+                        ) : null}
+                        {r.match.kind === 'none' && !d.existing && !d.student && centerMatch(r.name) ? (
+                          <button type="button" className="mt-1 block rounded-lg border-2 border-dashed border-gold bg-gold-soft px-2 py-1 text-right text-xs font-bold text-navy"
+                            onClick={() => decide(r.row, { student: null, create: undefined, existing: centerMatch(r.name)!.id })}>
+                            📌 موجود في المركز{centerMatch(r.name)!.other_circle ? ` في حلقة «${centerMatch(r.name)!.other_circle}»: انقله إلى هذه الحلقة` : ': سجّله في الحلقة'}
+                          </button>
                         ) : null}
                         {r.match.kind === 'none' && r.match.suggestions.length > 0 && !d.student ? (
                           <span className="mt-1 block text-ink-muted">أقرب: {r.match.suggestions.map((s) => s.name).join('، ')}</span>
