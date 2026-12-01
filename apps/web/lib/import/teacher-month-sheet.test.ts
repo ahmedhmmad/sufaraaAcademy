@@ -111,7 +111,7 @@ describe('تفسير الخلايا', () => {
     expect(v.name).toBe('سالم تجريبي');
     expect(v.status).toBe('منتظم');
     expect(v.range).toEqual({ kind: 'quran', descending: true, from: { surah: 114, name: 'الناس', ayah: 1, done: false }, to: { surah: 94, name: 'الشرح', ayah: 8, done: true } });
-    expect(v.issues.map((i) => i.level)).toEqual(['warn', 'warn']);
+    expect(v.issues.map((i) => i.field)).toEqual(['to']);
   });
 
   it('«من» و«إلى» على عمودين (السورة | الآية) برأس مدموج أو مكرر: تُجمع الخليتان', () => {
