@@ -14,6 +14,7 @@ import {
   reportTitle,
   type CircleExport,
   type CircleExportRow,
+  sheetWorkingDays,
 } from '@/lib/reports/circle-export';
 import { PrintToolbar } from './PrintToolbar';
 import { FitTables } from '@/components/FitTables';
@@ -26,7 +27,7 @@ import { FitTables } from '@/components/FitTables';
 const th = 'border border-navy bg-gold text-navy px-0.5 py-1 text-center text-[9px] font-extrabold leading-snug';
 const tdc = 'border border-navy px-1 text-center';
 
-function HifzTable({ rows, offset, workingDays }: { rows: CircleExportRow[]; offset: number; workingDays: number }) {
+function HifzTable({ rows, offset, workingDays }: { rows: CircleExportRow[]; offset: number; workingDays: number | null }) {
   return (
     <table className="rtable data w-full table-fixed border-collapse">
       <thead>
@@ -184,7 +185,7 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
                   تابع {title} — {d.circle.name}
                 </p>
               )}
-              {rows.length ? (course ? <CourseTable rows={rows} offset={offset} book={courseHasBook(d)} /> : <HifzTable rows={rows} offset={offset} workingDays={d.working_days} />) : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
+              {rows.length ? (course ? <CourseTable rows={rows} offset={offset} book={courseHasBook(d)} /> : <HifzTable rows={rows} offset={offset} workingDays={sheetWorkingDays(d)} />) : <p className="mt-4 text-center">لا طلاب مسجَّلون في هذا الشهر.</p>}
               {last ? (
                 <div className="mt-auto pt-3 font-bold">
                   {notes.length ? (

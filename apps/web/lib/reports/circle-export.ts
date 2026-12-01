@@ -63,6 +63,8 @@ export interface CircleExport {
   suggested_meetings?: number;
   time: string | null;
   working_days: number;
+  /** spec/99: 'rakeeza' = أيام الدوام أيام الحضور المسجَّل من الركيزة، والحضور يُعدّ من سجلات الطالب */
+  attendance_source?: 'rakeeza' | 'schedule';
   teacher_absent_days: number | null;
   rows: CircleExportRow[];
   /** فعاليات الشهر المنفَّذة أو التي لم تُنفَّذ (D141): لقطة التقرير المعتمد أو الحالية */
@@ -193,6 +195,11 @@ const PROGRAM_NAME: Record<string, string> = { hifz: 'تحفيظ', arabic_readin
  * الحضور = أيام الدوام − أيام الغياب (لا عدّ الأيام المسجَّل حضورها). ونطاق الحفظ المكتوب في الملاحظات
  * يُنقل إلى عمودَي «من» و«إلى» إن لم يُسجَّل موضع الآيات، وتبقى بقية الملاحظة.
  */
+/** أيام الدوام التي يُطرح منها الغياب؛ null لحلقة الركيزة فيُعدّ حضور الطالب الفعلي (spec/99) */
+export function sheetWorkingDays(d: Pick<CircleExport, 'working_days' | 'attendance_source'>): number | null {
+  return d.attendance_source === 'rakeeza' ? null : d.working_days;
+}
+
 export function hifzCells(r: CircleExportRow, workingDays: number | null = null) {
   const program = r.program_info?.name ?? PROGRAM_NAME[r.program ?? 'hifz'] ?? 'تحفيظ';
   const measure = r.program_info?.measure ?? (r.program === 'arabic_reading' ? 'book' : r.program === 'tathbeet' ? 'pages' : 'quran');

@@ -4,7 +4,7 @@
 // خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
-import { activityCells, courseCells, courseHasBook, footerFields, headerFields, hifzCells, honoreeRows, membershipFields, reportTitle, type CircleExport } from './circle-export';
+import { activityCells, courseCells, courseHasBook, footerFields, headerFields, hifzCells, honoreeRows, sheetWorkingDays, membershipFields, reportTitle, type CircleExport } from './circle-export';
 import { polishWorkbook } from './xlsx-polish';
 
 const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
@@ -91,7 +91,7 @@ function hifzTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
 
   d.rows.forEach((row, i) => {
     const r = b + 1 + i;
-    const c = hifzCells(row, d.working_days);
+    const c = hifzCells(row, sheetWorkingDays(d));
     const s2 = { font: { bold: true, size: 12 }, alignment: CENTER, border: THIN, ...(i % 2 === 1 ? { fill: ZEBRA } : {}) };
     put(ws, `A${r}`, i + 1, s2);
     put(ws, `B${r}`, c.name, { ...s2, alignment: { ...CENTER, horizontal: 'right' } });
