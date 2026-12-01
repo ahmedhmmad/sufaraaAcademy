@@ -245,6 +245,41 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     }
   }
 
+  /** قبول اقتراح الذكاء أو التراجع عنه (يُعاد تفسير الصف بالقيمة المقبولة) */
+  function acceptAi(id: string, value: string | null) {
+    setFixes((m) => {
+      const n = { ...m };
+      if (value) n[id] = value;
+      else delete n[id];
+      return n;
+    });
+    setConfirmed(false);
+  }
+
+  /** اقتراح الذكاء داخل خلية الجدول بلون مميز (ذهبي منقّط قبل القبول، ومصمت بعده) وزر موافقة */
+  function aiChip(id: string) {
+    const x = suggest?.find((s) => s.id === id);
+    if (!x) return null;
+    const accepted = fixes[id] === x.value;
+    return (
+      <span className={`mt-1 block rounded-lg border-2 px-2 py-1 text-right text-xs ${accepted ? 'border-gold bg-gold-soft' : 'border-dashed border-gold bg-white'}`}>
+        <span className="block font-bold text-gold-700">✨ اقتراح الذكاء الاصطناعي</span>
+        <span className="block text-navy">«{x.from}» ← <b>«{x.value}»</b></span>
+        {x.why ? <span className="block text-ink-muted">{x.why}</span> : null}
+        {accepted ? (
+          <span className="mt-1 flex items-center gap-2">
+            <span className="font-bold text-navy">✓ مقبول</span>
+            <button type="button" className="text-ink-muted underline" onClick={() => acceptAi(id, null)}>تراجع</button>
+          </span>
+        ) : (
+          <button type="button" className={`${btnPrimary} mt-1 !px-3 !py-0.5 !text-xs`} onClick={() => acceptAi(id, x.value)}>
+            موافقة
+          </button>
+        )}
+      </span>
+    );
+  }
+
   async function askAi() {
     setBusy(true);
     setAiNote(null);
@@ -350,6 +385,16 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                 <span className="text-xs text-ink-muted">يُرسل نص الخلية مع خلايا صفها (البرنامج والنطاق والصفحات) بلا أسماء، ولا يُطبَّق الاقتراح قبل قبوله.</span>
               </div>
               {suggest?.length ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-navy">الاقتراحات معلَّمة بإطار ذهبي ✨ في خلاياها في الجدول أدناه.</span>
+                  {suggest.some((x) => fixes[x.id] !== x.value) ? (
+                    <button type="button" className={btnGhost} onClick={() => { setFixes((m) => ({ ...m, ...Object.fromEntries(suggest.map((x) => [x.id, x.value])) })); setConfirmed(false); }}>
+                      موافقة على كل الاقتراحات ({suggest.filter((x) => fixes[x.id] !== x.value).length})
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {suggest?.length ? (
                 <ul className="space-y-1">
                   {suggest.map((x) => (
                     <li key={x.id} className="flex flex-wrap items-center gap-2">
@@ -450,9 +495,10 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                           <option value="">{r.program_text || 'كما في النظام'}</option>
                           {ctx.circle_programs.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
                         </select>
+                        {aiChip(`${r.row}:program`)}
                       </td>
-                      <td className={td}>{from}</td>
-                      <td className={td}>{to}</td>
+                      <td className={td}>{from}{aiChip(`${r.row}:from`)}</td>
+                      <td className={td}>{to}{aiChip(`${r.row}:to`)}</td>
                       <td className={`${td} tabular-nums`}>{num(r.pages)}</td>
                       <td className={`${td} tabular-nums`}>{num(r.review)}</td>
                       <td className={`${td} tabular-nums`}>{num(r.juz)}</td>
