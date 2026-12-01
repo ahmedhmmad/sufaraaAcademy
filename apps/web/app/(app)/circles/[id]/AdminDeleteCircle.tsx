@@ -29,7 +29,7 @@ export function AdminDeleteCircle({ circleId, name, isCourse, activeStudents }: 
         <Link href="/circles/deleted" className="font-bold text-gold-700 underline">
           المحذوفات
         </Link>{' '}
-        تُستعاد كما كانت أو تُحذف نهائياً.
+        تُستعاد كما كانت أو تُحذف نهائياً. وإن كانت مربوطة بشعبة في الركيزة فُكّ ربطها، فتُنشئ المزامنة التالية بدلها.
       </p>
       {!confirm ? (
         <button type="button" className={`${btnDanger} mt-3`} disabled={!ready} onClick={() => setConfirm(true)}>

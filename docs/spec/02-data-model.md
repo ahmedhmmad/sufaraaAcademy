@@ -312,3 +312,7 @@ erDiagram
 - `private.circle_deleted_enrollments (circle_id, enrollment_id)` PK مركّب، بحذف متتالٍ مع الحلقة والتسجيل: التسجيلات التي أنهاها الحذف الناعم لتُعاد عند الاستعادة.
 - `admin_intents.operation` يقبل `students.erase`.
 - الطالب الممسوح مع استثناء (شهادة صادرة أو مكافأة معتمدة) يبقى صفه في `students` (`status=left`) وملفه في `profiles` باسم «طالب محذوف» بلا أي بيانات و`pseudonymized_at` (القيد القائم يسمح بلا معرّف دخول)؛ وبلا استثناء يُحذف الصفان.
+
+## إضافة 2026-12-01 (D235، spec/96): الحلقة المحذوفة والركيزة
+- `circles_hifz_name_key` فريد على `(center_id, name)` لحلقات التحفيظ **غير المحذوفة** (`deleted_at is null`).
+- رابط شعبة الركيزة لحلقة محذوفة: `status = review` و`sufraa_id = null` و`data.unlinked_circle` = الحلقة المحذوفة (للاستعادة).
