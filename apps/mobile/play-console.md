@@ -8,7 +8,7 @@
 
 **Graphics** Use the 512 × 512 icon and the two 1024 × 500 feature graphics in `dist/store-graphics/`. Add four phone captures from the demo teacher session: home, attendance, memorization, and reports. Keep account and student information fictional, and frame the actual screens with the academy colours and Tajawal.
 
-**Verified current bundle** `dist/sufaraa-teacher-1.3.5.aab` (SHA-256 `9dcac4ffa79542e96169e1d48cd82b04bd0e05fceb9b78956fafb7e700bc68c8`), version `1.3.5+5013`, signed with the upload key (certificate SHA-256 `bd2752c6…6e06`). It replaces 1.3.2+5010 to 1.3.4+5012 if those were never uploaded. If one of them is already in the Console, upload 1.3.5 as an update. Package `com.sufaraaalquran.app`, target API 36. The merged manifest requests `android.permission.INTERNET` and the app-scoped AndroidX signature permission `com.sufaraaalquran.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Approved for the Production draft (D193). The Play Console upload is pending.
+**Verified current bundle** `dist/sufaraa-teacher-1.3.6.aab` (SHA-256 `dce5d3b7e7327db4d38b73026ec6d2e5da1fbbe2fb9ac9ec4f85a579414ed20d`), version `1.3.6+5014`, signed with the upload key (certificate SHA-256 `bd2752c6…6e06`). It replaces 1.3.2+5010 to 1.3.5+5013 if those were never uploaded. If one of them is already in the Console, upload 1.3.6 as an update. Package `com.sufaraaalquran.app`, target API 36. The merged manifest requests `android.permission.INTERNET` and the app-scoped AndroidX signature permission `com.sufaraaalquran.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Approved for the Production draft (D193). The Play Console upload is pending.
 
 ### العربية
 
@@ -35,7 +35,7 @@
 
 الإصدار الأول على Google Play. سجّل حضور الطلاب وتسميعهم ومراجعتهم، ونزّل التقارير وشارك صورة تقرير الحلقة اليومي. تُرسل العمليات عند عودة الاتصال.
 
-إن رُفع 1.3.5 تحديثاً لإصدار سابق في المتجر: تنبيه عند تداخل نطاق الحفظ أو المراجعة أو التثبيت مع عمل سابق، ورسالة أوضح عند رفض الموضع، والإلغاء يعيد البداية المقترحة، وعرض أدق لتنسيق الكتب.
+إن رُفع 1.3.6 تحديثاً لإصدار سابق في المتجر: التثبيت من سورة/آية إلى سورة/آية والبداية بعد آخر تثبيت، وتنبيه عند تداخل نطاق الحفظ أو المراجعة أو التثبيت مع عمل سابق، ورسالة أوضح عند رفض الموضع، والإلغاء يعيد البداية المقترحة، وعرض أدق لتنسيق الكتب.
 
 ### English
 
@@ -126,7 +126,7 @@ Select **18 and over** as the sole target age group. The academy provisions acco
 
 ## Release sequence
 
-1. Open Production, create a release, upload the verified `1.3.5+5013` bundle, add the release notes above, and save the draft. Confirm Play App Signing at setup. [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
+1. Open Production, create a release, upload the verified `1.3.6+5014` bundle, add the release notes above, and save the draft. Confirm Play App Signing at setup. [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
 2. D193 skips Internal testing. The academy’s personal Play account was created in 2020. The closed-test rule for personal accounts created after November 13, 2023 does not apply. [Google Play testing rules](https://support.google.com/googleplay/android-developer/answer/14151465)
 3. Complete Data safety, app access with working demo credentials, graphics, and the required Console forms before production review. The owner submits the release for review and publishes it.
 5. After launch, add the public Play link next to the APK download as approved in D179. For future website releases, Play Console offers a signed universal APK from the same bundle. Using that artifact on the website keeps the signing key consistent across both channels and gives current debug-APK users a one-time migration. [Download a Play-signed universal APK](https://support.google.com/googleplay/android-developer/answer/9844279)
