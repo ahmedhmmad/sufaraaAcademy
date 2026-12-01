@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hifzCells, type CircleExportRow } from './circle-export';
+import { hifzCells, sheetWorkingDays, type CircleExportRow } from './circle-export';
 
 const row = (notes: string, extra: Partial<CircleExportRow> = {}): CircleExportRow => ({
   student_id: 's', name: 'طالب', birth_date: null, new_quarters: 20, review_quarters: 40, from_idx: null, to_idx: null,
@@ -34,5 +34,17 @@ describe('نطاق التثبيت في التقرير الشهري (D200)', () =
     const c = hifzCells(row('', tathbeet));
     expect(c.from).toBe('—');
     expect(c.to).toBe('—');
+  });
+});
+
+describe('أيام دوام حلقة الركيزة (spec/99)', () => {
+  it('حلقة الركيزة: الحضور من سجلات الطالب لا (أيام الدوام − الغياب)', () => {
+    const wd = sheetWorkingDays({ working_days: 20, attendance_source: 'rakeeza' });
+    expect(wd).toBeNull();
+    expect(hifzCells(row('', { attendance_days: 16, absence_days: 2 }), wd).attendance).toBe(16);
+  });
+  it('الحلقة بجدولها: أيام الدوام − الغياب كما هي', () => {
+    const wd = sheetWorkingDays({ working_days: 20, attendance_source: 'schedule' });
+    expect(hifzCells(row('', { attendance_days: 16, absence_days: 2 }), wd).attendance).toBe(18);
   });
 });

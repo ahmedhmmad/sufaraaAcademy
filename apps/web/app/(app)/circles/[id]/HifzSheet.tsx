@@ -6,7 +6,7 @@ import { PdfDownload } from '@/components/PdfDownload';
 // (الحفظ الجديد من/إلى وصفحاته، والمراجعة، والحفظ بالكامل، وأيام الحضور، والملاحظات). يُبنى من الأعمال اليومية، فلا إدخال هنا.
 import { useRouter } from 'next/navigation';
 import { btnGhost, inputCls } from '@/components/ui';
-import { headerFields, hifzCells, reportTitle, type CircleExport } from '@/lib/reports/circle-export';
+import { headerFields, hifzCells, reportTitle, sheetWorkingDays, type CircleExport } from '@/lib/reports/circle-export';
 import { TeacherSheetUpload } from '@/components/TeacherSheetUpload';
 
 const th = 'border border-navy bg-gold px-2 py-1.5 text-center text-xs font-extrabold text-navy';
@@ -50,7 +50,7 @@ export function HifzSheet({ d, circleId, month }: { d: CircleExport; circleId: s
             </thead>
             <tbody>
               {d.rows.map((r, i) => {
-                const c = hifzCells(r, d.working_days);
+                const c = hifzCells(r, sheetWorkingDays(d));
                 return (
                   <tr key={r.student_id} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
                     <td className={td}>{i + 1}</td>
