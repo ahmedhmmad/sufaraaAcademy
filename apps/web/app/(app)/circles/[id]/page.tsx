@@ -28,6 +28,7 @@ import { RenameCircle } from './RenameCircle';
 import { CirclePrograms } from './CirclePrograms';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
+import { BulkProgram } from './BulkProgram';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm, type SlotTimes } from './ScheduleForm';
 import { StudentsSheet } from './StudentsSheet';
@@ -65,7 +66,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
     supabase.from('courses').select('*').eq('circle_id', id).maybeSingle(),
     supabase
       .from('enrollments')
-      .select('id, version, start_date, students(id, profiles!students_profile_id_fkey(full_name, username))')
+      .select('id, version, start_date, program, students(id, profiles!students_profile_id_fkey(full_name, username))')
       .eq('circle_id', id)
       .eq('status', 'active')
       .order('start_date'),
@@ -261,6 +262,18 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
               <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل طلاب في الحلقة</summary>
               <div className="mt-3">
                 <EnrollMany circleId={id} students={studentOptions} capacityLeft={row.capacity ? Math.max(0, row.capacity - count) : null} programs={circle.type === 'hifz' ? ((circle.programs as string[] | null) ?? ['hifz']) : []} />
+              </div>
+            </details>
+          ) : null}
+          {canEnroll && circle.type === 'hifz' && count ? (
+            <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
+              <summary className="cursor-pointer text-sm font-bold text-navy">تغيير برنامج الطلاب دفعة واحدة</summary>
+              <div className="mt-3">
+                <BulkProgram
+                  circleId={id}
+                  programs={(circle.programs as string[] | null) ?? ['hifz']}
+                  rows={enrollments!.map((e) => ({ enrollmentId: e.id, name: (e.students as unknown as { profiles: Named | null } | null)?.profiles?.full_name ?? '—', program: (e.program as string | null) ?? null }))}
+                />
               </div>
             </details>
           ) : null}
