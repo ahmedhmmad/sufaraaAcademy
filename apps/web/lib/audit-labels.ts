@@ -106,6 +106,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   rakeeza_key_set: 'ضبط مفتاح التكامل مع الركيزة',
   rakeeza_key_cleared: 'حذف مفتاح التكامل مع الركيزة',
   rakeeza_link_set: 'قرار ربط في التكامل مع الركيزة',
+  rakeeza_section_type: 'نوع شعبة في التكامل مع الركيزة',
+  rakeeza_program_type: 'نوع برنامج في التكامل مع الركيزة',
   rakeeza_conflict_resolved: 'حسم تعارض في مزامنة الركيزة',
   student_created_from_rakeeza: 'إنشاء طالب من مزامنة الركيزة',
   teacher_sheet_imported: 'رفع تقرير شهر المعلم',

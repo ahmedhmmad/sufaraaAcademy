@@ -104,7 +104,7 @@ export default async function RakeezaPage() {
         </div>
       </Section>
 
-      <Section title="ربط الشعب" subtitle="«قراءة عربية» ← الدورة المطابقة تُسمّى «قراءة عربية - <الشعبة>»، وبلا مطابقة دورة جديدة بلا معلم؛ و«تحفيظ القرآن الكريم» ← حلقة تحفيظ تُنشأ تلقائياً">
+      <Section title="ربط الشعب" subtitle="لكل شعبة نوع تختاره: «حلقة تحفيظ» تُنشأ تلقائياً ويُدار محفّظها وأيامها، و«دورة» تُطابَق بالاسم أو تُنشأ بلا معلم. الافتراضي من برنامجها: التحفيظ حلقات، والقراءة العربية دورات">
         <RakeezaLinks kind="section" list={(sections.data ?? { items: [], options: [] }) as LinkList} pending={pending.section ?? 0} />
       </Section>
 

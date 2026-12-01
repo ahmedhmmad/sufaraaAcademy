@@ -212,7 +212,7 @@ set local role authenticated;
 select is(public.rakeeza_link_set('student', 'b2300000-0000-0000-0000-00000000ae02', 'link', 'b2300000-0000-0000-0000-0000000000d2') ->> 'ok', 'true', 'المدير يربط الشبيه');
 select throws_ok($$select public.rakeeza_link_set('student', 'b2300000-0000-0000-0000-00000000ae01', 'link', 'b2300000-0000-0000-0000-0000000000d2')$$,
   'P0001', 'conflict', 'ولا يُربط طالب واحد بسجلين في الركيزة');
-select is(jsonb_array_length(public.rakeeza_links_list('section') -> 'options'), 3, 'قائمة الشعب تحمل دورات المركز للاختيار');
+select is((select count(*)::int from jsonb_array_elements(public.rakeeza_links_list('section') -> 'options') o where o ->> 'type' = 'course'), 3, 'قائمة الشعب تحمل دورات المركز للاختيار (ومعها حلقات التحفيظ، spec/97)');
 -- حسم تعارض الاسم: «احتفظ بسفراء»، والتشغيل التالي بالقيمة نفسها لا يعيده
 select is(public.rakeeza_conflict_resolve((select id from cf1), 'local') ->> 'ok', 'true', 'المدير يحتفظ بقيمة سفراء');
 reset role;
