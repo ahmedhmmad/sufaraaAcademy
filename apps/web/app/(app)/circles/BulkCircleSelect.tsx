@@ -132,7 +132,7 @@ export function BulkDeleteBar() {
             <Link href="/circles/deleted" className="font-bold text-gold-700 underline">
               المحذوفات
             </Link>{' '}
-            لتُستعاد أو تُحذف نهائياً.
+            لتُستعاد أو تُحذف نهائياً. وما كان مربوطاً بشعبة في الركيزة يُفكّ ربطه، فتُنشئ المزامنة التالية بدله.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <label className="text-sm">
