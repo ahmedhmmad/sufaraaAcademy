@@ -8,7 +8,7 @@ import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { DOW_LABELS } from './labels';
 import { RakeezaConflicts, type Conflict } from './RakeezaConflicts';
-import { RakeezaLinks, type LinkList } from './RakeezaLinks';
+import { RakeezaLinks, type LinkList, type SectionPrograms } from './RakeezaLinks';
 import { RakeezaRuns, type Run } from './RakeezaRuns';
 import { RakeezaSettingsForm, type RakeezaSettings } from './RakeezaSettingsForm';
 import { RakeezaSyncPanel } from './RakeezaSyncPanel';
@@ -72,13 +72,14 @@ export default async function RakeezaPage() {
     );
   }
 
-  const [settings, conflicts, sections, teachers, students, centers] = await Promise.all([
+  const [settings, conflicts, sections, teachers, students, centers, sectionPrograms] = await Promise.all([
     supabase.rpc('get_rakeeza_settings'),
     supabase.rpc('rakeeza_conflicts_list'),
     supabase.rpc('rakeeza_links_list', { p_kind: 'section' }),
     supabase.rpc('rakeeza_links_list', { p_kind: 'teacher' }),
     supabase.rpc('rakeeza_links_list', { p_kind: 'student' }),
     supabase.from('centers').select('id, name').order('name'),
+    supabase.rpc('rakeeza_section_programs'),
   ]);
   if (settings.error) throw new Error(settings.error.message);
   const s = settings.data as RakeezaSettings;
@@ -105,7 +106,7 @@ export default async function RakeezaPage() {
       </Section>
 
       <Section title="ربط الشعب" subtitle="لكل شعبة نوع تختاره: «حلقة تحفيظ» تُنشأ تلقائياً ويُدار محفّظها وأيامها، و«دورة» تُطابَق بالاسم أو تُنشأ بلا معلم. الافتراضي من برنامجها: التحفيظ حلقات، والقراءة العربية دورات">
-        <RakeezaLinks kind="section" list={(sections.data ?? { items: [], options: [] }) as LinkList} pending={pending.section ?? 0} />
+        <RakeezaLinks kind="section" list={(sections.data ?? { items: [], options: [] }) as LinkList} pending={pending.section ?? 0} programs={(sectionPrograms.data ?? null) as SectionPrograms | null} />
       </Section>
 
       <Section title="ربط المحفّظين" subtitle="بالجوال آلياً؛ وغير المطابَق يُختار له موظف (يُضاف معلماً في المركز ومحفّظاً لحلقته)">

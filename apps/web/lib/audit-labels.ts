@@ -108,6 +108,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   rakeeza_key_cleared: 'حذف مفتاح التكامل مع الركيزة',
   circle_default_program_set: 'تغيير البرنامج الافتراضي للحلقة',
   student_login_to_national_id: 'اعتماد رقم الهوية اسماً لدخول الطالب',
+  rakeeza_section_program: 'تغيير برنامج شعب الركيزة',
   rakeeza_link_set: 'قرار ربط في التكامل مع الركيزة',
   rakeeza_section_type: 'نوع شعبة في التكامل مع الركيزة',
   rakeeza_program_type: 'نوع برنامج في التكامل مع الركيزة',
