@@ -161,8 +161,13 @@ class _FormState extends ConsumerState<_Form> {
   String? _error;
   ({String id, String login, String password})? _pending;
 
-  /// آخر اسم ملأه رقم الهوية (D170): يُستبدل ما دام المستخدم لم يكتب اسماً بنفسه
-  String _loginFromId = '';
+  /// D238: اعتماد رقم الهوية اسماً للدخول لطالب قائم باسم قديم (الافتراضي مفعَّل)
+  bool _switchLogin = true;
+  String _typedId = '';
+  bool get _canSwitch {
+    final u = nationalIdToUsername(_typedId);
+    return _edit && u != null && u != (_st?['username'] as String?) && _st?['pending_identity'] != true;
+  }
 
   Map<String, dynamic>? get _circle => _circles.where((c) => c['id'] == _circleId).firstOrNull;
   bool get _showDirection =>
@@ -195,6 +200,12 @@ class _FormState extends ConsumerState<_Form> {
     final juzRaw = _juz.text.trim();
     if (juzRaw.isNotEmpty && !RegExp(r'^([0-9]|[12][0-9]|30)$').hasMatch(juzRaw)) return setState(() => _error = 'عدد الأجزاء التي يحفظها من 0 إلى 30');
     final nid = _nid.text.trim();
+    // D238: التسجيل الجديد برقم الهوية وحده، وهو اسم الدخول
+    final newLogin = nationalIdToUsername(nid);
+    if (!_edit && _pending == null && newLogin == null) {
+      return setState(() => _error = 'رقم الهوية مطلوب: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)، وهو اسم دخول الطالب');
+    }
+    String? switchedTo;
     if (nid.isNotEmpty && !RegExp(r'^[0-9A-Za-z\s\-_.]{4,30}$').hasMatch(nid)) {
       return setState(() => _error = 'رقم الهوية غير صالح: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)');
     }
@@ -227,7 +238,10 @@ class _FormState extends ConsumerState<_Form> {
         'p_ahkam': _ahkamSet.toList(),
         'p_start_date': _start != null && _start != _en?['start_date'] ? _start : null,
       });
-      if (nid.isNotEmpty) await api.saveNationalId(id, nid);
+      if (nid.isNotEmpty) {
+        final r = await api.saveNationalId(id, nid, switchLogin: _canSwitch && _switchLogin);
+        switchedTo = (r['switched'] as Map?)?['username'] as String?;
+      }
       // الحفظ والاتجاه (D173، يعدّل D78): يُرسل ما تغيّر منها فقط، والخادم يعيد اشتقاق الإتمامات
       final plan = _plan;
       if (plan != null && _showDirection && plan['locked'] != true) {
@@ -248,15 +262,12 @@ class _FormState extends ConsumerState<_Form> {
         ref.invalidate(appStudentProvider(id));
         ref.invalidate(appStudentsProvider);
         if (mounted) {
-          showToast(context, 'حُفظت بيانات الطالب');
+          showToast(context, switchedTo == null ? 'حُفظت بيانات الطالب' : 'حُفظت البيانات، واسم دخول الطالب الآن: $switchedTo (كلمة مروره كما هي)');
           context.pop();
         }
         return;
       }
-      final login = _login.text.trim();
-      if (_pending == null && !RegExp(r'^[a-z0-9._]{4,30}$').hasMatch(login)) {
-        throw _FormError('اسم الدخول من 4 إلى 30: حروف لاتينية صغيرة وأرقام ونقطة وشرطة سفلية');
-      }
+      final login = newLogin ?? _pending?.login ?? '';
       // حساب أُنشئ وتعذّر تسجيله أو حفظه: الإعادة تكمل عليه ولا تنشئ حساباً ثانياً
       var pending = _pending;
       if (pending == null) {
@@ -331,21 +342,20 @@ class _FormState extends ConsumerState<_Form> {
             ? _drop<String?>(_courseProgram, {null: 'دورة الحلقة', for (final p in _courses) p['id'] as String: p['name'] as String}, (v) => setState(() => _courseProgram = v))
             : _drop<String>(_program, {for (final p in _hifz) p['code'] as String: p['name'] as String}, (v) => setState(() => _program = v)),
       ),
-      _F(
-        'اسم الدخول',
-        _edit || _pending != null
-            ? _ReadOnly(_st?['username'] as String? ?? _pending?.login ?? '—', ltr: true)
-            : TextField(controller: _login, textDirection: TextDirection.ltr, autocorrect: false),
-      ),
+      if (_edit || _pending != null) _F('اسم الدخول', _ReadOnly(_st?['username'] as String? ?? _pending?.login ?? '—', ltr: true)),
       _F('رقم الهوية', TextField(
           controller: _nid,
           textDirection: TextDirection.ltr,
-          onChanged: (v) {
-            if (_edit || (_login.text.isNotEmpty && _login.text != _loginFromId)) return;
-            _loginFromId = nationalIdToUsername(v) ?? '';
-            _login.text = _loginFromId;
-          },
+          onChanged: (v) => setState(() => _typedId = v),
           decoration: InputDecoration(hintText: _d['national_id'] as String?, hintTextDirection: TextDirection.ltr))),
+      if (_canSwitch)
+        CheckboxListTile(
+          value: _switchLogin,
+          onChanged: (v) => setState(() => _switchLogin = v ?? true),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text('اعتماد رقم الهوية اسماً للدخول بدل «${_st?['username'] ?? ''}» (تبقى كلمة المرور، ويتوقف الاسم القديم)'),
+        ),
       _F(
         'تاريخ الميلاد',
         _DateField(value: birthHidden ? '••••-••-••' : _birth, onTap: () => _pickDate(_birth, (v) => setState(() => _birth = v))),

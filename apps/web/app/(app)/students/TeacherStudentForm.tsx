@@ -10,13 +10,13 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { btnPrimary, inputCls } from '@/components/ui';
-import { adminApi, rpc, saveNationalIdChange, type CompletedIdentity } from '@/lib/client-api';
+import { adminApi, rpc, saveNationalIdChange, type CompletedIdentity, type SwitchedLogin } from '@/lib/client-api';
 import { AHKAM, DELIVERY } from '@/lib/labels';
 import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 import { positionOf, quranIndex, SURAHS } from '@/lib/quran';
-import { fillUsernameFromId } from '@/lib/identity';
+import { nationalIdToUsername } from '@/lib/identity';
 
 export interface TeacherFormCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[] }
 export interface TeacherFormStudent {
@@ -66,10 +66,16 @@ export function TeacherStudentForm({
   const router = useRouter();
   const { busy, error, ready, run, setError } = useAction();
   const [circleId, setCircleId] = useState(student?.circle?.id ?? circles[0]?.id ?? '');
+  const [switchedTo, setSwitchedTo] = useState<{ username: string; studentId: string } | null>(null);
   const [created, setCreated] = useState<{ login: string; password: string; studentId: string } | null>(null);
   // حساب أُنشئ وتعذّر تسجيله أو حفظه (مثل حلقة لا تناسب جنس الطالب): الإعادة تكمل عليه ولا تنشئ حساباً ثانياً
   const [pending, setPending] = useState<{ id: string; login: string; password: string } | null>(null);
   const [birthFocus, setBirthFocus] = useState(false);
+  // D238: رقم الهوية المكتوب (لعرض خيار اعتماده اسماً للدخول) وقرار المعلم فيه
+  const [typedId, setTypedId] = useState('');
+  const [switchLogin, setSwitchLogin] = useState(true);
+  const idLogin = nationalIdToUsername(typedId);
+  const canSwitch = !!student && !student.pending_identity && !!idLogin && idLogin !== student.login;
   const birthHidden = !!student?.birth_set && !student.birth_date && !birthFocus;
   const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
   const [programCode, setProgramCode] = useState(student?.program ?? hifzPrograms[0]?.code ?? '');
@@ -110,6 +116,10 @@ export function TeacherStudentForm({
       }
     }
     const completed: { value: CompletedIdentity | null } = { value: null };
+    const switched: { value: SwitchedLogin | null } = { value: null };
+    // D238: التسجيل الجديد برقم الهوية وحده، وهو اسم الدخول
+    const newLogin = nationalIdToUsername(nidRaw);
+    if (!student && !pending && !newLogin) return setError('رقم الهوية مطلوب: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)، وهو اسم دخول الطالب');
     if (student?.pending_identity && !nidRaw) return setError('أدخل رقم هوية الطالب: حسابه موقوف حتى إدخاله («بيانات ناقصة»)');
     const save = async (id: string) => {
       const saved = await rpc('save_student', {
@@ -128,10 +138,11 @@ export function TeacherStudentForm({
         p_start_date: start && start !== student?.start_date ? start : null,
       });
       if (!saved.ok) return saved;
-      const nid = await saveNationalIdChange(id, nidRaw, false, student?.national_id_hint ?? null);
+      const nid = await saveNationalIdChange(id, nidRaw, false, student?.national_id_hint ?? null, canSwitch && switchLogin);
       if (nid && !nid.ok) return nid;
       // D228: اكتمل حساب الطالب المؤقت بهويته: يُعرض اسم الدخول وكلمة البداية مرة واحدة
       if (nid?.ok && nid.data.identity) completed.value = nid.data.identity;
+      if (nid?.ok && nid.data.switched) switched.value = nid.data.switched;
       // الحفظ والاتجاه: يُرسل ما تغيّر منها فقط (تغيير الاتجاه أو البداية يعيد اشتقاق الإتمامات في الخادم)
       const plan = student?.plan;
       if (plan && showDirection && plan.editable) {
@@ -157,12 +168,13 @@ export function TeacherStudentForm({
         refresh: false,
         onOk: () => {
           if (completed.value) setCreated({ login: completed.value.username, password: completed.value.temporary_password, studentId: student.id });
+          else if (switched.value) setSwitchedTo({ username: switched.value.username, studentId: student.id });
           else router.push(`/students/${student.id}`);
         },
       });
       return;
     }
-    const login = v('username');
+    const login = newLogin ?? pending?.login ?? '';
     const password = { value: '' };
     await run(
       async () => {
@@ -194,6 +206,18 @@ export function TeacherStudentForm({
       { refresh: false, onOk: (d) => { setPending(null); setCreated({ login: pending?.login ?? login, password: password.value, studentId: d.studentId }); } },
     );
   }
+
+  if (switchedTo)
+    return (
+      <div className="card space-y-4">
+        <p className="rounded-xl border border-gold bg-gold-soft px-4 py-3 text-sm font-bold text-navy">
+          صار اسم دخول الطالب رقم هويته: <bdi dir="ltr" className="font-extrabold">{switchedTo.username}</bdi>. كلمة مروره كما هي، ولا يصلح اسم الدخول القديم بعد الآن، فأخبره بالاسم الجديد.
+        </p>
+        <Link className="gold-button inline-flex" href={`/students/${switchedTo.studentId}`}>
+          فتح ملف الطالب
+        </Link>
+      </div>
+    );
 
   if (created)
     return (
@@ -250,19 +274,24 @@ export function TeacherStudentForm({
           <F label="اسم الدخول :">
             <input readOnly dir="ltr" value={student?.login ?? pending?.login ?? '—'} className={`${inputCls} bg-paper`} />
           </F>
-        ) : (
-          <F label="اسم الدخول :">
-            <input name="username" required dir="ltr" pattern="[a-z0-9._]{4,30}" className={inputCls} />
-          </F>
-        )}
+        ) : null}
         {student?.pending_identity ? (
           <p role="note" className="rounded-xl border border-gold bg-gold-soft px-3 py-2 text-sm font-bold text-gold-700 sm:col-span-2">
             بيانات ناقصة: سُجِّل الطالب من تقرير المعلم باسم دخول مؤقت ({student.login}) وحسابه موقوف. أدخل رقم هويته فيصير اسم دخوله رقم الهوية ويُفعَّل حسابه.
           </p>
         ) : null}
         <F label="رقم الهوية :">
-          <input name="national_id" dir="ltr" maxLength={30} autoComplete="off" onInput={(e) => fillUsernameFromId(e.currentTarget)} placeholder={student?.national_id_hint ?? ''} className={inputCls} />
+          <input name="national_id" required={!student && !pending} dir="ltr" maxLength={30} autoComplete="off" onInput={(e) => setTypedId(e.currentTarget.value)} placeholder={student?.national_id_hint ?? ''} className={inputCls} />
+          {!student && !pending ? <span className="mt-1 block text-xs text-ink-muted">هو اسم دخول الطالب</span> : null}
         </F>
+        {canSwitch ? (
+          <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-sm text-navy sm:col-span-2">
+            <input type="checkbox" checked={switchLogin} onChange={(e) => setSwitchLogin(e.target.checked)} className="mt-1 h-4 w-4 accent-gold" />
+            <span>
+              اعتماد رقم الهوية اسماً للدخول بدل «<bdi dir="ltr">{student?.login}</bdi>» (إن لم يكن الرقم مسجَّلاً لطالب آخر). تبقى كلمة مروره كما هي، ويتوقف الاسم القديم.
+            </span>
+          </label>
+        ) : null}
         <F label="تاريخ الميلاد :">
           <input
             name="birth_date"
