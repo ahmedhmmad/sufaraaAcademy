@@ -24,10 +24,18 @@ const toUsername = (id) => {
 
 const profiles = [];
 for (let from = 0; ; from += 500) {
-  const { data, error } = await db.from('profiles').select('id, username, national_id_enc, students!inner(pending_identity)').eq('account_kind', 'student').not('national_id_enc', 'is', null).order('id').range(from, from + 499);
+  const { data, error } = await db.from('profiles').select('id, username, national_id_enc').eq('account_kind', 'student').not('national_id_enc', 'is', null).order('id').range(from, from + 499);
   if (error) throw new Error(error.message);
   profiles.push(...data);
   if (data.length < 500) break;
+}
+// «بيانات ناقصة»: الجدولان بينهما أكثر من علاقة، فيُقرأ كل منهما وحده
+const pendingIds = new Set();
+for (let from = 0; ; from += 1000) {
+  const { data, error } = await db.from('students').select('profile_id').eq('pending_identity', true).order('profile_id').range(from, from + 999);
+  if (error) throw new Error(error.message);
+  for (const r of data) pendingIds.add(r.profile_id);
+  if (data.length < 1000) break;
 }
 const allNames = new Map();
 for (let from = 0; ; from += 1000) {
@@ -39,8 +47,7 @@ for (let from = 0; ; from += 1000) {
 
 const out = { apply, candidates: profiles.length, switched: 0, already: 0, pending_skipped: 0, taken: [], invalid: [], failed: [] };
 for (const p of profiles) {
-  const st = Array.isArray(p.students) ? p.students[0] : p.students;
-  if (st?.pending_identity) { out.pending_skipped++; continue; }
+  if (pendingIds.has(p.id)) { out.pending_skipped++; continue; }
   let nid;
   try {
     nid = normalizeNationalId(decryptPii(Buffer.from(p.national_id_enc.slice(2), 'hex').toString('utf8')));
