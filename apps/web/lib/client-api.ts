@@ -94,17 +94,18 @@ export async function adminApi<T = Record<string, unknown>>(path: string, body: 
 /** رقم الهوية المشفر (D82): يُرسل إلى خادم التطبيق ليُشفَّر هناك (لا يمر بـ RPC). id معرّف الحساب أو الطالب؛ null يمسح. */
 /** D228: حفظ هوية طالب «بيانات ناقصة» يكمل حسابه: اسم المستخدم الجديد وكلمة البداية (تُعرض مرة واحدة) */
 export interface CompletedIdentity { username: string; temporary_password: string }
-export async function saveNationalId(id: string, value: string | null): Promise<Result<{ saved: boolean; last4: string | null; identity?: CompletedIdentity }>> {
+export interface SwitchedLogin { username: string; old_username: string | null }
+export async function saveNationalId(id: string, value: string | null, switchLogin = false): Promise<Result<{ saved: boolean; last4: string | null; identity?: CompletedIdentity; switched?: SwitchedLogin }>> {
   const { data } = await createSupabaseBrowser().auth.getSession();
   const token = data.session?.access_token;
   if (!token) return { ok: false, code: 'unauthenticated', message: MESSAGE_AR.unauthenticated };
   const res = await fetch(`/api/v1/people/${id}/national-id`, {
     method: 'PUT',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ national_id: value }),
+    body: JSON.stringify({ national_id: value, ...(switchLogin ? { switch_login: true } : {}) }),
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.ok) return { ok: true, data: json as { saved: boolean; last4: string | null; identity?: CompletedIdentity } };
+  if (res.ok) return { ok: true, data: json as { saved: boolean; last4: string | null; identity?: CompletedIdentity; switched?: SwitchedLogin } };
   const code = typeof json.code === 'string' ? json.code : 'internal';
   return { ok: false, code, message: describe(code, (json.details ?? {}) as Record<string, unknown>) };
 }
@@ -113,9 +114,9 @@ export async function saveNationalId(id: string, value: string | null): Promise<
  * رقم الهوية بعد حفظ نموذج (D82): رقم جديد يُحفظ مشفراً؛ ومن يرى الرقم كاملاً (full) يمسحه بتفريغ الحقل؛
  * والفراغ أو القيمة نفسها لا يمسان شيئاً (من يراه مقنَّعاً لا يمسحه). null = لا حاجة لطلب.
  */
-export async function saveNationalIdChange(id: string, typed: string, full: boolean, current: string | null) {
+export async function saveNationalIdChange(id: string, typed: string, full: boolean, current: string | null, switchLogin = false) {
   const nid = typed.trim();
-  if (nid && nid !== (full ? (current ?? '') : '')) return saveNationalId(id, nid);
+  if (nid && nid !== (full ? (current ?? '') : '')) return saveNationalId(id, nid, switchLogin);
   if (!nid && full && current) return saveNationalId(id, null);
   return null;
 }

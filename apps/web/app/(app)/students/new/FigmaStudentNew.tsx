@@ -11,7 +11,7 @@ import { normalizePhone, PHONE_HINT } from '@/lib/phone';
 import { pagesToQuarters } from '@/lib/quarters';
 import { useAction } from '@/lib/use-action';
 import { useHifzPrograms } from '@/lib/use-hifz-programs';
-import { fillUsernameFromId } from '@/lib/identity';
+import { nationalIdToUsername } from '@/lib/identity';
 
 
 const field = 'w-full rounded-xl border border-[#d6dbe5] bg-white px-3 py-2.5 text-xs text-ink focus:border-gold focus:outline-none';
@@ -67,7 +67,9 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
     const quarters = pagesRaw ? pagesToQuarters(pagesRaw) : null;
     if (pagesRaw && quarters === null) return setLocalError('عدد صفحات الخطة رقم موجب، الكسور مقبولة (مثل 10 أو 12.5)');
     const juz = v('memorized_juz');
-    const login = v('username');
+    // D238: التسجيل الجديد برقم الهوية وحده، وهو اسم الدخول
+    const login = nationalIdToUsername(v('national_id'));
+    if (!login) return setLocalError('رقم الهوية مطلوب: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)، وهو اسم دخول الطالب');
     const password = { value: '' };
     await run(
       async () => {
@@ -137,11 +139,8 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           <L title="اسم الطالب رباعياً" wide>
             <input className={field} name="full_name" required minLength={2} maxLength={120} />
           </L>
-          <L title="اسم الدخول (رقم الطالب)" hint="أحرف لاتينية صغيرة وأرقام ونقطة وشرطة سفلية (4 إلى 30)">
-            <input className={field} name="username" required dir="ltr" pattern="[a-z0-9._]{4,30}" autoCapitalize="none" />
-          </L>
-          <L title="رقم الهوية">
-            <input className={field} name="national_id" dir="ltr" maxLength={30} onInput={(e) => fillUsernameFromId(e.currentTarget)} />
+          <L title="رقم الهوية" hint="هو اسم دخول الطالب">
+            <input className={field} name="national_id" required dir="ltr" maxLength={30} autoComplete="off" />
           </L>
           <L title="تاريخ الميلاد">
             <input className={field} name="birth_date" type="date" />

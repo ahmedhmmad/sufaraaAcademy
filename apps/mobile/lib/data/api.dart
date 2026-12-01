@@ -293,7 +293,8 @@ class TeacherApi {
       _http('POST', '/me/password', {'current_password': current, 'new_password': next});
 
   /// رقم الهوية يُشفَّر في خادم التطبيق (D82)؛ null يمسح
-  Future<Map<String, dynamic>> saveNationalId(String id, String? value) => _http('PUT', '/people/$id/national-id', {'national_id': value});
+  Future<Map<String, dynamic>> saveNationalId(String id, String? value, {bool switchLogin = false}) =>
+      _http('PUT', '/people/$id/national-id', {'national_id': value, if (switchLogin) 'switch_login': true});
 
   // المراسلات والكتب والتوقيع (D158 م-ج): نفس دوال الويب
   Future<List<dynamic>> messageRecipients(String q) async =>

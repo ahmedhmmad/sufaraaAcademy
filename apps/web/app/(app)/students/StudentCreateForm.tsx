@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
 import { btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
-import { adminApi } from '@/lib/client-api';
+import { adminApi, saveNationalId } from '@/lib/client-api';
+import { nationalIdToUsername } from '@/lib/identity';
 import { useAction } from '@/lib/use-action';
 
 export function StudentCreateForm({ centers, defaultCenterId }: { centers: { id: string; name: string }[]; defaultCenterId?: string }) {
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, ready, run, setError } = useAction();
   const [open, setOpen] = useState(false);
   const [creds, setCreds] = useState<{ login: string; password: string; studentId?: string } | null>(null);
 
@@ -16,19 +17,28 @@ export function StudentCreateForm({ centers, defaultCenterId }: { centers: { id:
     e.preventDefault();
     const form = e.currentTarget;
     const f = new FormData(form);
-    const username = String(f.get('username')).trim();
+    // D238: التسجيل الجديد برقم الهوية وحده، وهو اسم الدخول
+    const nationalId = String(f.get('national_id') ?? '').trim();
+    const username = nationalIdToUsername(nationalId);
+    if (!username) return setError('رقم الهوية غير صالح: أرقام وحروف لاتينية فقط (4 إلى 30 خانة)');
     const gender = String(f.get('gender') ?? '');
     const birth = String(f.get('birth') ?? '');
     await run(
-      () =>
-        adminApi<{ temporary_password: string; student_id?: string }>('/users', {
+      async () => {
+        const made = await adminApi<{ temporary_password: string; student_id?: string }>('/users', {
           kind: 'student',
           full_name: String(f.get('full_name')),
           center_id: String(f.get('center_id')),
           username,
           ...(gender ? { gender } : {}),
           ...(birth ? { birth_date: birth } : {}),
-        }),
+        });
+        if (!made.ok || !made.data.student_id) return made;
+        // الهوية تُشفَّر في الخادم؛ فشل حفظها لا يلغي الحساب (يكملها من ملف الطالب)
+        const nid = await saveNationalId(made.data.student_id, nationalId);
+        if (!nid.ok) return { ok: false as const, code: nid.code, message: `أُنشئ الحساب (${username}) لكن تعذّر حفظ رقم الهوية: ${nid.message}` };
+        return made;
+      },
       {
         onOk: (d) => {
           setCreds({ login: username, password: d.temporary_password, studentId: d.student_id });
@@ -75,8 +85,8 @@ export function StudentCreateForm({ centers, defaultCenterId }: { centers: { id:
             ))}
           </select>
         </Field>
-        <Field label="اسم المستخدم" htmlFor="st-user" hint="بحروف لاتينية صغيرة وأرقام ونقطة وشرطة سفلية، 4 إلى 30 (مثل ahmad.k23). به يدخل الطالب">
-          <input id="st-user" name="username" required dir="ltr" pattern="[a-z0-9._]{4,30}" autoCapitalize="none" className={`${inputCls} text-left`} />
+        <Field label="رقم الهوية" htmlFor="st-nid" hint="هو اسم دخول الطالب">
+          <input id="st-nid" name="national_id" required dir="ltr" maxLength={30} autoComplete="off" className={`${inputCls} text-left`} />
         </Field>
         <Field label="الجنس" htmlFor="st-gender" hint="يُستخدم للتحقق من ملاءمة الحلقات المخصصة">
           <select id="st-gender" name="gender" defaultValue="" className={inputCls}>

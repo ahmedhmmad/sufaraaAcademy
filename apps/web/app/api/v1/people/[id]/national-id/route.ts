@@ -8,11 +8,11 @@ import { createAdminClient } from '@/lib/server/admin-client';
 import { academyDomain } from '@/lib/server/config';
 import { readNationalId, writeNationalId } from '@/lib/server/national-id';
 import { normalizeNationalId } from '@/lib/server/pii';
-import { completePendingIdentity } from '@/lib/server/student-identity';
+import { completePendingIdentity, switchLoginToNationalId } from '@/lib/server/student-identity';
 import { createUserClient } from '@/lib/server/user-client';
 import { UUID_RE } from '@/lib/uuid';
 
-const body = z.object({ national_id: z.string().max(40).nullable() }).strict();
+const body = z.object({ national_id: z.string().max(40).nullable(), switch_login: z.boolean().optional() }).strict();
 
 async function actor(request: Request, params: Promise<{ id: string }>) {
   const { id } = await params;
@@ -27,12 +27,14 @@ async function actor(request: Request, params: Promise<{ id: string }>) {
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const { id, user, actorId } = await actor(request, context.params);
-    const { national_id } = await readJsonBody(request, body);
+    const { national_id, switch_login } = await readJsonBody(request, body);
     const out = await writeNationalId(user, actorId, id, national_id);
     // D228: الطالب «بيانات ناقصة» يكتمل حسابه بحفظ هويته (اسم المستخدم = الرقم، وكلمة البداية، ورفع الإيقاف)
     const normalized = national_id == null ? null : normalizeNationalId(national_id);
     const identity = normalized ? await completePendingIdentity(createAdminClient(), academyDomain(), actorId, out.person, normalized) : null;
-    return NextResponse.json({ saved: true, last4: out.last4, ...(identity ? { identity } : {}) }, { headers: { 'cache-control': 'private, no-store' } });
+    // D238: طالب قائم مكتمل: اعتماد رقم الهوية اسماً للدخول بطلب المعلم (بعد أن حُفظ الرقم غير مكرر)
+    const switched = normalized && !identity && switch_login ? await switchLoginToNationalId(createAdminClient(), academyDomain(), actorId, out.person, normalized) : null;
+    return NextResponse.json({ saved: true, last4: out.last4, ...(identity ? { identity } : {}), ...(switched ? { switched } : {}) }, { headers: { 'cache-control': 'private, no-store' } });
   } catch (e) {
     return errorResponse(e);
   }
