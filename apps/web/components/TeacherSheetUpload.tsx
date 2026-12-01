@@ -40,6 +40,8 @@ interface CenterStudent {
   id: string;
   name: string;
   other_circle: string | null;
+  /** مسجل في هذه الحلقة بتاريخ بعد أول شهر التقرير: يُقدَّم بدء تسجيله */
+  later?: boolean;
 }
 interface Decision {
   /** معرّف الطالب، أو null إن فكّ الرافع الربط المقترح */
@@ -105,6 +107,7 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
         daily: { new_quarters: 0, review_quarters: 0, reading_pages: 0, tathbeet_quarters: 0, attendance: 0 },
       };
       if (!prog || !ctx.circle_programs.some((p) => p.code === prog)) errors.push('اختر للطالب برنامجاً من برامج الحلقة');
+      else if (ex.later) warns.push(`«${ex.name}» مسجل في هذه الحلقة بعد بداية الشهر: يُقدَّم بدء تسجيله إلى أول الشهر`);
       else if (ex.other_circle) warns.push(`«${ex.name}» مسجل في حلقة «${ex.other_circle}»: سيُنقل منها إلى هذه الحلقة من أول الشهر`);
       else warns.push(`«${ex.name}» موجود في المركز: سيُسجَّل حسابه القائم في هذه الحلقة من أول الشهر`);
     } else if (d.create !== undefined) {
@@ -203,10 +206,19 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
   }, [sheet, ctx, teacher, center, monthNo, fixes]);
   const rows = useMemo(() => (preview && ctx ? evaluate(preview.rows, ctx, decisions, fixes, centerStudents) : []), [preview, ctx, decisions, fixes, centerStudents]);
   /** الاسم غير المطابَق في الحلقة يُبحث عنه في المركز: المطابق تماماً يُقترح بدل الإنشاء */
+  const centerOf = (name: string) => matchStudent(name, centerStudents.map((x) => ({ id: x.id, name: x.name, has_month_records: false })));
+  const byId = (id: string) => centerStudents.find((x) => x.id === id) ?? null;
+  /** المطابق تماماً (يُختار آلياً في «سجّلهم طلاباً جدداً») */
   const centerMatch = (name: string) => {
-    const m = matchStudent(name, centerStudents.map((x) => ({ id: x.id, name: x.name, has_month_records: false })));
-    return m.kind === 'exact' ? centerStudents.find((x) => x.id === m.student.id) ?? null : null;
+    const m = centerOf(name);
+    return m.kind === 'exact' ? byId(m.student.id) : null;
   };
+  /** الأقرب للاسم فقط في القائمة (لا كل طلاب المركز): المطابق أو المتقارب أو حتى 3 اقتراحات */
+  const centerNear = (name: string) => {
+    const m = centerOf(name);
+    return (m.kind === 'none' ? m.suggestions : [m.student]).map((x) => byId(x.id)!).filter(Boolean);
+  };
+  const centerLabel = (x: CenterStudent) => (x.later ? ': مسجل في الحلقة بعد بداية الشهر، قدّم تسجيله' : x.other_circle ? ` في حلقة «${x.other_circle}»: انقله إلى هذه الحلقة` : ': سجّله في الحلقة');
   const aiCells = useMemo(() => (sheet ? aiCellsOf(sheet.rows.map((r) => interpretRow(r, sheet.header.working_days))) : []), [sheet]);
   const counts = { ok: 0, warn: 0, error: 0, skip: 0 } as Record<State, number>;
   for (const e of rows) counts[e.state]++;
@@ -264,7 +276,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
         rpc<Ctx>('teacher_sheet_context', { p_circle: circleId, p_period: `${month}-01` }),
         f.arrayBuffer().then(sha256Hex),
       ]);
-      const cs = await rpc<CenterStudent[]>('teacher_sheet_center_students', { p_circle: circleId });
+      const cs = await rpc<CenterStudent[]>('teacher_sheet_center_students', { p_circle: circleId, p_period: `${month}-01` });
       setCenter(cs.ok ? cs.data : []);
       if (!c.ok) return setError(c.message);
       if ('error' in parsed) return setError(parsed.error);
@@ -328,7 +340,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
   }
 
   /** D228: يُسجَّل كل طالب جديد (اسم مستخدم مؤقت، وحساب موقوف، وتسجيل في الحلقة من أول الشهر) ويُعاد معرّفه */
-  async function createStudents(list: Evaluated[], centerId: string): Promise<Map<string, string> | null> {
+  async function createStudents(list: Evaluated[], centerId: string, failed: string[]): Promise<Map<string, string>> {
     const ids = new Map<string, string>();
     for (const e of list) {
       const st = e.student!;
@@ -340,9 +352,8 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
           })
         : u;
       if (!made.ok) {
-        const before = ids.size ? `، وسُجِّل ${ids.size} قبله (يُربطون تلقائياً عند إعادة رفع الملف)` : '';
-        setError(`تعذّر تسجيل «${st.name}» طالباً جديداً: ${made.message}${before}. لم يُحفظ شيء من الملف.`);
-        return null;
+        failed.push(`«${st.name}»: ${made.message}`);
+        continue;
       }
       ids.set(st.id, made.data.student_id);
     }
@@ -354,8 +365,10 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     setBusy(true);
     setError(null);
     try {
-      const ids = await createStudents(sendable.filter((e) => e.student?.id.startsWith(NEW)), ctx.center_id);
-      if (ids) {
+      const failed: string[] = [];
+      const ids = await createStudents(sendable.filter((e) => e.student?.id.startsWith(NEW)), ctx.center_id, failed);
+      const made = ids.size;
+      {
         for (const e of sendable.filter((x) => x.student?.id.startsWith(EX))) {
           const sid = e.student!.id.slice(EX.length);
           const ex = centerStudents.find((x) => x.id === sid);
@@ -363,26 +376,29 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
             p_circle: circleId, p_student: sid, p_start: `${month}-01`, p_program: e.student!.program, p_transfer: !!ex?.other_circle,
           });
           if (!r.ok) {
-            setError(`تعذّر تسجيل «${e.student!.name}» في الحلقة: ${r.message}. لم يُحفظ شيء من الملف.`);
-            router.refresh();
-            return;
+            failed.push(`«${e.student!.name}»: ${r.message}`);
+            continue;
           }
           ids.set(e.student!.id, sid);
         }
       }
-      if (!ids) {
+      const pending = (id?: string) => !!id && (id.startsWith(NEW) || id.startsWith(EX)) && !ids.has(id);
+      const toSave = sendable.filter((e) => !pending(e.payload?.student_id));
+      const failNote = failed.length ? ` تعذّر تسجيل ${failed.length} فلم تُحفظ صفوفهم: ${failed.join('؛ ')}.` : '';
+      if (!toSave.length) {
+        setError(`لم يُحفظ شيء.${failNote}`);
         router.refresh();
         return;
       }
       const res = await rpc<{ applied: number; skipped: { row: number; reason: string }[] }>('import_teacher_month_sheet', {
         p_circle: circleId, p_period: `${month}-01`, p_file_sha256: file.sha, p_file_name: file.name.slice(0, 200),
         p_memorization_time: sheet.header.time,
-        p_rows: sendable.map((e) => (e.payload && ids.has(e.payload.student_id) ? { ...e.payload, student_id: ids.get(e.payload.student_id)! } : e.payload)),
+        p_rows: toSave.map((e) => (e.payload && ids.has(e.payload.student_id) ? { ...e.payload, student_id: ids.get(e.payload.student_id)! } : e.payload)),
       });
-      if (!res.ok) return setError(res.message + (ids.size ? ` (سُجِّل ${ids.size} طالباً جديداً؛ يُربطون تلقائياً عند إعادة رفع الملف)` : ''));
+      if (!res.ok) return setError(res.message + failNote + (made ? ` (سُجِّل ${ids.size} طالباً جديداً؛ يُربطون تلقائياً عند إعادة رفع الملف)` : ''));
       const sk = res.data.skipped.length ? `؛ وتُخطّيت الأجزاء والخطة لـ${res.data.skipped.length} (بلا صلاحية)` : '';
-      const nw = ids.size ? `، منهم ${ids.size} طالباً جديداً «بيانات ناقصة» (يُكمل رقم هويته من ملفه)` : '';
-      setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${nw}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.`);
+      const nw = made ? `، منهم ${made} طالباً جديداً «بيانات ناقصة» (يُكمل رقم هويته من ملفه)` : '';
+      setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${nw}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.${failNote}`);
       setSheet(null);
       router.refresh();
     } finally {
@@ -510,10 +526,10 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                         >
                           <option value="">— اختر طالباً —</option>
                           {ctx.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                          {centerStudents.length && r.match.kind !== 'exact' ? (
+                          {centerNear(r.name).length && r.match.kind !== 'exact' ? (
                             <optgroup label="موجود في المركز (يُسجَّل حسابه القائم)">
-                              {centerStudents.map((x) => (
-                                <option key={x.id} value={EX + x.id}>📌 {x.name}{x.other_circle ? ` (في «${x.other_circle}»: يُنقل)` : ''}</option>
+                              {centerNear(r.name).map((x) => (
+                                <option key={x.id} value={EX + x.id}>📌 {x.name}{x.later ? ' (في هذه الحلقة)' : x.other_circle ? ` (في «${x.other_circle}»: يُنقل)` : ''}</option>
                               ))}
                             </optgroup>
                           ) : null}
@@ -528,12 +544,12 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                             onChange={(ev) => decide(r.row, { create: ev.target.value })}
                           />
                         ) : null}
-                        {r.match.kind === 'none' && !d.existing && !d.student && centerMatch(r.name) ? (
+                        {r.match.kind === 'none' && !d.existing && !d.student && centerNear(r.name).length ? centerNear(r.name).map((x) => (
                           <button type="button" className="mt-1 block rounded-lg border-2 border-dashed border-gold bg-gold-soft px-2 py-1 text-right text-xs font-bold text-navy"
-                            onClick={() => decide(r.row, { student: null, create: undefined, existing: centerMatch(r.name)!.id })}>
-                            📌 موجود في المركز{centerMatch(r.name)!.other_circle ? ` في حلقة «${centerMatch(r.name)!.other_circle}»: انقله إلى هذه الحلقة` : ': سجّله في الحلقة'}
+                            key={x.id} onClick={() => decide(r.row, { student: null, create: undefined, existing: x.id })}>
+                            📌 «{x.name}»{centerLabel(x)}
                           </button>
-                        ) : null}
+                        )) : null}
                         {r.match.kind === 'none' && r.match.suggestions.length > 0 && !d.student ? (
                           <span className="mt-1 block text-ink-muted">أقرب: {r.match.suggestions.map((s) => s.name).join('، ')}</span>
                         ) : null}
