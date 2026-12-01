@@ -283,10 +283,10 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
     if (b.page < a.page) issues.push({ field: 'to', level: 'error', message: `صفحة النهاية ${b.page} قبل البداية ${a.page}` });
   } else if (a?.kind === 'quran' && b?.kind === 'quran') {
     const from = a.end.ayah === null ? { ...a.end, ayah: a.end.done ? a.end.ayah : 1 } : a.end;
+    // البداية بلا آية («المزمل»): من الآية 1 بلا تنبيه، فهكذا يكتبها المعلم
     // النهاية بلا آية («الناس»، «الشرح»): حتى آخر السورة، كما يقصده المعلم (ختم «علي الزهري» عند «الناس»)
     const to = b.end.ayah === null ? { ...b.end, ayah: SURAHS[b.end.surah - 1]!.count, done: true } : b.end;
     range = { kind: 'quran', from, to, descending: a.end.surah > b.end.surah };
-    if (a.end.ayah === null) issues.push({ field: 'from', level: 'warn', message: `«${a.end.name}» بلا آية: من أول السورة` });
     if (a.end.done) issues.push({ field: 'from', level: 'warn', message: `«${a.end.name} تمت» في البداية: يبدأ الشهر بعد إتمامها` });
     if (b.end.ayah === null) issues.push({ field: 'to', level: 'warn', message: `«${b.end.name}» بلا آية في النهاية: حتى آخر السورة` });
     for (const [k, e] of [['from', a], ['to', b]] as const) if (e.fuzzy) issues.push({ field: k, level: 'warn', message: `صُحّحت «${k === 'from' ? c.from : c.to}» إلى «${e.end.name}»` });
