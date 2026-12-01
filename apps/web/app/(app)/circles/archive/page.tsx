@@ -6,6 +6,7 @@ import { can } from '@/lib/me';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { ArchiveCircle } from '../[id]/ArchiveCircle';
+import { BulkCheck, BulkDeleteBar, BulkSelectProvider } from '../BulkCircleSelect';
 
 /** أرشيف الحلقات والدورات (D121): ما أُرشف بطلابه وتقدمه، مع الاستعادة لمن يدير حلقات مركزها */
 export default async function CirclesArchivePage() {
@@ -20,6 +21,9 @@ export default async function CirclesArchivePage() {
   const count = new Map<string, number>();
   for (const e of enrolled ?? []) count.set(e.circle_id as string, (count.get(e.circle_id as string) ?? 0) + 1);
 
+  const isAdmin = me.global_roles.includes('admin');
+  const bulkItems = isAdmin ? (circles ?? []).map((c) => ({ id: c.id as string, name: c.name as string, students: count.get(c.id as string) ?? 0 })) : [];
+
   return (
     <div className="space-y-5">
       <PageHeader title="أرشيف الحلقات والدورات" subtitle="لا تظهر في القوائم والكشوف والتقارير، وطلابها وتقدمهم محفوظون؛ والاستعادة تعيدها كما كانت" />
@@ -30,9 +34,12 @@ export default async function CirclesArchivePage() {
         ) : null}
       </div>
       {!circles?.length ? <Empty>لا حلقات ولا دورات في الأرشيف.</Empty> : (
+        <BulkSelectProvider items={bulkItems}>
+        <BulkDeleteBar />
         <div className="space-y-3">
           {circles.map((c) => (
             <div key={c.id as string} className={`flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-card ${kindStripe(c.type as string)}`}>
+              <BulkCheck id={c.id as string} name={c.name as string} />
               <div className="min-w-0 flex-1">
                 <Link href={circleHref({ id: c.id as string, type: c.type as string })} className="font-bold text-navy hover:underline">{c.name as string}</Link>
                 <div className="text-xs text-ink-muted">
@@ -45,6 +52,7 @@ export default async function CirclesArchivePage() {
             </div>
           ))}
         </div>
+        </BulkSelectProvider>
       )}
     </div>
   );
