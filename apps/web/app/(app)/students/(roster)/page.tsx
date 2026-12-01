@@ -88,6 +88,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         ? table.select(`${fields}, selected:enrollments!inner(circle_id)`).eq('selected.circle_id', circleSel).eq('selected.status', 'active')
         : table.select(fields))
       .order('created_at', { ascending: false }).limit(3000);
+    // الممسوح بطلبه (spec/94) بديل بلا اسم لشهاداته أو مكافآته، لا يظهر في القوائم
+    q = q.is('profiles.pseudonymized_at', null);
     if (center) q = q.eq('home_center_id', center);
     if (status && STATUS_AR[status]) q = q.eq('status', status);
     if (pendingOnly) q = q.eq('pending_identity', true);

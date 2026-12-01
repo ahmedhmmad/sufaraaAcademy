@@ -306,3 +306,9 @@ erDiagram
 
 ## إضافة 2026-11-29 (D221): نقل الحلقة إلى مركز آخر
 - `circles.transferred_from uuid` FK إلى `circles`، وفهرس فريد جزئي (للحلقة القديمة نظير واحد على الأكثر). يُملأ في الحلقة الجديدة عند النقل، ولا يتغير `center_id` لأي حلقة أو سجل.
+
+## إضافة 2026-12-01 (D233، spec/94): حذف الحلقة الناعم ومسح الطالب
+- `circles.deleted_at timestamptz`، و`deleted_by uuid`، و`delete_reason text` (≤ 500)، بقيد `circles_deleted_is_archived`: المحذوفة `active=false` و`archived_at` غير فارغ دائماً.
+- `private.circle_deleted_enrollments (circle_id, enrollment_id)` PK مركّب، بحذف متتالٍ مع الحلقة والتسجيل: التسجيلات التي أنهاها الحذف الناعم لتُعاد عند الاستعادة.
+- `admin_intents.operation` يقبل `students.erase`.
+- الطالب الممسوح مع استثناء (شهادة صادرة أو مكافأة معتمدة) يبقى صفه في `students` (`status=left`) وملفه في `profiles` باسم «طالب محذوف» بلا أي بيانات و`pseudonymized_at` (القيد القائم يسمح بلا معرّف دخول)؛ وبلا استثناء يُحذف الصفان.

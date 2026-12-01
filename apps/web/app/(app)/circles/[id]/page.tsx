@@ -78,6 +78,9 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   if (circleRes.error) throw circleRes.error;
   const circle = circleRes.data;
   if (!circle) notFound();
+  // المحذوفة حذفاً ناعماً (spec/94) لا يراها إلا مدير النظام
+  const deletedAt = (circle.deleted_at as string | null) ?? null;
+  if (deletedAt && !me.global_roles.includes('admin')) notFound();
   await enforceCircleRoute(circle.type);
   const [{ data: teachers }, { data: course }, { data: enrollments }, { data: slots }, { data: monthWork }] = await checkedAll([teachersRes, courseRes, enrollmentsRes, slotsRes, monthWorkRes]);
 
@@ -156,7 +159,15 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const archivedAt = (circle.archived_at as string | null) ?? null;
   return (
     <div className="space-y-6">
-      {archivedAt ? (
+      {deletedAt ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-bad-bd bg-bad-bg p-4">
+          <b className="text-bad-fg">{circle.type === 'course' ? 'هذه الدورة محذوفة' : 'هذه الحلقة محذوفة'} منذ {deletedAt.slice(0, 10)}</b>
+          <span className="text-sm text-ink-muted">سجلاتها محفوظة. تُستعاد أو تُحذف نهائياً من المحذوفات.</span>
+          <Link href="/circles/deleted" className="ms-auto font-bold text-gold-700 underline">
+            المحذوفات
+          </Link>
+        </div>
+      ) : archivedAt ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gold bg-gold-soft p-4">
           <b className="text-navy">{circle.type === 'course' ? 'هذه الدورة مؤرشفة' : 'هذه الحلقة مؤرشفة'} منذ {archivedAt.slice(0, 10)}</b>
           <span className="text-sm text-ink-muted">لا تظهر في القوائم والكشوف والتقارير، وطلابها وتقدمهم محفوظون.</span>
@@ -391,7 +402,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
 
           {circle.type === 'hifz' ? <MoveCircle circleId={id} name={row.name} /> : null}
 
-          {manage ? (
+          {manage && !deletedAt ? (
             <details id="edit" className="rounded-2xl border border-line bg-white p-5 shadow-card">
               <summary className="cursor-pointer text-sm font-bold text-navy">تعديل بيانات الحلقة وتفاصيل انعقادها</summary>
               <div className="mt-4 space-y-6">

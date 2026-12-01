@@ -8,6 +8,7 @@ import {
   executeDeleteUser,
   executeDisableUser,
   executeEnableUser,
+  executeEraseStudent,
   executeResetMfa,
   executeResetPassword,
   executeRevokeDevice,
@@ -87,6 +88,29 @@ export const deleteUserSpec: RouteSpec<z.infer<typeof reasonBody>> = {
   centerId: () => null,
   payload: (b, p) => ({ user_id: p.id ?? '', reason: b.reason }),
   execute: executeDeleteUser,
+};
+
+// مسح الطالب بطلبه (spec/94): user_id = ملف الطالب (حساب Auth)، وتتحقق القاعدة أنه ملف الطالب نفسه، وأن الاسم المكتوب يطابق
+const eraseStudentBody = z
+  .object({
+    user_id: z.string().uuid(),
+    reason: z.string().trim().min(3).max(500),
+    requested_by: z.enum(['student', 'guardian']),
+    confirm_name: z.string().trim().min(2).max(120),
+  })
+  .strict();
+export const eraseStudentSpec: RouteSpec<z.infer<typeof eraseStudentBody>> = {
+  operation: 'students.erase',
+  bodySchema: eraseStudentBody,
+  centerId: () => null,
+  payload: (b, p) => ({
+    student_id: p.id ?? '',
+    user_id: b.user_id,
+    reason: b.reason,
+    requested_by: b.requested_by,
+    confirm_name: b.confirm_name,
+  }),
+  execute: executeEraseStudent,
 };
 
 export const resetPasswordSpec: RouteSpec<z.infer<typeof emptyBody>> = {
