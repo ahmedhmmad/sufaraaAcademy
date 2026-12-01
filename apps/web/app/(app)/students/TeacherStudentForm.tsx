@@ -5,6 +5,7 @@
 // الإضافة: إنشاء الحساب (Admin API بحلقة المعلم) ثم التسجيل في الحلقة ثم الحفظ؛ والتعديل: الحفظ وحده.
 // وفي التعديل «الحفظ والاتجاه» لبرامج الحفظ بالمصحف: الاتجاه وجزء البداية وآخر موضع، بلا قفل (D173 يعدّل D78)،
 // لمن له students.edit_progress. والحفظ بدالة واحدة لكل الأدوار (save_student، D173).
+import { defaultProgramOf } from '@/lib/default-program';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -18,7 +19,7 @@ import { useAction } from '@/lib/use-action';
 import { positionOf, quranIndex, SURAHS } from '@/lib/quran';
 import { nationalIdToUsername } from '@/lib/identity';
 
-export interface TeacherFormCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[] }
+export interface TeacherFormCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[]; default_program?: string | null }
 export interface TeacherFormStudent {
   id: string;
   full_name: string;
@@ -78,7 +79,7 @@ export function TeacherStudentForm({
   const canSwitch = !!student && !student.pending_identity && !!idLogin && idLogin !== student.login;
   const birthHidden = !!student?.birth_set && !student.birth_date && !birthFocus;
   const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
-  const [programCode, setProgramCode] = useState(student?.program ?? hifzPrograms[0]?.code ?? '');
+  const [programCode, setProgramCode] = useState(student?.program ?? (circle?.type === 'hifz' ? defaultProgramOf(circle.programs, (circle as TeacherFormCircle).default_program) : '') ?? hifzPrograms[0]?.code ?? '');
   // برامج الحفظ بالمصحف (تحفيظ، تسميع، مراجعة، تثبيت) لا برامج الكتاب، ولا الدورات
   const showDirection = !!student?.plan && circle?.type === 'hifz' && (hifzPrograms.find((p) => p.code === programCode)?.measure ?? 'quran') !== 'book';
   const lastPos = student?.plan?.last_idx ? positionOf(student.plan.last_idx) : null;
@@ -244,7 +245,7 @@ export function TeacherStudentForm({
         </F>
         {!student && circles.length > 1 ? (
           <F label="الحلقة :">
-            <select value={circleId} onChange={(e) => setCircleId(e.target.value)} className={inputCls}>
+            <select value={circleId} onChange={(e) => { setCircleId(e.target.value); const n = circles.find((c) => c.id === e.target.value); if (n?.type === 'hifz') setProgramCode(defaultProgramOf(n.programs, n.default_program)); }} className={inputCls}>
               {circles.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}

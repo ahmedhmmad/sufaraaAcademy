@@ -2,6 +2,7 @@
 
 // صفحة «إضافة طالب» بتصميم Figma (D76): أقسام (شخصية، تعليمية، ارتباط، خطة) وشريط حفظ ثابت أسفل الصفحة.
 // الإنشاء يمر بمسار الحساب الحالي (Admin API)، ثم تُحفظ البيانات الإضافية وتُسجَّل الحلقة عبر الدوال نفسها.
+import { defaultProgramOf } from '@/lib/default-program';
 import Link from 'next/link';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { CredentialsBox } from '@/components/CredentialsBox';
@@ -43,7 +44,7 @@ function L({ title, hint, children, wide = false }: { title: string; hint?: stri
   );
 }
 
-export interface NewStudentCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[]; course: string | null }
+export interface NewStudentCircle { id: string; name: string; center: string; type: 'hifz' | 'course'; programs: string[]; default_program?: string | null; course: string | null }
 
 export function FigmaStudentNew({ centers, circles }: { centers: { id: string; name: string }[]; circles: NewStudentCircle[] }) {
   const { busy, error, ready, run } = useAction();
@@ -196,7 +197,7 @@ export function FigmaStudentNew({ centers, circles }: { centers: { id: string; n
           {chosen ? (
             <L title="البرنامج" hint={chosen.type === 'hifz' ? 'البرنامج الفرعي من برامج الحلقة، ويمكن تغييره لاحقاً ويبقى سجله' : 'برنامج الدورة هو دورتها في الكتالوج'}>
               {chosen.type === 'hifz' ? (
-                <select className={field} name="program" defaultValue={progs.includes('hifz') ? 'hifz' : progs[0]}>
+                <select key={chosen?.id} className={field} name="program" defaultValue={defaultProgramOf(progs, chosen?.default_program)}>
                   {progs.map((p) => <option key={p} value={p}>تحفيظ - {programName(p)}</option>)}
                 </select>
               ) : (

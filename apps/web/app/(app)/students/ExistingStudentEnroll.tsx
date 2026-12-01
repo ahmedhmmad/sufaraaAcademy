@@ -2,6 +2,7 @@
 
 // D186 (spec/79): المعلم يضيف إلى حلقته طالباً موجوداً في مركزه بلا تسجيل نشط (منسحب، أو مستورد بلا حلقة).
 // البحث بمطابقة تامة لرقم الهوية عبر خادم التطبيق (البصمة بمفتاحه)، ولا تصفُّح. ومن في حلقة أخرى يُنقل بطلب نقل (D154).
+import { defaultProgramOf } from '@/lib/default-program';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { btnPrimary, Field, inputCls, Notice } from '@/components/ui';
@@ -35,7 +36,7 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
       refresh: false,
       onOk: (r) => {
         setResult(r);
-        setProgram(offered[0]?.code ?? '');
+        setProgram(defaultProgramOf(offered.map((p) => p.code), circle?.default_program));
       },
     });
   }
