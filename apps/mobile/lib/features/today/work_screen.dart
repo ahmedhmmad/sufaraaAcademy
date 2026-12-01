@@ -107,7 +107,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   late final _review = _Section('review', _changed);
   late final _assignment = _Section('new_assignment', _changed);
   late final _single = _Section('reading', _changed); // الكتاب (من صفحة إلى صفحة)
-  late final _tath = _Section('tathbeet', _changed); // التثبيت: موضع اختياري وعدد صفحات كالمراجعة
+  late final _tath = _Section('tathbeet', _changed); // التثبيت (D230): من سورة/آية إلى سورة/آية كالحفظ (لازم)، فرع مستقل لا يُحسب حفظاً ولا مراجعة
   final _note = TextEditingController();
   String? _att; // الحضور المختار في هذه الشاشة (null = كما هو مسجّل)
   /// «لم يحفظ / لم يراجع» المختار هنا (D185؛ null = كما هو مسجّل)
@@ -211,6 +211,33 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     });
   }
 
+  /// آخر بداية تثبيت مقترحة طُبّقت (D230)
+  int? _appliedTathStart;
+  /// بداية التثبيت بعد آخر تثبيت مسجَّل للطالب (اليوم أو السابق) في اتجاهه، كالحفظ (D230)
+  void _prefillTath(Map<String, dynamic> s, List<Map<String, dynamic>> past) {
+    if (_tath.touched || (_tath.surah != null && !_tath.prefilled)) return;
+    final today = ((s['work'] as List?) ?? const []).cast<Map<String, dynamic>>().where((w) => w['kind'] == 'tathbeet' && w['end_idx'] != null);
+    final hist = past.where((w) => w['kind'] == 'tathbeet' && w['end_idx'] != null);
+    final lastEnd = today.isNotEmpty
+        ? today.map((w) => (w['end_idx'] as num).toInt()).reduce((a, b) => a > b ? a : b)
+        : hist.isNotEmpty
+            ? (hist.first['end_idx'] as num).toInt()
+            : null;
+    if (lastEnd == null) return;
+    final start = _q.startAfter(lastEnd, (s['progress'] as Map?)?['direction'] as String?, null);
+    final key = start == null ? null : _q.index(start.surah.number, start.ayah);
+    if (start == null || key == _appliedTathStart) return;
+    _appliedTathStart = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _tath.touched || (_tath.surah != null && !_tath.prefilled)) return;
+      setState(() {
+        _tath.surah = start.surah.number;
+        _tath.from.text = '${start.ayah}';
+        _tath.prefilled = true;
+      });
+    });
+  }
+
   /// الأعمال الملغاة من هذه الشاشة (المعرّف ← آية النهاية): البداية المقترحة وآخر ما سُجّل يعودان لما قبلها فوراً
   final _voided = <String, int?>{};
 
@@ -275,13 +302,13 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     }
     if (measure == 'pages') {
       if (!_tath.touched) return out;
-      final hasPos = _tath.surah != null || _tath.from.text.isNotEmpty || _tath.to.text.isNotEmpty;
+      // النطاق لازم كالحفظ (D230)
       final r = _tath.range(_q);
-      if (hasPos && r == null) throw _FormError('التثبيت: ${_tath.rangeIssue(_q)}');
+      if (r == null) throw _FormError('التثبيت: ${_tath.rangeIssue(_q) ?? 'أكمل الموضع (السورة وآية البداية والنهاية)'}');
       final p = _tath.amount;
       if (p == null || p <= 0) throw _FormError('التثبيت: اختر عدد الصفحات');
       _checkNotDuplicate(s, 'tathbeet');
-      out.add((kind: 'tathbeet', quarters: p * 4, start: r?.start, end: r?.end, fulfills: null));
+      out.add((kind: 'tathbeet', quarters: p * 4, start: r.start, end: r.end, fulfills: null));
       return out;
     }
     if (course) return out;
@@ -438,6 +465,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   void _reset() {
     _appliedStart = null;
+    _appliedTathStart = null;
     for (final s in [_new, _review, _assignment, _single, _tath]) {
       s.clear();
     }
@@ -579,6 +607,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   List<Widget> _today(Map<String, dynamic> s, bool course) {
     _dir = (s['progress'] as Map?)?['direction'] as String?;
     if (_measure(s) == 'quran' && !course) _prefill(s, _pastData);
+    if (_measure(s) == 'pages' && !course) _prefillTath(s, _pastData);
     final measure = _measure(s);
     final progress = s['progress'] as Map<String, dynamic>?;
     final works = (s['work'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
@@ -666,7 +695,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           ]),
         )
       else if (measure == 'pages')
-        _section(_tath, 'التثبيت', Icons.verified_outlined, optionalPos: true),
+        _section(_tath, 'التثبيت', Icons.verified_outlined, optionalPos: false),
       const SizedBox(height: 16),
       const _Label('ملاحظة المعلم (اختيارية)'),
       TextField(
