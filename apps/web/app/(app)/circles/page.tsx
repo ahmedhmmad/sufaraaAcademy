@@ -8,6 +8,7 @@ import { DELIVERY_MODE } from '@/lib/labels';
 import { can, centersWith } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { CircleCreateForm } from './CircleCreateForm';
+import { BulkCheck, BulkDeleteBar, BulkSelectProvider } from './BulkCircleSelect';
 import { QuickAssign } from './[id]/Members';
 import { getTemplate } from '@/lib/server/template';
 import { AcademyIcon } from '@/components/AcademyIcon';
@@ -61,6 +62,10 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
     { label: 'الدورات', value: (circles ?? []).filter((c) => c.type === 'course').length, icon: 'academy' as const },
     { label: 'الطلاب المسجَّلون', value: (circles ?? []).reduce((n, c) => n + (enrolledCount.get(c.id) ?? 0), 0), icon: 'users' as const },
   ];
+
+  // الحذف الجماعي لمدير النظام وحده (spec/95)
+  const isAdmin = me.global_roles.includes('admin');
+  const bulkItems = isAdmin ? (circles ?? []).map((c) => ({ id: c.id, name: c.name, students: enrolledCount.get(c.id) ?? 0 })) : [];
 
   const centerName = center ? (centers ?? []).find((c) => c.id === center)?.name : null;
   return (
@@ -131,6 +136,8 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
             تصفية
           </button>
         </form>
+        <BulkSelectProvider items={bulkItems}>
+        {circles?.length ? <BulkDeleteBar /> : null}
         {circles?.length ? (
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {circles.map((c) => {
@@ -138,7 +145,8 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
               return (
                 <article key={c.id} className={`flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <BulkCheck id={c.id} name={c.name} />
+                    <div className="min-w-0 flex-1">
                       <Link href={circleHref(c)} className="block truncate text-lg font-extrabold text-primary-container hover:underline">
                         {c.name}
                       </Link>
@@ -190,6 +198,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
         ) : (
           <Empty>لا حلقات مطابقة.</Empty>
         )}
+        </BulkSelectProvider>
       </Card>
     </>
   );
