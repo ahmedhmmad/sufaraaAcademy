@@ -53,6 +53,31 @@ class OfflineActions {
     await _done();
   }
 
+  /// D243: تغيير حالة تسجيل طالب في حلقة المعلم، مباشرة دون موافقة (يُبلَّغ المشرف من الخادم).
+  /// [expectedReturn] للإجازة المؤقتة فقط (أقل من شهر، ويتحقق الخادم).
+  Future<void> setEnrollmentState({
+    required String circleId,
+    required String enrollmentId,
+    required String state,
+    String? pauseReason,
+    String? expectedReturn,
+    required String reason,
+  }) async {
+    final store = await _store;
+    await store.enqueue(
+      OutboxOp.enrollmentState,
+      {
+        'p_enrollment': enrollmentId,
+        'p_state': state,
+        'p_pause_reason': pauseReason,
+        'p_expected_return': expectedReturn,
+        'p_reason': reason,
+      },
+      circleId: circleId,
+    );
+    await _done();
+  }
+
   Future<void> createWork({
     required String circleId,
     required String date,

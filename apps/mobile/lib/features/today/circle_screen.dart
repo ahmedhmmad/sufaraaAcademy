@@ -9,6 +9,7 @@ import '../../core/sync.dart';
 import '../../data/api.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../../widgets/enrollment_state.dart';
 
 StatusColor statusColor(String s) => switch (s) {
       'present' => StatusColors.ok,
@@ -185,7 +186,8 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     );
   }
 
-  List<Map<String, dynamic>> _students(Map<String, dynamic> d) => (d['students'] as List).cast<Map<String, dynamic>>();
+  // D243: المسجّلون ثم المتوقفون ثم المنقطعون
+  List<Map<String, dynamic>> _students(Map<String, dynamic> d) => sortByEnrollmentState((d['students'] as List).cast<Map<String, dynamic>>());
 
   Widget _body(Map<String, dynamic> d) {
     final circle = d['circle'] as Map<String, dynamic>;
@@ -273,7 +275,8 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                 label: 'تسجيل حضور الجميع',
                 icon: Icons.done_all,
                 onPressed: () => setState(() {
-                  for (final s in students) {
+                  // D243: «حضور الجميع» للمسجّلين؛ المتوقف والمنقطع يُسجَّلان فرداً (وحضورهما يعيدهما مسجّلَين)
+                  for (final s in students.where(isRegularEnrollment)) {
                     _pending[s['student_id'] as String] = 'present';
                   }
                 }),
@@ -286,6 +289,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               student: students[i],
               alt: i.isOdd,
               status: _statusOf(students[i]),
+              onState: () => showEnrollmentStateSheet(context, ref, circleId: widget.circleId, student: students[i]),
               enabled: !closed,
               onStatus: (st) => _setPending(students[i]['student_id'] as String, st),
               isCourse: type == 'course',
@@ -311,6 +315,7 @@ class _StudentRow extends StatelessWidget {
     required this.onRecord,
     this.isCourse = false,
     this.onBook,
+    this.onState,
   });
 
   final Map<String, dynamic> student;
@@ -321,6 +326,7 @@ class _StudentRow extends StatelessWidget {
   final VoidCallback onRecord;
   final bool isCourse;
   final VoidCallback? onBook;
+  final VoidCallback? onState;
 
   @override
   Widget build(BuildContext context) {
@@ -350,9 +356,16 @@ class _StudentRow extends StatelessWidget {
               if (note != null && note.isNotEmpty)
                 Text('ملاحظة: $note',
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.navy, fontSize: 13)),
-              if (pendingSync) const PendingTag(),
+              EnrollmentStateTag(student),
+              if (pendingSync || student['state_pending'] == true) const PendingTag(),
             ]),
           ),
+          if (onState != null)
+            IconButton(
+              tooltip: 'تغيير حالة التسجيل',
+              icon: const Icon(Icons.more_vert, color: Brand.navy),
+              onPressed: onState,
+            ),
           if (works > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

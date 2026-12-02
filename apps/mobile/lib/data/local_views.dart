@@ -133,6 +133,12 @@ class LocalViews {
     }
     final fulfilled = {for (final w in pendingWork) if (w['fulfills_id'] != null) w['fulfills_id'] as String};
 
+    // D243: تغيير الحالة المعلّق يظهر فوراً (والأحدث يغلب)
+    final stateOps = <String, OutboxOp>{
+      for (final o in ops)
+        if (o.opType == OutboxOp.enrollmentState && o.circleId == circleId && o.affectsView) o.payload['p_enrollment'] as String: o,
+    };
+
     final students = <Map<String, dynamic>>[];
     for (final s in ((c['students'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
       if (!_inRange(date, s['start_date'], s['end_date'])) continue;
@@ -140,6 +146,21 @@ class LocalViews {
       students.add({
         'student_id': sid,
         'name': s['name'],
+        // D243: حالة التسجيل (مسجّل، متوقف، منقطع)
+        'enrollment_id': s['enrollment_id'],
+        ...() {
+          final o = stateOps[s['enrollment_id']];
+          if (o == null) {
+            return {'attendance_state': s['attendance_state'], 'pause_reason': s['pause_reason'], 'expected_return': s['expected_return']};
+          }
+          final p = o.payload;
+          return {
+            'attendance_state': p['p_state'],
+            'pause_reason': p['p_state'] == 'paused' ? p['p_pause_reason'] : null,
+            'expected_return': p['p_pause_reason'] == 'temporary' ? p['p_expected_return'] : null,
+            'state_pending': o.isQueued,
+          };
+        }(),
         'program': s['program'],
         'program_info': s['program_info'],
         'program_progress': s['program_progress'],

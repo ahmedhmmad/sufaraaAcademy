@@ -8,6 +8,7 @@ import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import '../shell/top_bar.dart';
 import 'students_screen.dart' show GuardianButton;
+import '../../widgets/enrollment_state.dart';
 
 /// صفحة الطالب للمعلم بتصميم Figma الثاني (D158 م-ب) وقواعد الويب: الترويسة بزرّي «نقل الطالب» (D154) و«تعديل»،
 /// ثم البطاقات: البيانات والحساب (تفتح التعديل، D148)، وإنجاز الطالب مع «إرسال لولي الأمر» (D157)، والحضور (D153)،
@@ -43,13 +44,13 @@ class StudentScreen extends ConsumerWidget {
         data: (d) => RefreshIndicator(
           color: Brand.gold,
           onRefresh: () => ref.refresh(appStudentProvider(studentId).future),
-          child: ListView(padding: const EdgeInsets.fromLTRB(17, 4, 17, 28), children: _cards(context, d)),
+          child: ListView(padding: const EdgeInsets.fromLTRB(17, 4, 17, 28), children: _cards(context, ref, d)),
         ),
       ),
     );
   }
 
-  List<Widget> _cards(BuildContext context, Map<String, dynamic> d) {
+  List<Widget> _cards(BuildContext context, WidgetRef ref, Map<String, dynamic> d) {
     final st = d['student'] as Map<String, dynamic>;
     final details = (d['details'] as Map?)?.cast<String, dynamic>() ?? const {};
     final progress = (d['progress'] as Map?)?['progress'] as Map<String, dynamic>?;
@@ -118,6 +119,27 @@ class StudentScreen extends ConsumerWidget {
             'بلغ حد الجزء ${progress!['current_juz']}: يحتاج تأكيد الإتمام من شاشة تسجيل الحفظ.',
             style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700),
           ),
+        ),
+      ],
+      // D243: حالة التسجيل في كل حلقة، ويغيّرها المعلم مباشرة (يُبلَّغ المشرف)
+      for (final e in enrollments) ...[
+        const SizedBox(height: 12),
+        CardBox(
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('حالة التسجيل في ${e['circle'] ?? ''}', style: const TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+                Text(enrollmentStateLabels[enrollmentStateKey(e)] ?? 'مسجّل',
+                    style: const TextStyle(color: Brand.navy, fontSize: 15, fontWeight: FontWeight.w700)),
+                if (e['expected_return'] != null) Text('العودة المتوقَّعة: ${e['expected_return']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
+              ]),
+            ),
+            TextButton(
+              onPressed: () => showEnrollmentStateSheet(context, ref,
+                  circleId: e['circle_id'] as String, student: {...e, 'enrollment_id': e['id'], 'name': st['name'] ?? st['full_name']}),
+              child: const Text('تغيير الحالة', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
+            ),
+          ]),
         ),
       ],
       const SizedBox(height: 14),
