@@ -28,6 +28,7 @@ import { RenameCircle } from './RenameCircle';
 import { CirclePrograms } from './CirclePrograms';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
+import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 import { BulkProgram } from './BulkProgram';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm, type SlotTimes } from './ScheduleForm';
@@ -66,7 +67,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
     supabase.from('courses').select('*').eq('circle_id', id).maybeSingle(),
     supabase
       .from('enrollments')
-      .select('id, version, start_date, program, students(id, profiles!students_profile_id_fkey(full_name, username))')
+      .select('id, version, start_date, program, attendance_state, pause_reason, expected_return, state_since, students(id, profiles!students_profile_id_fkey(full_name, username))')
       .eq('circle_id', id)
       .eq('status', 'active')
       .order('start_date'),
@@ -92,6 +93,9 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const canWork = can(me, 'recitation.write', centerId) || me.memberships.some((m) => m.role === 'teacher' && m.center_id === centerId);
   const manage = can(me, 'circles.manage', centerId);
   const canEnroll = can(me, 'enrollments.manage', centerId);
+  // D243: المعلم لحلقته (والقاعدة تتحقق من الحلقة)، والمشرف ومدير المركز
+  const canState = can(me, 'enrollments.state', centerId);
+  const STATE_ORDER: Record<string, number> = { regular: 0, paused: 1, lapsed: 2 };
   // طلب النقل للمعلم (D130): معلم الحلقة بلا صلاحية النقل المباشر يطلبه، ويعتمده مشرف المركز
   const canRequestTransfer = !canEnroll && (teachers ?? []).some((t) => t.user_id === me.profile.id);
   const studentIds = (enrollments ?? []).map((e) => (e.students as unknown as { id: string } | null)?.id).filter(Boolean) as string[];
@@ -288,19 +292,20 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {enrollments!.map((e) => {
+                  {[...enrollments!].sort((a, b) => (STATE_ORDER[a.attendance_state ?? 'regular'] ?? 0) - (STATE_ORDER[b.attendance_state ?? 'regular'] ?? 0)).map((e) => {
                     const s = e.students as unknown as { id: string; profiles: Named | null } | null;
                     const x = s ? per.get(s.id) : undefined;
                     return (
                       <tr key={e.id} className="hover:bg-paper">
                         <td className="px-4 py-3 text-start">
-                          {s ? <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{s.profiles?.full_name}</Link> : '—'}
+                          {s ? <Link href={`/students/${s.id}`} className="font-bold text-navy hover:underline">{s.profiles?.full_name}</Link> : '—'}{' '}
+                          <EnrollmentStateBadge s={e} />
                         </td>
                         <td className="px-4 py-3 text-start tabular-nums">{s && juzOf.get(s.id) ? `الجزء ${juzOf.get(s.id)}` : '—'}</td>
                         <td className="px-4 py-3 text-start font-bold tabular-nums text-gold-700">{x?.n ? formatQuarters(x.n) : '—'}</td>
                         <td className="px-4 py-3 text-start font-bold tabular-nums text-ok-fg">{x?.r ? formatQuarters(x.r) : '—'}</td>
                         <td className="px-4 py-3 text-start tabular-nums text-ink-muted">{e.start_date}</td>
-                        <td className="px-4 py-3 text-start">{canEnroll ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : canRequestTransfer && s ? <TransferRequestButton enrollmentId={e.id} studentName={s.profiles?.full_name ?? ''} targets={transferTargets} pending={pendingTransfer.has(e.id)} /> : null}</td>
+                        <td className="px-4 py-3 text-start">{canState ? <EnrollmentStateButton enrollmentId={e.id} current={e} studentName={s?.profiles?.full_name} /> : null}{canEnroll ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : canRequestTransfer && s ? <TransferRequestButton enrollmentId={e.id} studentName={s.profiles?.full_name ?? ''} targets={transferTargets} pending={pendingTransfer.has(e.id)} /> : null}</td>
                       </tr>
                     );
                   })}
