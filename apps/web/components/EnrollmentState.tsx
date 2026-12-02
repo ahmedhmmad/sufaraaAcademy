@@ -68,7 +68,6 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
   // الزر مفعّل دائماً: ما ينقص يُذكر بوضوح بدل زر لا يستجيب
   const submit = () => {
     if (pause === 'temporary' && !ret) return setProblem('اختر تاريخ العودة المتوقَّع');
-    if (!reason.trim()) return setProblem('اكتب السبب');
     setProblem(null);
     return run(
       () =>
@@ -77,7 +76,7 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
           p_state: state,
           p_pause_reason: pause ?? null,
           p_expected_return: pause === 'temporary' ? ret || null : null,
-          p_reason: reason,
+          p_reason: reason.trim() || null,
         }),
       { onOk: () => setOpen(false), success: 'حُفظت الحالة' },
     );
@@ -101,7 +100,7 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
         </label>
       ) : null}
       <label className="grid gap-1 text-xs font-bold text-gold-700">
-        السبب
+        السبب (اختياري)
         <input className={inputCls} value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setProblem(null); }} placeholder="مثال: سفر مع الأسرة" />
       </label>
       {problem ? <Notice kind="error">{problem}</Notice> : null}
@@ -117,4 +116,16 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
       </div>
     </div>
   );
+}
+
+/** D244: المتوقف إجازةً والمنقطع لا يُسجَّل لهما حضور ولا غياب (والقاعدة تتخطاه أيضاً)؛ والمتقطّع يُسجَّل حضوره */
+export function attendanceBlocked(s: EnrollmentStateInfo): boolean {
+  const key = enrollmentStateKey(s);
+  return key === 'lapsed' || key === 'paused/temporary';
+}
+
+export function AttendanceBlockedNote({ s }: { s: EnrollmentStateInfo }) {
+  if (!attendanceBlocked(s)) return null;
+  const label = ENROLLMENT_STATE_LABEL[enrollmentStateKey(s)];
+  return <p className="text-xs font-bold text-gold-700">{label}: غيّر الحالة إلى «مسجّل» لتسجيل حضوره</p>;
 }

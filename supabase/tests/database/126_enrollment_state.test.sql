@@ -58,7 +58,7 @@ select throws_ok($$update public.enrollments set attendance_state = 'paused' whe
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
 select is(pg_temp.err($$select public.set_enrollment_state(pg_temp.e2(), 'lapsed', null, null, 'غياب')$$), 'forbidden', 'المعلم لا يغيّر حالة تسجيل في حلقة غيره');
-select is(pg_temp.err($$select public.set_enrollment_state(pg_temp.e1(), 'lapsed', null, null, '  ')$$), 'validation_failed|["reason"]', 'السبب إلزامي');
+select is(pg_temp.err($$select public.set_enrollment_state(pg_temp.e1(), 'regular', null, null, null)$$), 'no_error', 'السبب اختياري (D244)');
 select is(pg_temp.err($$select public.set_enrollment_state(pg_temp.e1(), 'paused', null, null, 'سفر')$$), 'validation_failed|["state"]', 'المتوقف يحتاج نوعه');
 select is(pg_temp.err($$select public.set_enrollment_state(pg_temp.e1(), 'paused', 'temporary', null, 'سفر')$$), 'validation_failed|["expected_return"]', 'الإجازة بلا تاريخ عودة');
 select is(pg_temp.err($$select public.set_enrollment_state(pg_temp.e1(), 'paused', 'temporary', (current_date + interval '1 month')::date, 'سفر')$$),

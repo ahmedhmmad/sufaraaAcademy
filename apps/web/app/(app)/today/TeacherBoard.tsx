@@ -14,7 +14,7 @@ import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
 import { ATTENDANCE_AR, isProgramWork, JuzConfirm, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
-import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 
 export interface HistoryItem {
   date: string;
@@ -162,7 +162,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
       {bulkAttendance && !disabled && students.some((s) => !s.attendance) ? (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-gold-soft p-3">
           <p className="text-sm font-bold text-navy">أسرع طريقة: سجّل الجميع حاضرين بضغطة واحدة، ثم غيّر حالة الغائب فقط.</p>
-          <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance).map((s) => s.student_id)} dark />
+          <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance && !attendanceBlocked(s)).map((s) => s.student_id)} dark />
         </section>
       ) : null}
 
@@ -456,7 +456,8 @@ function Drawer({
           }}
           noValidate
         >
-          <fieldset disabled={disabled}>
+          <AttendanceBlockedNote s={student} />
+          <fieldset disabled={disabled || attendanceBlocked(student)}>
             <legend className="mb-1.5 text-xs font-bold text-ink-muted">حضور اليوم</legend>
             <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(ATTENDANCE_AR) as AttendanceStatus[]).map((s) => {
