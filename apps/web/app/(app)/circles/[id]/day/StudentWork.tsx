@@ -9,7 +9,7 @@ import { parseReadingRange, suggestedFromPage } from '@/lib/reading-pages';
 import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfterInDirection, suggestQuarters, type PosInput } from '@/lib/quran';
 import { PosFields } from '../../../today/PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
-import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 
 export interface WorkRecord {
   id: string;
@@ -88,7 +88,7 @@ export function StudentWork({
             <h2 className="truncate text-base font-extrabold text-primary-container">{student.name}</h2>
             <p className={`text-xs ${todayText ? 'font-bold text-ok-fg' : 'text-ink-muted'}`}>{todayText ? `سُجّل اليوم: ${todayText}` : 'لم يُسجَّل له شيء اليوم'}</p>
           </div>
-          <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
+          <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled || attendanceBlocked(student)} />
         </div>
         <button type="button" onClick={() => setOpen(true)} className={`mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl border-[1.5px] text-sm font-bold transition ${p?.juz_completion_pending && canConfirmJuz ? 'border-gold bg-gold-soft text-navy' : 'border-line text-primary-container hover:bg-navy-50'}`}>
           {p?.juz_completion_pending && canConfirmJuz ? 'أتمّ الجزء: اضغط للتأكيد' : disabled ? 'عرض التفاصيل' : student.work.length ? 'تعديل ما سُجّل أو إضافة' : 'تسجيل الحفظ والمراجعة'}
@@ -110,12 +110,13 @@ export function StudentWork({
             <p className="text-xs text-ink-muted tabular-nums">{isProg ? programLabel(student) : `الجزء ${p?.current_juz ?? 1} · إجمالي الحفظ ${formatQuarters(p?.total_new_quarters ?? 0)}`}</p>
           </div>
         </div>
-        <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
+        <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled || attendanceBlocked(student)} />
       </div>
       {/* D243: حالة التسجيل في لوحة طالب البرنامج أيضاً */}
       {student.enrollment_id ? (
         <div className="mb-4">
           <EnrollmentStateButton key={student.student_id} enrollmentId={student.enrollment_id} current={student} studentName={student.name} />
+          <AttendanceBlockedNote s={student} />
         </div>
       ) : null}
       {collapsible ? (

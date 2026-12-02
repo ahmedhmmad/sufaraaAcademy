@@ -20,7 +20,7 @@ import { type DayStudent } from './StudentWork';
 import { TeacherBoard } from '../../../today/TeacherBoard';
 import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
-import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 
 interface CircleDay {
   circle: { id: string; name: string; note?: string | null; type: string; center_id: string };
@@ -132,7 +132,7 @@ export default async function CircleDayPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {day.students.length ? <DailyReportShare circleId={id} date={day.date} center={center?.name ?? ''} teacher={mainName ?? ''} dark /> : null}
-            {open && unrecorded.length ? <MarkAllPresent circleId={id} date={day.date} studentIds={unrecorded.map((s) => s.student_id)} dark /> : null}
+            {open && unrecorded.length ? <MarkAllPresent circleId={id} date={day.date} studentIds={unrecorded.filter((s) => !attendanceBlocked(s)).map((s) => s.student_id)} dark /> : null}
             {canPast ? (
               <form method="get" className="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5">
                 <label className="sr-only" htmlFor="day-date">اليوم</label>

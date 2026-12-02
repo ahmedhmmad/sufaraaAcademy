@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
+import { AttendanceBlockedNote, attendanceBlocked } from '@/components/EnrollmentState';
 import { AddProgramWork, ATTENDANCE_AR, isBook, ProgramBar, WorkRow, type AttendanceStatus, type DayStudent } from './StudentWork';
 
 const ON: Record<AttendanceStatus, string> = {
@@ -33,7 +34,7 @@ export function CourseAttendance({ circleId, date, student, disabled, compact = 
             key={s}
             type="button"
             aria-pressed={current === s}
-            disabled={busy || !ready || disabled}
+            disabled={busy || !ready || disabled || attendanceBlocked(student)}
             onClick={() => save(s, note)}
             className={`h-10 rounded-xl border text-sm font-bold transition disabled:opacity-60 ${current === s ? ON[s] : 'border-line bg-white text-ink-muted hover:bg-navy-50'}`}
           >
@@ -41,6 +42,7 @@ export function CourseAttendance({ circleId, date, student, disabled, compact = 
           </button>
         ))}
       </div>
+      <AttendanceBlockedNote s={student} />
       <form onSubmit={onSubmit} className="flex items-stretch gap-2">
         <input
           value={note}

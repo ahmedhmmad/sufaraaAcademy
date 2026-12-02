@@ -72,11 +72,11 @@ select is((select count(*)::int from public.notifications where kind = 'enrollme
 select is(private.enrollment_state_tick(), '{"ended": 0, "lapsed": 0, "regular": 0, "intermittent": 0}'::jsonb, 'التشغيل الثاني لا يغيّر شيئاً');
 select is((select count(*)::int from public.notifications where kind = 'enrollment_state'), 2, 'ولا يكرر الإشعار');
 
--- العودة بالحضور: المنقطع يحضر اليوم ← مسجّل فوراً
+-- D244: لا عودة بالحضور، والمنقطع لا يُكتب له حضور (يُتخطّى بصمت)
 select pg_temp.present(3, current_date);
-select is(pg_temp.st(3), 'regular', 'حضور المنقطع يعيده مسجّلاً');
-select is((select count(*)::int from public.enrollment_state_log where enrollment_id = pg_temp.enr(3) and source = 'attendance' and notified_at is null), 1,
-  'وينتظر الإشعار اليومي');
+select is(pg_temp.st(3), 'lapsed', 'حضور المنقطع لا يعيده مسجّلاً (D244)');
+select is((select count(*)::int from public.student_attendance where student_id = pg_temp.sid(3) and work_date = current_date), 0,
+  'ولا يُكتب له حضور');
 
 select * from finish();
 rollback;
