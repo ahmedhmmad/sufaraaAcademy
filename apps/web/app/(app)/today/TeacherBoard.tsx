@@ -14,6 +14,7 @@ import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
 import { ATTENDANCE_AR, isProgramWork, JuzConfirm, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
+import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 
 export interface HistoryItem {
   date: string;
@@ -183,6 +184,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
                       <span className="min-w-0">
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="truncate font-extrabold text-primary-container">{s.name}</span>
+                          <EnrollmentStateBadge s={s} />
                           {s.attendance ? (
                             <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${ATT_ON[s.attendance.status]}`}>
                               <span className={`h-1.5 w-1.5 rounded-full ${ATT_DOT[s.attendance.status]}`} />
@@ -416,6 +418,7 @@ function Drawer({
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-lg font-extrabold text-primary-container">{student.name}</h2>
+          <EnrollmentStateBadge s={student} />
           <div className="mt-1 flex items-center gap-2 text-xs text-ink-muted">
             <span className="tabular-nums">الجزء {p?.current_juz ?? 1}</span>
             <span className="h-1.5 w-20 overflow-hidden rounded-full bg-navy-50">
@@ -425,6 +428,9 @@ function Drawer({
           </div>
         </div>
       </div>
+
+      {/* D243: حالة التسجيل (المعلم لحلقته، والإدارة؛ والصلاحية في القاعدة) */}
+      {student.enrollment_id ? <EnrollmentStateButton key={student.student_id} enrollmentId={student.enrollment_id} current={student} studentName={student.name} /> : null}
 
       <div className="flex rounded-xl bg-navy-50 p-1" role="tablist">
         {([['form', 'تسجيل اليوم'], ['log', `السجل السابق (${history.length})`]] as const).map(([k, label]) => (

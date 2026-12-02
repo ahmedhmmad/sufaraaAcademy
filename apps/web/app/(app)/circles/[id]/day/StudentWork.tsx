@@ -27,6 +27,11 @@ export const ATTENDANCE_AR: Record<AttendanceStatus, string> = { present: 'حا�
 export interface DayStudent {
   student_id: string;
   name: string;
+  /** D243: حالة التسجيل (list_circle_day) */
+  enrollment_id?: string | null;
+  attendance_state?: string | null;
+  pause_reason?: string | null;
+  expected_return?: string | null;
   progress: {
     current_juz: number;
     quarters_in_current_juz: number;
