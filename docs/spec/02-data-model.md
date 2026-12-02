@@ -323,3 +323,4 @@ erDiagram
 ## إضافة 2026-12-01 (D237، spec/98): فترات برنامج الطالب
 - `enrollment_program_periods` (المفتاح `(enrollment_id, valid_from)`، و`program` و`course_program_id` و`student_id` و`set_by` و`set_at`)؛ تُحذف بحذف التسجيل أو الطالب، ومدقَّقة، ويقرؤها من يرى الطالب.
 - `enrollments.program` يبقى البرنامج النافذ اليوم، وتطابقه مهمة `apply-scheduled-programs` كل ساعة. و`enrollment_program_log` باقٍ كما هو.
+- (D243، spec/100) `enrollments.attendance_state` CK(regular, paused, lapsed) افتراضي `regular`، و`pause_reason` CK(temporary, intermittent) (إلزامي للمتوقف فقط)، و`expected_return` (إلزامي للإجازة المؤقتة فقط)، و`state_since`، و`state_manual_at`. و`enrollment_state_log` (التسجيل، والطالب، والحلقة، والمركز، ومن/إلى، و`source` CK(manual, auto, attendance, monthly_end)، والسبب، و`indicator jsonb`، ومن غيّر، ومتى)، يُحذف تتابعياً مع التسجيل، وإشعارات `enrollment_state` تُحذف مع تسجيلها (D233).
