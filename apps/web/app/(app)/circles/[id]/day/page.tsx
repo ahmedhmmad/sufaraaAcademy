@@ -20,6 +20,7 @@ import { type DayStudent } from './StudentWork';
 import { TeacherBoard } from '../../../today/TeacherBoard';
 import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
+import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 
 interface CircleDay {
   circle: { id: string; name: string; note?: string | null; type: string; center_id: string };
@@ -168,7 +169,9 @@ export default async function CircleDayPage({
                     <div className="mb-4 flex items-center gap-3">
                       <span className="ui-avatar flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-gradient text-lg font-extrabold text-gold-300" aria-hidden="true">{s.name.trim().charAt(0)}</span>
                       <h2 className="min-w-0 truncate text-lg font-extrabold text-navy">{s.name}</h2>
+                      <EnrollmentStateBadge s={s} />
                     </div>
+                    {s.enrollment_id ? <EnrollmentStateButton enrollmentId={s.enrollment_id} current={s} studentName={s.name} /> : null}
                     <CourseAttendance circleId={id} date={day.date} student={s} disabled={!open} />
                   </Card>
                 ) : null,

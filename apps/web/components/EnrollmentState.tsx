@@ -49,6 +49,7 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
   const [choice, setChoice] = useState(enrollmentStateKey(current));
   const [ret, setRet] = useState('');
   const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
   const { run, busy, error, ready } = useAction();
 
   const today = new Date();
@@ -64,8 +65,12 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
   }
 
   const [state, pause] = choice.split('/') as [EnrollmentStateValue, string | undefined];
-  const submit = () =>
-    run(
+  // الزر مفعّل دائماً: ما ينقص يُذكر بوضوح بدل زر لا يستجيب
+  const submit = () => {
+    if (pause === 'temporary' && !ret) return setProblem('اختر تاريخ العودة المتوقَّع');
+    if (!reason.trim()) return setProblem('اكتب السبب');
+    setProblem(null);
+    return run(
       () =>
         rpc('set_enrollment_state', {
           p_enrollment: enrollmentId,
@@ -74,8 +79,9 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
           p_expected_return: pause === 'temporary' ? ret || null : null,
           p_reason: reason,
         }),
-      { onOk: () => setOpen(false) },
+      { onOk: () => setOpen(false), success: 'حُفظت الحالة' },
     );
+  };
 
   return (
     <div className="mt-2 grid gap-2 rounded-xl border border-gold-200 bg-gold-soft p-3 text-start">
@@ -91,17 +97,18 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
       {pause === 'temporary' ? (
         <label className="grid gap-1 text-xs font-bold text-gold-700">
           تاريخ العودة المتوقَّع (الإجازة أقل من شهر)
-          <input type="date" className={inputCls} min={minRet} max={maxRet} value={ret} onChange={(e) => setRet(e.target.value)} required />
+          <input type="date" className={inputCls} min={minRet} max={maxRet} value={ret} onChange={(e) => { setRet(e.target.value); setProblem(null); }} required />
         </label>
       ) : null}
       <label className="grid gap-1 text-xs font-bold text-gold-700">
         السبب
-        <input className={inputCls} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="مثال: سفر مع الأسرة" />
+        <input className={inputCls} value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setProblem(null); }} placeholder="مثال: سفر مع الأسرة" />
       </label>
+      {problem ? <Notice kind="error">{problem}</Notice> : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
       <p className="text-xs text-ink-muted">يُطبَّق التغيير مباشرة، ويُبلَّغ مشرف المركز ومشرف التحفيظ أو الدورات.</p>
       <div className="flex gap-2">
-        <button type="button" className={btnPrimary} disabled={busy || !reason.trim() || (pause === 'temporary' && !ret)} onClick={submit}>
+        <button type="button" className={btnPrimary} disabled={busy} onClick={submit}>
           حفظ
         </button>
         <button type="button" className={btnGhost} onClick={() => setOpen(false)} disabled={busy}>
