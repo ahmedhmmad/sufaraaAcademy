@@ -31,6 +31,8 @@ export interface CircleExportRow {
   tathbeet_to_idx?: number | null;
   /** حال الطالب في الحلقة هذا الشهر (D189): كيف دخلها وكيف خرج منها، والمكان (اسم الحلقة أو المركز) */
   membership?: Membership | null;
+  /** حالة التسجيل في آخر الشهر (D243): regular | paused/temporary | paused/intermittent | lapsed */
+  state?: string | null;
 }
 
 export type MemberIn = 'continuing' | 'joined' | 'new' | 'from_circle' | 'from_center' | 'returning';
@@ -40,6 +42,8 @@ export interface Membership { in: MemberIn | null; from: string | null; out: Mem
 export interface Movement {
   start: number; new: number; from_circle: number; from_center: number; returning: number;
   transferred: number; left: number; end: number; prev: number; retained: number; studied_elsewhere: number;
+  /** D243: من طلاب آخر الشهر: المتوقفون (إجازة أو متقطّع) والمنقطعون */
+  paused?: number; lapsed?: number;
 }
 
 export interface CircleExport {
@@ -350,6 +354,14 @@ export const MARKS: { key: MemberIn | MemberOut; symbol: string; label: string }
 ];
 const SYMBOL = new Map(MARKS.map((m) => [m.key, m.symbol]));
 
+// حالة التسجيل في آخر الشهر (D243): رمز بعد الاسم كعلامات D189، لا عمود جديد
+export const STATE_MARKS: { key: string; symbol: string; label: string }[] = [
+  { key: 'paused/temporary', symbol: '◔', label: 'متوقف (إجازة)' },
+  { key: 'paused/intermittent', symbol: '◑', label: 'متوقف (متقطّع)' },
+  { key: 'lapsed', symbol: '○', label: 'منقطع' },
+];
+const STATE_SYMBOL = new Map(STATE_MARKS.map((m) => [m.key, m.symbol]));
+
 /** رموز حال الطالب: الدخول ثم الخروج («★▼» جديد انتقل في الشهر نفسه)، أو نص فارغ */
 export function memberMark(r: Pick<CircleExportRow, 'membership'>): string {
   const m = r.membership;
@@ -357,15 +369,21 @@ export function memberMark(r: Pick<CircleExportRow, 'membership'>): string {
   return (m.in ? SYMBOL.get(m.in) ?? '' : '') + (m.out ? SYMBOL.get(m.out) ?? '' : '');
 }
 
-export function nameWithMark(r: Pick<CircleExportRow, 'name' | 'membership'>): string {
-  const mark = memberMark(r);
+export function stateMark(r: Pick<CircleExportRow, 'state' | 'membership'>): string {
+  // الخارج من الحلقة في الشهر علامته علامة خروجه
+  return r.state && !r.membership?.out ? STATE_SYMBOL.get(r.state) ?? '' : '';
+}
+
+export function nameWithMark(r: Pick<CircleExportRow, 'name' | 'membership' | 'state'>): string {
+  const mark = memberMark(r) + stateMark(r);
   return mark ? `${r.name} ${mark}` : r.name;
 }
 
 /** مفتاح الرموز المستعملة في هذا التقرير فقط: «★ جديد في الأكاديمية · ▼ انتقل منها» (فارغ إن لم يُستعمل رمز) */
 export function marksLegend(d: Pick<CircleExport, 'rows'>): string {
   const used = new Set(d.rows.flatMap((r) => [r.membership?.in, r.membership?.out]));
-  return MARKS.filter((m) => used.has(m.key)).map((m) => `${m.symbol} ${m.label}`).join(' · ');
+  const states = new Set(d.rows.filter((r) => stateMark(r)).map((r) => r.state));
+  return [...MARKS.filter((m) => used.has(m.key)), ...STATE_MARKS.filter((m) => states.has(m.key))].map((m) => `${m.symbol} ${m.label}`).join(' · ');
 }
 
 /** سطر تشكّل الحلقة: «في أول الشهر 12 · جدد 2 · … · في آخر الشهر 14 · الثبات 92% (11 من 12)»، وnull إن لم يُحسب */
@@ -381,6 +399,8 @@ export function movementLine(d: Pick<CircleExport, 'movement'>): string | null {
   add(m.transferred, 'انتقلوا منها');
   add(m.left, 'انقطعوا');
   parts.push(`في آخر الشهر ${m.end}`);
+  if (m.paused) parts.push(`منهم متوقفون ${m.paused}`);
+  if (m.lapsed) parts.push(`منهم منقطعون ${m.lapsed}`);
   if (m.prev) parts.push(`الثبات ${Math.round((m.retained / m.prev) * 100)}% (${m.retained} من ${m.prev})`);
   if (m.studied_elsewhere) parts.push(`سبق لهم الدراسة في حلقات أخرى ${m.studied_elsewhere}`);
   return parts.join(' · ');

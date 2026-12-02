@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courseCells, hifzCells, marksLegend, membershipFields, memberMark, movementLine, moversLine, type CircleExportRow, type Movement } from './circle-export';
+import { courseCells, hifzCells, marksLegend, membershipFields, memberMark, movementLine, nameWithMark, moversLine, type CircleExportRow, type Movement } from './circle-export';
 
 const row = (name: string, membership: CircleExportRow['membership']): CircleExportRow => ({
   student_id: name, name, birth_date: null, new_quarters: 0, review_quarters: 0, from_idx: null, to_idx: null,
@@ -34,5 +34,23 @@ describe('علامات أحوال الطلاب (D189)', () => {
     const d = { rows: [row('أ', { in: 'from_circle', from: 'حلقة ي', out: null, to: null }), row('ب', { in: 'continuing', from: null, out: 'transferred', to: 'مركز ب' })], movement: null };
     expect(moversLine(d)).toBe('أ من حلقة ي · ب إلى مركز ب');
     expect(membershipFields(d).map((f) => f.label)).toEqual(['مفتاح الرموز', 'المنتقلون']);
+  });
+});
+
+describe('حالة التسجيل في تقرير الشهر (D243)', () => {
+  it('رمز الحالة بعد الاسم، وعلامة الخروج تغلبه، والمفتاح بالمستعمل فقط', () => {
+    const lapsed = { ...row('أ', null), state: 'lapsed' };
+    const leave = { ...row('ب', null), state: 'paused/temporary' };
+    const gone = { ...row('ج', { in: 'continuing', from: null, out: 'left', to: null }), state: 'lapsed' };
+    const ok = { ...row('د', null), state: 'regular' };
+    expect(nameWithMark(lapsed)).toBe('أ ○');
+    expect(nameWithMark(leave)).toBe('ب ◔');
+    expect(nameWithMark(gone)).toBe('ج ✕');
+    expect(nameWithMark(ok)).toBe('د');
+    expect(marksLegend({ rows: [lapsed, leave, gone, ok] })).toBe('✕ انقطع عنها · ◔ متوقف (إجازة) · ○ منقطع');
+  });
+  it('تشكّل الحلقة يذكر المتوقفين والمنقطعين من طلاب آخر الشهر', () => {
+    expect(movementLine({ movement: { ...mv, paused: 2, lapsed: 1 } })).toContain('في آخر الشهر 15 · منهم متوقفون 2 · منهم منقطعون 1');
+    expect(movementLine({ movement: mv })).not.toContain('منهم');
   });
 });

@@ -8,6 +8,7 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { Cell, daysOfMonth, Kpi, Legend, MonthBar, monthOf, pct, pctLabel, rateTone, weekdayOf } from '../attendance/parts';
+import { EnrollmentStateBadge } from '@/components/EnrollmentState';
 
 interface Register {
   circle: { id: string; name: string; type: string; center_id: string };
@@ -42,6 +43,12 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
     if (error) throw new Error(error.message);
     reg = data as Register;
   }
+  // D243: حالة التسجيل الحالية؛ النسبة العامة على المسجّلين فقط
+  const { data: states } = circle
+    ? await supabase.from('enrollments').select('student_id, attendance_state, pause_reason, expected_return, state_since').eq('circle_id', circle.id).eq('status', 'active')
+    : { data: [] };
+  const stateOf = new Map((states ?? []).map((e) => [e.student_id as string, e]));
+  const isRegular = (id: string) => (stateOf.get(id)?.attendance_state ?? 'regular') === 'regular';
 
   const days = reg ? reg.days : [];
   const rows = (reg?.students ?? []).map((s) => {
@@ -52,7 +59,10 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
     return { ...s, present: c('present'), late: c('late'), absent: c('absent'), excused: c('excused'), total, rate: pct(present, total) };
   });
   const sum = (k: 'present' | 'late' | 'absent' | 'excused') => rows.reduce((n, r) => n + r[k], 0);
-  const overall = pct(sum('present') + sum('late'), rows.reduce((n, r) => n + r.total, 0));
+  const counted = rows.filter((r) => isRegular(r.student_id));
+  const overall = pct(counted.reduce((n, r) => n + r.present + r.late, 0), counted.reduce((n, r) => n + r.total, 0));
+  const pausedN = rows.filter((r) => stateOf.get(r.student_id)?.attendance_state === 'paused').length;
+  const lapsedN = rows.filter((r) => stateOf.get(r.student_id)?.attendance_state === 'lapsed').length;
   const keep = { ...(centerId ? { center: centerId } : {}), ...(circle ? { circle: circle.id } : {}), ...(type && !locked ? { type } : {}) };
   const manager = isAttendanceManager(me);
 
@@ -88,7 +98,7 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
           </div>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Kpi label="الطلاب" value={rows.length} />
-            <Kpi label="نسبة الحضور" value={overall === null ? '—' : `${overall}%`} tone={overall === null ? 'text-ink-muted' : overall >= 90 ? 'text-ok-fg' : overall >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint="الحاضرون من المرصود" />
+            <Kpi label="نسبة الحضور" value={overall === null ? '—' : `${overall}%`} tone={overall === null ? 'text-ink-muted' : overall >= 90 ? 'text-ok-fg' : overall >= 75 ? 'text-warn-fg' : 'text-bad-fg'} hint={pausedN || lapsedN ? `على المسجّلين · متوقفون ${pausedN} · منقطعون ${lapsedN}` : 'الحاضرون من المرصود'} />
             <Kpi label="الغياب" value={sum('absent')} tone="text-bad-fg" />
             <Kpi label="أيام الحلقة في الشهر" value={days.filter((d) => !d.cancelled).length} hint={days.some((d) => d.cancelled) ? `${days.filter((d) => d.cancelled).length} لم تنعقد` : undefined} />
           </div>
@@ -118,6 +128,7 @@ export default async function StudentAttendancePage({ searchParams }: { searchPa
                           <Link href={`/students/${r.student_id}`} className="font-bold text-primary-container hover:underline">
                             {r.name}
                           </Link>
+                          {stateOf.get(r.student_id) ? <> <EnrollmentStateBadge s={stateOf.get(r.student_id)!} /></> : null}
                         </td>
                         {days.map((d) => (
                           <td key={d.date} className={`border-t border-line-soft px-1 py-1.5 text-center ${d.cancelled ? 'bg-bad-bg/30' : ''}`}>
