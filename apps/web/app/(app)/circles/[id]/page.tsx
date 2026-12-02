@@ -94,7 +94,8 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const manage = can(me, 'circles.manage', centerId);
   const canEnroll = can(me, 'enrollments.manage', centerId);
   // D243: المعلم لحلقته (والقاعدة تتحقق من الحلقة)، والمشرف ومدير المركز
-  const canState = can(me, 'enrollments.state', centerId);
+  // صلاحية المعلم نطاقها «الحلقة» فلا تظهر في effective_permissions (عامة ومركز فقط): معلم الحلقة صراحةً
+  const canState = can(me, 'enrollments.state', centerId) || (teachers ?? []).some((t) => t.user_id === me.profile.id);
   const STATE_ORDER: Record<string, number> = { regular: 0, paused: 1, lapsed: 2 };
   // طلب النقل للمعلم (D130): معلم الحلقة بلا صلاحية النقل المباشر يطلبه، ويعتمده مشرف المركز
   const canRequestTransfer = !canEnroll && (teachers ?? []).some((t) => t.user_id === me.profile.id);
