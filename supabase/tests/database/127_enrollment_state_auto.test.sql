@@ -1,6 +1,8 @@
 -- D243 / spec/100 المرحلة ب: الكشف اليومي (متقطّع بحد 50%، ومنقطع بعد شهر كامل بلا حضور)، والعودة بالحضور،
 -- والإنهاء الشهري للمنقطع، والإشعار اليومي الواحد لكل حلقة دون موافقة.
 begin;
+-- الإشعارات تبدأ من تاريخ في الإعداد (قرار المالك: من 2027-01-01)؛ هنا من الماضي لاختبارها
+update private.enrollment_state_settings set notify_from = '2000-01-01';
 select plan(16);
 
 create function pg_temp.sid(n int) returns uuid language sql as $$ select ('51000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
