@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/errors.dart';
 import '../core/offline_actions.dart';
+import '../core/providers.dart';
+import '../core/sync.dart';
 import '../theme/brand.dart';
 import 'common.dart';
 
@@ -68,6 +73,7 @@ Future<void> showEnrollmentStateSheet(BuildContext context, WidgetRef ref, {requ
   }
   var choice = enrollmentStateKey(student);
   DateTime? ret;
+  String? problem;
   final reason = TextEditingController();
   final now = DateTime.now();
   final first = DateTime(now.year, now.month, now.day + 1);
@@ -81,10 +87,9 @@ Future<void> showEnrollmentStateSheet(BuildContext context, WidgetRef ref, {requ
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setSheet) {
         final temporary = choice == 'paused/temporary';
-        final valid = reason.text.trim().isNotEmpty && (!temporary || ret != null);
         return Padding(
           padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(ctx).bottom + 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('حالة تسجيل ${student['name'] ?? ''}', style: Theme.of(ctx).textTheme.titleMedium),
             const SizedBox(height: 8),
             RadioGroup<String>(
@@ -109,28 +114,53 @@ Future<void> showEnrollmentStateSheet(BuildContext context, WidgetRef ref, {requ
               controller: reason,
               maxLength: 500,
               decoration: const InputDecoration(labelText: 'السبب', hintText: 'مثال: سفر مع الأسرة'),
-              onChanged: (_) => setSheet(() {}),
+              onChanged: (_) => setSheet(() => problem = null),
             ),
+            if (problem != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(problem!, style: TextStyle(color: StatusColors.bad.fg, fontWeight: FontWeight.w700))),
             const Text('يُطبَّق مباشرة، ويُبلَّغ مشرف المركز ومشرف التحفيظ.', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
             const SizedBox(height: 8),
-            PrimaryButton(label: 'حفظ', onPressed: valid ? () => Navigator.pop(ctx, true) : null),
-          ]),
+            // الزر مفعّل دائماً: ما ينقص يُذكر بوضوح بدل زر لا يستجيب
+            PrimaryButton(
+              label: 'حفظ',
+              onPressed: () {
+                if (temporary && ret == null) return setSheet(() => problem = 'اختر تاريخ العودة المتوقَّع');
+                if (reason.text.trim().isEmpty) return setSheet(() => problem = 'اكتب السبب');
+                Navigator.pop(ctx, true);
+              },
+            ),
+          ])),
         );
       },
     ),
   );
   if (ok != true) return;
   final parts = choice.split('/');
+  final state = parts.first;
+  final pause = parts.length > 1 ? parts[1] : null;
+  final back = choice == 'paused/temporary' && ret != null ? _ymd(ret!) : null;
+  // عند الاتصال يُحفظ مباشرة فيظهر أثره فوراً ويُعرض أي رفض؛ ودون اتصال يُحفظ في الطابور ويُرسل لاحقاً
+  try {
+    await ref.read(apiProvider).setEnrollmentState(enrollmentId, state, pause, back, reason.text.trim());
+    ref.read(dataVersionProvider.notifier).bump();
+    unawaited(ref.read(syncProvider.notifier).syncNow(force: true));
+    if (context.mounted) showToast(context, 'حُفظت الحالة: ${enrollmentStateLabels[choice]}');
+    return;
+  } on ApiError catch (e) {
+    if (e.code != 'network') {
+      if (context.mounted) showToast(context, e.message, error: true);
+      return;
+    }
+  } catch (_) {}
   try {
     await ref.read(offlineActionsProvider).setEnrollmentState(
           circleId: circleId,
           enrollmentId: enrollmentId,
-          state: parts.first,
-          pauseReason: parts.length > 1 ? parts[1] : null,
-          expectedReturn: choice == 'paused/temporary' && ret != null ? _ymd(ret!) : null,
+          state: state,
+          pauseReason: pause,
+          expectedReturn: back,
           reason: reason.text.trim(),
         );
-    if (context.mounted) showToast(context, 'حُفظت الحالة');
+    if (context.mounted) showToast(context, 'حُفظت وتُرسل عند الاتصال');
   } catch (e) {
     if (context.mounted) showToast(context, 'تعذّر الحفظ', error: true);
   }
