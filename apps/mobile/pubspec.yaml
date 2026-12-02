@@ -1,7 +1,7 @@
 name: sufaraa_app
 description: "تطبيق أكاديمية سفراء القرآن (المعلم أولاً، D132 وD135)"
 publish_to: 'none'
-version: 1.3.8+5016
+version: 1.3.9+5017
 
 environment:
   sdk: ^3.13.5

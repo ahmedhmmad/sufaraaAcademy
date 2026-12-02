@@ -178,6 +178,15 @@ class TeacherApi {
   }
 
   // الرئيسية والطلاب بتصميم Figma الثاني (D158): نفس أرقام الويب بطلب واحد لكل شاشة
+  /// D243: تغيير حالة التسجيل مباشرة (عند الاتصال)
+  Future<Map<String, dynamic>> setEnrollmentState(String enrollmentId, String state, String? pauseReason, String? expectedReturn, String reason) =>
+      _rpc<Map<String, dynamic>>('set_enrollment_state', {
+        'p_enrollment': enrollmentId,
+        'p_state': state,
+        'p_pause_reason': pauseReason,
+        'p_expected_return': expectedReturn,
+        'p_reason': reason,
+      });
   Future<Map<String, dynamic>> teacherAppHome() => _rpc<Map<String, dynamic>>('teacher_app_home');
   Future<List<dynamic>> teacherAppStudents() async => (await _rpc<Object?>('teacher_app_students') as List?) ?? const [];
 
