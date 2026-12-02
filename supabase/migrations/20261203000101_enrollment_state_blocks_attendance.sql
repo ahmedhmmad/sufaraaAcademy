@@ -25,6 +25,7 @@ end
 $$;
 create trigger trg_attendance_skip_inactive_state before insert or update on public.student_attendance
   for each row execute function private.attendance_skip_inactive_state();
+revoke all on function private.attendance_skip_inactive_state() from public, anon, authenticated;
 
 -- 3) السبب اختياري في التغيير اليدوي
 do $patch$
