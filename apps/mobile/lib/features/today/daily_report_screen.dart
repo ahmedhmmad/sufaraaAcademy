@@ -79,6 +79,8 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
                 date: d['date'] as String,
                 course: circle['type'] == 'course',
                 rows: reportRows(Quran.instance, students),
+                paused: students.where((s) => s['attendance_state'] == 'paused').length,
+                lapsed: students.where((s) => s['attendance_state'] == 'lapsed').length,
               );
               return ListView(padding: const EdgeInsets.all(12), children: [
                 const Padding(
@@ -125,7 +127,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
 
 /// بطاقة التقرير بعرض ثابت (540، تُلتقط بدقة 2× = 1080)، كصورة الويب: رأس كحلي بالشعار، والحقول، والجدول بالهوية.
 class ReportCard extends StatelessWidget {
-  const ReportCard({super.key, required this.circle, required this.center, required this.teacher, required this.date, required this.course, required this.rows});
+  const ReportCard({super.key, required this.circle, required this.center, required this.teacher, required this.date, required this.course, required this.rows, this.paused = 0, this.lapsed = 0});
   static const double width = 540;
   final String circle;
   final String center;
@@ -133,6 +135,8 @@ class ReportCard extends StatelessWidget {
   final String date;
   final bool course;
   final List<ReportRow> rows;
+  final int paused;
+  final int lapsed;
 
   @override
   Widget build(BuildContext context) {
@@ -213,7 +217,8 @@ class ReportCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
             child: Row(children: [
-              Text('عدد الطلاب: ${rows.length}', style: const TextStyle(color: Brand.inkMuted, fontSize: 11)),
+              Text('عدد الطلاب: ${rows.length}${paused + lapsed > 0 ? ' · متوقفون $paused (◔ إجازة ◑ متقطّع) · منقطعون $lapsed (○)' : ''}',
+                  style: const TextStyle(color: Brand.inkMuted, fontSize: 11)),
               const Spacer(),
               const Text('أكاديمية سفراء القرآن · sufaraaalquran.com', style: TextStyle(color: Brand.inkMuted, fontSize: 11)),
             ]),

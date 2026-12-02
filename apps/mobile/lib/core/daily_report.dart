@@ -68,6 +68,13 @@ String workText(Quran q, Map w, String? measure) {
 
 String _join(Iterable<String> xs) => xs.where((x) => x.isNotEmpty).join('، ');
 
+/// رمز حالة التسجيل (D243)، وفارغ للمسجّل
+String stateMark(Map s) => switch (s['attendance_state']) {
+      'lapsed' => '○',
+      'paused' => s['pause_reason'] == 'temporary' ? '◔' : '◑',
+      _ => '',
+    };
+
 ReportRow reportRow(Quran q, Map s) {
   final att = s['attendance'] as Map?;
   final status = att?['status'] as String?;
@@ -80,7 +87,9 @@ ReportRow reportRow(Quran q, Map s) {
     if (t.isNotEmpty && !notes.contains(t)) notes.add(t);
   }
   if (status == 'late') notes.insert(0, 'متأخر');
-  final name = s['name'] as String? ?? '';
+  // D243: رمز حالة التسجيل بعد الاسم كتقرير الشهر في الموقع (◔ إجازة، ◑ متقطّع، ○ منقطع)
+  final mark = stateMark(s);
+  final name = '${s['name'] as String? ?? ''}${mark.isEmpty ? '' : ' $mark'}';
   final shownAttendance = attendance.isEmpty ? 'لم يُسجَّل' : attendance;
   if (status == 'absent' || status == 'excused') {
     return ReportRow(name: name, memorized: attendance, review: '', assignment: '', notes: _join(notes), missing: false, attendance: shownAttendance);

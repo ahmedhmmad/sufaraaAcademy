@@ -10,6 +10,7 @@ import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import '../home/home_screen.dart' show StudentAvatar;
 import '../shell/top_bar.dart';
+import '../../widgets/enrollment_state.dart';
 
 /// «طلابي» بتصميم Figma الثاني (D158): بحث بالاسم، ومرشحات (الكل، يحتاج مراجعة = تنبيه الخطة D147،
 /// نشطون = D150)، وبطاقة لكل طالب بتقدم خطة الشهر، و«تسجيل الحفظ» و«إرسال لولي الأمر» (D157).
@@ -21,7 +22,7 @@ class StudentsScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentsScreen> createState() => _StudentsScreenState();
 }
 
-enum _Filter { all, review, active }
+enum _Filter { all, review, active, paused, lapsed }
 
 class _StudentsScreenState extends ConsumerState<StudentsScreen> {
   String _q = '';
@@ -57,10 +58,13 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
           final inCircle = rows.where((r) => _circle == null || r['circle_id'] == _circle).toList();
           final review = inCircle.where((r) => r['alert'] != null).length;
           final active = inCircle.where((r) => r['active_month'] == true).length;
+          // D243: المتوقفون والمنقطعون
+          final paused = inCircle.where((r) => r['attendance_state'] == 'paused').length;
+          final lapsed = inCircle.where((r) => r['attendance_state'] == 'lapsed').length;
           final q = _q.trim();
           final shown = inCircle
               .where((r) => q.isEmpty || (r['name'] as String? ?? '').contains(q))
-              .where((r) => switch (_filter) { _Filter.review => r['alert'] != null, _Filter.active => r['active_month'] == true, _ => true })
+              .where((r) => switch (_filter) { _Filter.review => r['alert'] != null, _Filter.active => r['active_month'] == true, _Filter.paused => r['attendance_state'] == 'paused', _Filter.lapsed => r['attendance_state'] == 'lapsed', _ => true })
               .toList();
           return RefreshIndicator(
             color: Brand.gold,
@@ -78,6 +82,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
                   _Chip('الكل ${inCircle.length}', _filter == _Filter.all, () => setState(() => _filter = _Filter.all)),
                   _Chip('يحتاج مراجعة $review', _filter == _Filter.review, () => setState(() => _filter = _Filter.review)),
                   _Chip('نشطون $active', _filter == _Filter.active, () => setState(() => _filter = _Filter.active)),
+                  if (paused > 0) _Chip('متوقفون $paused', _filter == _Filter.paused, () => setState(() => _filter = _Filter.paused)),
+                  if (lapsed > 0) _Chip('منقطعون $lapsed', _filter == _Filter.lapsed, () => setState(() => _filter = _Filter.lapsed)),
                   if (circles.length > 1) ...[
                     Container(width: 1, height: 22, margin: const EdgeInsets.symmetric(horizontal: 6), color: Brand.line),
                     for (final c in circles.entries)
@@ -185,6 +191,7 @@ class _StudentCard extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name, style: const TextStyle(color: Brand.navy, fontSize: 15, fontWeight: FontWeight.w700)),
               Text(sub, style: const TextStyle(color: Brand.inkMuted, fontSize: 12)),
+              EnrollmentStateTag(s),
             ]),
           ),
           const Icon(Icons.chevron_left, color: Brand.inkMuted),

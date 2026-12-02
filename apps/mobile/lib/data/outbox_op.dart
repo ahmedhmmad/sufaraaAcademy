@@ -41,6 +41,8 @@ class OutboxOp {
   static const workCreate = 'work.create';
   static const workVoid = 'work.void';
   static const examScores = 'exam_scores.submit';
+  /// D243: حالة تسجيل الطالب (مسجّل، متوقف، منقطع) يغيّرها المعلم لحلقته
+  static const enrollmentState = 'enrollment_state.set';
 
   /// ما زال ينتظر الإرسال (يظهر في العرض بعلامة «بانتظار الإرسال»).
   bool get isQueued => status == 'pending' || status == 'needs_attention';
