@@ -9,6 +9,7 @@ import { parseReadingRange, suggestedFromPage } from '@/lib/reading-pages';
 import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfterInDirection, suggestQuarters, type PosInput } from '@/lib/quran';
 import { PosFields } from '../../../today/PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
+import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 
 export interface WorkRecord {
   id: string;
@@ -105,11 +106,18 @@ export function StudentWork({
           </span>
           <div className="min-w-0">
             <h2 className="truncate text-lg font-extrabold text-primary-container">{student.name}</h2>
+            <EnrollmentStateBadge s={student} />
             <p className="text-xs text-ink-muted tabular-nums">{isProg ? programLabel(student) : `الجزء ${p?.current_juz ?? 1} · إجمالي الحفظ ${formatQuarters(p?.total_new_quarters ?? 0)}`}</p>
           </div>
         </div>
         <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled} />
       </div>
+      {/* D243: حالة التسجيل في لوحة طالب البرنامج أيضاً */}
+      {student.enrollment_id ? (
+        <div className="mb-4">
+          <EnrollmentStateButton key={student.student_id} enrollmentId={student.enrollment_id} current={student} studentName={student.name} />
+        </div>
+      ) : null}
       {collapsible ? (
         <button type="button" onClick={() => setOpen(false)} className="mb-3 text-sm font-bold text-ink-muted hover:underline">
           إغلاق ▲

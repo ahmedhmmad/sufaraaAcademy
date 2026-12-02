@@ -229,8 +229,12 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
                 <span className="ui-avatar flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-gradient text-xl font-extrabold text-gold-300" aria-hidden="true">
                   {current.name.trim().charAt(0)}
                 </span>
-                <h2 className="min-w-0 truncate text-lg font-extrabold text-primary-container">{current.name}</h2>
+                <div className="min-w-0">
+                  <h2 className="truncate text-lg font-extrabold text-primary-container">{current.name}</h2>
+                  <EnrollmentStateBadge s={current} />
+                </div>
               </div>
+              {current.enrollment_id ? <EnrollmentStateButton key={current.student_id} enrollmentId={current.enrollment_id} current={current} studentName={current.name} /> : null}
               <CourseAttendance key={current.student_id} circleId={circleId} date={date} student={current} disabled={disabled} />
             </div>
           ) : current && isProgramWork(current) ? (
