@@ -17,6 +17,8 @@ import { RosterTable } from './RosterTable';
 import { PlanAlertBadge, TeacherCircleBar, type PlanAlert } from '../TeacherStudentsBar';
 import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
 
+const ESTATE_AR: Record<string, string> = { regular: 'مسجّل', paused: 'متوقف', lapsed: 'منقطع' };
+
 /** قسم «طلبات النقل» (D154): ما ينتظر قراري وطلباتي القائمة أولاً، والسجل تحتها مطوياً */
 function TransfersSection({ rows }: { rows: TransferRequestRow[] }) {
   if (!rows.length) return null;
@@ -39,8 +41,10 @@ function TransfersSection({ rows }: { rows: TransferRequestRow[] }) {
 }
 
 
-export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string; circle?: string; plan?: string; pending?: string }> }) {
-  const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan, pending } = await searchParams;
+export default async function StudentsPage({ searchParams }: { searchParams: Promise<{ center?: string; status?: string; q?: string; unassigned?: string; page?: string; circle?: string; plan?: string; pending?: string; estate?: string }> }) {
+  const { center, status, q: search, unassigned, page: pageParam, circle: circleParam, plan, pending, estate } = await searchParams;
+  // D243: تصفية بحالة التسجيل (للطالب تسجيل نشط واحد على الأقل بهذه الحالة)
+  const estateSel = estate === 'regular' || estate === 'paused' || estate === 'lapsed' ? estate : null;
   const unassignedOnly = unassigned === '1';
   // D228: الطلاب المسجَّلون من تقرير المعلم بلا رقم هوية («بيانات ناقصة»)
   const pendingOnly = pending === '1';
@@ -94,7 +98,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     if (status && STATUS_AR[status]) q = q.eq('status', status);
     if (pendingOnly) q = q.eq('pending_identity', true);
     if (search?.trim()) q = q.ilike('profiles.name_norm', `%${normalizeArabic(search).replace(/[%_]/g, '')}%`);
-    const memberships = supabase.from('enrollments').select('student_id, circle_id, circles(name, group_note)').eq('status', 'active');
+    const memberships = supabase.from('enrollments').select('student_id, circle_id, attendance_state, circles(name, group_note)').eq('status', 'active');
     // A bounded, unfiltered teacher roster fits on one page. Fetch its row details
     // alongside names and memberships once the authorized IDs are available.
     const earlyIds = teacherOnly && ids && ids.length <= 100 && !center && !status && !search && !plan && !pendingOnly && !unassignedOnly && !circleParam && await templateReady === 'figma' ? ids : null;
@@ -127,10 +131,13 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const overview = summary.data as TeacherStudentsOverview | null;
   const alertRows = alerts.data;
   const circlesOf = new Map<string, string[]>();
+  const stateOf = new Map<string, Set<string>>();
   for (const e of enrollments ?? []) {
     const c = e.circles as unknown as { name: string; group_note: string | null } | null;
     const name = c ? circleLabel(c.name, c.group_note) : null;
-    if (name) circlesOf.set(e.student_id, [...(circlesOf.get(e.student_id) ?? []), name]);
+    const st = (e as { attendance_state?: string | null }).attendance_state ?? 'regular';
+    if (name) circlesOf.set(e.student_id, [...(circlesOf.get(e.student_id) ?? []), st === 'regular' ? name : `${name} (${ESTATE_AR[st] ?? st})`]);
+    stateOf.set(e.student_id, new Set([...(stateOf.get(e.student_id) ?? []), st]));
   }
 
   const creatable = centersWith(me, 'users.create_student');
@@ -140,7 +147,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const myIds = new Set(myCircles.map((c) => c.id));
   const mine = new Set((enrollments ?? []).filter((e) => myIds.has(e.circle_id)).map((e) => e.student_id));
   const scoped = view === 'own' ? (students ?? []).filter((s) => mine.has(s.id)) : (students ?? []);
-  const shown = scoped.filter((s) => (!planOnly || alertOf.has(s.id)));
+  const shown = scoped.filter((s) => (!planOnly || alertOf.has(s.id)) && (!estateSel || stateOf.get(s.id)?.has(estateSel)));
   const reviewCount = scoped.filter((s) => alertOf.has(s.id)).length;
   const teacherKeep = { ...(circleSel ? { circle: circleSel } : {}), ...(planOnly ? { plan: 'review' } : {}), ...(pendingOnly ? { pending: '1' } : {}) };
   const pendingCount = scoped.filter((s) => s.pending_identity).length;
@@ -203,7 +210,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     for (const w of monthWork ?? []) monthOf.set(w.student_id, (monthOf.get(w.student_id) ?? 0) + w.quarters);
     const workedThisMonth = active.filter((s) => monthOf.get(s.id));
     const pageHref = (n: number) =>
-      `/students?${new URLSearchParams({ ...(search?.trim() ? { q: search.trim() } : {}), ...(center ? { center } : {}), ...(status ? { status } : {}), ...(unassignedOnly ? { unassigned: '1' } : {}), ...teacherKeep, ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
+      `/students?${new URLSearchParams({ ...(search?.trim() ? { q: search.trim() } : {}), ...(center ? { center } : {}), ...(status ? { status } : {}), ...(estateSel ? { estate: estateSel } : {}), ...(unassignedOnly ? { unassigned: '1' } : {}), ...teacherKeep, ...(n > 1 ? { page: String(n) } : {}) }).toString()}`;
 
     return (
       <div className="space-y-6">
@@ -238,6 +245,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             <option value="">كل الحالات</option>
             {Object.entries(STATUS_AR).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
+          <select name="estate" defaultValue={estateSel ?? ''} className={`${field} min-w-36`} aria-label="حالة التسجيل">
+            <option value="">كل حالات التسجيل</option>
+            {Object.entries(ESTATE_AR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
         </FilterBar>
         {unassignedOnly ? (
           <p className="text-sm font-bold text-gold-700">
@@ -247,6 +258,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         <div id="students-table" className="scroll-mt-24" />
         {planFilter}
         {pendingFilter}
+        {teacherOnly ? null : (
+          <div className="flex justify-end">
+            <Link href="/students/state-changes" className="text-sm font-bold text-navy hover:underline">تغيّرات حالة التسجيل</Link>
+          </div>
+        )}
         {list.length ? (
           <RosterTable teacherOnly={teacherOnly} offset={offset} rows={visible.map((s) => {
             const profile = s.profiles as unknown as { full_name: string; username: string | null };

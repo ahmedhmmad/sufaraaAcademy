@@ -29,6 +29,9 @@ import { programLabel, StudentPrograms, type ProgramsHistory } from './StudentPr
 import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
 import type { GuardianMonthlyState } from './GuardianMonthly';
 import { EnrollInCircle, EnrollmentProgram, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
+import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+
+const STATE_SOURCE: Record<string, string> = { manual: 'يدوي', auto: 'تلقائي', attendance: 'بالحضور', monthly_end: 'إنهاء شهري' };
 
 const WORK_KIND: Record<string, { label: string; tone: 'green' | 'navy' | 'gold' }> = {
   new_memorization: { label: 'حفظ جديد', tone: 'gold' },
@@ -120,10 +123,17 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   // طلبات النقل (D130): المشرف يعتمد أو يرفض هنا
   const { data: trRaw } = await supabase.rpc('student_transfer_requests', { p_student: id });
   const transfers = (trRaw as TransferRequestRow[] | null) ?? [];
+  // D243: سجل حالة التسجيل (آخر 20 تغييراً)
+  const { data: stateLog } = await supabase
+    .from('enrollment_state_log')
+    .select('id, enrollment_id, from_state, to_state, source, reason, changed_at, circles(name)')
+    .eq('student_id', id)
+    .order('changed_at', { ascending: false })
+    .limit(20);
   const [{ data: enrollments }, { data: guardians }, { data: openCircles }, { data: recentWork }] = await checkedAll([
     supabase
       .from('enrollments')
-      .select('id, center_id, status, version, start_date, end_date, program, circles(id, name, type, programs, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name)))')
+      .select('id, center_id, status, version, start_date, end_date, program, attendance_state, pause_reason, expected_return, state_since, circles(id, name, type, programs, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name)))')
       .eq('student_id', id)
       .order('start_date', { ascending: false }),
     supabase.from('guardian_students').select('guardian_id, relation, is_primary, profiles(full_name, phone)').eq('student_id', id),
@@ -383,7 +393,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                         </div>
                         <div className="text-xs text-ink-muted">{c.centers?.name ?? ''}{teacher ? ` · ${teacher}` : ''}</div>
                       </div>
-                      <span className="flex items-center gap-1.5"><KindTag type={c.type} /><Badge tone={on ? 'green' : 'gray'}>{on ? 'ملتحق الآن' : e.status === 'transferred' ? 'منقول' : 'انتهى'}</Badge></span>
+                      <span className="flex items-center gap-1.5"><KindTag type={c.type} />{on ? <EnrollmentStateBadge s={e} /> : null}<Badge tone={on ? 'green' : 'gray'}>{on ? 'ملتحق الآن' : e.status === 'transferred' ? 'منقول' : 'انتهى'}</Badge></span>
                     </div>
                     {programOf.get(e.id) ? <div className="mt-2 text-sm font-bold text-gold-700">البرنامج: {programOf.get(e.id)}</div> : null}
                     <div className="mt-1 text-xs text-ink-muted tabular-nums">من {e.start_date}{e.end_date ? ` إلى ${e.end_date}` : ''}</div>
@@ -585,7 +595,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                         <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} today={programToday.get(e.id) ?? e.start_date} minDate={can(me, 'settings.manage') ? e.start_date : (programToday.get(e.id) ?? e.start_date)} /></td>
                         <td className={`${td} tabular-nums`}>{e.start_date}</td>
                         <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>
-                        <td className={td}><Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge></td>
+                        <td className={td}><span className="flex flex-wrap items-center gap-1.5"><Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge>{e.status === 'active' ? <EnrollmentStateBadge s={e} showRegular /> : null}</span>{e.status === 'active' && can(me, 'enrollments.state', e.center_id as string) ? <EnrollmentStateButton enrollmentId={e.id} current={e} /> : null}</td>
                         <td className={td}>{e.status === 'active' && can(me, 'enrollments.manage', centerId) ? <EndEnrollment enrollmentId={e.id} version={e.version} /> : null}</td>
                       </tr>
                     );
@@ -594,6 +604,21 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
               ) : (
                 <Empty>غير مسجَّل في أي حلقة.</Empty>
               )}
+              {stateLog?.length ? (
+                <div className="mt-4">
+                  <h3 className="mb-2 text-sm font-extrabold text-navy">سجل حالة التسجيل</h3>
+                  <ul className="grid gap-1 text-sm">
+                    {stateLog.map((l) => (
+                      <li key={l.id} className="flex flex-wrap gap-2 border-b border-line py-1.5">
+                        <span className="tabular-nums text-ink-muted">{String(l.changed_at).slice(0, 10)}</span>
+                        <span className="font-bold text-navy">{(l.circles as unknown as { name: string } | null)?.name ?? ''}</span>
+                        <span>{l.from_state} ← {l.to_state}</span>
+                        <span className="text-ink-muted">{STATE_SOURCE[l.source as string] ?? l.source}{l.reason ? ` · ${l.reason}` : ''}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
               {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <EnrollInCircle studentId={id} circles={circleOptions} /> : null}
               {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <TransferStudentCircle studentId={id} enrollments={activeEnrollOpts} circles={circleOptions.map((c) => ({ id: c.id, name: c.name }))} /> : null}
               {canCross && student.status === 'active' ? <TransferStudentCenter studentId={id} version={student.version} centers={otherCenters ?? []} /> : null}
