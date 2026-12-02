@@ -149,7 +149,9 @@ select is(
         'private.learning_subscription_periods.enrollment_id', 'private.learning_bookings.enrollment_id', 'student_work.fulfills_id',
         'student_work_revisions.work_id', 'private.circle_deleted_enrollments.enrollment_id',
         -- D237: تُحذف تتابعياً مع التسجيل والطالب، وقيم تدقيقها تُحجب بـ student_id
-        'enrollment_program_periods.enrollment_id', 'enrollment_program_periods.student_id')),
+        'enrollment_program_periods.enrollment_id', 'enrollment_program_periods.student_id',
+        -- D243: سجل حالة التسجيل يُحذف تتابعياً مع التسجيل والطالب
+        'enrollment_state_log.enrollment_id', 'enrollment_state_log.student_id')),
   '', 'كل مرجع إلى الطالب أو تسجيلاته أو أعماله مغطى في erase_student');
 -- مراجع ملفه (profiles) التي قد تخص طالباً: المغطاة في erase_student، وغيرها خاص بالموظفين (يُراجع عند الإضافة)
 select is(
