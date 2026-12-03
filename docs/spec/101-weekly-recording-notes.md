@@ -1,6 +1,6 @@
 # ملاحظات الخطة 101 — الرصد الأسبوعي (D245)
 
-> الإغلاق: 2026-12-03، الفرع `feat/weekly-recording`. **لم يُدمج ولم يُنشر.**
+> الإغلاق: 2026-12-03. **منشورة** (PR #172 = main `65f68ee`، الإصدار 20261203072525، والتطبيق 1.4.0+5018 في صفحة التنزيل)، والنسخة الاحتياطية `/root/before-d245.dump`.
 
 ## ما نُفِّذ
 - **القاعدة** (`20261203000201/202/203`): `circles.recording_mode` (يومي افتراضياً)، وجدول `weekly_attendance`، والدوال `set_circle_recording_mode` و`circle_week_status` و`record_weekly_attendance` و`my_weekly_due`. والتعديل بالاستبدال في النص القائم (كما في D243) لـ`list_circle_day` و`teacher_offline_snapshot` و`create_work_core` و`sync_dispatch`/`sync_op_scope` و`get_circle_month_export` و`build_monthly_report` و`teacher_app_home` و`enrollment_state_tick`، و`erase_student` يمسح الحضور الأسبوعي.
@@ -14,5 +14,5 @@
 - Flutter: `flutter analyze` بلا ملاحظات، و`flutter test` كلها ناجحة (121) ومنها `weekly_recording_test`.
 
 ## لم يُتحقَّق منه
-- الويب لم يُجرَّب في المتصفح (لا بيئة Supabase محلية كاملة)، والتطبيق لم يُبنَ للتوزيع ولم يُنشر.
+- الويب لم يُجرَّب في المتصفح (لا بيئة Supabase محلية كاملة). وتحقق النشر: صفحة الدخول 200، والهجرات الثلاث مطبَّقة، والصلاحية لستة أدوار، والحلقات الـ83 يومية كما كانت.
 - البنود المؤجلة في `decisions.md` القسم 4 (D245).
