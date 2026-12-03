@@ -12,6 +12,7 @@ import { PosFields } from './PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
 import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
+import { CircleActivity, hasActivity, StudentActivity } from '../circles/[id]/day/Activity';
 import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
 import { ATTENDANCE_AR, isProgramWork, JuzConfirm, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
@@ -51,7 +52,7 @@ const doneRange = (s: DayStudent, kind: string) => {
 };
 const sum = (s: DayStudent, kind: string) => s.work.filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
 
-export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {}, canConfirmJuz = false, bulkAttendance = true, week = null }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }>; /** صفحة الحلقة للإدارة: تأكيد إتمام الجزء */ canConfirmJuz?: boolean; /** زر «تسجيل حضور الجميع» (صفحة الحلقة تعرضه في ترويستها) */ bulkAttendance?: boolean; /** الرصد الأسبوعي (spec/101): الأسبوع المنتهي بتاريخ الكشف */ week?: WeekInfo | null }) {
+export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {}, canConfirmJuz = false, bulkAttendance = true, week = null, circleActivity = null }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }>; /** صفحة الحلقة للإدارة: تأكيد إتمام الجزء */ canConfirmJuz?: boolean; /** زر «تسجيل حضور الجميع» (صفحة الحلقة تعرضه في ترويستها) */ bulkAttendance?: boolean; /** الرصد الأسبوعي (spec/101): الأسبوع المنتهي بتاريخ الكشف */ week?: WeekInfo | null; /** D246: نشاط الحلقة لليوم */ circleActivity?: string | null }) {
   const isCourse = circleType === 'course';
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -165,6 +166,12 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-gold-soft p-3">
           <p className="text-sm font-bold text-navy">أسرع طريقة: سجّل الجميع حاضرين بضغطة واحدة، ثم غيّر حالة الغائب فقط.</p>
           <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance && !attendanceBlocked(s)).map((s) => s.student_id)} dark />
+        </section>
+      ) : null}
+
+      {!week && !disabled ? (
+        <section className="flex flex-wrap items-center gap-3">
+          <CircleActivity key={circleActivity ?? ''} circleId={circleId} date={date} students={students} existing={circleActivity} disabled={disabled} />
         </section>
       ) : null}
 
@@ -481,7 +488,7 @@ function Drawer({
                     type="button"
                     aria-pressed={on}
                     disabled={attend.busy || !attend.ready}
-                    onClick={() => attend.run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: student.student_id, status: s }] }), { onOk: () => onFlash(`سُجّل حضور ${student.name}: ${ATTENDANCE_AR[s]}`) })}
+                    onClick={() => attend.run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: student.student_id, status: s, activity: null }] }), { onOk: () => onFlash(`سُجّل حضور ${student.name}: ${ATTENDANCE_AR[s]}`) })}
                     className={`flex h-11 items-center justify-center gap-1 rounded-xl border-[1.5px] text-sm font-bold transition ${on ? ATT_ON[s] : 'border-line text-ink-muted hover:bg-navy-50'}`}
                   >
                     <span className={`h-2 w-2 rounded-full ${ATT_DOT[s]}`} />
@@ -492,8 +499,9 @@ function Drawer({
             </div>
             {attend.error ? <p role="alert" className="mt-1 text-xs text-bad-fg">{attend.error}</p> : null}
           </fieldset>}
+          {week ? null : <StudentActivity key={student.student_id + (student.attendance?.activity ?? '')} circleId={circleId} date={date} student={student} disabled={disabled} />}
 
-          {off ? (
+          {hasActivity(student) ? null : off ? (
             <div className="space-y-3">
               <div className="rounded-xl border border-warn-bd bg-warn-bg p-3 text-sm text-warn-fg">
                 الطالب غائب: لا يُسجَّل له حفظ ولا مراجعة، ويكفي تسجيل غيابه. لتسجيل أداء له غيّر حالته إلى حاضر.

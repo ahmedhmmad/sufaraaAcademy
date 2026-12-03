@@ -28,6 +28,7 @@ const _opLabels = {
   OutboxOp.workVoid: 'إلغاء عمل',
   OutboxOp.examScores: 'رصد درجات اختبار',
   OutboxOp.enrollmentState: 'حالة تسجيل طالب',
+  OutboxOp.circleActivity: 'نشاط للحلقة',
   OutboxOp.weeklyAttendance: 'حضور الأسبوع',
 };
 

@@ -37,7 +37,7 @@ class OfflineActions {
   /// حضور طلاب (والملاحظة في الدورة). الإصدار المقروء من اللقطة لكل طالب: تعديل غيرك بعده يعود تعارضاً (ف-4).
   /// [missed]: «لم يحفظ / لم يراجع» (D185)؛ null يبقي المحفوظ.
   Future<void> saveAttendance(String circleId, String date, List<({String studentId, String status, String? note, bool withNote})> items,
-      {List<String>? missed}) async {
+      {List<String>? missed, bool withActivity = false, String? activity}) async {
     final store = await _store;
     final views = await _views;
     await store.enqueueAttendance(circleId, date, [
@@ -47,6 +47,8 @@ class OfflineActions {
           'status': i.status,
           if (i.withNote) 'note': i.note,
           'missed': ?missed,
+          // D246: النشاط (null يزيله)؛ وبلا المفتاح يبقى المحفوظ
+          if (withActivity) 'activity': activity,
           'base_version': ?views.attendanceVersion(circleId, date, i.studentId),
         },
     ]);
@@ -102,6 +104,20 @@ class OfflineActions {
         'p_reason': reason,
       },
       circleId: circleId,
+    );
+    await _done();
+  }
+
+  /// D246: نشاط للحلقة. [present] من شهده و[absent] الباقون (للعرض على الجهاز؛ الخادم يحسبهم بنفسه).
+  Future<void> saveCircleActivity(String circleId, String date, String text, List<String> present, List<String> absent) async {
+    final store = await _store;
+    final id = LocalStore.newOpId();
+    await store.enqueue(
+      OutboxOp.circleActivity,
+      {'p_circle': circleId, 'p_work_date': date, 'p_text': text, 'p_students': present, 'p_absent': absent, 'p_client_op_id': id},
+      circleId: circleId,
+      workDate: date,
+      opId: id,
     );
     await _done();
   }

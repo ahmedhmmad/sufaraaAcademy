@@ -191,6 +191,61 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     }
   }
 
+  /// D246: «نشاط للحلقة»: نص واحد، واختيار من شهده (الكل افتراضياً)، ومن لم يُختر يُسجَّل غائباً (ق-3)
+  Future<void> _circleActivity(List<Map<String, dynamic>> students) async {
+    if (!await _save(students)) return;
+    if (!mounted) return;
+    final eligible = students.where((s) => !isAttendanceBlocked(s)).toList();
+    final text = TextEditingController();
+    final picked = {for (final s in eligible) s['student_id'] as String};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setD) => AlertDialog(
+          title: const Text('نشاط للحلقة'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(shrinkWrap: true, children: [
+              TextField(controller: text, maxLines: 2, maxLength: 500, decoration: const InputDecoration(labelText: 'النشاط', hintText: 'مثال: رحلة إلى معرض الكتاب')),
+              const Text('من شهد النشاط؟ (من لم يُختر يُسجَّل غائباً)', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
+              for (final s in eligible)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: picked.contains(s['student_id']),
+                  title: Text('${s['name']}'),
+                  onChanged: (v) => setD(() => v == true ? picked.add(s['student_id'] as String) : picked.remove(s['student_id'])),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('تراجع')),
+            TextButton(
+              onPressed: () {
+                if (text.text.trim().isEmpty || picked.isEmpty) return;
+                Navigator.pop(c, true);
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ref.read(offlineActionsProvider).saveCircleActivity(
+            widget.circleId,
+            ref.read(selectedYmdProvider),
+            text.text.trim(),
+            picked.toList(),
+            [for (final s in eligible) if (!picked.contains(s['student_id'])) s['student_id'] as String],
+          );
+      if (mounted) showToast(context, 'سُجّل النشاط: ${picked.length} حاضر');
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    }
+  }
+
   Future<void> _openWork(List<Map<String, dynamic>> students, String studentId) async {
     // الرصد يشترط حضوراً محفوظاً في الخادم: نحفظ المعلّق أولاً
     if (!await _save(students)) return;
@@ -351,6 +406,10 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                 }),
               ),
           ]),
+          if (!closed && students.any((s) => !isAttendanceBlocked(s))) ...[
+            const SizedBox(height: 8),
+            OutlineBtn(label: 'نشاط للحلقة', icon: Icons.celebration_outlined, onPressed: () => _circleActivity(students)),
+          ],
           const SizedBox(height: 10),
           if (students.isEmpty) const AsyncBody.empty('لا طلاب مسجلون في الحلقة في هذا اليوم'),
           for (var i = 0; i < students.length; i++)
@@ -630,7 +689,7 @@ class _StudentRow extends StatelessWidget {
                   label: e.value,
                   color: statusColor(e.key),
                   selected: status == e.key,
-                  onTap: enabled ? () => onStatus(e.key) : null,
+                  onTap: enabled && !isAttendanceBlocked(student) ? () => onStatus(e.key) : null,
                 ),
               ),
             ),

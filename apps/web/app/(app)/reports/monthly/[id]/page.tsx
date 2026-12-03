@@ -9,6 +9,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { ReportEditor, type ReportData } from './ReportEditor';
 import Link from 'next/link';
 import { slashDay, type MonthActivity } from '@/lib/activities';
+import { dayActivities } from '@/lib/server/month-activities';
 
 const monthName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -35,7 +36,13 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
   const m = r.period.slice(0, 7);
   // فعاليات الشهر (D141): لقطة التقرير المعتمد أو الحالية
   const { data: actsRaw } = await supabase.rpc('circle_month_activities', { p_circle: report.circle.id, p_period: r.period });
-  const acts = (actsRaw ?? []) as MonthActivity[];
+  // D246: وأنشطة «أعمال اليوم» في الشهر
+  const py = Number(r.period.slice(0, 4)), pm = Number(r.period.slice(5, 7));
+  const periodEnd = new Date(Date.UTC(py, pm, 0)).toISOString().slice(0, 10);
+  const { data: dayRaw } = await supabase.from('student_attendance').select('student_id, work_date, activity')
+    .eq('circle_id', report.circle.id).gte('work_date', r.period).lte('work_date', periodEnd).not('activity', 'is', null);
+  const acts = [...((actsRaw ?? []) as MonthActivity[]), ...dayActivities(report, (dayRaw ?? []) as { student_id: string; work_date: string; activity: string }[])]
+    .sort((a, b) => a.date.localeCompare(b.date));
   const rows = report.rows;
   const sum = (k: 'new_quarters' | 'review_quarters') => rows.reduce((s, x) => s + x[k], 0);
   const withNew = rows.filter((x) => x.new_quarters > 0).length;
@@ -88,7 +95,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
             {acts.map((a) => (
               <div key={a.id} className="rounded-2xl border border-line bg-white p-4 shadow-card">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Link href={`/activities/${a.id}`} className="font-bold text-navy hover:underline">{a.title}</Link>
+                  {a.id.startsWith('day:') ? <span className="font-bold text-navy">{a.title}</span> : <Link href={`/activities/${a.id}`} className="font-bold text-navy hover:underline">{a.title}</Link>}
                   <Badge tone={a.status === 'done' ? 'green' : 'red'}>{a.status === 'done' ? 'منفَّذة' : 'لم تُنفَّذ'}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-ink-muted">

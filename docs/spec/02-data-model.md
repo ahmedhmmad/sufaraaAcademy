@@ -275,6 +275,8 @@ erDiagram
 ### D185 (2026-11-26)
 - `student_attendance.status` حالتان: `present | absent` (حُوِّل `late/excused` إلى `present`)، ومشغّل يحوّل قيم النسخة المثبتة.
 - `student_attendance.missed text[]` (افتراضي `{}`، ضمن `new_memorization, review`): «لم يحفظ / لم يراجع»؛ يُمسح بالغياب، ويُسقط منه النوع حين يُسجَّل له عمل.
+- (D246، spec/102) `student_attendance.activity text` (حتى 500، للحاضر فقط): «نشاط» بدل الحفظ والمراجعة، ويُسقط `missed`. وجدول `circle_day_activities` (الحلقة، التاريخ، النص؛ واحد لكل حلقة في اليوم) لنشاط الحلقة، منفصل عن فعاليات D141.
+- (D244) أُزيل `trg_enrollment_state_on_attendance`، ومشغّل `trg_attendance_skip_inactive_state` يتخطى حضور المتوقف إجازةً والمنقطع من تاريخ بدء حالتهما.
 - `guardian_wa_queue.requested_by` يقبل null (الملخص الشهري التلقائي).
 - `app_settings`: `guardian_monthly_auto {enabled}` و`leaderboard_programs {off: {مقارنة: [برامج]}}`.
 
