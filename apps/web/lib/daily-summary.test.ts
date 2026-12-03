@@ -50,6 +50,11 @@ describe('رسالة الإنجاز اليومي (D153)', () => {
     expect(t).not.toContain('فارغ');
   });
 
+  it('كل صنف على حدة: الحفظ والقراءة العربية والمراجعة والتثبيت (D247)', () =>
+    expect(dailySummaryText({ ...base, readingQuarters: 6, tathbeetQuarters: 8 })).toContain(
+      '• صفحات الحفظ: 69 صفحة\n• صفحات القراءة العربية: 1.5 صفحة\n• صفحات المراجعة: 12.5 صفحة\n• صفحات التثبيت: 2 صفحة\n',
+    ));
+
   it('حلقة بنين ومعلم', () => {
     const t = dailySummaryText({
       ...base,

@@ -88,6 +88,7 @@ class DailySummary {
     required this.newQuarters,
     required this.reviewQuarters,
     required this.readingQuarters,
+    this.tathbeetQuarters = 0,
     this.activities = const [],
     this.honors = const [],
   });
@@ -104,6 +105,7 @@ class DailySummary {
   final num newQuarters;
   final num reviewQuarters;
   final num readingQuarters;
+  final num tathbeetQuarters;
   final List<String> activities;
   final List<({String title, int count})> honors;
 
@@ -121,6 +123,7 @@ class DailySummary {
         newQuarters: (j['new_quarters'] as num?) ?? 0,
         reviewQuarters: (j['review_quarters'] as num?) ?? 0,
         readingQuarters: (j['reading_quarters'] as num?) ?? 0,
+        tathbeetQuarters: (j['tathbeet_quarters'] as num?) ?? 0,
         activities: [for (final a in (j['activities'] as List? ?? const [])) '$a'],
         honors: [
           for (final h in (j['honors'] as List? ?? const []).cast<Map<String, dynamic>>())
@@ -161,7 +164,9 @@ String dailySummaryText(DailySummary s) {
     '• $enrolledLabel: ${s.enrolled} $unit',
     '• $presentLabel: ${s.present} $unit',
     '• صفحات الحفظ: ${pagesOf(s.newQuarters)} صفحة',
+    if (s.readingQuarters > 0) '• صفحات القراءة العربية: ${pagesOf(s.readingQuarters)} صفحة',
     '• صفحات المراجعة: ${pagesOf(s.reviewQuarters)} صفحة',
+    if (s.tathbeetQuarters > 0) '• صفحات التثبيت: ${pagesOf(s.tathbeetQuarters)} صفحة',
     if (s.activities.isNotEmpty) '• الأنشطة: ${s.activities.join('، ')}',
     for (final h in honors) '• التكريم: ${h.count} $unit (${h.title})',
     '*${s.teacherGender == 'f' ? 'المحفظة' : 'المحفظ'}: ${s.teacher}',

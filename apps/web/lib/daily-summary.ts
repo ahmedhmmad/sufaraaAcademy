@@ -15,6 +15,8 @@ export interface DailySummary {
   reviewQuarters: number;
   /** صفحات كتاب الدورة اليوم (D142) */
   readingQuarters: number;
+  /** صفحات التثبيت اليوم (D247) */
+  tathbeetQuarters?: number;
   activities: string[];
   honors: { title: string; count: number }[];
 }
@@ -55,7 +57,10 @@ export function dailySummaryText(s: DailySummary): string {
     `• ${enrolledLabel}: ${s.enrolled} ${unit}`,
     `• ${presentLabel}: ${s.present} ${unit}`,
     `• صفحات الحفظ: ${pagesOf(s.newQuarters)} صفحة`,
+    // D247: كل صنف على حدة؛ القراءة العربية والتثبيت يظهران إن سُجّل منهما شيء اليوم
+    ...(s.readingQuarters > 0 ? [`• صفحات القراءة العربية: ${pagesOf(s.readingQuarters)} صفحة`] : []),
     `• صفحات المراجعة: ${pagesOf(s.reviewQuarters)} صفحة`,
+    ...((s.tathbeetQuarters ?? 0) > 0 ? [`• صفحات التثبيت: ${pagesOf(s.tathbeetQuarters ?? 0)} صفحة`] : []),
     ...(s.activities.length ? [`• الأنشطة: ${s.activities.join('، ')}`] : []),
     ...honors.map((h) => `• التكريم: ${h.count} ${unit} (${h.title})`),
     `*${s.teacherGender === 'f' ? 'المحفظة' : 'المحفظ'}: ${s.teacher}`,

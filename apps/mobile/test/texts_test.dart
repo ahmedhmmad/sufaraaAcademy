@@ -54,6 +54,12 @@ void main() {
     );
   });
 
+  test('كل صنف على حدة (D247)', () {
+    final t = dailySummaryText(DailySummary.fromJson({'type': 'hifz', 'circle': 'ح', 'circle_gender': 'f', 'new_quarters': 4, 'review_quarters': 8, 'reading_quarters': 6, 'tathbeet_quarters': 2},
+        date: '2026-11-21', teacher: 'م'));
+    expect(t, contains('• صفحات الحفظ: 1 صفحة\n• صفحات القراءة العربية: 1.5 صفحة\n• صفحات المراجعة: 2 صفحة\n• صفحات التثبيت: 0.5 صفحة\n'));
+  });
+
   test('الأنشطة والتكريم، والتكريم بلا مكرَّمين لا يظهر', () {
     final t = dailySummaryText(DailySummary.fromJson({
       'type': 'hifz',
