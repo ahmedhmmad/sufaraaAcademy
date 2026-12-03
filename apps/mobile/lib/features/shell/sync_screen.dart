@@ -27,6 +27,8 @@ const _opLabels = {
   OutboxOp.workCreate: 'رصد عمل',
   OutboxOp.workVoid: 'إلغاء عمل',
   OutboxOp.examScores: 'رصد درجات اختبار',
+  OutboxOp.enrollmentState: 'حالة تسجيل طالب',
+  OutboxOp.weeklyAttendance: 'حضور الأسبوع',
 };
 
 /// «العمليات المعلّقة» (50 §6-10، spec/53 §2.1): ما حُفظ على الجهاز ولم يُرسل، والتعارض (ف-4)، والمرفوض بسببه.
@@ -132,6 +134,7 @@ class _OpCard extends ConsumerWidget {
       if (views?.circleName(op.circleId) != null) views!.circleName(op.circleId)!,
       if (op.opType == OutboxOp.examScores && views?.examTitle(p['p_exam'] as String) != null) views!.examTitle(p['p_exam'] as String)!,
       if (op.opType == OutboxOp.studentAttendance) '${(p['p_items'] as List).length} طالب',
+      if (op.opType == OutboxOp.weeklyAttendance) '${(p['p_items'] as List).length} طالب · الأسبوع المنتهي ${p['p_week_end']}',
       if (op.opType == OutboxOp.workCreate) '${workKinds[p['p_kind']] ?? ''} · ${formatPages(((p['p_quarters'] as num?) ?? 0) / 4)} صفحة',
     ];
     return parts.join(' · ');

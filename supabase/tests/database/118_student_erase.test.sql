@@ -140,7 +140,7 @@ select is(
     where c.contype = 'f' and c.confrelid in ('public.students'::regclass, 'public.enrollments'::regclass, 'public.student_work'::regclass)
       and (c.conrelid::regclass::text || '.' || a.attname) not in (
         'guardian_students.student_id', 'enrollments.student_id', 'student_work.student_id', 'student_progress.student_id',
-        'student_juz_completions.student_id', 'student_attendance.student_id', 'exam_candidates.student_id', 'exam_results.student_id',
+        'student_juz_completions.student_id', 'student_attendance.student_id', 'weekly_attendance.student_id', 'exam_candidates.student_id', 'exam_results.student_id',
         'student_details.student_id', 'monthly_report_rows.student_id', 'course_grades.student_id', 'course_results.student_id',
         'course_feedback.student_id', 'certificates.student_id', 'student_rewards.student_id', 'student_program_progress.student_id',
         'enrollment_program_log.student_id', 'transfer_requests.student_id', 'activity_honorees.student_id', 'student_month_plans.student_id',

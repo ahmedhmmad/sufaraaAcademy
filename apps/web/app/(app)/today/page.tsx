@@ -7,6 +7,7 @@ import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
 import { requireSession } from '@/lib/server/session';
 import { circleLabel } from '@/lib/circle-label';
+import { circleHref } from '@/lib/circle-href';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { DailyReportShare } from '../circles/[id]/day/DailyReportShare';
 import { AttendanceButton } from './AttendanceButton';
@@ -22,6 +23,16 @@ interface TeacherDay {
   work_enabled: boolean;
   circles: { id: string; name: string; note?: string | null; type: string; closed: boolean }[];
   cancelled_circles: { id: string; name: string; note?: string | null; reason: string }[];
+}
+/** spec/101: حلقات الرصد الأسبوعي وموعد تسجيلها (التذكير) */
+interface WeeklyDue {
+  circle_id: string;
+  name: string;
+  type: string;
+  last_week_end: string | null;
+  next_due: string;
+  due: boolean;
+  days_overdue: number;
 }
 interface CircleDay {
   circle: { id: string; name: string; type: string; center_id: string };
@@ -42,12 +53,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const loadBoard = (id: string, workDate: string) =>
     supabase.rpc('list_circle_day', { p_circle: id, p_work_date: workDate });
   // The board RPC checks circle access and teacher attendance itself.
-  const [{ data, error }, requestedBoard] = await Promise.all([
+  const [{ data, error }, requestedBoard, weeklyRes] = await Promise.all([
     supabase.rpc('list_teacher_day', { p_date: requestedDate }),
     circle && requestedDate && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(circle)
       ? loadBoard(circle, requestedDate)
       : null,
+    supabase.rpc('my_weekly_due'),
   ]);
+  const weekly = (weeklyRes.data ?? []) as WeeklyDue[];
   if (error) {
     if (error.message === 'forbidden' || error.message === 'validation_failed') notFound();
     throw new Error(error.message);
@@ -114,6 +127,28 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
         }
       />
+
+      {weekly.length ? (
+        <section className="space-y-2 rounded-2xl border border-gold/40 bg-gold-soft p-4" aria-label="الرصد الأسبوعي">
+          <h2 className="text-sm font-extrabold text-navy">حلقات الرصد الأسبوعي</h2>
+          <ul className="space-y-1.5">
+            {weekly.map((w) => (
+              <li key={w.circle_id} className="flex flex-wrap items-center gap-2 text-sm">
+                <KindTag type={w.type} />
+                <b className="text-navy">{w.name}</b>
+                {w.due ? (
+                  <Badge tone={w.days_overdue ? 'red' : 'gold'}>{w.days_overdue ? `متأخر ${w.days_overdue} يوماً` : 'حان موعد تسجيل الأسبوع'}</Badge>
+                ) : (
+                  <span className="text-ink-muted">التسجيل التالي في {w.next_due}</span>
+                )}
+                <Link href={circleHref({ id: w.circle_id, type: w.type }, '/day')} className="ms-auto font-bold text-gold-700 underline">
+                  {w.due ? 'سجّل الأسبوع' : 'عرض الأسبوع'}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {day.circles.length ? (
         <ol className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-3 shadow-card">

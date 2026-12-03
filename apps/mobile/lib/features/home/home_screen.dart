@@ -72,6 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               const SizedBox(height: 14),
               _NextStep(day: d),
+              _WeeklyReminder(day: d),
             ]),
           ),
           const SizedBox(height: 22),
@@ -233,6 +234,43 @@ class _Welcome extends StatelessWidget {
           child: Text('وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا',
               style: TextStyle(color: Brand.goldLight, fontSize: 24, fontWeight: FontWeight.w800, height: 1.8)),
         ),
+      ]),
+    );
+  }
+}
+
+/// spec/101 (D245): تذكير الحلقات الأسبوعية التي حان موعد تسجيلها (يوم حر بعد 7 أيام من آخر تسجيل).
+class _WeeklyReminder extends StatelessWidget {
+  const _WeeklyReminder({required this.day});
+  final Map<String, dynamic> day;
+
+  @override
+  Widget build(BuildContext context) {
+    final due = ((day['weekly_circles'] as List?) ?? const []).cast<Map<String, dynamic>>().where((c) => c['due'] == true).toList();
+    if (due.isEmpty || day['locked'] == true) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(children: [
+        for (final c in due)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CardBox(
+              color: Brand.goldSoft,
+              onTap: () => context.push('/circle/${c['id']}'),
+              child: Row(children: [
+                const Icon(Icons.notifications_active_outlined, color: Brand.goldText),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('حان تسجيل أسبوع «${c['name']}»', style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
+                    Text((c['days_overdue'] as num? ?? 0) > 0 ? 'متأخر ${c['days_overdue']} يوماً' : 'سجّل حضور الأسبوع وإنجازه',
+                        style: const TextStyle(color: Brand.goldText, fontSize: 13)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_left, color: Brand.navy),
+              ]),
+            ),
+          ),
       ]),
     );
   }

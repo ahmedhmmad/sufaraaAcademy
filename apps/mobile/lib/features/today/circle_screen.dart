@@ -53,7 +53,68 @@ class CircleScreen extends ConsumerStatefulWidget {
 class _CircleScreenState extends ConsumerState<CircleScreen> {
   /// تعديلات لم تُحفظ بعد: معرّف الطالب ← الحالة
   final Map<String, String> _pending = {};
+  /// spec/101: حضور الأسبوع غير المحفوظ (الحضور، الغياب)
+  final Map<String, (int, int)> _pendingWeek = {};
   bool _saving = false;
+
+  bool get _dirty => _pending.isNotEmpty || _pendingWeek.isNotEmpty;
+
+  (int, int)? _weekOf(Map<String, dynamic> s) {
+    final p = _pendingWeek[s['student_id']];
+    if (p != null) return p;
+    final w = s['weekly'] as Map?;
+    if (w == null) return null;
+    return ((w['days_present'] as num).toInt(), (w['days_absent'] as num).toInt());
+  }
+
+  /// حضور الأسبوع: يُحفظ على الجهاز فوراً ويُرسل عند الاتصال (spec/101)
+  Future<bool> _saveWeek(String weekEnd) async {
+    if (_pendingWeek.isEmpty) return true;
+    setState(() => _saving = true);
+    try {
+      final items = [for (final e in _pendingWeek.entries) (studentId: e.key, present: e.value.$1, absent: e.value.$2)];
+      await ref.read(offlineActionsProvider).saveWeeklyAttendance(widget.circleId, weekEnd, items);
+      final n = items.length;
+      _pendingWeek.clear();
+      if (mounted) showToast(context, 'حُفظ حضور الأسبوع لـ$n ${n == 1 ? 'طالب' : 'طلاب'}');
+      return true;
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _editWeek(Map<String, dynamic> student, int maxDays) async {
+    final cur = _weekOf(student) ?? (maxDays, 0);
+    final p = TextEditingController(text: '${cur.$1}');
+    final a = TextEditingController(text: '${cur.$2}');
+    final res = await showDialog<(int, int)>(
+      context: context,
+      builder: (c) => StatefulBuilder(builder: (c, set) {
+        final pi = int.tryParse(p.text.trim());
+        final ai = int.tryParse(a.text.trim());
+        final ok = pi != null && ai != null && pi >= 0 && ai >= 0 && pi + ai <= maxDays;
+        return AlertDialog(
+          title: Text('حضور الأسبوع · ${student['name']}'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: p, keyboardType: TextInputType.number, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'أيام الحضور')),
+            const SizedBox(height: 8),
+            TextField(controller: a, keyboardType: TextInputType.number, onChanged: (_) => set(() {}), decoration: const InputDecoration(labelText: 'أيام الغياب')),
+            const SizedBox(height: 8),
+            Text(ok ? 'أيام الحلقة في الأسبوع: $maxDays' : 'مجموع الحضور والغياب لا يتجاوز $maxDays أيام',
+                style: TextStyle(color: ok ? Brand.inkMuted : StatusColors.bad.fg, fontSize: 13)),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('تراجع')),
+            TextButton(onPressed: ok ? () => Navigator.pop(c, (pi, ai)) : null, child: const Text('تم')),
+          ],
+        );
+      }),
+    );
+    if (res != null && mounted) setState(() => _pendingWeek[student['student_id'] as String] = res);
+  }
 
   String? _statusOf(Map<String, dynamic> s) =>
       _pending[s['student_id']] ?? (s['attendance'] as Map?)?['status'] as String?;
@@ -140,7 +201,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   Widget build(BuildContext context) {
     final day = ref.watch(circleDayProvider(widget.circleId));
     return PopScope(
-      canPop: _pending.isEmpty,
+      canPop: !_dirty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         final leave = await showDialog<bool>(
@@ -156,12 +217,13 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
         );
         if (leave == true && context.mounted) {
           _pending.clear();
+          _pendingWeek.clear();
           context.pop();
         }
       },
       child: Scaffold(
         body: Column(children: [
-          AppHeader(title: 'الحلقة اليوم', onBack: () => Navigator.maybePop(context)),
+          AppHeader(title: day.value?['week'] != null ? 'رصد الأسبوع' : 'الحلقة اليوم', onBack: () => Navigator.maybePop(context)),
           Expanded(
             child: day.when(
               loading: () => const AsyncBody.loading(),
@@ -175,11 +237,17 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
             : SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: PrimaryButton(
-                    label: 'حفظ حضور الطلاب',
-                    busy: _saving,
-                    onPressed: _pending.isEmpty ? null : () => _save(_students(day.value!)),
-                  ),
+                  child: day.value!['week'] != null
+                      ? PrimaryButton(
+                          label: 'حفظ حضور الأسبوع',
+                          busy: _saving,
+                          onPressed: _pendingWeek.isEmpty ? null : () => _saveWeek((day.value!['week'] as Map)['end'] as String),
+                        )
+                      : PrimaryButton(
+                          label: 'حفظ حضور الطلاب',
+                          busy: _saving,
+                          onPressed: _pending.isEmpty ? null : () => _save(_students(day.value!)),
+                        ),
                 ),
               ),
       ),
@@ -197,6 +265,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     if (d['attendance_required'] == true) {
       return const AsyncBody.empty('أقرّ حضورك أولاً من الرئيسية لتظهر أسماء الطلاب');
     }
+    if (d['week'] != null) return _weekBody(d, (d['week'] as Map).cast<String, dynamic>());
     final counts = {for (final k in attendanceLabels.keys) k: students.where((s) => _statusOf(s) == k).length};
     final closed = d['closed'] == true;
     final blockReason = d['cancelled'] == true
@@ -301,6 +370,184 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  /// spec/101 (D245): الحلقة الأسبوعية — سجل واحد لكل طالب للأسبوع: عدد أيام الحضور والغياب، ثم رصد الإنجاز بالمدى.
+  Widget _weekBody(Map<String, dynamic> d, Map<String, dynamic> week) {
+    final circle = d['circle'] as Map<String, dynamic>;
+    final students = _students(d);
+    final type = circle['type'] as String? ?? 'hifz';
+    final isCourse = type == 'course';
+    final closed = d['closed'] == true;
+    final maxDays = (week['scheduled_days'] as num?)?.toInt() ?? 0;
+    final days = maxDays > 0 ? maxDays : 7;
+    final done = students.where((s) => _weekOf(s) != null).length;
+    final start = arabicDay(parseDate(week['start'])!);
+    final end = arabicDay(parseDate(week['end'])!);
+    return RefreshIndicator(
+      color: Brand.gold,
+      onRefresh: () => ref.read(syncProvider.notifier).syncNow(force: true),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        children: [
+          CardBox(
+            stripe: kindStripe(type),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('من $start إلى $end', style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w500)),
+                    Text(circle['name'] as String? ?? '', style: Theme.of(context).textTheme.titleLarge),
+                  ]),
+                ),
+                KindTag(type),
+              ]),
+              const SizedBox(height: 10),
+              Text('سُجّل أسبوع $done من ${students.length} · أيام الحلقة في الأسبوع $days',
+                  style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700)),
+              Text(week['last_week_end'] == null ? 'أول أسبوع يُسجَّل لهذه الحلقة' : 'آخر أسبوع سابق انتهى في ${week['last_week_end']}',
+                  style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          Row(children: [
+            Expanded(child: Text('حضور الأسبوع', style: Theme.of(context).textTheme.titleMedium)),
+            if (!closed && students.isNotEmpty)
+              OutlineBtn(
+                label: 'حضور كامل للجميع',
+                icon: Icons.done_all,
+                onPressed: () => setState(() {
+                  for (final s in students.where((s) => isRegularEnrollment(s) && _weekOf(s) == null)) {
+                    _pendingWeek[s['student_id'] as String] = (days, 0);
+                  }
+                }),
+              ),
+          ]),
+          const SizedBox(height: 10),
+          if (students.isEmpty) const AsyncBody.empty('لا طلاب مسجلون في الحلقة'),
+          for (var i = 0; i < students.length; i++)
+            _WeekRow(
+              student: students[i],
+              alt: i.isOdd,
+              week: _weekOf(students[i]),
+              unsaved: _pendingWeek.containsKey(students[i]['student_id']),
+              enabled: !closed,
+              isCourse: isCourse,
+              onEdit: () => _editWeek(students[i], days),
+              onState: () => showEnrollmentStateSheet(context, ref, circleId: widget.circleId, student: students[i]),
+              onRecord: isCourse && !hasBook(students[i])
+                  ? null
+                  : () async {
+                      if (!await _saveWeek(week['end'] as String)) return;
+                      if (mounted) await context.push('/circle/${widget.circleId}/work/${students[i]['student_id']}');
+                    },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WeekRow extends StatelessWidget {
+  const _WeekRow({
+    required this.student,
+    required this.alt,
+    required this.week,
+    required this.unsaved,
+    required this.enabled,
+    required this.isCourse,
+    required this.onEdit,
+    this.onRecord,
+    this.onState,
+  });
+  final Map<String, dynamic> student;
+  final bool alt;
+  final (int, int)? week;
+  final bool unsaved;
+  final bool enabled;
+  final bool isCourse;
+  final VoidCallback onEdit;
+  final VoidCallback? onRecord;
+  final VoidCallback? onState;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = student['name'] as String? ?? '';
+    final works = (student['work'] as List?)?.length ?? 0;
+    final pendingSync = (student['weekly'] as Map?)?['pending'] == true ||
+        ((student['work'] as List?) ?? const []).any((w) => (w as Map)['pending'] == true);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: alt ? Brand.navyLight : Brand.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Brand.line),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Initials(name, size: 40),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Brand.ink)),
+              Text(programLine(student, circleType: isCourse ? 'course' : null), style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+              EnrollmentStateTag(student),
+              if (pendingSync || student['state_pending'] == true) const PendingTag(),
+            ]),
+          ),
+          if (onState != null) IconButton(tooltip: 'تغيير حالة التسجيل', icon: const Icon(Icons.more_vert, color: Brand.navy), onPressed: onState),
+          if (works > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: StatusColors.ok.bg, borderRadius: BorderRadius.circular(99)),
+              child: Text('رُصد $works', style: TextStyle(color: StatusColors.ok.fg, fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: enabled ? onEdit : null,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: week == null ? Brand.white : Brand.goldSoft,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: week == null ? Brand.line : Brand.goldLight),
+            ),
+            child: Row(children: [
+              const Icon(Icons.event_available_outlined, size: 20, color: Brand.goldText),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  week == null ? 'سجّل أيام الحضور والغياب' : 'حضر ${week!.$1} · غاب ${week!.$2}${unsaved ? ' (غير محفوظ)' : ''}',
+                  style: TextStyle(color: week == null ? Brand.inkMuted : Brand.navy, fontWeight: FontWeight.w700),
+                ),
+              ),
+              const Icon(Icons.edit_outlined, size: 18, color: Brand.navy),
+            ]),
+          ),
+        ),
+        if (enabled && onRecord != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              onPressed: onRecord,
+              style: TextButton.styleFrom(
+                foregroundColor: Brand.goldText,
+                backgroundColor: Brand.goldSoft,
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: Icon(isCourse ? Icons.menu_book_outlined : Icons.edit_note, size: 20),
+              label: Text(isCourse ? 'القراءة من الكتاب' : 'رصد إنجاز الأسبوع', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }

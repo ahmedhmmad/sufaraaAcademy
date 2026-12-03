@@ -25,6 +25,7 @@ import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { AuditLink } from '@/components/AuditLink';
 import { RenameCircle } from './RenameCircle';
+import { RecordingModeSwitch } from './RecordingModeSwitch';
 import { CirclePrograms } from './CirclePrograms';
 import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
@@ -190,6 +191,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
             <span>المحفّظ: {mainTeacherName ?? <span className="text-gold-300">لم يُعيَّن</span>}</span>
             {days.length ? <span>{days.map(([, l]) => l).join('، ')}</span> : <span className="text-gold-300">لم يُحدَّد جدول</span>}
             {circle.location ? <span>{circle.location}</span> : null}
+            {circle.recording_mode === 'weekly' ? <span className="font-bold text-gold-300">رصد أسبوعي</span> : null}
           </>
         }
         badges={DELIVERY_MODE[circle.delivery_mode] ? <Badge tone={DELIVERY_MODE[circle.delivery_mode]!.tone}>{DELIVERY_MODE[circle.delivery_mode]!.label}</Badge> : undefined}
@@ -197,7 +199,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
           <div className="flex flex-wrap gap-2">
             {canWork ? (
               <Link href={circleHref(circle, '/day')} className="inline-flex h-11 items-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900">
-                أعمال اليوم
+                {circle.recording_mode === 'weekly' ? 'رصد الأسبوع' : 'أعمال اليوم'}
               </Link>
             ) : null}
             {manage ? <RenameCircle circleId={id} name={row.name} version={circle.version} label={circle.type === 'course' ? 'تعديل اسم الدورة' : 'تعديل اسم الحلقة'} /> : null}
@@ -206,6 +208,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                 التقييم والنتائج
               </Link>
             ) : null}
+            {can(me, 'circles.recording_mode', centerId) ? <RecordingModeSwitch circleId={id} mode={(circle.recording_mode as string) ?? 'daily'} /> : null}
             <AuditLink subject={id} show={can(me, 'audit.read')} />
           </div>
         }
