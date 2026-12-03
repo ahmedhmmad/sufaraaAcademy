@@ -33,13 +33,16 @@ String hijriLine(String iso) {
 // honorific.ts: الأجزاء المركّبة جزء واحد
 const _joinNext = {'عبد', 'أبو', 'ابو', 'أبي', 'ابي', 'ابن', 'بن', 'بنت', 'آل', 'ال'};
 const _joinPrev = {'الدين', 'الله'};
+// «عبد» لا يُضمّ إلا إلى اسم من أسماء الله، لا إلى اسم عائلة: «أمل جبر عبد اشتيوي»
+bool _joinsNext(String w, String next) =>
+    _joinNext.contains(w) && (w != 'عبد' || next.startsWith('ال') || next.startsWith('رب'));
 
 List<String> nameParts(String full) {
   final words = full.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
   final parts = <String>[];
   for (var i = 0; i < words.length; i++) {
     var w = words[i];
-    while (_joinNext.contains(w.split(' ').last) && i + 1 < words.length) {
+    while (i + 1 < words.length && _joinsNext(w.split(' ').last, words[i + 1])) {
       w = '$w ${words[++i]}';
     }
     if (_joinPrev.contains(w) && parts.isNotEmpty) {

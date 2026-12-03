@@ -4,6 +4,9 @@ export const withHonorific = (name: string, honorific?: string | null) => (honor
 // الأجزاء المركّبة تُعدّ جزءاً واحداً: «عبد الله»، «أبو زعنونة»، «نور الدين»، «جاد الله»
 const JOIN_NEXT = new Set(['عبد', 'أبو', 'ابو', 'أبي', 'ابي', 'ابن', 'بن', 'بنت', 'آل', 'ال']);
 const JOIN_PREV = new Set(['الدين', 'الله']);
+// «عبد» لا يُضمّ إلا إلى اسم من أسماء الله («عبد الله»، «عبد الرحمن»، «عبد ربه»)، لا إلى اسم عائلة: «أمل جبر عبد اشتيوي»
+const joinsNext = (w: string, next?: string) =>
+  next !== undefined && JOIN_NEXT.has(w) && (w !== 'عبد' || next.startsWith('ال') || next.startsWith('رب'));
 
 /** أجزاء الاسم مع ضمّ المركّب منها */
 export function nameParts(full: string): string[] {
@@ -11,7 +14,7 @@ export function nameParts(full: string): string[] {
   const parts: string[] = [];
   for (let i = 0; i < words.length; i++) {
     let w = words[i]!;
-    while (JOIN_NEXT.has(w.split(' ').pop()!) && i + 1 < words.length) w = `${w} ${words[++i]}`;
+    while (joinsNext(w.split(' ').pop()!, words[i + 1])) w = `${w} ${words[++i]}`;
     if (JOIN_PREV.has(w) && parts.length) parts[parts.length - 1] = `${parts[parts.length - 1]} ${w}`;
     else parts.push(w);
   }

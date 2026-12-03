@@ -24,6 +24,8 @@ describe('الاسم المختصر', () => {
     const { shortName } = await import('./honorific');
     expect(shortName('عبدالرحمن محمود وصفي أبو زعنونة')).toBe('عبدالرحمن أبو زعنونة');
     expect(shortName('عبد الرحمن محمود الحتو')).toBe('عبد الرحمن الحتو');
+    expect(shortName('أمل جبر عبد اشتيوي')).toBe('أمل اشتيوي');
+    expect(shortName('محمد عبد ربه أحمد')).toBe('محمد أحمد');
     expect(shortName('مدير فحص')).toBe('مدير فحص');
   });
 });
