@@ -285,7 +285,8 @@ class _NextStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final circles = (day['circles'] as List? ?? const []).cast<Map<String, dynamic>>();
     final canStart = day['work_enabled'] == true && circles.isNotEmpty;
-    void start() => circles.length == 1 ? context.push('/circle/${circles.first['id']}') : context.push('/today');
+    // دائماً إلى شاشة اليوم: فيها اختيار التاريخ حتى لمعلم الحلقة الواحدة
+    void start() => context.push('/today');
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
