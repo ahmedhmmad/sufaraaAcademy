@@ -25,6 +25,10 @@ String enrollmentStateKey(Map<String, dynamic> s) {
 
 bool isRegularEnrollment(Map<String, dynamic> s) => (s['attendance_state'] as String? ?? 'regular') == 'regular';
 
+/// D244: المتوقف إجازةً والمنقطع لا يُسجَّل لهما حضور ولا غياب (والخادم يتخطاهما)؛ والمتقطّع يُسجَّل
+bool isAttendanceBlocked(Map<String, dynamic> s) =>
+    s['attendance_state'] == 'lapsed' || (s['attendance_state'] == 'paused' && s['pause_reason'] == 'temporary');
+
 /// ترتيب الكشف: المسجّلون ثم المتوقفون ثم المنقطعون (والترتيب داخلهم كما هو)
 int enrollmentStateOrder(Map<String, dynamic> s) => switch (s['attendance_state']) { 'paused' => 1, 'lapsed' => 2, _ => 0 };
 
@@ -113,7 +117,7 @@ Future<void> showEnrollmentStateSheet(BuildContext context, WidgetRef ref, {requ
             TextField(
               controller: reason,
               maxLength: 500,
-              decoration: const InputDecoration(labelText: 'السبب', hintText: 'مثال: سفر مع الأسرة'),
+              decoration: const InputDecoration(labelText: 'السبب (اختياري)', hintText: 'مثال: سفر مع الأسرة'),
               onChanged: (_) => setSheet(() => problem = null),
             ),
             if (problem != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(problem!, style: TextStyle(color: StatusColors.bad.fg, fontWeight: FontWeight.w700))),
@@ -124,7 +128,6 @@ Future<void> showEnrollmentStateSheet(BuildContext context, WidgetRef ref, {requ
               label: 'حفظ',
               onPressed: () {
                 if (temporary && ret == null) return setSheet(() => problem = 'اختر تاريخ العودة المتوقَّع');
-                if (reason.text.trim().isEmpty) return setSheet(() => problem = 'اكتب السبب');
                 Navigator.pop(ctx, true);
               },
             ),

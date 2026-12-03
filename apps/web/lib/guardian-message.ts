@@ -18,6 +18,8 @@ export interface GuardianPayload {
   work: { kind: string; quarters: number; start_idx: number | null; end_idx: number | null; note: string | null; book: string | null }[];
   /** «لم يحفظ» و«لم يراجع» لطالب حاضر (D185) */
   missed?: string[];
+  /** D246: نشاط اليوم بدل الحفظ والمراجعة */
+  activity?: string | null;
   /** نوع الرسالة: يومية بعد الحفظ (D146)، أو شهرية من زر «إرسال لولي الأمر» (D157) */
   kind?: 'daily' | 'monthly';
   monthly?: GuardianMonthly;
@@ -124,7 +126,9 @@ export function guardianMessage(p: GuardianPayload): string {
     'تقرير أداء الطالب اليومي',
     `الحضور: ${p.attendance && ATTENDANCE[p.attendance] ? ATTENDANCE[p.attendance] : EMPTY}`,
   ];
-  if (p.circle_type !== 'course') {
+  if (p.activity) {
+    lines.push(`النشاط: ${p.activity}`);
+  } else if (p.circle_type !== 'course') {
     lines.push(`الحفظ المنجز: ${of('new_memorization') || missed('new_memorization') || EMPTY}`);
     lines.push(`المراجعة: ${of('review') || missed('review') || EMPTY}`);
     lines.push(`الواجب: ${assignment || EMPTY}`);

@@ -14,6 +14,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { AttendanceButton } from '../../../today/AttendanceButton';
 import { DayAdmin } from './DayAdmin';
 import { MarkAllPresent } from './MarkAllPresent';
+import { CircleActivity } from './Activity';
 import { DailyReportShare } from './DailyReportShare';
 import { CourseAttendance } from './CourseStudent';
 import { type DayStudent } from './StudentWork';
@@ -76,13 +77,16 @@ export default async function CircleDayPage({
   const canPast = can(me, 'work.record_past_day', centerId);
   const canClose = can(me, 'work.close_day', centerId);
 
-  const [{ data: teachers }, { data: center }, closuresRes] = await Promise.all([
+  const [{ data: teachers }, { data: center }, closuresRes, { data: dayActivity }] = await Promise.all([
     supabase.from('circle_teachers').select('kind, profiles(full_name)').eq('circle_id', id).is('valid_to', null).order('kind'),
     supabase.from('centers').select('name').eq('id', centerId).maybeSingle(),
     canClose
       ? supabase.from('day_closures').select('id, circle_id, reason').eq('center_id', centerId).eq('work_date', day.date).is('reopened_at', null)
       : Promise.resolve({ data: [] as { id: string; circle_id: string | null; reason: string }[], error: null }),
+    // D246: نشاط الحلقة لليوم
+    supabase.from('circle_day_activities').select('text').eq('circle_id', id).eq('work_date', day.date).maybeSingle(),
   ]);
+  const circleActivity = (dayActivity as { text: string } | null)?.text ?? null;
   if (closuresRes.error) throw new Error(closuresRes.error.message);
   const closures = closuresRes.data ?? [];
   // التحفيظ: لوحة التسجيل الكاملة نفسها التي في «اليوم» للمعلم (من سورة/آية إلى سورة/آية، والبداية المقترحة، والسجل)
@@ -178,9 +182,10 @@ export default async function CircleDayPage({
       {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
 
       {day.students.length && !isCourse ? (
-        <TeacherBoard circleType={day.circle.type} circleId={id} date={day.date} disabled={!open} students={day.students} history={history} starts={starts} canConfirmJuz bulkAttendance={false} week={week} />
+        <TeacherBoard circleType={day.circle.type} circleId={id} date={day.date} disabled={!open} students={day.students} history={history} starts={starts} canConfirmJuz bulkAttendance={false} week={week} circleActivity={circleActivity} />
       ) : day.students.length ? (
         <>
+          {!week && open ? <CircleActivity key={circleActivity ?? ''} circleId={id} date={day.date} students={day.students} existing={circleActivity} disabled={!open} /> : null}
           <TabBar base={circleHref(day.circle, '/day')} tabs={FILTERS.map(([k, l]) => [`${k}&date=${day.date}`, l] as const)} current={`${filter}&date=${day.date}`} label="تصفية الطلاب" param="show" />
           <div className="space-y-4">
             {shown.length ? (

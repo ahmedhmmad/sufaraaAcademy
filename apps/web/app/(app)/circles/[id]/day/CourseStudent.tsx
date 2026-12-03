@@ -5,6 +5,7 @@ import { btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import { AttendanceBlockedNote, attendanceBlocked } from '@/components/EnrollmentState';
+import { StudentActivity } from './Activity';
 import { AddProgramWork, ATTENDANCE_AR, isBook, ProgramBar, WorkRow, type AttendanceStatus, type DayStudent } from './StudentWork';
 
 const ON: Record<AttendanceStatus, string> = {
@@ -18,12 +19,13 @@ export function CourseAttendance({ circleId, date, student, disabled, compact = 
   const [note, setNote] = useState(student.attendance?.note ?? '');
   const current = student.attendance?.status ?? null;
 
-  const save = (status: AttendanceStatus, n: string) =>
-    run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: student.student_id, status, note: n.trim() || null }] }), { onOk: () => onSaved?.() });
+  // D246: زرا الحضور يزيلان النشاط، وحفظ الملاحظة يبقيه (بلا مفتاح activity)
+  const save = (status: AttendanceStatus, n: string, keepActivity = false) =>
+    run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: student.student_id, status, note: n.trim() || null, ...(keepActivity ? {} : { activity: null }) }] }), { onOk: () => onSaved?.() });
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (current) await save(current, note);
+    if (current) await save(current, note, true);
   }
 
   return (
@@ -43,6 +45,7 @@ export function CourseAttendance({ circleId, date, student, disabled, compact = 
         ))}
       </div>
       <AttendanceBlockedNote s={student} />
+      <StudentActivity key={student.student_id + (student.attendance?.activity ?? '')} circleId={circleId} date={date} student={student} disabled={disabled} />
       <form onSubmit={onSubmit} className="flex items-stretch gap-2">
         <input
           value={note}

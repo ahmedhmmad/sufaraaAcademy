@@ -94,6 +94,11 @@ ReportRow reportRow(Quran q, Map s) {
   if (status == 'absent' || status == 'excused') {
     return ReportRow(name: name, memorized: attendance, review: '', assignment: '', notes: _join(notes), missing: false, attendance: shownAttendance);
   }
+  // D246: يوم نشاط: حاضر، والنشاط بدل الحفظ والمراجعة (كالموقع)
+  final activity = (att?['activity'] as String?)?.trim() ?? '';
+  if (activity.isNotEmpty) {
+    return ReportRow(name: name, memorized: 'نشاط: $activity', review: '', assignment: '', notes: _join(notes), missing: false, attendance: 'حاضر (نشاط)');
+  }
   String of(List<String> kinds) {
     final xs = work.where((w) => kinds.contains(w['kind'])).toList()
       ..sort((a, b) => kinds.indexOf(a['kind'] as String).compareTo(kinds.indexOf(b['kind'] as String)));

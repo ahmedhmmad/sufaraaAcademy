@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/daily_report.dart' show missedLabels;
+import '../../widgets/enrollment_state.dart' show isAttendanceBlocked;
 import '../../core/errors.dart';
 import '../../core/next_start.dart';
 import '../../core/offline_actions.dart';
@@ -109,7 +110,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   late final _single = _Section('reading', _changed); // الكتاب (من صفحة إلى صفحة)
   late final _tath = _Section('tathbeet', _changed); // التثبيت (D230): من سورة/آية إلى سورة/آية كالحفظ (لازم)، فرع مستقل لا يُحسب حفظاً ولا مراجعة
   final _note = TextEditingController();
-  String? _att; // الحضور المختار في هذه الشاشة (null = كما هو مسجّل)
+  String? _att; // الحضور المختار في هذه الشاشة (null = كما هو مسجّل)؛ و'activity' = حاضر بنشاط (D246)
+  final _activity = TextEditingController();
+  bool _activityLoaded = false;
   /// spec/101: الحلقة أسبوعية — الحضور بعدد الأيام في شاشة الحلقة، وهنا الإنجاز فقط
   bool _weekly = false;
   /// «لم يحفظ / لم يراجع» المختار هنا (D185؛ null = كما هو مسجّل)
@@ -157,6 +160,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       s.dispose();
     }
     _note.dispose();
+    _activity.dispose();
     super.dispose();
   }
 
@@ -275,7 +279,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   String _measure(Map<String, dynamic> s) => (s['program_info'] as Map?)?['measure'] as String? ?? 'quran';
 
-  String? _status(Map<String, dynamic> s) => _weekly ? 'present' : _att ?? (s['attendance'] as Map?)?['status'] as String?;
+  String? _status(Map<String, dynamic> s) => _weekly || _att == 'activity' ? 'present' : _att ?? (s['attendance'] as Map?)?['status'] as String?;
+  String? _recActivity(Map<String, dynamic> s) => (s['attendance'] as Map?)?['activity'] as String?;
+  /// D246: الطالب حاضر في نشاط (مختار هنا، أو مسجّل ولم يُغيَّر)
+  bool _isAct(Map<String, dynamic> s) => !_weekly && (_att == 'activity' || (_att == null && _recActivity(s) != null));
 
   /// سجل واحد لكل نوع (حفظ، مراجعة، قراءة، تثبيت) للطالب في اليوم (D69): نمنعه هنا بدل أن يُرفض عند الإرسال.
   void _checkNotDuplicate(Map<String, dynamic> student, String kind) {
@@ -349,7 +356,11 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       final recorded = (student['attendance'] as Map?)?['status'] as String?;
       final status = _status(student) ?? 'present';
       // الغائب: ما كُتب قبل اختيار «غائب» لا يُرسل (الأقسام مخفية له)
-      final works = status == 'absent' ? const <({String kind, double quarters, int? start, int? end, String? fulfills})>[] : _works(student, course);
+      final act = !course && _isAct(student);
+      final actText = _activity.text.trim();
+      if (act && actText.isEmpty) throw _FormError('اكتب النشاط');
+      final recAct = _recActivity(student);
+      final works = status == 'absent' || act ? const <({String kind, double quarters, int? start, int? end, String? fulfills})>[] : _works(student, course);
       // لا حد للمقدار (D161 ق-3)، لكن 20 صفحة فأكثر غير معتاد: يؤكده المعلم
       final big = works.where((w) => w.quarters >= 80).toList();
       if (big.isNotEmpty) {
@@ -391,7 +402,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       if (works.isNotEmpty && status != 'present') {
         throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'student_absent_or_excused'));
       }
-      final attChanged = !_weekly && status != recorded;
+      final attChanged = !_weekly && (status != recorded || (act ? actText != recAct : recAct != null && status == 'present'));
       final recordedMissed = (((student['attendance'] as Map?)?['missed'] as List?) ?? const []).map((e) => '$e').toList()..sort();
       final missed = !_weekly && status == 'present' ? (_missedOf(student).toList()..sort()) : <String>[];
       final missedChanged = !_weekly && missed.join(',') != recordedMissed.join(',');
@@ -401,7 +412,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       final before = (student['progress'] as Map?)?['current_juz'];
       if (attChanged || missedChanged) {
         await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)],
-            missed: missedChanged ? missed : null);
+            missed: missedChanged && !act ? missed : null, withActivity: act || recAct != null, activity: act ? actText : null);
       }
       for (final w in works) {
         await actions.createWork(
@@ -419,7 +430,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       // إن وُجد اتصال: نرسل الآن لنعرض إتمام الجزء من الخادم
       await ref.read(syncProvider.notifier).syncNow().timeout(const Duration(seconds: 8), onTimeout: () {});
       // الإنجاز اليومي لولي الأمر (D146، D185): بعد وصول السجل للخادم؛ بلا اتصال أو بلا رقم لا شيء
-      if (_sendGuardian && _guardianPhone != false && status == 'present' && (works.isNotEmpty || missed.isNotEmpty)
+      if (_sendGuardian && _guardianPhone != false && status == 'present' && (works.isNotEmpty || missed.isNotEmpty || act)
           && ref.read(syncProvider).queued == 0) {
         try {
           await ref.read(apiProvider).queueGuardianSummary(widget.studentId, widget.circleId, date);
@@ -474,6 +485,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       s.clear();
     }
     _note.clear();
+    _activity.clear();
+    _activityLoaded = false;
     setState(() {
       _att = null;
       _missed = null;
@@ -618,6 +631,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final works = (s['work'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final open = (s['open_assignments'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final status = _status(s);
+    if (!_activityLoaded) {
+      _activity.text = _recActivity(s) ?? '';
+      _activityLoaded = true;
+    }
     return [
       _LastRecord(past: _past, today: works, direction: (s['progress'] as Map?)?['direction'] as String?),
       if (progress?['juz_completion_pending'] == true) ...[
@@ -642,20 +659,40 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       if (_weekly) const SizedBox(height: 16),
       if (!course && !_weekly) ...[
         const _Label('حضور اليوم'),
+        if (isAttendanceBlocked(s))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('غيّر الحالة إلى «مسجّل» لتسجيل حضوره', style: TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
         Row(children: [
-          for (final k in attendanceLabels.keys)
+          for (final k in [...attendanceLabels.keys, 'activity'])
             Expanded(
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(end: 6),
-                child: _AttBtn(status: k, active: (status ?? 'present') == k, onTap: () => setState(() => _att = k)),
+                child: _AttBtn(
+                  status: k,
+                  active: k == 'activity' ? _isAct(s) : !_isAct(s) && (status ?? 'present') == k,
+                  onTap: isAttendanceBlocked(s) ? () {} : () => setState(() => _att = k),
+                ),
               ),
             ),
         ]),
         if ((s['attendance'] as Map?)?['pending'] == true) const PendingTag(),
         const SizedBox(height: 16),
       ],
+      // D246: يوم نشاط: نص النشاط بدل الحفظ والمراجعة
+      if (!course && _isAct(s))
+        CardBox(
+          color: Brand.goldSoft,
+          child: TextField(
+            controller: _activity,
+            maxLines: 2,
+            maxLength: 500,
+            decoration: const InputDecoration(labelText: 'النشاط (الطالب حاضر، ولا حفظ ولا مراجعة اليوم)', hintText: 'مثال: مسابقة القرآن في المسجد'),
+          ),
+        )
       // الغائب (D55، D185): لا سور ولا آيات ولا مقدار، ويكفي تسجيل غيابه (كالويب)
-      if (!course && status == 'absent')
+      else if (!course && status == 'absent')
         CardBox(
           color: StatusColors.warn.bg,
           child: Text('الطالب غائب: لا يُسجَّل له حفظ ولا مراجعة، ويكفي حفظ غيابه. لتسجيل أداء له اختر «حاضر».',
@@ -1051,7 +1088,7 @@ class _AttBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = statusColor(status);
+    final c = statusColor(status == 'activity' ? 'present' : status);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -1066,7 +1103,7 @@ class _AttBtn extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 7, height: 7, decoration: BoxDecoration(color: active ? c.fg : Brand.line, shape: BoxShape.circle)),
           const SizedBox(width: 5),
-          Text(attendanceLabels[status]!, style: TextStyle(color: active ? c.fg : Brand.inkMuted, fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
+          Text(status == 'activity' ? 'نشاط' : attendanceLabels[status]!, style: TextStyle(color: active ? c.fg : Brand.inkMuted, fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
         ]),
       ),
     );

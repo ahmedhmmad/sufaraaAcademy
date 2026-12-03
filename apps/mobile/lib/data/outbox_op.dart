@@ -45,6 +45,8 @@ class OutboxOp {
   static const enrollmentState = 'enrollment_state.set';
   /// spec/101 (D245): حضور الأسبوع (عدد أيام الحضور والغياب) في الحلقة الأسبوعية
   static const weeklyAttendance = 'weekly_attendance.record';
+  /// D246: نشاط للحلقة: المختارون حاضرون بنشاط، والباقون غائبون
+  static const circleActivity = 'circle_activity.record';
 
   /// ما زال ينتظر الإرسال (يظهر في العرض بعلامة «بانتظار الإرسال»).
   bool get isQueued => status == 'pending' || status == 'needs_attention';

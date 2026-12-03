@@ -171,7 +171,7 @@ class LocalViews {
 
     final attendance = <String, Map<String, dynamic>>{
       for (final a in ((c['attendance'] as List?) ?? const []).cast<Map<String, dynamic>>())
-        if (a['work_date'] == date) a['student_id'] as String: {'status': a['status'], 'note': a['note'], 'version': a['version'], 'missed': a['missed'] ?? const []},
+        if (a['work_date'] == date) a['student_id'] as String: {'status': a['status'], 'note': a['note'], 'version': a['version'], 'missed': a['missed'] ?? const [], 'activity': a['activity']},
     };
     final works = ((c['work'] as List?) ?? const []).cast<Map<String, dynamic>>().where((w) => w['work_date'] == date).toList();
     final voided = <String>{};
@@ -189,6 +189,7 @@ class LocalViews {
               'note': it.containsKey('note') ? it['note'] : prev?['note'],
               // «لم يحفظ / لم يراجع» (D185): الغائب بلا شيء، وبلا مفتاح يبقى السابق (كالخادم)
               'missed': it['status'] != 'present' ? const [] : it.containsKey('missed') ? it['missed'] : (prev?['missed'] ?? const []),
+              'activity': it['status'] != 'present' ? null : it.containsKey('activity') ? it['activity'] : prev?['activity'],
               'version': prev?['version'],
               'pending': o.isQueued,
             };
@@ -210,6 +211,15 @@ class LocalViews {
           });
         case OutboxOp.workVoid:
           voided.add(p['p_work'] as String);
+        case OutboxOp.circleActivity:
+          for (final sid in ((p['p_students'] as List?) ?? const []).cast<String>()) {
+            final prev = attendance[sid];
+            attendance[sid] = {'status': 'present', 'note': prev?['note'], 'missed': const [], 'activity': p['p_text'], 'version': prev?['version'], 'pending': o.isQueued};
+          }
+          for (final sid in ((p['p_absent'] as List?) ?? const []).cast<String>()) {
+            final prev = attendance[sid];
+            attendance[sid] = {'status': 'absent', 'note': prev?['note'], 'missed': const [], 'activity': null, 'version': prev?['version'], 'pending': o.isQueued};
+          }
       }
     }
     final fulfilled = {for (final w in pendingWork) if (w['fulfills_id'] != null) w['fulfills_id'] as String};

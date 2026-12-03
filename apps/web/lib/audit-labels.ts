@@ -14,6 +14,7 @@ export const AUDIT_TABLES: Record<string, string> = {
   certificate_templates: 'قوالب الشهادات',
   certificates: 'الشهادات',
   circle_activities: 'أنشطة الحلقات',
+  circle_day_activities: 'نشاط الحلقة اليومي',
   circle_cancellations: 'إلغاء مواعيد الحلقات',
   circle_schedule_slots: 'مواعيد الحلقات',
   circle_teachers: 'معلمو الحلقات',

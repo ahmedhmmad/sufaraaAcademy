@@ -9,6 +9,7 @@ import { parseReadingRange, suggestedFromPage } from '@/lib/reading-pages';
 import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfterInDirection, suggestQuarters, type PosInput } from '@/lib/quran';
 import { PosFields } from '../../../today/PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
+import { hasActivity, StudentActivity } from './Activity';
 import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 import { useWeek, type WeeklyRecord } from '@/components/WeeklyAttendance';
 
@@ -49,7 +50,7 @@ export interface DayStudent {
   program_info?: { name: string; measure: 'quran' | 'book' | 'pages'; book_title: string | null; book_pages: number | null } | null;
   program_progress: { pages_done: number; total_pages: number; percent: number; last_page: number | null; sessions: number; completed_at: string | null } | null;
   /** missed: «لم يحفظ» و«لم يراجع» لطالب حاضر (D185) */
-  attendance: { status: AttendanceStatus; note: string | null; missed?: ('new_memorization' | 'review')[] } | null;
+  attendance: { status: AttendanceStatus; note: string | null; missed?: ('new_memorization' | 'review')[]; activity?: string | null } | null;
   /** الرصد الأسبوعي (spec/101): حضور الأسبوع المنتهي بتاريخ الكشف */
   weekly?: WeeklyRecord | null;
   work: WorkRecord[];
@@ -122,6 +123,8 @@ export function StudentWork({
           <AttendanceBlockedNote s={student} />
         </div>
       ) : null}
+      {/* D246: نشاط الطالب بدل الحفظ والمراجعة */}
+      <div className="mb-4"><StudentActivity key={student.student_id + (student.attendance?.activity ?? '')} circleId={circleId} date={date} student={student} disabled={disabled} /></div>
       {collapsible ? (
         <button type="button" onClick={() => setOpen(false)} className="mb-3 text-sm font-bold text-ink-muted hover:underline">
           إغلاق ▲
@@ -152,7 +155,7 @@ export function StudentWork({
         <p className="mb-3 text-sm text-ink-muted">لا أعمال مسجَّلة لهذا الطالب في هذا اليوم.</p>
       )}
 
-      {!disabled && isProg ? <AddProgramWork circleId={circleId} date={date} student={student} /> : null}
+      {!disabled && isProg && !hasActivity(student) ? <AddProgramWork circleId={circleId} date={date} student={student} /> : null}
     </Card>
   );
 }
@@ -175,7 +178,7 @@ function AttendanceButtons({ circleId, date, studentId, current, disabled }: { c
             type="button"
             aria-pressed={current === s}
             disabled={busy || !ready || disabled}
-            onClick={() => run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: studentId, status: s }] }), { success: 'تم تسجيل الحضور ✓' })}
+            onClick={() => run(() => rpc('record_student_attendance', { p_circle: circleId, p_work_date: date, p_items: [{ student_id: studentId, status: s, activity: null }] }), { success: 'تم تسجيل الحضور ✓' })}
             className={`h-11 border-s border-line px-3.5 text-sm font-bold transition first:border-s-0 disabled:opacity-60 ${current === s ? ATT_STYLE[s] : 'text-ink-muted hover:bg-navy-50'}`}
           >
             {ATTENDANCE_AR[s]}

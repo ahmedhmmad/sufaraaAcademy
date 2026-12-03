@@ -16,7 +16,7 @@ export interface ReportWork {
 export interface ReportStudent {
   name: string;
   /** missed: «لم يحفظ» و«لم يراجع» لطالب حاضر (D185) */
-  attendance: { status: string; note: string | null; missed?: string[] } | null;
+  attendance: { status: string; note: string | null; missed?: string[]; activity?: string | null } | null;
   work: ReportWork[];
   /** طريقة قياس برنامج الطالب (D128): الكتاب والصفحات تُعرض صفحاتٍ لا آيات */
   measure?: 'quran' | 'book' | 'pages' | null;
@@ -69,6 +69,8 @@ export function reportRow(s: ReportStudent): ReportRow {
   if (status === 'late') notes.unshift('متأخر');
   const base = { name: s.name, attendance: attendance || 'لم يُسجَّل', notes: join(notes), missedNew: false, missedReview: false };
   if (status === 'absent' || status === 'excused') return { ...base, memorized: attendance, review: '', assignment: '', missing: false };
+  // D246: يوم نشاط: حاضر، والنشاط بدل الحفظ والمراجعة
+  if (s.attendance?.activity) return { ...base, attendance: 'حاضر (نشاط)', memorized: `نشاط: ${s.attendance.activity}`, review: '', assignment: '', missing: false };
 
   const of = (kinds: string[]) =>
     join(
