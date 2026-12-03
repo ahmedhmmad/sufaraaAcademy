@@ -1,6 +1,6 @@
 -- D157: زر «إرسال لولي الأمر» الشهري عبر مسار D146 (الطابور والمؤقّت وSendWhats)
 begin;
-select plan(15);
+select plan(16);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -68,6 +68,7 @@ select is((select x ->> 'phone' from claimed), '+970599000001', 'إلى رقم �
 
 -- D195: مكوّنات التقرير الشهري بدفتر المعلم (أجزاء محفوظة، مراجعة الشهر، أيام الحضور من أيام الحلقة، المركز، اسم المعلم)
 select ok((select x -> 'monthly' ? 'memorized_juz' and x -> 'monthly' ? 'month_review_quarters' and x -> 'monthly' ? 'recorded_days' and x -> 'monthly' ? 'present_days' from claimed), 'الحمولة الشهرية تحمل مكوّنات D195');
+select ok((select x -> 'monthly' ? 'month_reading_quarters' and x -> 'monthly' ? 'month_tathbeet_quarters' from claimed), 'D247: وقراءة الشهر وتثبيته');
 select cmp_ok((select (x -> 'monthly' ->> 'present_days')::int from claimed), '<=', (select (x -> 'monthly' ->> 'recorded_days')::int from claimed), 'أيام حضوره لا تتجاوز أيام الحلقة');
 select ok((select x ->> 'center' is not null from claimed), 'اسم المركز في الحمولة');
 

@@ -506,6 +506,7 @@ async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeDat
         newQuarters: sum(c.id, 'new_memorization'),
         reviewQuarters: sum(c.id, 'review'),
         readingQuarters: sum(c.id, 'reading'),
+        tathbeetQuarters: sum(c.id, 'tathbeet'),
         activities: actRows.filter((a) => a.circle_id === c.id && a.kind !== 'honor').map((a) => a.title),
         honors: actRows.filter((a) => a.circle_id === c.id && a.kind === 'honor').map((a) => ({ title: a.title, count: honorRows.filter((h) => h.activity_id === a.id).length })),
       }),

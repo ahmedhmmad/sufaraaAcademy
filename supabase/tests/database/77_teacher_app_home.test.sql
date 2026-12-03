@@ -1,6 +1,6 @@
 -- D158: دالتا قراءة تطبيق المعلم (spec/65 م-أ): الرئيسية والطلاب بنطاق المعلم وحده
 begin;
-select plan(10);
+select plan(11);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -60,6 +60,7 @@ select is((select j -> 'next_session' ->> 'time' from h), '09:00', 'بوقتها
 select is((select j ->> 'utc_offset_min' from h)::int, 0, 'فرق توقيت المركز');
 select is((select jsonb_array_length(j -> 'summaries') from h), 1, 'رسالة الإنجاز لحلقته');
 select is((select j -> 'summaries' -> 0 ->> 'present' from h)::int, 1, 'بالحاضرين اليوم');
+select is((select j -> 'summaries' -> 0 ->> 'tathbeet_quarters' from h)::numeric, 0::numeric, 'D247: ومجموع التثبيت منفصلاً');
 create temp table st as select public.teacher_app_students() j;
 select is((select jsonb_array_length(j) from st), 2, 'الطلاب: طلاب حلقته');
 select is((select (x ->> 'active_month')::boolean from st, jsonb_array_elements(j) x where x ->> 'name' = 'طالب'), true, 'النشاط هذا الشهر');
