@@ -55,6 +55,14 @@ describe('الرسالة الشهرية (D157، D195)', () => {
     expect(m).not.toContain('مجموع حفظ الشهر');
     expect(m).not.toContain('عدد الأجزاء المحفوظة');
   });
+  it('القراءة والتثبيت في الشهرية، وصفحات الدورة (D247)', () => {
+    const h = guardianText({ ...p, monthly: { ...p.monthly, month_reading_quarters: 8, month_tathbeet_quarters: 12 } });
+    expect(h).toContain('مجموع مراجعة الشهر: 20 صفحة\nمجموع تثبيت الشهر: 3 صفحات\nمجموع القراءة العربية للشهر: صفحتان\n');
+    const c = guardianText({ ...p, circle_type: 'course', monthly: { ...p.monthly, month_reading_quarters: 40 } });
+    expect(c).toContain('مجموع صفحات الشهر: 10 صفحات');
+    expect(guardianText(p)).not.toContain('تثبيت الشهر');
+  });
+
   it('اليومية مميَّزة عن الشهرية', () => {
     const d = guardianText({ ...p, kind: 'daily', work: [] });
     expect(d).toContain('*التقرير اليومي للطالب*');

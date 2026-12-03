@@ -32,6 +32,9 @@ export interface GuardianMonthly {
   total_new_quarters: number;
   month_new_quarters: number;
   month_review_quarters?: number;
+  /** D247: قراءة الشهر (كتاب البرنامج أو الدورة) وتثبيته */
+  month_reading_quarters?: number;
+  month_tathbeet_quarters?: number;
   /** أيام حضوره من أيام انعقاد الحلقة المسجَّلة هذا الشهر (D195) */
   present_days?: number;
   recorded_days?: number;
@@ -88,7 +91,10 @@ export function guardianMonthlyMessage(p: GuardianPayload): string {
     lines.push(`عدد الأجزاء المحفوظة: ${m.memorized_juz ?? 0}`);
     lines.push(`مجموع حفظ الشهر: ${formatQuarters(m.month_new_quarters)}`);
     lines.push(`مجموع مراجعة الشهر: ${formatQuarters(m.month_review_quarters ?? 0)}`);
+    if ((m.month_tathbeet_quarters ?? 0) > 0) lines.push(`مجموع تثبيت الشهر: ${formatQuarters(m.month_tathbeet_quarters ?? 0)}`);
   }
+  // D247: القراءة (القراءة العربية في التحفيظ، وكتاب الدورة) لا تُغفل
+  if ((m.month_reading_quarters ?? 0) > 0) lines.push(`${p.circle_type === 'course' ? 'مجموع صفحات الشهر' : 'مجموع القراءة العربية للشهر'}: ${formatQuarters(m.month_reading_quarters ?? 0)}`);
   lines.push(`عدد أيام الحضور: ${m.recorded_days ? `${m.present_days ?? 0} من ${m.recorded_days}` : 'لم يُسجَّل بعد'}`);
   if (m.plan_quarters && m.plan_quarters > 0) {
     const done = Number(m.plan_done ?? 0);
