@@ -43,6 +43,8 @@ class OutboxOp {
   static const examScores = 'exam_scores.submit';
   /// D243: حالة تسجيل الطالب (مسجّل، متوقف، منقطع) يغيّرها المعلم لحلقته
   static const enrollmentState = 'enrollment_state.set';
+  /// spec/101 (D245): حضور الأسبوع (عدد أيام الحضور والغياب) في الحلقة الأسبوعية
+  static const weeklyAttendance = 'weekly_attendance.record';
 
   /// ما زال ينتظر الإرسال (يظهر في العرض بعلامة «بانتظار الإرسال»).
   bool get isQueued => status == 'pending' || status == 'needs_attention';

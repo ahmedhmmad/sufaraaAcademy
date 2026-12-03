@@ -15,6 +15,7 @@ import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
 import { ATTENDANCE_AR, isProgramWork, JuzConfirm, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
 import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { useWeek, WeekContext, WeeklyAttendanceBox, type WeekInfo } from '@/components/WeeklyAttendance';
 
 export interface HistoryItem {
   date: string;
@@ -50,7 +51,7 @@ const doneRange = (s: DayStudent, kind: string) => {
 };
 const sum = (s: DayStudent, kind: string) => s.work.filter((w) => w.kind === kind).reduce((n, w) => n + w.quarters, 0);
 
-export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {}, canConfirmJuz = false, bulkAttendance = true }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }>; /** صفحة الحلقة للإدارة: تأكيد إتمام الجزء */ canConfirmJuz?: boolean; /** زر «تسجيل حضور الجميع» (صفحة الحلقة تعرضه في ترويستها) */ bulkAttendance?: boolean }) {
+export function TeacherBoard({ circleId, circleType, date, disabled, students, history, starts = {}, canConfirmJuz = false, bulkAttendance = true, week = null }: { circleId: string; circleType: string; date: string; disabled: boolean; students: DayStudent[]; history: Record<string, HistoryItem[]>; starts?: Record<string, { surah: number; ayah: number; after: string; label: string }>; /** صفحة الحلقة للإدارة: تأكيد إتمام الجزء */ canConfirmJuz?: boolean; /** زر «تسجيل حضور الجميع» (صفحة الحلقة تعرضه في ترويستها) */ bulkAttendance?: boolean; /** الرصد الأسبوعي (spec/101): الأسبوع المنتهي بتاريخ الكشف */ week?: WeekInfo | null }) {
   const isCourse = circleType === 'course';
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -75,7 +76,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
   }, [students]);
 
   // الغائب والمعذور لا يُرصد لهما شيء؛ تسجيل غيابهما هو إتمام أمرهما
-  const isDone = (s: DayStudent) => (isCourse ? s.attendance != null : s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || !!s.attendance?.missed?.length);
+  const isDone = (s: DayStudent) => week ? s.weekly != null : (isCourse ? s.attendance != null : s.work.some((w) => w.kind !== 'new_assignment') || s.attendance?.status === 'absent' || !!s.attendance?.missed?.length);
   const needsFollow = (s: DayStudent) => s.open_assignments.length > 0 || s.attendance?.status === 'absent';
   const counts = {
     all: students.length,
@@ -143,6 +144,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
   ];
 
   return (
+    <WeekContext.Provider value={week}>
     <div className="space-y-5">
       <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3 shadow-card lg:flex-row lg:items-center lg:justify-between">
         <label className="relative block w-full lg:w-80">
@@ -159,7 +161,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
         </div>
       </section>
 
-      {bulkAttendance && !disabled && students.some((s) => !s.attendance) ? (
+      {bulkAttendance && !week && !disabled && students.some((s) => !s.attendance) ? (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-gold-soft p-3">
           <p className="text-sm font-bold text-navy">أسرع طريقة: سجّل الجميع حاضرين بضغطة واحدة، ثم غيّر حالة الغائب فقط.</p>
           <MarkAllPresent circleId={circleId} date={date} studentIds={students.filter((s) => !s.attendance && !attendanceBlocked(s)).map((s) => s.student_id)} dark />
@@ -185,7 +187,11 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="truncate font-extrabold text-primary-container">{s.name}</span>
                           <EnrollmentStateBadge s={s} />
-                          {s.attendance ? (
+                          {week && s.weekly ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-ok-bd bg-ok-bg px-2 py-0.5 text-[11px] font-bold text-ok-fg tabular-nums">
+                              حضر {s.weekly.days_present} وغاب {s.weekly.days_absent}
+                            </span>
+                          ) : !week && s.attendance ? (
                             <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${ATT_ON[s.attendance.status]}`}>
                               <span className={`h-1.5 w-1.5 rounded-full ${ATT_DOT[s.attendance.status]}`} />
                               {ATTENDANCE_AR[s.attendance.status]}
@@ -223,6 +229,11 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
         </section>
 
         <aside ref={drawerRef} className="rounded-2xl border border-line bg-white p-5 shadow-card lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:overscroll-contain">
+          {current && week ? (
+            <div className="mb-4">
+              <WeeklyAttendanceBox key={current.student_id} circleId={circleId} week={week} studentId={current.student_id} studentName={current.name} record={current.weekly} disabled={disabled} />
+            </div>
+          ) : null}
           {current && isCourse ? (
             <div className="space-y-4">
               <div className="flex items-center gap-3 border-b border-line-soft pb-4">
@@ -235,7 +246,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
                 </div>
               </div>
               {current.enrollment_id ? <EnrollmentStateButton key={current.student_id} enrollmentId={current.enrollment_id} current={current} studentName={current.name} /> : null}
-              <CourseAttendance key={current.student_id} circleId={circleId} date={date} student={current} disabled={disabled} />
+              {week ? null : <CourseAttendance key={current.student_id} circleId={circleId} date={date} student={current} disabled={disabled} />}
             </div>
           ) : current && isProgramWork(current) ? (
             <StudentWork key={current.student_id} circleId={circleId} date={date} student={current} canConfirmJuz={canConfirmJuz} disabled={disabled} />
@@ -279,6 +290,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
         {toast}
       </div>
     </div>
+    </WeekContext.Provider>
   );
 }
 
@@ -310,8 +322,9 @@ function Drawer({
   const [localError, setLocalError] = useState<string | null>(null);
   const { busy, error, ready, run } = useAction();
   const attend = useAction();
+  const week = useWeek();
   const p = student.progress;
-  const off = student.attendance?.status === 'absent';
+  const off = !week && student.attendance?.status === 'absent';
   const hasNew = student.work.some((w) => w.kind === 'new_memorization');
   const hasRev = student.work.some((w) => w.kind === 'review');
   // «لم يحفظ / لم يراجع» (D185): يُحفظ فوراً مع الحضور، ويقفل الموضع والمقدار لذلك القسم
@@ -325,7 +338,7 @@ function Drawer({
       { onOk: () => onFlash(`${student.name}: ${next.includes(k) ? (k === 'review' ? 'لم يراجع' : 'لم يحفظ') : 'أُلغي ' + (k === 'review' ? '«لم يراجع»' : '«لم يحفظ»')}`) },
     );
   }
-  const missBtn = (k: 'new_memorization' | 'review', on: boolean) => (
+  const missBtn = (k: 'new_memorization' | 'review', on: boolean) => week ? null : (
     <button
       type="button"
       aria-pressed={on}
@@ -437,7 +450,7 @@ function Drawer({
       {student.enrollment_id ? <EnrollmentStateButton key={student.student_id} enrollmentId={student.enrollment_id} current={student} studentName={student.name} /> : null}
 
       <div className="flex rounded-xl bg-navy-50 p-1" role="tablist">
-        {([['form', 'تسجيل اليوم'], ['log', `السجل السابق (${history.length})`]] as const).map(([k, label]) => (
+        {([['form', week ? 'تسجيل الأسبوع' : 'تسجيل اليوم'], ['log', `السجل السابق (${history.length})`]] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`flex-1 rounded-lg py-1.5 text-sm font-bold transition ${view === k ? 'bg-white text-primary-container shadow-card' : 'text-ink-muted'}`}>
             {label}
           </button>
@@ -456,8 +469,8 @@ function Drawer({
           }}
           noValidate
         >
-          <AttendanceBlockedNote s={student} />
-          <fieldset disabled={disabled || attendanceBlocked(student)}>
+          {week ? null : <AttendanceBlockedNote s={student} />}
+          {week ? null : <fieldset disabled={disabled || attendanceBlocked(student)}>
             <legend className="mb-1.5 text-xs font-bold text-ink-muted">حضور اليوم</legend>
             <div className="grid grid-cols-2 gap-1.5">
               {(Object.keys(ATTENDANCE_AR) as AttendanceStatus[]).map((s) => {
@@ -478,7 +491,7 @@ function Drawer({
               })}
             </div>
             {attend.error ? <p role="alert" className="mt-1 text-xs text-bad-fg">{attend.error}</p> : null}
-          </fieldset>
+          </fieldset>}
 
           {off ? (
             <div className="space-y-3">

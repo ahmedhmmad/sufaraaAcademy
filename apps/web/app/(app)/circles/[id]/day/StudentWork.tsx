@@ -10,6 +10,7 @@ import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfterInDirection, sugg
 import { PosFields } from '../../../today/PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
 import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { useWeek, type WeeklyRecord } from '@/components/WeeklyAttendance';
 
 export interface WorkRecord {
   id: string;
@@ -49,6 +50,8 @@ export interface DayStudent {
   program_progress: { pages_done: number; total_pages: number; percent: number; last_page: number | null; sessions: number; completed_at: string | null } | null;
   /** missed: «لم يحفظ» و«لم يراجع» لطالب حاضر (D185) */
   attendance: { status: AttendanceStatus; note: string | null; missed?: ('new_memorization' | 'review')[] } | null;
+  /** الرصد الأسبوعي (spec/101): حضور الأسبوع المنتهي بتاريخ الكشف */
+  weekly?: WeeklyRecord | null;
   work: WorkRecord[];
   open_assignments: { id: string; work_date: string; quarters: number; note: string | null }[];
 }
@@ -161,6 +164,8 @@ const ATT_STYLE: Record<AttendanceStatus, string> = {
 };
 function AttendanceButtons({ circleId, date, studentId, current, disabled }: { circleId: string; date: string; studentId: string; current: AttendanceStatus | null; disabled: boolean }) {
   const { busy, error, done, ready, run } = useAction();
+  // الرصد الأسبوعي: الحضور بعدد الأيام في مربع الأسبوع أعلى اللوحة، لا حاضر/غائب لليوم
+  if (useWeek()) return null;
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="inline-flex overflow-hidden rounded-xl border-[1.5px] border-line bg-white" role="group" aria-label="حضور الطالب">

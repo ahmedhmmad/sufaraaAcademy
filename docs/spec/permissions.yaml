@@ -57,6 +57,7 @@ permissions:
   - {code: enrollments.cross_center,  AD: G, GS: G, SE: G}
   # D243: حالة التسجيل (مسجّل/متوقف/منقطع) لكل تسجيل؛ المعلم لحلقته مع إشعار المشرف ومدير المركز
   - {code: enrollments.state,         since: 243, AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O}
+  - {code: circles.recording_mode,    since: 245, AD: G, GS: G, SE: G, HS: "G h", CS: "G c"}   # spec/101: الرصد اليومي أو الأسبوعي للحلقة/الدورة
   - {code: staff.transfer,            since: 103, AD: G, GS: G, SE: G}
   - {code: guardians.link,            AD: G, GS: G, SE: G, CSup: C, HS: "G", CS: "G", grants_since: {HS: 110, CS: 110}}
   - {code: consents.record,           AD: G, GS: G, SE: G, CSup: C, Gu: K}

@@ -110,6 +110,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   late final _tath = _Section('tathbeet', _changed); // التثبيت (D230): من سورة/آية إلى سورة/آية كالحفظ (لازم)، فرع مستقل لا يُحسب حفظاً ولا مراجعة
   final _note = TextEditingController();
   String? _att; // الحضور المختار في هذه الشاشة (null = كما هو مسجّل)
+  /// spec/101: الحلقة أسبوعية — الحضور بعدد الأيام في شاشة الحلقة، وهنا الإنجاز فقط
+  bool _weekly = false;
   /// «لم يحفظ / لم يراجع» المختار هنا (D185؛ null = كما هو مسجّل)
   List<String>? _missed;
   /// إرسال الإنجاز اليومي لولي الأمر (D185): مفعّل عند فتح كل طالب
@@ -273,7 +275,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   String _measure(Map<String, dynamic> s) => (s['program_info'] as Map?)?['measure'] as String? ?? 'quran';
 
-  String? _status(Map<String, dynamic> s) => _att ?? (s['attendance'] as Map?)?['status'] as String?;
+  String? _status(Map<String, dynamic> s) => _weekly ? 'present' : _att ?? (s['attendance'] as Map?)?['status'] as String?;
 
   /// سجل واحد لكل نوع (حفظ، مراجعة، قراءة، تثبيت) للطالب في اليوم (D69): نمنعه هنا بدل أن يُرفض عند الإرسال.
   void _checkNotDuplicate(Map<String, dynamic> student, String kind) {
@@ -389,11 +391,13 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       if (works.isNotEmpty && status != 'present') {
         throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'student_absent_or_excused'));
       }
-      final attChanged = status != recorded;
+      final attChanged = !_weekly && status != recorded;
       final recordedMissed = (((student['attendance'] as Map?)?['missed'] as List?) ?? const []).map((e) => '$e').toList()..sort();
-      final missed = status == 'present' ? (_missedOf(student).toList()..sort()) : <String>[];
-      final missedChanged = missed.join(',') != recordedMissed.join(',');
-      if (!attChanged && !missedChanged && works.isEmpty) throw _FormError('اختر حضور اليوم أو مقدار الحفظ أو المراجعة');
+      final missed = !_weekly && status == 'present' ? (_missedOf(student).toList()..sort()) : <String>[];
+      final missedChanged = !_weekly && missed.join(',') != recordedMissed.join(',');
+      if (!attChanged && !missedChanged && works.isEmpty) {
+        throw _FormError(_weekly ? 'أدخل إنجاز الأسبوع: من سورة/آية إلى سورة/آية أو الصفحات' : 'اختر حضور اليوم أو مقدار الحفظ أو المراجعة');
+      }
       final before = (student['progress'] as Map?)?['current_juz'];
       if (attChanged || missedChanged) {
         await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)],
@@ -551,6 +555,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final all = d == null ? const <Map<String, dynamic>>[] : (d['students'] as List).cast<Map<String, dynamic>>();
     final s = all.where((x) => x['student_id'] == widget.studentId).firstOrNull;
     final course = (d?['circle'] as Map?)?['type'] == 'course';
+    _weekly = d?['recording_mode'] == 'weekly';
     final canRecord = s != null && !(course && _measure(s) != 'book');
     return Scaffold(
       appBar: AppBar(
@@ -628,7 +633,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ),
       ],
       const SizedBox(height: 16),
-      if (!course) ...[
+      if (_weekly)
+        CardBox(
+          color: Brand.goldSoft,
+          child: const Text('رصد أسبوعي: سجّل إنجاز الأسبوع كله بالمدى، ويحسب النظام الصفحات. الحضور بعدد الأيام من شاشة الحلقة.',
+              style: TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w700)),
+        ),
+      if (_weekly) const SizedBox(height: 16),
+      if (!course && !_weekly) ...[
         const _Label('حضور اليوم'),
         Row(children: [
           for (final k in attendanceLabels.keys)
@@ -741,6 +753,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   /// زر «لم يحفظ» / «لم يراجع» (D185) في رأس القسم
   Widget _missBtn(Map<String, dynamic> s, String kind) {
+    if (_weekly) return const SizedBox.shrink();
     final on = _missedOf(s).contains(kind);
     return InkWell(
       onTap: () => setState(() {

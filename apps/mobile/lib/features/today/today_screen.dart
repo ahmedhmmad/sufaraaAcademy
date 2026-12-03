@@ -93,6 +93,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final enabled = d['work_enabled'] == true;
     final circles = (d['circles'] as List).cast<Map<String, dynamic>>();
     final cancelled = (d['cancelled_circles'] as List).cast<Map<String, dynamic>>();
+    final weekly = ((d['weekly_circles'] as List?) ?? const []).cast<Map<String, dynamic>>();
     final isToday = d['date'] == d['today'];
     final locked = d['locked'] == true;
 
@@ -147,6 +148,23 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             Padding(padding: const EdgeInsets.only(bottom: 12), child: _CancelledCard(c)),
         ]),
       ),
+      // spec/101 (D245): الحلقات الأسبوعية لا تحتاج إقرار الحضور اليومي، وتُسجَّل مرة كل أسبوع
+      if (weekly.isNotEmpty) ...[
+        const SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 10),
+          sliver: SliverToBoxAdapter(child: SectionHeading(kicker: 'مرة كل أسبوع', title: 'الرصد الأسبوعي')),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          sliver: SliverList.list(children: [
+            for (final c in weekly)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _CircleCard(circle: c, onTap: locked ? null : () => context.push('/circle/${c['id']}')),
+              ),
+          ]),
+        ),
+      ],
     ];
   }
 }
@@ -321,6 +339,17 @@ class _CircleCard extends StatelessWidget {
                 SizedBox(width: 6),
                 Expanded(child: Text('اليوم مغلق، التعديل للمشرف', style: TextStyle(color: Brand.inkMuted))),
               ])
+            else if (circle.containsKey('next_due'))
+              Text(
+                circle['due'] == true
+                    ? ((circle['days_overdue'] as num? ?? 0) > 0 ? 'متأخر ${circle['days_overdue']} يوماً: سجّل الأسبوع الآن' : 'حان موعد تسجيل الأسبوع')
+                    : 'سُجّل هذا الأسبوع · التسجيل التالي ${circle['next_due']}',
+                style: TextStyle(
+                  color: circle['due'] == true ? StatusColors.warn.fg : Brand.inkMuted,
+                  fontSize: 13,
+                  fontWeight: circle['due'] == true ? FontWeight.w700 : FontWeight.w400,
+                ),
+              )
             else
               Text(type == 'course' ? 'اضغط لتسجيل حضور الطلاب وملاحظاتهم' : 'اضغط لتسجيل حضور الطلاب ورصد أعمالهم',
                   style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),

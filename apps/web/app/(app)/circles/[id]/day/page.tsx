@@ -21,6 +21,7 @@ import { TeacherBoard } from '../../../today/TeacherBoard';
 import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
 import { attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { WeeklyAttendanceBox, weekLabel, type WeekInfo } from '@/components/WeeklyAttendance';
 
 interface CircleDay {
   circle: { id: string; name: string; note?: string | null; type: string; center_id: string };
@@ -29,6 +30,9 @@ interface CircleDay {
   cancelled: boolean;
   closed: boolean;
   attendance_required?: boolean;
+  /** spec/101: الرصد الأسبوعي */
+  recording_mode?: 'daily' | 'weekly';
+  week?: WeekInfo | null;
   students: DayStudent[];
 }
 
@@ -94,10 +98,12 @@ export default async function CircleDayPage({
   const live = open && !day.closed;
   const isCourse = day.circle.type === 'course';
   const worked = day.students.filter((s) => s.work.length).length;
+  const week = day.recording_mode === 'weekly' ? (day.week ?? null) : null;
+  const weekDone = day.students.filter((s) => s.weekly).length;
 
   // تصفية القائمة الطويلة: الكل، أو من بقي، أو من يحتاج متابعة
   const needsFollow = (s: DayStudent) => !!s.progress?.juz_completion_pending || s.open_assignments.length > 0;
-  const pending = (s: DayStudent) => !s.attendance || (!isCourse && !s.work.length && s.attendance.status !== 'absent');
+  const pending = (s: DayStudent) => week ? !s.weekly : !s.attendance || (!isCourse && !s.work.length && s.attendance.status !== 'absent');
   const FILTERS = [
     ['all', `الكل (${day.students.length})`],
     ['pending', `لم يكتمل (${day.students.filter(pending).length})`],
@@ -117,11 +123,17 @@ export default async function CircleDayPage({
             <KindTag type={day.circle.type} />
             <span>{mainName ? `المعلم: ${mainName}` : 'لم يُعيَّن معلم رئيسي'}</span>
             {center?.name ? <span>{center.name}</span> : null}
-            <span className="tabular-nums">{new Date(`${day.date}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>
+            {week ? (
+              <span className="font-bold text-gold-300">رصد الأسبوع {weekLabel(week)}</span>
+            ) : (
+              <span className="tabular-nums">{new Date(`${day.date}T12:00:00Z`).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</span>
+            )}
           </>
         }
         badges={
-          live ? (
+          week ? (
+            <Badge tone="amber">رصد أسبوعي</Badge>
+          ) : live ? (
             <span className="inline-flex h-7 items-center gap-2 rounded-full bg-emerald-500/15 px-3 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/30">
               <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> الحلقة جارية
             </span>
@@ -132,7 +144,7 @@ export default async function CircleDayPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {day.students.length ? <DailyReportShare circleId={id} date={day.date} center={center?.name ?? ''} teacher={mainName ?? ''} dark /> : null}
-            {open && unrecorded.length ? <MarkAllPresent circleId={id} date={day.date} studentIds={unrecorded.filter((s) => !attendanceBlocked(s)).map((s) => s.student_id)} dark /> : null}
+            {!week && open && unrecorded.length ? <MarkAllPresent circleId={id} date={day.date} studentIds={unrecorded.filter((s) => !attendanceBlocked(s)).map((s) => s.student_id)} dark /> : null}
             {canPast ? (
               <form method="get" className="flex items-center gap-2 rounded-xl bg-white/10 px-2 py-1.5">
                 <label className="sr-only" htmlFor="day-date">اليوم</label>
@@ -145,6 +157,14 @@ export default async function CircleDayPage({
       />
 
       {/* نبض الحلقة: أعلى الصفحة ليظهر على الجوال أيضاً */}
+      {week ? (
+        <p className="flex flex-wrap gap-x-5 gap-y-1 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink shadow-card">
+          <span>سُجّل أسبوعهم: <b className="tabular-nums text-navy">{weekDone}</b> من {day.students.length}</span>
+          {isCourse ? null : <span>سُجّل إنجازهم: <b className="tabular-nums text-navy">{worked}</b> من {day.students.length}</span>}
+          {isCourse || !quartersToday ? null : <span>مجموع الأسبوع: <b className="text-navy">{formatQuarters(quartersToday)}</b></span>}
+          <span className="text-ink-muted">{week.last_week_end ? `آخر أسبوع سابق انتهى في ${week.last_week_end}` : 'أول أسبوع يُسجَّل'}</span>
+        </p>
+      ) : (
       <p className="flex flex-wrap gap-x-5 gap-y-1 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-ink shadow-card">
         <span>الحاضرون: <b className="tabular-nums text-ok-fg">{count('present')}</b> من {day.students.length}</span>
         <span>الغائبون: <b className="tabular-nums text-bad-fg">{count('absent')}</b></span>
@@ -152,12 +172,13 @@ export default async function CircleDayPage({
         {isCourse ? null : <span>سُجّل حفظهم: <b className="tabular-nums text-navy">{worked}</b> من {day.students.length}</span>}
         {isCourse || !quartersToday ? null : <span>مجموع اليوم: <b className="text-navy">{formatQuarters(quartersToday)}</b></span>}
       </p>
+      )}
 
       {!open ? <Notice>{isCourse ? 'لا يُسجَّل حضور' : 'لا تُسجَّل أعمال'}: {day.cancelled ? 'الحلقة لم تنعقد في هذا اليوم.' : 'اليوم ليس من أيام انعقاد الحلقة.'}</Notice> : null}
       {day.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
 
       {day.students.length && !isCourse ? (
-        <TeacherBoard circleType={day.circle.type} circleId={id} date={day.date} disabled={!open} students={day.students} history={history} starts={starts} canConfirmJuz bulkAttendance={false} />
+        <TeacherBoard circleType={day.circle.type} circleId={id} date={day.date} disabled={!open} students={day.students} history={history} starts={starts} canConfirmJuz bulkAttendance={false} week={week} />
       ) : day.students.length ? (
         <>
           <TabBar base={circleHref(day.circle, '/day')} tabs={FILTERS.map(([k, l]) => [`${k}&date=${day.date}`, l] as const)} current={`${filter}&date=${day.date}`} label="تصفية الطلاب" param="show" />
@@ -172,7 +193,11 @@ export default async function CircleDayPage({
                       <EnrollmentStateBadge s={s} />
                     </div>
                     {s.enrollment_id ? <EnrollmentStateButton enrollmentId={s.enrollment_id} current={s} studentName={s.name} /> : null}
-                    <CourseAttendance circleId={id} date={day.date} student={s} disabled={!open} />
+                    {week ? (
+                      <WeeklyAttendanceBox circleId={id} week={week} studentId={s.student_id} studentName={s.name} record={s.weekly} disabled={!open} />
+                    ) : (
+                      <CourseAttendance circleId={id} date={day.date} student={s} disabled={!open} />
+                    )}
                   </Card>
                 ) : null,
               )

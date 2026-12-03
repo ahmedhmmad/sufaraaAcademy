@@ -53,6 +53,34 @@ class OfflineActions {
     await _done();
   }
 
+  /// spec/101 (D245): حضور الأسبوع في الحلقة الأسبوعية، الأسبوع المنتهي بـ[weekEnd]. معرّف العملية يمنع التكرار عند الرفع.
+  Future<void> saveWeeklyAttendance(String circleId, String weekEnd, List<({String studentId, int present, int absent})> items) async {
+    final store = await _store;
+    final views = await _views;
+    final id = LocalStore.newOpId();
+    await store.enqueue(
+      OutboxOp.weeklyAttendance,
+      {
+        'p_circle': circleId,
+        'p_week_end': weekEnd,
+        'p_client_op_id': id,
+        'p_items': [
+          for (final i in items)
+            {
+              'student_id': i.studentId,
+              'days_present': i.present,
+              'days_absent': i.absent,
+              'base_version': ?views.weeklyVersion(circleId, weekEnd, i.studentId),
+            },
+        ],
+      },
+      circleId: circleId,
+      workDate: weekEnd,
+      opId: id,
+    );
+    await _done();
+  }
+
   /// D243: تغيير حالة تسجيل طالب في حلقة المعلم، مباشرة دون موافقة (يُبلَّغ المشرف من الخادم).
   /// [expectedReturn] للإجازة المؤقتة فقط (أقل من شهر، ويتحقق الخادم).
   Future<void> setEnrollmentState({
@@ -169,6 +197,14 @@ class OfflineActions {
             {
               ...(Map<String, dynamic>.of(it.cast<String, dynamic>())..remove('base_version')),
               'base_version': ?views.attendanceVersion(op.circleId!, op.workDate!, it['student_id'] as String),
+            },
+        ];
+      case OutboxOp.weeklyAttendance:
+        p['p_items'] = [
+          for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>())
+            {
+              ...(Map<String, dynamic>.of(it.cast<String, dynamic>())..remove('base_version')),
+              'base_version': ?views.weeklyVersion(op.circleId!, op.workDate!, it['student_id'] as String),
             },
         ];
       case OutboxOp.workVoid:
