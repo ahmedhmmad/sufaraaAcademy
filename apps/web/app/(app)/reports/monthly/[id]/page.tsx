@@ -9,7 +9,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { ReportEditor, type ReportData } from './ReportEditor';
 import Link from 'next/link';
 import { slashDay, type MonthActivity } from '@/lib/activities';
-import { dayActivities } from '@/lib/server/month-activities';
+import { loadDayActivities } from '@/lib/server/month-activities';
 
 const monthName = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
@@ -39,10 +39,8 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
   // D246: وأنشطة «أعمال اليوم» في الشهر
   const py = Number(r.period.slice(0, 4)), pm = Number(r.period.slice(5, 7));
   const periodEnd = new Date(Date.UTC(py, pm, 0)).toISOString().slice(0, 10);
-  const { data: dayRaw } = await supabase.from('student_attendance').select('student_id, work_date, activity')
-    .eq('circle_id', report.circle.id).gte('work_date', r.period).lte('work_date', periodEnd).not('activity', 'is', null);
-  const acts = [...((actsRaw ?? []) as MonthActivity[]), ...dayActivities(report, (dayRaw ?? []) as { student_id: string; work_date: string; activity: string }[])]
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const days = await loadDayActivities(supabase, report.circle.id, r.period, periodEnd, report.rows);
+  const acts = (actsRaw ?? []) as MonthActivity[];
   const rows = report.rows;
   const sum = (k: 'new_quarters' | 'review_quarters') => rows.reduce((s, x) => s + x[k], 0);
   const withNew = rows.filter((x) => x.new_quarters > 0).length;
@@ -95,7 +93,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
             {acts.map((a) => (
               <div key={a.id} className="rounded-2xl border border-line bg-white p-4 shadow-card">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  {a.id.startsWith('day:') ? <span className="font-bold text-navy">{a.title}</span> : <Link href={`/activities/${a.id}`} className="font-bold text-navy hover:underline">{a.title}</Link>}
+                  <Link href={`/activities/${a.id}`} className="font-bold text-navy hover:underline">{a.title}</Link>
                   <Badge tone={a.status === 'done' ? 'green' : 'red'}>{a.status === 'done' ? 'منفَّذة' : 'لم تُنفَّذ'}</Badge>
                 </div>
                 <p className="mt-1 text-sm text-ink-muted">
@@ -119,6 +117,28 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
           <p className="text-sm text-ink-muted">لا فعاليات منفَّذة في هذا الشهر.</p>
         )}
       </Section>
+
+      {/* D246: ملخص أنشطة «أعمال اليوم»: نشاط الحلقة مرة واحدة، ونشاط الطالب وحده باسمه */}
+      {days.length ? (
+        <Section title="ملخص أنشطة الشهر" subtitle="الأنشطة المسجّلة في «أعمال اليوم»: نشاط الحلقة مرة واحدة، ونشاط الطالب وحده باسمه">
+          <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+            <table className="w-full text-sm">
+              <thead className="bg-gold text-navy">
+                <tr>{['النشاط', 'التاريخ', 'من شهده'].map((h) => <th key={h} className="px-4 py-2 text-start font-extrabold">{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {days.map((x, n) => (
+                  <tr key={n} className={n % 2 ? 'bg-navy-50' : ''}>
+                    <td className="px-4 py-2 font-bold text-navy">{x.text}</td>
+                    <td className="px-4 py-2 tabular-nums">{slashDay(x.date)}</td>
+                    <td className="px-4 py-2">{x.who}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      ) : null}
     </div>
   );
 }

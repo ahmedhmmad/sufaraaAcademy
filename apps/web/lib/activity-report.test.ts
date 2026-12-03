@@ -18,15 +18,19 @@ describe('نشاط اليوم في التقارير (D246)', () => {
     expect(t).not.toContain('الحفظ المنجز');
   });
 
-  it('التقرير الشهري: نشاط واحد لكل يوم ونص، بعدد من شهده واسم الطالب إن كان وحده', () => {
-    const acts = dayActivities({ rows: [{ student_id: 's1', name: 'أحمد' }, { student_id: 's2', name: 'خالد' }] as never }, [
-      { student_id: 's1', work_date: '2026-12-01', activity: 'رحلة' },
-      { student_id: 's2', work_date: '2026-12-01', activity: 'رحلة' },
-      { student_id: 's1', work_date: '2026-12-02', activity: 'مسابقة' },
-    ]);
-    expect(acts.map((a) => [a.date, a.title, a.attendees, a.kind_ar])).toEqual([
-      ['2026-12-01', 'رحلة', 2, 'نشاط يومي'],
-      ['2026-12-02', 'مسابقة (أحمد)', 1, 'نشاط يومي'],
+  it('ملخص الشهر: نشاط الحلقة مرة واحدة «الحلقة كلها»، ونشاط الطالب وحده باسمه', () => {
+    const acts = dayActivities(
+      [{ student_id: 's1', name: 'أحمد' }, { student_id: 's2', name: 'خالد' }],
+      [
+        { student_id: 's1', work_date: '2026-12-01', activity: 'رحلة' },
+        { student_id: 's2', work_date: '2026-12-01', activity: 'رحلة' },
+        { student_id: 's1', work_date: '2026-12-02', activity: 'مسابقة' },
+      ],
+      [{ work_date: '2026-12-01', text: 'رحلة' }],
+    );
+    expect(acts.map((a) => [a.date, a.text, a.who])).toEqual([
+      ['2026-12-01', 'رحلة', 'الحلقة كلها (2)'],
+      ['2026-12-02', 'مسابقة', 'أحمد'],
     ]);
   });
 });

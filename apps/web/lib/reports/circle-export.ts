@@ -46,6 +46,15 @@ export interface Movement {
   paused?: number; lapsed?: number;
 }
 
+/** D246: نشاط يومي في ملخص الشهر: «الحلقة كلها» مرة واحدة، أو الطالب باسمه */
+export interface DayActivity {
+  date: string;
+  text: string;
+  who: string;
+  count: number;
+  circle: boolean;
+}
+
 export interface CircleExport {
   period: string;
   period_end: string;
@@ -73,6 +82,8 @@ export interface CircleExport {
   rows: CircleExportRow[];
   /** فعاليات الشهر المنفَّذة أو التي لم تُنفَّذ (D141): لقطة التقرير المعتمد أو الحالية */
   activities?: MonthActivity[];
+  /** D246: «ملخص أنشطة الشهر» من أعمال اليوم، آخر التقرير */
+  dayActivities?: DayActivity[];
   movement?: Movement | null;
 }
 

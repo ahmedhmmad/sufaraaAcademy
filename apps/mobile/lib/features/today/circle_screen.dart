@@ -130,11 +130,24 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
       final notes = {
         for (final s in students) s['student_id'] as String: (s['attendance'] as Map?)?['note'] as String?,
       };
+      final acts = {
+        for (final s in students)
+          if (((s['attendance'] as Map?)?['activity'] as String?) != null) s['student_id'] as String,
+      };
+      // D246: «حاضر» أو «غائب» لطالب له نشاط يزيل النشاط
       final items = [
-        for (final e in _pending.entries) (studentId: e.key, status: e.value, note: notes[e.key], withNote: true),
+        for (final e in _pending.entries)
+          if (!acts.contains(e.key)) (studentId: e.key, status: e.value, note: notes[e.key], withNote: true),
       ];
-      await ref.read(offlineActionsProvider).saveAttendance(widget.circleId, ref.read(selectedYmdProvider), items);
-      final n = items.length;
+      final clear = [
+        for (final e in _pending.entries)
+          if (acts.contains(e.key)) (studentId: e.key, status: e.value, note: notes[e.key], withNote: true),
+      ];
+      final actions = ref.read(offlineActionsProvider);
+      final date = ref.read(selectedYmdProvider);
+      if (items.isNotEmpty) await actions.saveAttendance(widget.circleId, date, items);
+      if (clear.isNotEmpty) await actions.saveAttendance(widget.circleId, date, clear, withActivity: true, activity: null);
+      final n = items.length + clear.length;
       _pending.clear();
       if (mounted) showToast(context, 'حُفظ حضور $n ${n == 1 ? 'طالب' : 'طلاب'}');
       return true;
@@ -186,6 +199,43 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
         [(studentId: id, status: status, note: note, withNote: true)],
       );
       if (mounted) showToast(context, 'حُفظت ملاحظة ${student['name']}');
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    }
+  }
+
+  /// D246: «نشاط» لطالب واحد: مربع نص فقط (لا حفظ ولا مراجعة)، والطالب حاضر
+  Future<void> _studentActivity(List<Map<String, dynamic>> students, Map<String, dynamic> student) async {
+    if (!await _save(students)) return;
+    if (!mounted) return;
+    final ctl = TextEditingController(text: (student['attendance'] as Map?)?['activity'] as String? ?? '');
+    final text = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('نشاط · ${student['name']}'),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          maxLines: 3,
+          maxLength: 500,
+          decoration: const InputDecoration(hintText: 'مثال: مسابقة القرآن في المسجد'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('تراجع')),
+          TextButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (text == null || text.isEmpty || !mounted) return;
+    try {
+      await ref.read(offlineActionsProvider).saveAttendance(
+        widget.circleId,
+        ref.read(selectedYmdProvider),
+        [(studentId: student['student_id'] as String, status: 'present', note: null, withNote: false)],
+        withActivity: true,
+        activity: text,
+      );
+      if (mounted) showToast(context, 'سُجّل نشاط ${student['name']}');
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     }
@@ -420,6 +470,8 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               onState: () => showEnrollmentStateSheet(context, ref, circleId: widget.circleId, student: students[i]),
               enabled: !closed,
               onStatus: (st) => _setPending(students[i]['student_id'] as String, st),
+              activitySelected: !_pending.containsKey(students[i]['student_id']) && ((students[i]['attendance'] as Map?)?['activity'] as String?) != null,
+              onActivity: () => _studentActivity(students, students[i]),
               isCourse: type == 'course',
               onRecord: () => type == 'course'
                   ? _openNote(students, students[i])
@@ -622,8 +674,13 @@ class _StudentRow extends StatelessWidget {
     this.isCourse = false,
     this.onBook,
     this.onState,
+    this.activitySelected = false,
+    this.onActivity,
   });
 
+  /// D246: للطالب نشاط اليوم (ولم يُغيَّر حضوره هنا)
+  final bool activitySelected;
+  final VoidCallback? onActivity;
   final Map<String, dynamic> student;
   final bool alt;
   final String? status;
@@ -639,7 +696,8 @@ class _StudentRow extends StatelessWidget {
     final name = student['name'] as String? ?? '';
     final works = isCourse && onBook == null ? 0 : (student['work'] as List?)?.length ?? 0;
     final String? note = isCourse ? ((student['attendance'] as Map?)?['note'] as String?) : null;
-    final canRecord = status == 'present';
+    final canRecord = status == 'present' && !activitySelected;
+    final activity = (student['attendance'] as Map?)?['activity'] as String?;
     final pendingSync = (student['attendance'] as Map?)?['pending'] == true ||
         ((student['work'] as List?) ?? const []).any((w) => (w as Map)['pending'] == true);
     return Container(
@@ -662,6 +720,9 @@ class _StudentRow extends StatelessWidget {
               if (note != null && note.isNotEmpty)
                 Text('ملاحظة: $note',
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.navy, fontSize: 13)),
+              if (activitySelected && activity != null)
+                Text('النشاط: $activity',
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w700)),
               EnrollmentStateTag(student),
               if (pendingSync || student['state_pending'] == true) const PendingTag(),
             ]),
@@ -688,8 +749,21 @@ class _StudentRow extends StatelessWidget {
                 child: _StatusChip(
                   label: e.value,
                   color: statusColor(e.key),
-                  selected: status == e.key,
+                  selected: status == e.key && !activitySelected,
                   onTap: enabled && !isAttendanceBlocked(student) ? () => onStatus(e.key) : null,
+                ),
+              ),
+            ),
+          // D246: «نشاط»: الطالب حاضر، ومربع نص للنشاط بدل رصد الأداء
+          if (onActivity != null)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: _StatusChip(
+                  label: 'نشاط',
+                  color: StatusColors.info,
+                  selected: activitySelected,
+                  onTap: enabled && !isAttendanceBlocked(student) ? onActivity : null,
                 ),
               ),
             ),
