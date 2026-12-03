@@ -1,5 +1,6 @@
 import { LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import type { AcademyContacts } from '@/lib/contacts';
+import { slashDay } from '@/lib/activities';
 import {
   activityCells,
   courseCells,
@@ -282,6 +283,30 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
                 </table>
               </>
             ) : null}
+            {part.days.length ? (
+              <>
+                <h2 className="mb-1 mt-2 border-b-2 border-gold pb-0.5 text-[14px] font-extrabold text-navy">ملخص أنشطة الشهر</h2>
+                <table className="rtable data w-full border-collapse">
+                  <thead>
+                    <tr>
+                      {['م', 'النشاط', 'التاريخ', 'من شهده'].map((h) => (
+                        <th key={h} className={th}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {part.days.map(({ x, n }) => (
+                      <tr key={n} className={n % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
+                        <td className={tdc}>{n + 1}</td>
+                        <td className={`${tdc} font-bold`}>{x.text}</td>
+                        <td className={`${tdc} tabular-nums`}>{slashDay(x.date)}</td>
+                        <td className={tdc}>{x.who}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            ) : null}
             <p className="mt-auto pt-1 text-center text-[9px] text-ink-muted">
               صفحة {pages.length + k + 1} من {total}
             </p>
@@ -298,8 +323,9 @@ const ACT_PAGE = 18; // صفوف في صفحة الأنشطة (عنوان الق
 function activityPages(d: CircleExport) {
   const acts = (d.activities ?? []).map((a, n) => ({ a, n }));
   const honorees = honoreeRows(d.activities).map((h, n) => ({ h, n }));
-  const out: { acts: typeof acts; honorees: typeof honorees }[] = [];
-  for (let i = 0; i < acts.length; i += ACT_PAGE - 2) out.push({ acts: acts.slice(i, i + ACT_PAGE - 2), honorees: [] });
+  const days = (d.dayActivities ?? []).map((x, n) => ({ x, n }));
+  const out: { acts: typeof acts; honorees: typeof honorees; days: typeof days }[] = [];
+  for (let i = 0; i < acts.length; i += ACT_PAGE - 2) out.push({ acts: acts.slice(i, i + ACT_PAGE - 2), honorees: [], days: [] });
   let i = 0;
   while (i < honorees.length) {
     const lastPage = out[out.length - 1];
@@ -309,8 +335,22 @@ function activityPages(d: CircleExport) {
       lastPage.honorees.push(...honorees.slice(i, i + room));
       i += room;
     } else {
-      out.push({ acts: [], honorees: honorees.slice(i, i + ACT_PAGE - 2) });
+      out.push({ acts: [], honorees: honorees.slice(i, i + ACT_PAGE - 2), days: [] });
       i += ACT_PAGE - 2;
+    }
+  }
+  // D246: «ملخص أنشطة الشهر» آخر التقرير، يلحق ما قبله في صفحته إن اتسعت
+  let j = 0;
+  while (j < days.length) {
+    const lastPage = out[out.length - 1];
+    const used = lastPage ? (lastPage.acts.length ? lastPage.acts.length + 2 : 0) + (lastPage.honorees.length ? lastPage.honorees.length + 2 : 0) + (lastPage.days.length ? lastPage.days.length + 2 : 0) : ACT_PAGE;
+    const room = ACT_PAGE - used - (lastPage?.days.length ? 0 : 2);
+    if (lastPage && room >= 1) {
+      lastPage.days.push(...days.slice(j, j + room));
+      j += room;
+    } else {
+      out.push({ acts: [], honorees: [], days: days.slice(j, j + ACT_PAGE - 2) });
+      j += ACT_PAGE - 2;
     }
   }
   return out;

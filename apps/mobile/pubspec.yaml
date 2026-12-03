@@ -1,7 +1,7 @@
 name: sufaraa_app
-description: "تطبيق أكاديمية سفراء القرآن (المعلم أولاً، D132 وD135)"
+description: "ØªØ·Ø¨ÙŠÙ‚ Ø£ÙƒØ§Ø¯ÙŠÙ…ÙŠØ© Ø³ÙØ±Ø§Ø¡ Ø§Ù„Ù‚Ø±Ø¢Ù† (Ø§Ù„Ù…Ø¹Ù„Ù… Ø£ÙˆÙ„Ø§Ù‹ØŒ D132 ÙˆD135)"
 publish_to: 'none'
-version: 1.4.2+5020
+version: 1.4.3+5021
 
 environment:
   sdk: ^3.13.5
@@ -42,16 +42,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    # نسختان من ملفات الويب (M6 وD53)؛ test/*_test.dart يفشل إن اختلفتا عن apps/web/lib
+    # Ù†Ø³Ø®ØªØ§Ù† Ù…Ù† Ù…Ù„ÙØ§Øª Ø§Ù„ÙˆÙŠØ¨ (M6 ÙˆD53)Ø› test/*_test.dart ÙŠÙØ´Ù„ Ø¥Ù† Ø§Ø®ØªÙ„ÙØªØ§ Ø¹Ù† apps/web/lib
     - assets/error-dictionary.json
     - assets/quran-surahs.json
     - assets/quran-pages.json
-    # شعار صورة «تقرير الحلقة اليومي» (D180)، نسخة من apps/web/public/logo-224.webp
+    # Ø´Ø¹Ø§Ø± ØµÙˆØ±Ø© Â«ØªÙ‚Ø±ÙŠØ± Ø§Ù„Ø­Ù„Ù‚Ø© Ø§Ù„ÙŠÙˆÙ…ÙŠÂ» (D180)ØŒ Ù†Ø³Ø®Ø© Ù…Ù† apps/web/public/logo-224.webp
     - assets/logo-224.webp
-    # خط Tajawal مضمَّناً (D180، D132-م): google_fonts يستعمله من هنا بدل التنزيل، فيعمل دون اتصال (رخصة OFL.txt)
+    # Ø®Ø· Tajawal Ù…Ø¶Ù…ÙŽÙ‘Ù†Ø§Ù‹ (D180ØŒ D132-Ù…): google_fonts ÙŠØ³ØªØ¹Ù…Ù„Ù‡ Ù…Ù† Ù‡Ù†Ø§ Ø¨Ø¯Ù„ Ø§Ù„ØªÙ†Ø²ÙŠÙ„ØŒ ÙÙŠØ¹Ù…Ù„ Ø¯ÙˆÙ† Ø§ØªØµØ§Ù„ (Ø±Ø®ØµØ© OFL.txt)
     - assets/google_fonts/
 
-# أيقونة التطبيق بشعار الأكاديمية (D161 ب-11، من logo.jpg): dart run flutter_launcher_icons
+# Ø£ÙŠÙ‚ÙˆÙ†Ø© Ø§Ù„ØªØ·Ø¨ÙŠÙ‚ Ø¨Ø´Ø¹Ø§Ø± Ø§Ù„Ø£ÙƒØ§Ø¯ÙŠÙ…ÙŠØ© (D161 Ø¨-11ØŒ Ù…Ù† logo.jpg): dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
   ios: true

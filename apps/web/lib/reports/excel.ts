@@ -6,6 +6,7 @@ import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
 import { activityCells, courseCells, courseHasBook, footerFields, headerFields, hifzCells, honoreeRows, sheetWorkingDays, membershipFields, reportTitle, type CircleExport } from './circle-export';
 import { polishWorkbook } from './xlsx-polish';
+import { slashDay } from '@/lib/activities';
 
 const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
 const ZEBRA: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.navyLight) } };
@@ -191,7 +192,34 @@ export function buildCircleWorkbook(d: CircleExport): ExcelJS.Workbook {
     ws.getRow(r).height = 22;
   });
   activitiesTable(ws, d, afterNotes + foot.length + 2);
+  dayActivitiesTable(ws, d, (ws.lastRow?.number ?? afterNotes + foot.length) + 2);
   return polishWorkbook(wb);
+}
+
+/** D246: «ملخص أنشطة الشهر» آخر التقرير: نشاط الحلقة مرة واحدة «الحلقة كلها»، ونشاط الطالب وحده باسمه */
+function dayActivitiesTable(ws: ExcelJS.Worksheet, d: CircleExport, top: number) {
+  const list = d.dayActivities ?? [];
+  if (!list.length) return;
+  const last = d.circle.type === 'course' ? 'L' : 'M';
+  const h = { font: { bold: true, size: 13 }, fill: GOLD, alignment: CENTER, border: THIN };
+  let r = top;
+  put(ws, `A${r}:${last}${r}`, 'ملخص أنشطة الشهر', { font: { bold: true, size: 14 }, alignment: RIGHT });
+  ws.getRow(r).height = 22;
+  r += 1;
+  put(ws, `A${r}`, 'م', h);
+  put(ws, `B${r}:E${r}`, 'النشاط', h);
+  put(ws, `F${r}:H${r}`, 'التاريخ', h);
+  put(ws, `I${r}:${last}${r}`, 'من شهده', h);
+  ws.getRow(r).height = 26;
+  list.forEach((a, i) => {
+    r += 1;
+    const s = { font: { bold: true, size: 12 }, alignment: CENTER, border: THIN, ...(i % 2 === 1 ? { fill: ZEBRA } : {}) };
+    put(ws, `A${r}`, i + 1, s);
+    put(ws, `B${r}:E${r}`, a.text, s);
+    put(ws, `F${r}:H${r}`, slashDay(a.date), s);
+    put(ws, `I${r}:${last}${r}`, a.who, s);
+    ws.getRow(r).height = 24;
+  });
 }
 
 /** قسم «الأنشطة والفعاليات» ثم «المكرَّمون» بعد الترويسة السفلية (D141)؛ لا شيء إن لم تكن فعاليات في الشهر */
