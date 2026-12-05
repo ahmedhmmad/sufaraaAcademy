@@ -10,7 +10,8 @@ import { EMPTY_POS, formatRange, isEmptyPos, parsePos, posAfterInDirection, sugg
 import { PosFields } from '../../../today/PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
 import { hasActivity, StudentActivity } from './Activity';
-import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { AttendanceBlockedNote, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { attendanceBlocked } from '@/lib/enrollment-state';
 import { useWeek, type WeeklyRecord } from '@/components/WeeklyAttendance';
 
 export interface WorkRecord {

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState } from 'react';
+import { weekLabel } from '@/lib/week-label';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 
@@ -21,9 +22,6 @@ export interface WeeklyRecord {
 export const WeekContext = createContext<WeekInfo | null>(null);
 export const useWeek = () => useContext(WeekContext);
 
-const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-/** «من 1 ديسمبر إلى 7 ديسمبر» (لا شرطة: تنقلب في السطر العربي) */
-export const weekLabel = (w: { start: string; end: string }) => `من ${fmt(w.start)} إلى ${fmt(w.end)}`;
 
 /** حضور الطالب في الأسبوع: عدد أيام الحضور وعدد أيام الغياب (مجموعهما ≤ أيام الحلقة في الأسبوع). */
 export function WeeklyAttendanceBox({

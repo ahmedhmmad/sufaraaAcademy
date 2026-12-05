@@ -15,7 +15,8 @@ import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { CircleActivity, hasActivity, StudentActivity } from '../circles/[id]/day/Activity';
 import { GuardianSummaryBox, useGuardianWa } from '../circles/[id]/day/GuardianSummary';
 import { ATTENDANCE_AR, isProgramWork, JuzConfirm, StudentWork, type AttendanceStatus, type DayStudent } from '../circles/[id]/day/StudentWork';
-import { AttendanceBlockedNote, attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { AttendanceBlockedNote, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { attendanceBlocked } from '@/lib/enrollment-state';
 import { useWeek, WeekContext, WeeklyAttendanceBox, type WeekInfo } from '@/components/WeeklyAttendance';
 
 export interface HistoryItem {

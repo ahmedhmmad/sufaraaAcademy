@@ -3,7 +3,7 @@
 // ونشاط الحلقة: نص واحد لمن شهده، والباقون غائبون (ق-3)، والمتوقف إجازةً والمنقطع خارج القائمة (D244).
 import { useState } from 'react';
 import { btnGhost, btnGold, btnPrimary, inputCls, Notice } from '@/components/ui';
-import { attendanceBlocked } from '@/components/EnrollmentState';
+import { attendanceBlocked } from '@/lib/enrollment-state';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
 import type { DayStudent } from './StudentWork';
