@@ -150,6 +150,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         ...(canMonthlyReports ? [{ href: '/reports/monthly', label: 'التقارير الشهرية' }] : []),
         ...(canMetrics ? [{ href: '/reports/leaderboard', label: 'لوحة الأوائل' }] : []),
         ...(canMetrics ? [{ href: '/reports/metrics', label: 'المقاييس والمقارنة' }] : []),
+        ...(canMetrics ? [{ href: '/reports/activity', label: 'متابعة التسجيل' }] : []),
         ...(canExportReports ? [{ href: '/reports/export', label: 'تصدير Excel و PDF' }] : []),
       ],
     },
