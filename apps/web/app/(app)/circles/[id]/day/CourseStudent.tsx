@@ -4,7 +4,8 @@ import { useState, type FormEvent } from 'react';
 import { btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
-import { AttendanceBlockedNote, attendanceBlocked } from '@/components/EnrollmentState';
+import { AttendanceBlockedNote } from '@/components/EnrollmentState';
+import { attendanceBlocked } from '@/lib/enrollment-state';
 import { StudentActivity } from './Activity';
 import { AddProgramWork, ATTENDANCE_AR, isBook, ProgramBar, WorkRow, type AttendanceStatus, type DayStudent } from './StudentWork';
 

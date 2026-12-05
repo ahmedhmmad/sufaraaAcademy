@@ -21,8 +21,10 @@ import { type DayStudent } from './StudentWork';
 import { TeacherBoard } from '../../../today/TeacherBoard';
 import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
-import { attendanceBlocked, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
-import { WeeklyAttendanceBox, weekLabel, type WeekInfo } from '@/components/WeeklyAttendance';
+import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
+import { attendanceBlocked } from '@/lib/enrollment-state';
+import { WeeklyAttendanceBox, type WeekInfo } from '@/components/WeeklyAttendance';
+import { weekLabel } from '@/lib/week-label';
 
 interface CircleDay {
   circle: { id: string; name: string; note?: string | null; type: string; center_id: string };

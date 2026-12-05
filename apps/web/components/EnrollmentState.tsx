@@ -5,26 +5,7 @@ import { useState } from 'react';
 import { Badge, btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
-
-export type EnrollmentStateValue = 'regular' | 'paused' | 'lapsed';
-export type EnrollmentStateInfo = {
-  attendance_state?: string | null;
-  pause_reason?: string | null;
-  expected_return?: string | null;
-  state_since?: string | null;
-};
-
-export const ENROLLMENT_STATE_LABEL: Record<string, string> = {
-  regular: 'مسجّل',
-  'paused/temporary': 'متوقف (إجازة)',
-  'paused/intermittent': 'متوقف (متقطّع)',
-  lapsed: 'منقطع',
-};
-
-export function enrollmentStateKey(s: EnrollmentStateInfo): string {
-  const st = s.attendance_state ?? 'regular';
-  return st === 'paused' ? `paused/${s.pause_reason ?? 'intermittent'}` : st;
-}
+import { attendanceBlocked, ENROLLMENT_STATE_LABEL, enrollmentStateKey, type EnrollmentStateInfo, type EnrollmentStateValue } from '@/lib/enrollment-state';
 
 /** الشارة: لا شيء للمسجّل، وذهبية للمتوقف، وكحلية فاتحة للمنقطع */
 export function EnrollmentStateBadge({ s, showRegular = false }: { s: EnrollmentStateInfo; showRegular?: boolean }) {
@@ -116,12 +97,6 @@ export function EnrollmentStateButton({ enrollmentId, current, studentName }: { 
       </div>
     </div>
   );
-}
-
-/** D244: المتوقف إجازةً والمنقطع لا يُسجَّل لهما حضور ولا غياب (والقاعدة تتخطاه أيضاً)؛ والمتقطّع يُسجَّل حضوره */
-export function attendanceBlocked(s: EnrollmentStateInfo): boolean {
-  const key = enrollmentStateKey(s);
-  return key === 'lapsed' || key === 'paused/temporary';
 }
 
 export function AttendanceBlockedNote({ s }: { s: EnrollmentStateInfo }) {
