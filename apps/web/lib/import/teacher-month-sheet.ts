@@ -306,6 +306,10 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
     // النهاية بلا آية («الناس»، «الشرح»): حتى آخر السورة، كما يقصده المعلم (ختم «علي الزهري» عند «الناس»)
     const to = b.end.ayah === null ? { ...b.end, ayah: SURAHS[b.end.surah - 1]!.count, done: true } : b.end;
     range = { kind: 'quran', from, to, descending: a.end.surah > b.end.surah };
+    // داخل سورة واحدة لا يُعكس النطاق (الخادم يرفضه فيفشل حفظ الملف كله)
+    if (!a.end.done && from.surah === to.surah && from.ayah !== null && to.ayah !== null && from.ayah > to.ayah) {
+      issues.push({ field: 'to', level: 'error', message: `النطاق معكوس داخل «${to.name}»: من الآية ${from.ayah} إلى ${to.ayah}` });
+    }
     if (a.end.done) issues.push({ field: 'from', level: 'warn', message: `«${a.end.name} تمت» في البداية: يبدأ الشهر بعد إتمامها` });
     if (b.end.ayah === null) issues.push({ field: 'to', level: 'warn', message: `«${b.end.name}» بلا آية في النهاية: حتى آخر السورة` });
     for (const [k, e] of [['from', a], ['to', b]] as const) if (e.fuzzy) issues.push({ field: k, level: 'warn', message: `صُحّحت «${k === 'from' ? c.from : c.to}» إلى «${e.end.name}»` });

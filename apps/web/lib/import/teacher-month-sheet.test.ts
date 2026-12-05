@@ -140,6 +140,13 @@ describe('تفسير الخلايا', () => {
     expect(v.issues).toEqual([]);
   });
 
+  it('النطاق المعكوس داخل سورة واحدة خطأ يُصحَّح قبل الحفظ (الخادم يرفضه: «المقدار غير صالح»)', () => {
+    const v = interpretRow(raw({ from: 'المجادلة 11', to: 'المجادلة 2', pages: '2' }), 21);
+    expect(v.issues).toContainEqual(expect.objectContaining({ field: 'to', level: 'error' }));
+    expect(toImportRow(v, { student_id: 's', measure: 'quran' }).row).toBeNull();
+    expect(aiCellsOf([v]).map((c) => c.id)).toContain('11:to');
+  });
+
   it('خلايا صورة المالك بكل صيغها (ومنها علامات الاتجاه الخفية) تُقرأ بآيتها', () => {
     const cells: [string, number, number][] = [
       ['الانشقاق', 84, 1], ['الشرح', 94, 1], ['الصف', 61, 1], ['العلق', 96, 1], ['الأعلى', 87, 1], ['الجن', 72, 13],
