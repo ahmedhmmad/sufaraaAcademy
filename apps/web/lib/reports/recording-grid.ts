@@ -1,0 +1,101 @@
+// خريطة «متابعة التسجيل» (spec/103): تجميع أيام circle_recording_report إلى أعمدة (7 أيام / 4 أسابيع / 4 أشهر) وتحديد اللون.
+// التواريخ نصوص YYYY-MM-DD وحسابها بتوقيت UTC فقط، فلا تتأثر بمنطقة المتصفح.
+
+export type GridMode = 'day' | 'week' | 'month';
+export type Tone = 'ok' | 'warn' | 'bad' | 'none';
+
+export interface DayRow {
+  day: string;
+  enrolled: number;
+  recorded: number;
+  no_session: boolean;
+}
+
+export interface CircleRow {
+  circle_id: string;
+  circle: string;
+  kind: 'hifz' | 'course';
+  center_id: string;
+  center: string;
+  weekly: boolean;
+  weekly_overdue_days: number | null;
+  days: DayRow[];
+}
+
+/** label: التاريخ (اليومي والأسبوعي: أول يوم) أو YYYY-MM (الشهري)، والعرض بالعربية على الصفحة */
+export interface Bucket {
+  label: string;
+  from: string;
+  to: string;
+}
+
+export interface Cell {
+  recorded: number;
+  enrolled: number;
+  sessions: number;
+  tone: Tone;
+}
+
+const DAY_MS = 86_400_000;
+const parse = (s: string) => Date.parse(`${s}T00:00:00Z`);
+const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (s: string, n: number) => fmt(parse(s) + n * DAY_MS);
+const monthStart = (s: string, back: number) => {
+  const d = new Date(parse(s));
+  return fmt(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - back, 1));
+};
+const monthEnd = (start: string) => {
+  const d = new Date(parse(start));
+  return fmt(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
+};
+
+export function periodFor(mode: GridMode, end: string): { from: string; to: string; buckets: Bucket[] } {
+  let buckets: Bucket[];
+  if (mode === 'day') {
+    buckets = Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(end, i - 6);
+      return { label: d, from: d, to: d };
+    });
+  } else if (mode === 'week') {
+    buckets = Array.from({ length: 4 }, (_, i) => {
+      const to = addDays(end, (i - 3) * 7);
+      const from = addDays(to, -6);
+      return { label: from, from, to };
+    });
+  } else {
+    buckets = Array.from({ length: 4 }, (_, i) => {
+      const from = monthStart(end, 3 - i);
+      return { label: from.slice(0, 7), from, to: i === 3 ? end : monthEnd(from) };
+    });
+  }
+  return { from: buckets[0]!.from, to: buckets[buckets.length - 1]!.to, buckets };
+}
+
+/** الأخضر عند 80% فأكثر، والبرتقالي لما دونه، والأحمر عند الصفر، ولا لون بلا حصة أو بلا منضمّين */
+export function toneFor(recorded: number, enrolled: number, sessions: number): Tone {
+  if (sessions === 0 || enrolled === 0) return 'none';
+  if (recorded === 0) return 'bad';
+  return recorded / enrolled >= 0.8 ? 'ok' : 'warn';
+}
+
+export function buildGrid(rows: CircleRow[], mode: GridMode, end: string) {
+  const { buckets } = periodFor(mode, end);
+  return {
+    buckets,
+    rows: rows.map((circle) => ({
+      circle,
+      cells: buckets.map((b): Cell => {
+        let recorded = 0;
+        let enrolled = 0;
+        let sessions = 0;
+        for (const d of circle.days) {
+          if (d.no_session || d.day < b.from || d.day > b.to) continue;
+          recorded += d.recorded;
+          enrolled += d.enrolled;
+          sessions += 1;
+        }
+        return { recorded, enrolled, sessions, tone: toneFor(recorded, enrolled, sessions) };
+      }),
+    })),
+  };
+}
