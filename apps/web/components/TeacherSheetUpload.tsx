@@ -395,7 +395,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
         p_memorization_time: sheet.header.time,
         p_rows: toSave.map((e) => (e.payload && ids.has(e.payload.student_id) ? { ...e.payload, student_id: ids.get(e.payload.student_id)! } : e.payload)),
       });
-      if (!res.ok) return setError(res.message + failNote + (made ? ` (سُجِّل ${ids.size} طالباً جديداً؛ يُربطون تلقائياً عند إعادة رفع الملف)` : ''));
+      if (!res.ok) return setError((res.row ? `الصف ${res.row}${(() => { const e = toSave.find((x) => x.r.row === res.row); return e ? ` («${e.r.name}»)` : ''; })()}: ` : '') + res.message + failNote + (made ? ` (سُجِّل ${ids.size} طالباً جديداً؛ يُربطون تلقائياً عند إعادة رفع الملف)` : ''));
       const sk = res.data.skipped.length ? `؛ وتُخطّيت الأجزاء والخطة لـ${res.data.skipped.length} (بلا صلاحية)` : '';
       const nw = made ? `، منهم ${made} طالباً جديداً «بيانات ناقصة» (يُكمل رقم هويته من ملفه)` : '';
       setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${nw}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.${failNote}`);

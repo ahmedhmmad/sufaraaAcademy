@@ -6,6 +6,8 @@ import { createSupabaseBrowser } from '@/lib/supabase/client';
 export interface Failure {
   ok: false;
   code: string;
+  /** صف الملف الذي رفضه الخادم (details.row) إن ذكره */
+  row?: number;
   message: string;
 }
 export type Result<T> = { ok: true; data: T } | Failure;
@@ -70,7 +72,7 @@ export async function rpc<T = unknown>(name: string, args: Record<string, unknow
   // قيمة غير صالحة لنوعها (مثل معرّف فارغ) أو قيد تحقق: خطأ إدخال لا «خطأ غير متوقع»
   const code =
     error.code === 'P0001' ? error.message : error.code === '42501' ? 'forbidden' : ['22P02', '23514', '23502', '22007', '22008'].includes(error.code) ? 'validation_failed' : 'internal';
-  return { ok: false, code, message: describe(code, details) };
+  return { ok: false, code, message: describe(code, details), ...(typeof details?.row === 'number' ? { row: details.row } : {}) };
 }
 
 /** استدعاء Admin API: يرسل توكن الجلسة ومفتاح تكرار جديد لكل طلب. */
