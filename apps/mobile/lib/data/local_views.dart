@@ -176,10 +176,15 @@ class LocalViews {
     final works = ((c['work'] as List?) ?? const []).cast<Map<String, dynamic>>().where((w) => w['work_date'] == date).toList();
     final voided = <String>{};
     final pendingWork = <Map<String, dynamic>>[];
+    // تعديل معلّق أو مطبَّق لم تصل لقطته: بمعرّف الخادم أو بإدخال الإنشاء على الجهاز (op:…)، والأحدث يغلب
+    final edits = <String, OutboxOp>{};
     for (final o in ops) {
       if (o.circleId != circleId || o.workDate != date) continue;
       final p = o.payload;
       switch (o.opType) {
+        case OutboxOp.workUpdate:
+          if (p['p_work'] is String) edits[p['p_work'] as String] = o;
+          if (p['p_work_op'] is String) edits['op:${p['p_work_op']}'] = o;
         case OutboxOp.studentAttendance:
           for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>()) {
             final sid = it['student_id'] as String;
@@ -261,8 +266,8 @@ class LocalViews {
         'attendance': attendance[sid],
         if (weeklyMode) 'weekly': weeks[sid]?[date],
         'work': [
-          ...works.where((w) => w['student_id'] == sid && !voided.contains(w['id'])),
-          ...pendingWork.where((w) => w['student_id'] == sid && !voided.contains(w['id'])),
+          for (final w in [...works, ...pendingWork])
+            if (w['student_id'] == sid && !voided.contains(w['id'])) _edited(w, edits[w['id']]),
         ],
         'open_assignments': ((s['open_assignments'] as List?) ?? const []).where((a) => !fulfilled.contains((a as Map)['id'])).toList(),
       });
@@ -293,6 +298,25 @@ class LocalViews {
       'cancelled': !weeklyMode && _cancellation(c, date) != null,
       'closed': _closed(c, date),
       'students': blocked ? <Map<String, dynamic>>[] : students,
+    };
+  }
+
+  /// العمل كما يصير بعد تعديله [o] (كـ update_work): الموضع يُمسح أو يُستبدل أو يبقى، والملاحظة الفارغة تمسحها وnull تبقيها.
+  static Map<String, dynamic> _edited(Map<String, dynamic> w, OutboxOp? o) {
+    if (o == null) return w;
+    final p = o.payload;
+    final clear = p['p_clear_position'] == true;
+    final setPos = !clear && (p['p_start_idx'] != null || p['p_end_idx'] != null);
+    final note = p['p_note'] as String?;
+    final row = o.result?['row'];
+    return {
+      ...w,
+      if (p['p_quarters'] != null) 'quarters': p['p_quarters'],
+      if (clear || setPos) 'start_idx': setPos ? p['p_start_idx'] : null,
+      if (clear || setPos) 'end_idx': setPos ? p['p_end_idx'] : null,
+      if (note != null) 'note': note.trim().isEmpty ? null : note.trim(),
+      if (row is Map && row['version'] != null) 'version': row['version'],
+      'pending': w['pending'] == true || o.isQueued,
     };
   }
 

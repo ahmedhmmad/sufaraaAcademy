@@ -38,9 +38,9 @@ final _opts = {
   'course_programs': [],
 };
 
-Widget _app(Widget child) => ProviderScope(
+Widget _app(Widget child, {Map<String, dynamic>? day}) => ProviderScope(
       overrides: [
-        circleDayProvider('c1').overrideWith((ref) async => _circleDay),
+        circleDayProvider('c1').overrideWith((ref) async => day ?? _circleDay),
         appStudentProvider('s1').overrideWith((ref) async => _student),
         formOptionsProvider.overrideWith((ref) async => _opts),
         selectedYmdProvider.overrideWithValue('2026-11-23'),
@@ -58,10 +58,10 @@ Widget _app(Widget child) => ProviderScope(
 void main() {
   setUpAll(Quran.load);
 
-  Future<void> pump(WidgetTester t, Widget w) async {
+  Future<void> pump(WidgetTester t, Widget w, {Map<String, dynamic>? day}) async {
     t.view.physicalSize = const Size(860, 5200);
     t.view.devicePixelRatio = 2;
-    await t.pumpWidget(_app(w));
+    await t.pumpWidget(_app(w, day: day));
     await t.pumpAndSettle();
   }
 
@@ -82,6 +82,28 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('عدد الصفحات (مثل 0.5 أو 1)'), findsNWidgets(3));
     expect(find.text('حفظ والانتقال للتالي'), findsOneWidget);
+  });
+
+  testWidgets('ما رُصد اليوم: زر تعديل العمل بجانب سلة الحذف، ويفتح نموذجاً معبّأً', (t) async {
+    final students = (_circleDay['students'] as List).cast<Map<String, dynamic>>();
+    final s1 = {
+      ...students.first,
+      'work': [
+        {'id': 'w1', 'student_id': 's1', 'kind': 'review', 'quarters': 8, 'start_idx': 8, 'end_idx': 20, 'version': 2, 'work_date': '2026-11-23', 'note': 'جيد'},
+      ],
+    };
+    await pump(t, const WorkScreen(circleId: 'c1', studentId: 's1'), day: {..._circleDay, 'students': [s1, students[1]]});
+    final edit = find.byTooltip('تعديل العمل');
+    final del = find.byTooltip('إلغاء العمل');
+    expect(edit, findsOneWidget);
+    expect(del, findsOneWidget);
+    expect((t.getCenter(edit).dy - t.getCenter(del).dy).abs(), lessThan(1), reason: 'في الصف نفسه');
+    await t.tap(edit);
+    await t.pumpAndSettle();
+    expect(find.text('تعديل العمل المرصود'), findsOneWidget);
+    expect(find.text('حفظ التعديل'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '2'), findsOneWidget, reason: 'المقدار بالصفحات');
+    expect(find.widgetWithText(TextField, 'جيد'), findsOneWidget, reason: 'الملاحظة');
   });
 
   testWidgets('صفحة الطالب: البطاقات وزرّا النقل والتعديل وزر ولي الأمر', (t) async {

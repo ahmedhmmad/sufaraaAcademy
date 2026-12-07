@@ -26,6 +26,7 @@ const _opLabels = {
   OutboxOp.studentAttendance: 'حضور الطلاب',
   OutboxOp.workCreate: 'رصد عمل',
   OutboxOp.workVoid: 'إلغاء عمل',
+  OutboxOp.workUpdate: 'تعديل عمل',
   OutboxOp.examScores: 'رصد درجات اختبار',
   OutboxOp.enrollmentState: 'حالة تسجيل طالب',
   OutboxOp.circleActivity: 'نشاط للحلقة',

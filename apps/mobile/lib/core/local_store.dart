@@ -240,6 +240,10 @@ class LocalStore {
   Future<void> updatePayload(String opId, Map<String, dynamic> payload) =>
       _db.update('outbox', {'payload': jsonEncode(payload)}, where: 'op_id = ?', whereArgs: [opId]);
 
+  /// يعيد كتابة حمولة عملية لم تُرسل قط (تعديل عمل ما زال على الجهاز). ما أُرسل لا يُمسّ.
+  Future<bool> rewriteUnsent(String opId, Map<String, dynamic> payload) async =>
+      await _db.update('outbox', {'payload': jsonEncode(payload)}, where: "op_id = ? and status = 'pending' and attempts = 0", whereArgs: [opId]) > 0;
+
   /// «تحتاج انتباهاً» → إعادة المحاولة الآن.
   Future<void> retryNow(String opId) => _db.update('outbox', {'status': 'pending', 'next_attempt_at': null, 'attempts': 0},
       where: "op_id = ? and status = 'needs_attention'", whereArgs: [opId]);

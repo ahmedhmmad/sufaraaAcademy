@@ -172,6 +172,50 @@ void main() {
     expect(w2.map((w) => w['id']), ['w1'], reason: 'عمل الخادم الآخر باقٍ');
   });
 
+  test('تعديل عمل معلّق يظهر فوراً فوق عمل الخادم وفوق العمل المُنشأ على الجهاز', () {
+    final snap = snapshot(gen, teacherAttendance: [
+      {'work_date': '2026-11-20', 'status': 'present'},
+    ]);
+    final create = op(OutboxOp.workCreate, {'p_student': s1, 'p_kind': 'new_memorization', 'p_quarters': 2, 'p_start_idx': 1, 'p_end_idx': 5, 'p_note': 'أ'},
+        circleId: circle, date: '2026-11-20', status: 'applied');
+    final d = LocalViews(snap, [
+      create,
+      op(OutboxOp.workUpdate, {'p_work': 'w1', 'p_quarters': 4, 'p_start_idx': 8, 'p_end_idx': 20, 'p_clear_position': false, 'p_note': 'ممتاز', 'p_expected_version': 2},
+          circleId: circle, date: '2026-11-20'),
+      op(OutboxOp.workUpdate, {'p_work_op': create.opId, 'p_quarters': 6, 'p_start_idx': null, 'p_end_idx': null, 'p_clear_position': true, 'p_note': ''},
+          circleId: circle, date: '2026-11-20'),
+    ]).circleDay(circle, '2026-11-20', now);
+    final works = ((d['students'] as List).cast<Map>().first['work'] as List).cast<Map>();
+    final srv = works.firstWhere((w) => w['id'] == 'w1');
+    expect([srv['quarters'], srv['start_idx'], srv['end_idx'], srv['note'], srv['pending']], [4, 8, 20, 'ممتاز', true]);
+    final dev = works.firstWhere((w) => w['op_id'] == create.opId);
+    expect([dev['quarters'], dev['start_idx'], dev['end_idx'], dev['note'], dev['pending']], [6, null, null, null, true]);
+  });
+
+  test('تعديل مطبَّق: يبقى ظاهراً بإصداره الجديد حتى اللقطة التالية، والمرفوض لا أثر له', () {
+    final snap = snapshot(gen, teacherAttendance: [
+      {'work_date': '2026-11-20', 'status': 'present'},
+    ]);
+    final applied = OutboxOp(
+      seq: ++_seq,
+      opId: 'upd$_seq',
+      opType: OutboxOp.workUpdate,
+      payload: const {'p_work': 'w1', 'p_quarters': 12, 'p_note': null},
+      status: 'applied',
+      createdAt: DateTime.utc(2026, 11, 20, 9),
+      circleId: circle,
+      workDate: '2026-11-20',
+      result: const {'status': 'applied', 'row': {'id': 'w1', 'version': 3}},
+    );
+    final w = (((LocalViews(snap, [applied]).circleDay(circle, '2026-11-20', now)['students'] as List).cast<Map>().first['work'] as List)
+        .cast<Map>()).single;
+    expect([w['quarters'], w['version'], w['pending']], [12, 3, false]);
+    final day = LocalViews(snap, [op(OutboxOp.workUpdate, {'p_work': 'w1', 'p_quarters': 12}, circleId: circle, date: '2026-11-20', status: 'rejected')])
+        .circleDay(circle, '2026-11-20', now);
+    final r = ((day['students'] as List).cast<Map>().first['work'] as List).cast<Map>().single;
+    expect(r['quarters'], 8);
+  });
+
   test('بعد 14 يوماً دون اتصال: الإدخال مقفل والبيانات باقية (D25)', () {
     final v = LocalViews(snapshot(gen), const []);
     final later = gen.add(const Duration(days: 14, hours: 1));

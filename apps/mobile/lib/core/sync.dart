@@ -233,11 +233,11 @@ class SyncController extends Notifier<SyncState> {
     return !stopped;
   }
 
-  /// عمليات الإنشاء التي تشير إليها إلغاءات لم يُحلّ معرّفها.
+  /// عمليات الإنشاء التي تشير إليها إلغاءات أو تعديلات لم يُحلّ معرّفها.
   Future<Map<String, OutboxOp>> _voidCreates(LocalStore store, List<OutboxOp> ops) async {
     final creates = <String, OutboxOp>{};
     for (final o in ops) {
-      final wop = o.opType == OutboxOp.workVoid && o.payload['p_work'] == null ? o.payload['p_work_op'] as String? : null;
+      final wop = deviceWorkOp(o);
       if (wop != null && !creates.containsKey(wop)) {
         final c = await store.op(wop);
         if (c != null) creates[wop] = c;

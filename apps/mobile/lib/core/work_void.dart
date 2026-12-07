@@ -1,6 +1,6 @@
 import '../data/outbox_op.dart';
 
-/// إلغاء عمل أُنشئ على الجهاز في كل حالات الطابور (لم يُرسل، قيد الإرسال، مطبَّق).
+/// إلغاء عمل أو تعديله وقد أُنشئ على الجهاز، في كل حالات الطابور (لم يُرسل، قيد الإرسال، مطبَّق).
 /// نتيجة الإنشاء المطبَّق كما يحفظها sync.dart من /api/v1/sync/push: {op_id, status, row: work_with_progress}،
 /// فمعرّف العمل وإصداره في result.row.id و result.row.version (وكذلك في الرد duplicate).
 ({String id, int? version})? appliedWork(OutboxOp? create) {
@@ -10,17 +10,78 @@ import '../data/outbox_op.dart';
   return (id: row['id'] as String, version: (row['version'] as num?)?.toInt());
 }
 
-/// حمولة إلغاء عمل أُنشئ على الجهاز، أو null إن لم يُرسل قط (يُحذف من الطابور بدل الإلغاء).
-/// قيد الإرسال أو مطبَّق بلا معرّف مقروء: الإلغاء يحمل p_work_op فقط ويُحلّ معرّفه قبل الإرسال.
-Map<String, dynamic>? deviceWorkVoidPayload(OutboxOp create, String reason) {
+/// مرجع عمل أُنشئ على الجهاز وأُرسل: معرّف الخادم وإصداره إن عُرفا، ومعرّف عملية الإنشاء دائماً (يُحلّ قبل الإرسال).
+/// null إن لم يُرسل قط (يُعدَّل أو يُحذف في الطابور نفسه).
+Map<String, dynamic>? deviceWorkRef(OutboxOp create) {
   if (create.status == 'pending' && create.attempts == 0) return null;
   final w = appliedWork(create);
   return {
     if (w != null) 'p_work': w.id,
-    'p_reason': reason,
     if (w != null) 'p_expected_version': w.version,
     'p_work_op': create.opId,
   };
+}
+
+/// حمولة إلغاء عمل أُنشئ على الجهاز، أو null إن لم يُرسل قط (يُحذف من الطابور بدل الإلغاء).
+/// قيد الإرسال أو مطبَّق بلا معرّف مقروء: الإلغاء يحمل p_work_op فقط ويُحلّ معرّفه قبل الإرسال.
+Map<String, dynamic>? deviceWorkVoidPayload(OutboxOp create, String reason) {
+  final ref = deviceWorkRef(create);
+  return ref == null ? null : {...ref, 'p_reason': reason};
+}
+
+/// عملية إلغاء أو تعديل تشير إلى عمل أُنشئ على الجهاز ولم يُحلّ معرّفه بعد: معرّف عملية إنشائه، وإلا null.
+String? deviceWorkOp(OutboxOp o) {
+  if (o.opType != OutboxOp.workVoid && o.opType != OutboxOp.workUpdate) return null;
+  if (o.payload['p_work'] != null) return null;
+  return o.payload['p_work_op'] as String?;
+}
+
+/// تعديل عمل مرصود (معاملات update_work).
+typedef WorkEdit = ({double quarters, int? start, int? end, bool clearPosition, String? note});
+
+/// الملاحظة الفارغة تمسحها في الخادم (nullif)، وnull تبقيها.
+Map<String, dynamic> workEditPayload(WorkEdit e) => {
+      'p_quarters': e.quarters,
+      'p_start_idx': e.clearPosition ? null : e.start,
+      'p_end_idx': e.clearPosition ? null : e.end,
+      'p_clear_position': e.clearPosition,
+      'p_note': e.note?.trim(),
+    };
+
+sealed class WorkUpdatePlan {}
+
+/// الإنشاء لم يُرسل قط: تُعاد كتابة حمولته في مكانها.
+class UpdateRewriteCreate extends WorkUpdatePlan {
+  UpdateRewriteCreate(this.payload);
+  final Map<String, dynamic> payload;
+}
+
+/// تُصفّ عملية work.update بهذه الحمولة.
+class UpdateEnqueue extends WorkUpdatePlan {
+  UpdateEnqueue(this.payload);
+  final Map<String, dynamic> payload;
+}
+
+/// خطة تعديل عمل معروض [w]: عمل الخادم بإصداره المقروء، أو عمل أُنشئ على الجهاز ([create] عملية إنشائه).
+/// null إن لم يبقَ الإنشاء في الطابور.
+WorkUpdatePlan? planWorkUpdate(Map w, OutboxOp? create, WorkEdit e) {
+  final edit = workEditPayload(e);
+  if (w['op_id'] == null) return UpdateEnqueue({...edit, 'p_work': w['id'], 'p_expected_version': (w['version'] as num?)?.toInt()});
+  if (create == null) return null;
+  final ref = deviceWorkRef(create);
+  if (ref == null) {
+    final note = edit['p_note'] as String?;
+    return UpdateRewriteCreate({
+      ...create.payload,
+      'p_quarters': e.quarters,
+      'p_start_idx': edit['p_start_idx'],
+      'p_end_idx': edit['p_end_idx'],
+      'p_note': (note == null || note.isEmpty) ? null : note,
+    });
+  }
+  // عُدّل بعد تطبيقه: الإصدار الأحدث المعروض (من نتيجة التعديل المطبَّق) يغلب إصدار الإنشاء
+  final shown = (w['version'] as num?)?.toInt();
+  return UpdateEnqueue({...edit, ...ref, if (ref['p_work'] != null && shown != null) 'p_expected_version': shown});
 }
 
 sealed class VoidResolution {}
@@ -41,6 +102,7 @@ class VoidDrop extends VoidResolution {}
 /// الإنشاء يحتاج انتباهاً: الإلغاء يُتخطى في هذه الدفعة (يبقى معلّقاً) ولا يوقف العمليات الأخرى.
 class VoidSkip extends VoidResolution {}
 
+/// والتعديل (work.update) يُحلّ بالقواعد نفسها: لا يُرسل قبل تطبيق إنشائه، ويُتخطى إن احتاج الإنشاء انتباهاً، ويسقط إن لم يُطبَّق.
 VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
   final p = voidOp.payload;
   if (p['p_work'] != null || p['p_work_op'] == null) return VoidSend(p);
@@ -56,7 +118,7 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
 ({List<OutboxOp> send, List<OutboxOp> resolved, List<OutboxOp> drop}) planBatch(List<OutboxOp> batch, Map<String, OutboxOp> creates) {
   final send = <OutboxOp>[], resolved = <OutboxOp>[], drop = <OutboxOp>[];
   for (final o in batch) {
-    if (o.opType != OutboxOp.workVoid) {
+    if (o.opType != OutboxOp.workVoid && o.opType != OutboxOp.workUpdate) {
       send.add(o);
       continue;
     }
@@ -80,4 +142,4 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
 /// المعلّق كله إلغاءات متخطاة (إنشاؤها يحتاج انتباهاً): لا يمنع تنزيل اللقطة،
 /// فـ saveSnapshot لا يحذف إلا المطبَّق، والإنشاء والإلغاء باقيان.
 bool onlySkippedVoids(List<OutboxOp> pending, Map<String, OutboxOp> creates) =>
-    pending.every((o) => o.opType == OutboxOp.workVoid && resolveWorkVoid(o, creates[o.payload['p_work_op']]) is VoidSkip);
+    pending.every((o) => (o.opType == OutboxOp.workVoid || o.opType == OutboxOp.workUpdate) && resolveWorkVoid(o, creates[o.payload['p_work_op']]) is VoidSkip);

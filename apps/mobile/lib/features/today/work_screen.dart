@@ -15,6 +15,7 @@ import '../../core/quran.dart';
 import '../../core/sync.dart';
 import '../../core/program_filter.dart';
 import '../../core/work_overlap.dart';
+import '../../core/work_void.dart' show WorkEdit;
 import '../../data/api.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
@@ -563,6 +564,28 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     }));
   }
 
+  /// تعديل عمل مرصود (كالويب TeacherBoard: الموضع والمقدار والملاحظة)، على الإنترنت ودونه
+  Future<void> _edit(Map<String, dynamic> w, int? bookPages) async {
+    final edit = await showDialog<WorkEdit>(context: context, builder: (_) => _EditWorkDialog(w: w, bookPages: bookPages));
+    if (edit == null || !mounted) return;
+    try {
+      final done = await ref.read(offlineActionsProvider).updateWork(w, edit, widget.circleId, ref.read(selectedYmdProvider));
+      if (!mounted) return;
+      showToast(context, done ? 'حُفظ التعديل' : 'تعذّر التعديل: العمل لم يعد في السجل', error: !done);
+      if (done) _afterEdit(w);
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    }
+  }
+
+  /// بعد التعديل (كـ _afterVoid): موضع الحفظ المقترح يُعاد من الخادم، والسجل السابق يُعاد تحميله بعد وصول التعديل
+  void _afterEdit(Map<String, dynamic> w) {
+    if (w['kind'] == 'new_memorization') setState(() => _serverStart = null);
+    unawaited(ref.read(syncProvider.notifier).syncNow().then((_) {
+      if (mounted) setState(() => _past = _loadPast());
+    }));
+  }
+
   Future<void> _confirmJuz() async {
     try {
       // تأكيد الختم يحتاج اتصالاً (ليس من عمليات D10)
@@ -786,7 +809,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         const SizedBox(height: 18),
         SectionHeading(kicker: 'سجل اليوم', title: 'ما رُصد اليوم', trailing: CountBadge('${works.length}')),
         const SizedBox(height: 10),
-        for (final w in works) _WorkRow(w: w, onVoid: () => _void(w)),
+        for (final w in works)
+          _WorkRow(w: w, onVoid: () => _void(w), onEdit: () => _edit(w, ((s['program_info'] as Map?)?['book_pages'] as num?)?.toInt())),
       ],
     ];
   }
@@ -1160,9 +1184,10 @@ class _CollapsibleState extends State<_Collapsible> {
 }
 
 class _WorkRow extends StatelessWidget {
-  const _WorkRow({required this.w, this.onVoid, this.showDate = false});
+  const _WorkRow({required this.w, this.onVoid, this.onEdit, this.showDate = false});
   final Map<String, dynamic> w;
   final VoidCallback? onVoid;
+  final VoidCallback? onEdit;
   final bool showDate;
 
   @override
@@ -1195,6 +1220,8 @@ class _WorkRow extends StatelessWidget {
               if (w['pending'] == true) const PendingTag(),
             ]),
           ),
+          if (onEdit != null)
+            IconButton(tooltip: 'تعديل العمل', onPressed: onEdit, icon: const Icon(Icons.edit_outlined, color: Brand.navy)),
           if (onVoid != null)
             IconButton(tooltip: 'إلغاء العمل', onPressed: onVoid, icon: Icon(Icons.delete_outline, color: StatusColors.bad.fg)),
         ]),
@@ -1223,5 +1250,145 @@ class _ErrorBox extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(color: StatusColors.bad.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: StatusColors.bad.bd)),
         child: Text(text, style: TextStyle(color: StatusColors.bad.fg)),
+      );
+}
+
+/// نموذج تعديل عمل مرصود (كالويب): المصحف بالسورة والآيات (فارغة تمسح الموضع، إلا الحفظ الجديد والتثبيت)،
+/// والكتاب من صفحة إلى صفحة (المقدار منها)، ومعهما عدد الصفحات والملاحظة.
+class _EditWorkDialog extends StatefulWidget {
+  const _EditWorkDialog({required this.w, this.bookPages});
+  final Map<String, dynamic> w;
+  final int? bookPages;
+
+  @override
+  State<_EditWorkDialog> createState() => _EditWorkDialogState();
+}
+
+class _EditWorkDialogState extends State<_EditWorkDialog> {
+  final _q = Quran.instance;
+  late final String _kind = widget.w['kind'] as String? ?? '';
+  late final bool _book = _kind == 'reading';
+  late final int? _start = (widget.w['start_idx'] as num?)?.toInt();
+  late final int? _end = (widget.w['end_idx'] as num?)?.toInt();
+  int? _surah;
+  int? _endSurah;
+  late final _from = TextEditingController();
+  late final _to = TextEditingController();
+  late final _pages = TextEditingController(text: formatPages(((widget.w['quarters'] as num?) ?? 0) / 4));
+  late final _note = TextEditingController(text: widget.w['note'] as String? ?? '');
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_book) {
+      _from.text = _start?.toString() ?? '';
+      _to.text = _end?.toString() ?? '';
+    } else {
+      final a = _start == null ? null : _q.positionOf(_start);
+      final b = _end == null ? null : _q.positionOf(_end);
+      _surah = a?.surah.number;
+      _endSurah = b?.surah.number;
+      _from.text = a?.ayah.toString() ?? '';
+      _to.text = b?.ayah.toString() ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_from, _to, _pages, _note]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final note = _note.text.trim();
+    if (_book) {
+      final max = widget.bookPages ?? 9999;
+      final a = int.tryParse(_from.text);
+      final b = int.tryParse(_to.text);
+      if (a == null || b == null || a < 1 || b < a || b > max) {
+        return setState(() => _error = 'اكتب صفحة البداية والنهاية بين 1 و$max، والنهاية لا تسبق البداية');
+      }
+      Navigator.pop(context, (quarters: (b - a + 1) * 4.0, start: a, end: b, clearPosition: false, note: note));
+      return;
+    }
+    final p = double.tryParse(_pages.text.trim().replaceAll('٫', '.').replaceAll(',', '.'));
+    if (p == null || p <= 0) return setState(() => _error = 'المقدار رقم موجب، الكسور مقبولة');
+    final empty = _surah == null && _endSurah == null && _from.text.isEmpty && _to.text.isEmpty;
+    if (empty) {
+      if (_kind == 'new_memorization' || _kind == 'tathbeet') return setState(() => _error = '${workKinds[_kind]} يتطلب السورة والآيات');
+      Navigator.pop(context, (quarters: p * 4, start: null, end: null, clearPosition: _start != null, note: note));
+      return;
+    }
+    final s = _surah, e = _endSurah ?? _surah;
+    final a = s == null ? null : _q.index(s, int.tryParse(_from.text) ?? 0);
+    final b = e == null ? null : _q.index(e, int.tryParse(_to.text) ?? 0);
+    // داخل السورة بترتيبها، والعبور إلى سورة أخرى مقبول (D161)
+    if (a == null || b == null || (s == e && b < a)) {
+      return setState(() => _error = 'أكمل الموضع: السورة وآية البداية والنهاية، والنهاية لا تسبق البداية');
+    }
+    Navigator.pop(context, (quarters: p * 4, start: a, end: b, clearPosition: false, note: note));
+  }
+
+  Widget _num(TextEditingController c, String label) => TextField(
+        controller: c,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(labelText: label),
+      );
+
+  Widget _surahField(String label, int? value, ValueChanged<int?> onChanged) => DropdownButtonFormField<int>(
+        initialValue: value,
+        isExpanded: true,
+        menuMaxHeight: 420,
+        decoration: InputDecoration(labelText: label),
+        items: [for (final s in _q.surahs) DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'))],
+        onChanged: (v) => setState(() => onChanged(v)),
+      );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('تعديل العمل المرصود'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(workKinds[_kind] ?? _kind, style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            if (_book)
+              Row(children: [
+                Expanded(child: _num(_from, 'من صفحة')),
+                const SizedBox(width: 8),
+                Expanded(child: _num(_to, 'إلى صفحة')),
+              ])
+            else ...[
+              _surahField('السورة', _surah, (v) => _surah = v),
+              const SizedBox(height: 8),
+              _num(_from, 'من الآية'),
+              const SizedBox(height: 8),
+              _surahField('سورة النهاية', _endSurah, (v) => _endSurah = v),
+              const SizedBox(height: 8),
+              _num(_to, 'إلى الآية'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _pages,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,٫]'))],
+                decoration: const InputDecoration(labelText: 'عدد الصفحات'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextField(controller: _note, maxLength: 1000, decoration: const InputDecoration(labelText: 'ملاحظة')),
+            if (_error != null) ...[const SizedBox(height: 6), _ErrorBox(_error!)],
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('تراجع')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Brand.gold, foregroundColor: Brand.navy),
+            onPressed: _save,
+            child: const Text('حفظ التعديل'),
+          ),
+        ],
       );
 }

@@ -40,6 +40,8 @@ class OutboxOp {
   static const studentAttendance = 'student_attendance.record';
   static const workCreate = 'work.create';
   static const workVoid = 'work.void';
+  /// تعديل عمل مرصود (update_work): المقدار والموضع والملاحظة
+  static const workUpdate = 'work.update';
   static const examScores = 'exam_scores.submit';
   /// D243: حالة تسجيل الطالب (مسجّل، متوقف، منقطع) يغيّرها المعلم لحلقته
   static const enrollmentState = 'enrollment_state.set';
