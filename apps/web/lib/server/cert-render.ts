@@ -90,10 +90,10 @@ body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: 
 .body { font-size: 17pt; line-height: 1.9; max-width: 210mm; }
 .body b { color: ${BRAND.navy}; }
 .sigs { margin-top: auto; margin-bottom: 20mm; display: flex; gap: 10mm; justify-content: center; align-items: flex-end; width: 100%; }
-.sig { min-width: 48mm; font-size: 11pt; } .sig img { height: 16mm; display: block; margin: 0 auto 1mm; }
-.sig .line { border-top: 0.4mm solid ${BRAND.navy}; padding-top: 1mm; font-weight: 700; color: ${BRAND.navy}; }
+.sig { min-width: 48mm; font-size: 11pt; } .sig img { height: 16mm; display: block; margin: 0 auto; }
+.sig .line { font-weight: 700; color: ${BRAND.navy}; margin-top: 0.5mm; }
+.sig .slot { height: 16mm; margin-top: 1mm; }
 .sig .t { color: ${BRAND.goldText}; font-weight: 700; }
-.sig .sc { font-size: 6.5pt; color: ${BRAND.inkMuted}; direction: ltr; margin: 0.5mm 0 1mm; }
 .foot { position: absolute; bottom: 15mm; left: 22mm; right: 22mm; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; color: ${BRAND.inkMuted}; }
 .qr { width: 22mm; height: 22mm; } .qr svg { width: 100%; height: 100%; }
 .serial { font-weight: 700; color: ${BRAND.navy}; direction: ltr; }
@@ -108,7 +108,7 @@ ${bg ? `<img class="bg" src="${bg}">` : '<div class="frame"></div><div class="co
   <div class="body">${fillBody(d.template.body, d, issuedAt)}</div>
   <div class="sigs">${sigs
     .map(
-      (s) => `<div class="sig">${s.img ? `<img src="${s.img}"><div class="sc">${esc(`${d.serial} · ${d.verify_code}`)}</div>` : '<div style="height:16mm"></div>'}<div class="line">${esc(signerDisplay(s.name, s.honorific))}</div><div class="t">${esc(s.title)}</div></div>`,
+      (s) => `<div class="sig"><div class="t">${esc(s.title)}</div><div class="line">${esc(signerDisplay(s.name, s.honorific))}</div><div class="slot">${s.img ? `<img src="${s.img}">` : ''}</div></div>`,
     )
     .join('')}</div>
 </div>
