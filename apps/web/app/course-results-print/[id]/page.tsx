@@ -6,7 +6,7 @@ import { PrintToolbar } from '@/app/report-print/[circle]/PrintToolbar';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { FitTables } from '@/components/FitTables';
-import { directorTitle, dmy, phone00, sheetHeading, teacherTitle } from '@/lib/reports/course-sheet';
+import { directorTitle, dmy, phone00, resultLabel, SHEET_HEADERS, sheetHeading, teacherTitle } from '@/lib/reports/course-sheet';
 
 export const metadata: Metadata = { title: 'كشف الدورة PDF' };
 
@@ -91,7 +91,7 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
                 <table className="rtable w-full border-collapse">
                   <thead>
                     <tr>
-                      {['م', 'اسم الطالب', 'تاريخ الميلاد', 'مكان الميلاد', 'رقم الجوال', 'العلامة النظرية', 'التقدير', 'الملاحظات'].map((h) => (
+                      {SHEET_HEADERS.map((h) => (
                         <th key={h} className={th}>
                           {h}
                         </th>
@@ -107,6 +107,7 @@ export default async function CourseResultsPrint({ params, searchParams }: { par
                         <td className={tdc}>{s.birth_place ?? ''}</td>
                         <td className={`${tdc} tabular-nums`}>{phone00(s.phone)}</td>
                         <td className={`${tdc} font-bold tabular-nums`}>{s.theory_mark ?? ''}</td>
+                        <td className={tdc}>{resultLabel(s)}</td>
                         <td className={tdc}>{s.committee_grade ?? ''}</td>
                         <td className={tdc}>{s.notes ?? ''}</td>
                       </tr>

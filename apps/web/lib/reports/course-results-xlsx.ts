@@ -2,7 +2,7 @@
 // بالهوية البصرية (رأس ذهبي، تظليل كحلي فاتح، حدود كحلية). خادم فقط (exceljs).
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
-import { dmy, directorTitle, phone00, sheetHeading, teacherTitle, type CourseSheet } from './course-sheet';
+import { dmy, directorTitle, phone00, resultLabel, SHEET_HEADERS, sheetHeading, teacherTitle, type CourseSheet } from './course-sheet';
 import { polishWorkbook } from './xlsx-polish';
 
 const NAVY = { argb: argb(BRAND.navy) };
@@ -10,13 +10,13 @@ const EDGE = { style: 'thin' as const, color: NAVY };
 const THIN: Partial<ExcelJS.Borders> = { top: EDGE, left: EDGE, bottom: EDGE, right: EDGE };
 const GOLD: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.gold) } };
 const ZEBRA: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(BRAND.navyLight) } };
-const COLS = 8;
+const COLS = 9;
 
 export function buildCourseResultsWorkbook(d: CourseSheet, year = new Date().getFullYear()): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'أكاديمية سفراء القرآن';
   const ws = wb.addWorksheet('الكشف', { views: [{ rightToLeft: true }], pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: d.students.length <= 30 ? 1 : 0 } });
-  ws.columns = [{ width: 5 }, { width: 32 }, { width: 14 }, { width: 16 }, { width: 18 }, { width: 12 }, { width: 14 }, { width: 22 }];
+  ws.columns = [{ width: 5 }, { width: 32 }, { width: 14 }, { width: 16 }, { width: 18 }, { width: 12 }, { width: 10 }, { width: 14 }, { width: 22 }];
   const label = { bold: true, color: { argb: argb(BRAND.goldText) } };
   const value = { bold: true, color: NAVY };
   const labelled = (r: number, c1: number, c2: number, k: string, v: string) => {
@@ -32,12 +32,12 @@ export function buildCourseResultsWorkbook(d: CourseSheet, year = new Date().get
   ws.getCell(1, 1).alignment = { horizontal: 'center' };
   // يمين: بداية الدورة، يسار: نهايتها
   labelled(2, 1, 4, 'تاريخ بداية الدورة', dmy(d.course.start_date) || '—');
-  labelled(2, 5, 8, 'تاريخ نهاية الدورة', dmy(d.course.end_date) || '—');
+  labelled(2, 5, COLS, 'تاريخ نهاية الدورة', dmy(d.course.end_date) || '—');
   labelled(3, 1, 4, directorTitle(d.director?.gender), d.director?.name ?? '—');
   labelled(4, 1, 4, teacherTitle(d.teacher?.gender), d.teacher?.name ?? '—');
 
   const head = 6;
-  ['م', 'اسم الطالب', 'تاريخ الميلاد', 'مكان الميلاد', 'رقم الجوال', 'العلامة النظرية', 'التقدير', 'الملاحظات'].forEach((t, i) => {
+  SHEET_HEADERS.forEach((t, i) => {
     const c = ws.getCell(head, i + 1);
     c.value = t;
     c.fill = GOLD;
@@ -48,7 +48,7 @@ export function buildCourseResultsWorkbook(d: CourseSheet, year = new Date().get
   ws.getRow(head).height = 30;
   d.students.forEach((s, i) => {
     const r = head + 1 + i;
-    const vals = [i + 1, s.name, dmy(s.birth_date), s.birth_place ?? '', phone00(s.phone), s.theory_mark ?? '', s.committee_grade ?? '', s.notes ?? ''];
+    const vals = [i + 1, s.name, dmy(s.birth_date), s.birth_place ?? '', phone00(s.phone), s.theory_mark ?? '', resultLabel(s), s.committee_grade ?? '', s.notes ?? ''];
     vals.forEach((v, k) => {
       const c = ws.getCell(r, k + 1);
       c.value = v as ExcelJS.CellValue;
