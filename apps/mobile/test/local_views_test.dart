@@ -216,6 +216,18 @@ void main() {
     expect(r['quarters'], 8);
   });
 
+  test('تعديلات متتالية تُطبَّق بالترتيب: الملاحظة null تبقي ما كتبه التعديل السابق', () {
+    final snap = snapshot(gen, teacherAttendance: [
+      {'work_date': '2026-11-20', 'status': 'present'},
+    ]);
+    final d = LocalViews(snap, [
+      op(OutboxOp.workUpdate, {'p_work': 'w1', 'p_quarters': 4, 'p_note': 'الأول'}, circleId: circle, date: '2026-11-20'),
+      op(OutboxOp.workUpdate, {'p_work': 'w1', 'p_quarters': 6, 'p_note': null, 'p_after_op': 'x'}, circleId: circle, date: '2026-11-20'),
+    ]).circleDay(circle, '2026-11-20', now);
+    final w = ((d['students'] as List).cast<Map>().first['work'] as List).cast<Map>().single;
+    expect([w['quarters'], w['note']], [6, 'الأول']);
+  });
+
   test('بعد 14 يوماً دون اتصال: الإدخال مقفل والبيانات باقية (D25)', () {
     final v = LocalViews(snapshot(gen), const []);
     final later = gen.add(const Duration(days: 14, hours: 1));

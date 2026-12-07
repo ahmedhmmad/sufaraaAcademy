@@ -29,9 +29,11 @@ Map<String, dynamic>? deviceWorkVoidPayload(OutboxOp create, String reason) {
   return ref == null ? null : {...ref, 'p_reason': reason};
 }
 
-/// عملية إلغاء أو تعديل تشير إلى عمل أُنشئ على الجهاز ولم يُحلّ معرّفه بعد: معرّف عملية إنشائه، وإلا null.
+/// العملية التي ينتظرها إلغاء أو تعديل قبل إرساله، وإلا null: التعديل السابق للعمل نفسه (p_after_op، يُحلّ منه الإصدار)،
+/// أو إنشاء العمل على الجهاز ما لم يُحلّ معرّفه (p_work_op).
 String? deviceWorkOp(OutboxOp o) {
   if (o.opType != OutboxOp.workVoid && o.opType != OutboxOp.workUpdate) return null;
+  if (o.payload['p_after_op'] is String) return o.payload['p_after_op'] as String;
   if (o.payload['p_work'] != null) return null;
   return o.payload['p_work_op'] as String?;
 }
@@ -103,11 +105,15 @@ class VoidDrop extends VoidResolution {}
 class VoidSkip extends VoidResolution {}
 
 /// والتعديل (work.update) يُحلّ بالقواعد نفسها: لا يُرسل قبل تطبيق إنشائه، ويُتخطى إن احتاج الإنشاء انتباهاً، ويسقط إن لم يُطبَّق.
+/// وتعديل مسلسل بعد تعديل سابق ([create] هو السابق): ينتظره بالقواعد نفسها، ويأخذ إصداره (ومعرّفه) من نتيجته المطبَّقة.
 VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
   final p = voidOp.payload;
-  if (p['p_work'] != null || p['p_work_op'] == null) return VoidSend(p);
+  final chained = p['p_after_op'] != null;
+  if (!chained && (p['p_work'] != null || p['p_work_op'] == null)) return VoidSend(p);
   final w = appliedWork(create);
-  if (w != null) return VoidSend({...p, 'p_work': w.id, 'p_expected_version': w.version}, resolved: true);
+  if (w != null) {
+    return VoidSend({...p, 'p_work': p['p_work'] ?? w.id, 'p_expected_version': w.version}..remove('p_after_op'), resolved: true);
+  }
   // لم يبقَ الإنشاء في الطابور، أو انتهى مرفوضاً/متعارضاً/مُخفى، أو مطبَّقاً بلا row (تكرار لمرفوض): لا عمل في الخادم يُلغى
   if (create == null || const ['applied', 'rejected', 'invalid', 'conflict', 'dismissed'].contains(create.status)) return VoidDrop();
   if (create.status == 'pending') return VoidWait();
@@ -122,7 +128,7 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
       send.add(o);
       continue;
     }
-    final r = resolveWorkVoid(o, creates[o.payload['p_work_op']]);
+    final r = resolveWorkVoid(o, creates[deviceWorkOp(o)]);
     switch (r) {
       case VoidWait():
         return (send: send, resolved: resolved, drop: drop);
@@ -142,4 +148,21 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
 /// المعلّق كله إلغاءات متخطاة (إنشاؤها يحتاج انتباهاً): لا يمنع تنزيل اللقطة،
 /// فـ saveSnapshot لا يحذف إلا المطبَّق، والإنشاء والإلغاء باقيان.
 bool onlySkippedVoids(List<OutboxOp> pending, Map<String, OutboxOp> creates) =>
-    pending.every((o) => (o.opType == OutboxOp.workVoid || o.opType == OutboxOp.workUpdate) && resolveWorkVoid(o, creates[o.payload['p_work_op']]) is VoidSkip);
+    pending.every((o) => (o.opType == OutboxOp.workVoid || o.opType == OutboxOp.workUpdate) && resolveWorkVoid(o, creates[deviceWorkOp(o)]) is VoidSkip);
+
+/// تعديل جديد لعمل له تعديل سابق في الطابور لم يُطبَّق بعد ([prev]): إن لم يُرسل السابق قط يُدمج فيه بمرجعه وإصداره
+/// ([mergeInto])، وإلا يُسلسَل بعده بـ p_after_op ويُحلّ إصداره من نتيجة السابق عند الإرسال (لا تخمين يتعارض مع تعديل المعلم نفسه).
+({String? mergeInto, Map<String, dynamic> payload}) chainWorkUpdate(Map<String, dynamic> payload, OutboxOp? prev) {
+  if (prev == null) return (mergeInto: null, payload: payload);
+  if (prev.status == 'pending' && prev.attempts == 0) {
+    const refKeys = ['p_work', 'p_work_op', 'p_expected_version', 'p_after_op'];
+    return (
+      mergeInto: prev.opId,
+      payload: {
+        ...{for (final e in payload.entries) if (!refKeys.contains(e.key)) e.key: e.value},
+        for (final k in refKeys) if (prev.payload.containsKey(k)) k: prev.payload[k],
+      },
+    );
+  }
+  return (mergeInto: null, payload: {...payload, 'p_after_op': prev.opId}..remove('p_expected_version'));
+}

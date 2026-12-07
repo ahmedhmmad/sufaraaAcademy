@@ -205,18 +205,20 @@ class OfflineActions {
       plan = create == null ? null : planWorkUpdate(w, create, edit);
     }
     if (plan is! UpdateEnqueue) return false;
-    final payload = plan.payload;
-    for (final o in await store.ops(statuses: ['pending'])) {
+    // آخر تعديل للعمل نفسه ما زال في الطابور (لم يُطبَّق): يُدمج فيه إن لم يُرسل، وإلا يُسلسَل بعده
+    OutboxOp? prev;
+    for (final o in await store.ops(statuses: ['pending', 'needs_attention'])) {
       final same = o.opType == OutboxOp.workUpdate &&
-          o.attempts == 0 &&
-          (opId != null ? o.payload['p_work_op'] == opId : o.payload['p_work'] == payload['p_work']);
-      // الإصدار والمرجع من التعديل الأول (لم يُرسل بعد، فالخادم لم يتغير)
-      final keep = {for (final k in const ['p_work', 'p_work_op', 'p_expected_version']) if (o.payload.containsKey(k)) k: o.payload[k]};
-      if (same && await store.rewriteUnsent(o.opId, {...payload, ...keep})) {
-        await _done();
-        return true;
-      }
+          (opId != null ? o.payload['p_work_op'] == opId : o.payload['p_work'] == plan.payload['p_work']);
+      if (same && (prev == null || o.seq > prev.seq)) prev = o;
     }
+    final chain = chainWorkUpdate(plan.payload, prev);
+    if (chain.mergeInto != null && await store.rewriteUnsent(chain.mergeInto!, chain.payload)) {
+      await _done();
+      return true;
+    }
+    // أُرسل السابق بين القراءة والدمج: يُسلسَل بعده
+    final payload = chain.mergeInto != null ? ({...plan.payload, 'p_after_op': prev!.opId}..remove('p_expected_version')) : chain.payload;
     await store.enqueue(OutboxOp.workUpdate, payload, circleId: circleId, workDate: date);
     await _done();
     return true;
@@ -284,11 +286,11 @@ class OfflineActions {
     if (p.containsKey('p_client_op_id')) p['p_client_op_id'] = id;
     await store.enqueue(op.opType, p, circleId: op.circleId, workDate: op.workDate, opId: id);
     await store.dismiss(op.opId);
-    // إلغاء أو تعديل ينتظر الإنشاء القديم يُعاد صفّه بعد الإنشاء الجديد (FIFO)، فلا يعود عمل ألغاه المعلم
-    if (op.opType == OutboxOp.workCreate) {
+    // إلغاء أو تعديل ينتظر الإنشاء (أو التعديل) القديم يُعاد صفّه بعد الإنشاء الجديد (FIFO)، فلا يعود عمل ألغاه المعلم
+    if (op.opType == OutboxOp.workCreate || op.opType == OutboxOp.workUpdate) {
       for (final v in await store.ops(statuses: ['pending', 'needs_attention'])) {
         if (deviceWorkOp(v) == op.opId) {
-          await store.enqueue(v.opType, {...v.payload, 'p_work_op': id}, circleId: v.circleId, workDate: v.workDate);
+          await store.enqueue(v.opType, {...v.payload, v.payload['p_after_op'] == op.opId ? 'p_after_op' : 'p_work_op': id}, circleId: v.circleId, workDate: v.workDate);
           await store.dismiss(v.opId);
         }
       }

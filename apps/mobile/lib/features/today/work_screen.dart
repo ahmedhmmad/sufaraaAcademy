@@ -1253,8 +1253,8 @@ class _ErrorBox extends StatelessWidget {
       );
 }
 
-/// نموذج تعديل عمل مرصود (كالويب): المصحف بالسورة والآيات (فارغة تمسح الموضع، إلا الحفظ الجديد والتثبيت)،
-/// والكتاب من صفحة إلى صفحة (المقدار منها)، ومعهما عدد الصفحات والملاحظة.
+/// نموذج تعديل عمل مرصود (كالويب): المصحف بالسورة والآيات (فارغة تمسح الموضع، إلا الحفظ الجديد)،
+/// (كالويب)، والكتاب من صفحة إلى صفحة (المقدار منها)، ومعهما عدد الصفحات والملاحظة.
 class _EditWorkDialog extends StatefulWidget {
   const _EditWorkDialog({required this.w, this.bookPages});
   final Map<String, dynamic> w;
@@ -1318,14 +1318,14 @@ class _EditWorkDialogState extends State<_EditWorkDialog> {
     if (p == null || p <= 0) return setState(() => _error = 'المقدار رقم موجب، الكسور مقبولة');
     final empty = _surah == null && _endSurah == null && _from.text.isEmpty && _to.text.isEmpty;
     if (empty) {
-      if (_kind == 'new_memorization' || _kind == 'tathbeet') return setState(() => _error = '${workKinds[_kind]} يتطلب السورة والآيات');
+      if (_kind == 'new_memorization') return setState(() => _error = 'الحفظ الجديد يتطلب السورة والآيات');
       Navigator.pop(context, (quarters: p * 4, start: null, end: null, clearPosition: _start != null, note: note));
       return;
     }
     final s = _surah, e = _endSurah ?? _surah;
     final a = s == null ? null : _q.index(s, int.tryParse(_from.text) ?? 0);
     final b = e == null ? null : _q.index(e, int.tryParse(_to.text) ?? 0);
-    // داخل السورة بترتيبها، والعبور إلى سورة أخرى مقبول (D161)
+    // داخل السورة بترتيبها، والعبور إلى سورة قبلها مقبول كما في نموذج الرصد والخادم (quran_range_ok، D161)
     if (a == null || b == null || (s == e && b < a)) {
       return setState(() => _error = 'أكمل الموضع: السورة وآية البداية والنهاية، والنهاية لا تسبق البداية');
     }

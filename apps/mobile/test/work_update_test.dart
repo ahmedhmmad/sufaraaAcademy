@@ -107,4 +107,52 @@ void main() {
       expect(deviceWorkOp(updateOp({'p_work': 'w1'})), isNull);
     });
   });
+
+  group('تعديلان متتاليان للعمل نفسه: سلسلة لا تخمين', () {
+    OutboxOp prev({String status = 'pending', int attempts = 0, Map<String, dynamic>? result}) => OutboxOp(
+          seq: 5,
+          opId: 'upd5',
+          opType: OutboxOp.workUpdate,
+          payload: {...workEditPayload(edit), 'p_work': 'w1', 'p_expected_version': 2},
+          status: status,
+          createdAt: DateTime.utc(2026, 12, 8),
+          attempts: attempts,
+          result: result,
+        );
+
+    test('السابق لم يُرسل: يُدمج في مكانه بمرجعه وإصداره', () {
+      final p = chainWorkUpdate({...workEditPayload(edit), 'p_work': 'w1', 'p_expected_version': 2}, prev());
+      expect(p.mergeInto, 'upd5');
+      expect(p.payload, {...workEditPayload(edit), 'p_work': 'w1', 'p_expected_version': 2});
+    });
+
+    test('السابق أُرسل: التالي يُسلسَل بـ p_after_op بلا إصدار مخمَّن', () {
+      final p = chainWorkUpdate({...workEditPayload(edit), 'p_work': 'w1', 'p_expected_version': 2}, prev(attempts: 1));
+      expect(p.mergeInto, isNull);
+      expect(p.payload, {...workEditPayload(edit), 'p_work': 'w1', 'p_after_op': 'upd5'});
+      expect(deviceWorkOp(updateOp(p.payload)), 'upd5');
+    });
+
+    test('لا سابق: كما هو', () {
+      final p = chainWorkUpdate({'p_work': 'w1', 'p_expected_version': 2}, null);
+      expect([p.mergeInto, p.payload], [null, {'p_work': 'w1', 'p_expected_version': 2}]);
+    });
+
+    final next = updateOp({...workEditPayload(edit), 'p_work_op': 'create1', 'p_after_op': 'upd5'}, seq: 6);
+
+    test('السابق قيد الإرسال: ينتظر؛ ويحتاج انتباهاً: يُتخطى؛ وانتهى بلا row: يسقط', () {
+      expect(resolveWorkVoid(next, prev(attempts: 1)), isA<VoidWait>());
+      expect(resolveWorkVoid(next, prev(status: 'needs_attention', attempts: 20)), isA<VoidSkip>());
+      expect(resolveWorkVoid(next, prev(status: 'conflict', attempts: 1)), isA<VoidDrop>());
+      expect(resolveWorkVoid(next, prev(status: 'applied', attempts: 1, result: {'status': 'duplicate'})), isA<VoidDrop>());
+    });
+
+    test('السابق طُبِّق: الإصدار والمعرّف من نتيجته، ويُزال p_after_op', () {
+      final r = resolveWorkVoid(next, prev(status: 'applied', attempts: 1, result: {'row': {'id': 'srv1', 'version': 4}})) as VoidSend;
+      expect(r.resolved, isTrue);
+      expect(r.payload, {...workEditPayload(edit), 'p_work_op': 'create1', 'p_work': 'srv1', 'p_expected_version': 4});
+      final plan = planBatch([next], {'upd5': prev(status: 'applied', attempts: 1, result: {'row': {'id': 'srv1', 'version': 4}})});
+      expect(plan.send.single.payload['p_expected_version'], 4);
+    });
+  });
 }
