@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillBody, type RenderData } from './cert-render';
+import { fillBody, kindLine, type RenderData } from './cert-render';
 
 const BODY =
   'تشهد أكاديمية سفراء القرآن بأن {student_word} {student} و{born} في {birth_place} قد {completed} دورة {course} في {center} وقد {passed} اختبار لجنة مختصة ثم {got} على تقدير {grade}.';
@@ -31,5 +31,15 @@ describe('fillBody (spec/104)', () => {
     const out = fillBody(BODY, make({ gender: 'm', birth_place: 'غزة', course: 'ت', grade: 'ج' }), new Date());
     expect(out).toContain('<b>أحمد</b>');
     expect(out).not.toContain('<b>الطالب</b>');
+  });
+});
+
+describe('kindLine (D251)', () => {
+  it('يُحذف إن كرّره العنوان', () => {
+    expect(kindLine('شهادة إتمام دورة', 'course_completion')).toBe('');
+    expect(kindLine('شهادة اتمام دورة', 'course_completion')).toBe('');
+  });
+  it('ويبقى إن لم يذكره العنوان', () => {
+    expect(kindLine('شهادة تقدير', 'course_completion')).toContain('إتمام دورة');
   });
 });

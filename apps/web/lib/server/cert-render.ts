@@ -25,6 +25,13 @@ const esc = (s: unknown) =>
 
 const KIND_AR: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن الكريم', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة' };
 
+/** سطر النوع تحت العنوان، ويُحذف إن كان العنوان يذكره («شهادة إتمام دورة» لا يُتبع بـ«إتمام دورة») */
+export function kindLine(title: string, kind: string): string {
+  const label = KIND_AR[kind] ?? '';
+  const norm = (s: string) => s.replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا');
+  return !label || norm(title).includes(norm(label)) ? '' : `<div class="kind">${esc(label)}</div>`;
+}
+
 /** يملأ متغيرات النص: {student} {course} {exam} {juz} {grade} {score} {center} {date} {reason} {birth_place}
  *  وصيغ الجنس (spec/104): {student_word} الطالب/الطالبة، {born} المولود/المولودة، {completed} أتمّ/أتمّت، {passed} اجتاز/اجتازت، {got} حصل/حصلت.
  *  إن غاب مكان الميلاد يُحذف مقطع «و{born} في {birth_place}» كله */
@@ -103,7 +110,7 @@ ${bg ? `<img class="bg" src="${bg}">` : '<div class="frame"></div><div class="co
   <img class="logo" src="${logo}">
   <div class="academy">أكاديمية سفراء القرآن</div>
   <div class="title">${esc(d.template.title)}</div>
-  <div class="kind">${esc(KIND_AR[d.template.kind] ?? '')}</div>
+  ${kindLine(d.template.title, d.template.kind)}
   <div class="rule"></div>
   <div class="body">${fillBody(d.template.body, d, issuedAt)}</div>
   <div class="sigs">${sigs
