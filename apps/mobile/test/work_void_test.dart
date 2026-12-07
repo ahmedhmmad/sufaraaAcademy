@@ -101,4 +101,13 @@ void main() {
     final v = voidOp({'p_reason': 'خطأ', 'p_work_op': 'create1'});
     expect(resolveWorkVoid(v, c), isA<VoidDrop>());
   });
+
+  test('الإلغاء المتخطى لا يمنع تنزيل اللقطة، والمنتظِر أو غيره يمنعه', () {
+    final v = voidOp({'p_reason': 'خطأ', 'p_work_op': 'create1'});
+    expect(onlySkippedVoids([v], {'create1': create(status: 'needs_attention', attempts: 20)}), isTrue);
+    expect(onlySkippedVoids([], const {}), isTrue);
+    expect(onlySkippedVoids([v], {'create1': create(attempts: 1)}), isFalse);
+    final other = OutboxOp(seq: 3, opId: 'other', opType: OutboxOp.studentAttendance, payload: const {}, status: 'pending', createdAt: DateTime.utc(2026, 12, 8));
+    expect(onlySkippedVoids([v, other], {'create1': create(status: 'needs_attention', attempts: 20)}), isFalse);
+  });
 }

@@ -76,3 +76,8 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
   }
   return (send: send, resolved: resolved, drop: drop);
 }
+
+/// المعلّق كله إلغاءات متخطاة (إنشاؤها يحتاج انتباهاً): لا يمنع تنزيل اللقطة،
+/// فـ saveSnapshot لا يحذف إلا المطبَّق، والإنشاء والإلغاء باقيان.
+bool onlySkippedVoids(List<OutboxOp> pending, Map<String, OutboxOp> creates) =>
+    pending.every((o) => o.opType == OutboxOp.workVoid && resolveWorkVoid(o, creates[o.payload['p_work_op']]) is VoidSkip);
