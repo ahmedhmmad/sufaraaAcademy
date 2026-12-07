@@ -5,14 +5,14 @@ import { useEffect, useState } from 'react';
 import { STUDENT_PROGRAM_SHORT } from '@/lib/labels';
 import { createSupabaseBrowser } from '@/lib/supabase/client';
 
-export interface HifzProgramRow { code: string; name: string; measure: 'quran' | 'book' | 'pages'; book_title: string | null; book_pages: number | null; active: boolean }
+export interface HifzProgramRow { code: string; name: string; measure: 'quran' | 'book' | 'pages'; book_title: string | null; book_pages: number | null; active: boolean; has_exam: boolean; exam_pass_mark: number }
 
 let cache: HifzProgramRow[] | null = null;
 let pending: Promise<HifzProgramRow[]> | null = null;
 
 function load(): Promise<HifzProgramRow[]> {
   if (cache) return Promise.resolve(cache);
-  pending ??= Promise.resolve(createSupabaseBrowser().from('hifz_programs').select('code, name, measure, book_title, book_pages, active').is('course_program_id', null).order('position'))
+  pending ??= Promise.resolve(createSupabaseBrowser().from('hifz_programs').select('code, name, measure, book_title, book_pages, active, has_exam, exam_pass_mark').is('course_program_id', null).order('position'))
     .then(({ data }) => (cache = (data as HifzProgramRow[] | null) ?? []))
     .catch(() => []);
   return pending;

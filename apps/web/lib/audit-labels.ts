@@ -31,6 +31,7 @@ export const AUDIT_TABLES: Record<string, string> = {
   employee_compensation: 'رواتب الموظفين',
   enrollments: 'تسجيل الطلاب في الحلقات',
   enrollment_program_periods: 'فترات برنامج الطالب',
+  program_exam_results: 'اختبارات برامج التحفيظ',
   evaluation_templates: 'قوالب التقييم',
   exam_results: 'نتائج الاختبارات',
   exams: 'الاختبارات',

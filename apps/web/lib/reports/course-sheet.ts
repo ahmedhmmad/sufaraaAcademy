@@ -5,19 +5,25 @@ export interface CourseSheetStudent {
   birth_date: string | null;
   birth_place: string | null;
   phone: string | null;
+  /** درجة الاختبار من 100 (spec/105) */
   theory_mark: number | null;
+  exam_date: string | null;
+  /** الدرجة ≥ درجة النجاح؛ null بلا درجة */
+  passed: boolean | null;
+  /** ما زال مسجّلاً في الدورة (النجاح ينهي التسجيل) */
+  enrolled: boolean;
   committee_grade: string | null;
   notes: string | null;
 }
 
 export interface CourseSheet {
-  course: { id: string; circle_id: string; title: string; start_date: string | null; end_date: string | null; gender: 'm' | 'f' | 'mixed'; committee_notes: string | null; stopped_at: string | null };
+  course: { id: string; circle_id: string; title: string; start_date: string | null; end_date: string | null; gender: 'm' | 'f' | 'mixed'; committee_notes: string | null; stopped_at: string | null; pass_mark: number };
   center: string;
   director: { name: string; gender: 'm' | 'f' | null } | null;
   teacher: { name: string; gender: 'm' | 'f' | null } | null;
   students: CourseSheetStudent[];
   committee: { title: string; name: string }[];
-  can: { grade: boolean };
+  can: { grade: boolean; reopen: boolean };
 }
 
 /** «طلاب» أو «طالبات» حسب جنس الدورة، ومختلطة «طلاب وطالبات» */
@@ -47,3 +53,11 @@ export function dmy(d: string | null | undefined): string {
 }
 
 export const GRADE_SUGGESTIONS = ['ممتاز', 'جيد جداً', 'جيد', 'مقبول', 'راسب'];
+
+/** أعمدة جدول الكشف في الشاشة وExcel وPDF (spec/105: درجة الاختبار من 100 والنتيجة) */
+export const SHEET_HEADERS = ['م', 'اسم الطالب', 'تاريخ الميلاد', 'مكان الميلاد', 'رقم الجوال', 'درجة الاختبار', 'النتيجة', 'التقدير', 'الملاحظات'];
+
+/** ناجح أو راسب بدرجة النجاح، وفارغ بلا درجة */
+export function resultLabel(s: Pick<CourseSheetStudent, 'passed'>): string {
+  return s.passed === null ? '' : s.passed ? 'ناجح' : 'راسب';
+}

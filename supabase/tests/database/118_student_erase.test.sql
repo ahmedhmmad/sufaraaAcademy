@@ -151,7 +151,9 @@ select is(
         -- D237: تُحذف تتابعياً مع التسجيل والطالب، وقيم تدقيقها تُحجب بـ student_id
         'enrollment_program_periods.enrollment_id', 'enrollment_program_periods.student_id',
         -- D243: سجل حالة التسجيل يُحذف تتابعياً مع التسجيل والطالب
-        'enrollment_state_log.enrollment_id', 'enrollment_state_log.student_id')),
+        'enrollment_state_log.enrollment_id', 'enrollment_state_log.student_id',
+        -- D250: اختبارات البرامج تُحذف تتابعياً، و«التسجيل الذي أنهاه النجاح» يُحذف مع course_results قبل التسجيلات
+        'program_exam_results.enrollment_id', 'program_exam_results.student_id', 'course_results.passed_enrollment_id')),
   '', 'كل مرجع إلى الطالب أو تسجيلاته أو أعماله مغطى في erase_student');
 -- مراجع ملفه (profiles) التي قد تخص طالباً: المغطاة في erase_student، وغيرها خاص بالموظفين (يُراجع عند الإضافة)
 select is(

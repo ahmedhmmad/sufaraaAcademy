@@ -310,3 +310,72 @@ export function CancelScheduledProgram({ enrollmentId, from }: { enrollmentId: s
     </>
   );
 }
+
+/**
+ * رصد اختبار برنامج التحفيظ (spec/105): للبرنامج الذي له اختبار نهائي. الدرجة من 100، والنجاح (≥ درجة نجاح البرنامج)
+ * يتطلب البرنامج التالي وينفذ من تاريخ الاختبار. المعلم ضمن الشهر الجاري، وما قبله للإدارة (والخادم يتحقق).
+ */
+export function ProgramExam({ enrollmentId, program, options, today }: { enrollmentId: string; program: string | null; options: string[]; today: string }) {
+  const { busy, error, done, ready, run } = useAction();
+  const { rows, name: programName } = useHifzPrograms();
+  const [open, setOpen] = useState(false);
+  const [mark, setMark] = useState('');
+  const [date, setDate] = useState(today);
+  const [next, setNext] = useState('');
+  const [notes, setNotes] = useState('');
+  const p = rows.find((r) => r.code === program);
+  if (!p?.has_exam) return null;
+  if (!open) {
+    return (
+      <button type="button" className="text-xs font-bold text-navy hover:underline" onClick={() => setOpen(true)}>
+        رصد اختبار {p.name}
+      </button>
+    );
+  }
+  const m = mark.trim() === '' ? null : Number(mark);
+  const valid = m !== null && !Number.isNaN(m) && m >= 0 && m <= 100;
+  const passed = valid && m! >= p.exam_pass_mark;
+  return (
+    <div className="mt-1 grid gap-2 rounded-xl border border-line bg-navy-50 p-3 text-sm">
+      <p className="font-bold text-navy">اختبار {p.name} · النجاح من {p.exam_pass_mark}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-flex items-center gap-1 text-xs font-bold text-gold-700">
+          الدرجة (من 100) :
+          <input value={mark} onChange={(e) => setMark(e.target.value)} inputMode="decimal" dir="ltr" aria-label="درجة الاختبار" className={`${inputCls} h-9 w-20 py-0 text-center`} />
+        </label>
+        <label className="inline-flex items-center gap-1 text-xs font-bold text-gold-700">
+          تاريخ الاختبار :
+          <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} aria-label="تاريخ الاختبار" className={`${inputCls} h-9 w-40 py-0`} />
+        </label>
+        {valid ? <span className={`text-xs font-bold ${passed ? 'text-ok-fg' : 'text-bad-fg'}`}>{passed ? 'ناجح' : 'راسب: يبقى في برنامجه'}</span> : null}
+      </div>
+      {passed ? (
+        <label className="inline-flex flex-wrap items-center gap-1 text-xs font-bold text-gold-700">
+          ينتقل إلى برنامج :
+          <select value={next} onChange={(e) => setNext(e.target.value)} aria-label="البرنامج التالي" className={`${inputCls} h-9 min-w-40 py-0`}>
+            <option value="">— اختر —</option>
+            {options.filter((o) => o !== program).map((o) => <option key={o} value={o}>{programName(o)}</option>)}
+          </select>
+        </label>
+      ) : null}
+      <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="ملاحظات (اختياري)" aria-label="ملاحظات الاختبار" className={inputCls} />
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={btnPrimary}
+          disabled={busy || !ready || !valid || !date || (passed && !next)}
+          onClick={() =>
+            run(() => rpc('record_program_exam', { p_enrollment: enrollmentId, p_mark: m, p_exam_date: date, p_next_program: passed ? next : null, p_notes: notes }), {
+              success: passed ? `رُصد النجاح، وينتقل إلى ${programName(next)} من ${date}` : 'رُصدت الدرجة',
+              onOk: () => setOpen(false),
+            })
+          }
+        >
+          حفظ الدرجة
+        </button>
+        <button type="button" className={btnGhost} onClick={() => setOpen(false)}>إلغاء</button>
+      </div>
+    </div>
+  );
+}
