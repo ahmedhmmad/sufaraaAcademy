@@ -163,27 +163,41 @@ class OfflineActions {
   Future<bool> voidWork(Map<String, dynamic> w, String reason, String circleId, String date) async {
     final store = await _store;
     final pendingOp = w['op_id'] as String?;
+    Map<String, dynamic> payload;
     if (pendingOp != null) {
       final create = await store.op(pendingOp);
       if (create == null) return false;
-      final payload = deviceWorkVoidPayload(create, reason);
-      if (payload == null && await store.cancelUnsent(pendingOp)) {
+      final p = deviceWorkVoidPayload(create, reason);
+      if (p == null && await store.cancelUnsent(pendingOp)) {
         await _done();
         return true;
       }
       // أُرسل بين القراءة والحذف: يُلغى كالعمل قيد الإرسال
-      await store.enqueue(OutboxOp.workVoid, payload ?? {'p_reason': reason, 'p_work_op': pendingOp}, circleId: circleId, workDate: date);
-      await _done();
-      return true;
+      payload = p ?? {'p_reason': reason, 'p_work_op': pendingOp};
+    } else {
+      payload = {'p_work': w['id'], 'p_reason': reason, 'p_expected_version': (w['version'] as num?)?.toInt()};
     }
-    await store.enqueue(
-      OutboxOp.workVoid,
-      {'p_work': w['id'], 'p_reason': reason, 'p_expected_version': (w['version'] as num?)?.toInt()},
-      circleId: circleId,
-      workDate: date,
-    );
+    // تعديل في الطابور لم يُطبَّق: لم يُرسل فيُحذف، وإلا يُسلسَل الإلغاء بعده
+    final prev = await _queuedUpdate(store, pendingOp, w['id']);
+    final chain = chainWorkVoid(payload, prev);
+    if (chain.cancel == null || await store.cancelUnsent(chain.cancel!)) {
+      payload = chain.payload;
+    } else {
+      payload = {...payload, 'p_after_op': prev!.opId}..remove('p_expected_version'); // أُرسل بين القراءة والحذف
+    }
+    await store.enqueue(OutboxOp.workVoid, payload, circleId: circleId, workDate: date);
     await _done();
     return true;
+  }
+
+  /// آخر تعديل للعمل نفسه ما زال في الطابور (لم يُطبَّق): بعملية إنشائه على الجهاز، أو بمعرّف الخادم.
+  Future<OutboxOp?> _queuedUpdate(LocalStore store, String? createOp, Object? workId) async {
+    OutboxOp? prev;
+    for (final o in await store.ops(statuses: ['pending', 'needs_attention'])) {
+      final same = o.opType == OutboxOp.workUpdate && (createOp != null ? o.payload['p_work_op'] == createOp : o.payload['p_work'] == workId);
+      if (same && (prev == null || o.seq > prev.seq)) prev = o;
+    }
+    return prev;
   }
 
   /// تعديل عمل مرصود (update_work): إنشاء لم يُرسل قط تُعاد كتابة حمولته، وإلا يُصفّ work.update
@@ -206,12 +220,7 @@ class OfflineActions {
     }
     if (plan is! UpdateEnqueue) return false;
     // آخر تعديل للعمل نفسه ما زال في الطابور (لم يُطبَّق): يُدمج فيه إن لم يُرسل، وإلا يُسلسَل بعده
-    OutboxOp? prev;
-    for (final o in await store.ops(statuses: ['pending', 'needs_attention'])) {
-      final same = o.opType == OutboxOp.workUpdate &&
-          (opId != null ? o.payload['p_work_op'] == opId : o.payload['p_work'] == plan.payload['p_work']);
-      if (same && (prev == null || o.seq > prev.seq)) prev = o;
-    }
+    final prev = await _queuedUpdate(store, opId, plan.payload['p_work']);
     final chain = chainWorkUpdate(plan.payload, prev);
     if (chain.mergeInto != null && await store.rewriteUnsent(chain.mergeInto!, chain.payload)) {
       await _done();

@@ -155,4 +155,47 @@ void main() {
       expect(plan.send.single.payload['p_expected_version'], 4);
     });
   });
+
+  group('إلغاء عمل له تعديل في الطابور لم يُطبَّق', () {
+    OutboxOp upd({int attempts = 0, String status = 'pending', Map<String, dynamic>? extra}) => OutboxOp(
+          seq: 7,
+          opId: 'upd7',
+          opType: OutboxOp.workUpdate,
+          payload: {...workEditPayload(edit), 'p_work': 'w1', 'p_expected_version': 2, ...?extra},
+          status: status,
+          createdAt: DateTime.utc(2026, 12, 8),
+          attempts: attempts,
+        );
+    final base = {'p_work': 'w1', 'p_reason': 'خطأ', 'p_expected_version': 2};
+
+    test('لا تعديل: كما هو', () {
+      final c = chainWorkVoid(base, null);
+      expect([c.cancel, c.payload], [null, base]);
+    });
+
+    test('التعديل لم يُرسل قط: يُحذف، والإلغاء بالإصدار المعروض', () {
+      final c = chainWorkVoid(base, upd());
+      expect(c.cancel, 'upd7');
+      expect(c.payload, base);
+    });
+
+    test('التعديل المحذوف كان مسلسلاً: الإلغاء يرث سلسلته', () {
+      final c = chainWorkVoid(base, upd(extra: {'p_after_op': 'upd3'}));
+      expect(c.cancel, 'upd7');
+      expect(c.payload, {'p_work': 'w1', 'p_reason': 'خطأ', 'p_after_op': 'upd3'});
+    });
+
+    test('التعديل أُرسل: الإلغاء يُسلسَل بعده ويُحلّ إصداره من نتيجته', () {
+      final c = chainWorkVoid(base, upd(attempts: 1));
+      expect(c.cancel, isNull);
+      expect(c.payload, {'p_work': 'w1', 'p_reason': 'خطأ', 'p_after_op': 'upd7'});
+      final v = OutboxOp(seq: 8, opId: 'v8', opType: OutboxOp.workVoid, payload: c.payload, status: 'pending', createdAt: DateTime.utc(2026, 12, 8));
+      expect(deviceWorkOp(v), 'upd7');
+      expect(resolveWorkVoid(v, upd(attempts: 1)), isA<VoidWait>());
+      expect(resolveWorkVoid(v, upd(status: 'needs_attention', attempts: 20)), isA<VoidSkip>());
+      expect(resolveWorkVoid(v, upd(status: 'conflict', attempts: 1)), isA<VoidDrop>());
+      final applied = OutboxOp(seq: 7, opId: 'upd7', opType: OutboxOp.workUpdate, payload: const {}, status: 'applied', createdAt: DateTime.utc(2026, 12, 8), result: {'row': {'id': 'w1', 'version': 5}});
+      expect((resolveWorkVoid(v, applied) as VoidSend).payload, {'p_work': 'w1', 'p_reason': 'خطأ', 'p_expected_version': 5});
+    });
+  });
 }

@@ -166,3 +166,15 @@ bool onlySkippedVoids(List<OutboxOp> pending, Map<String, OutboxOp> creates) =>
   }
   return (mergeInto: null, payload: {...payload, 'p_after_op': prev.opId}..remove('p_expected_version'));
 }
+
+/// إلغاء عمل له تعديل في الطابور لم يُطبَّق ([prev]): إن لم يُرسل التعديل قط يُحذف ([cancel]) ويُلغى العمل بالإصدار المعروض،
+/// وإلا يُسلسَل الإلغاء بعده بـ p_after_op ويُحلّ إصداره من نتيجته عند الإرسال (ينتظر، أو يُتخطى، أو يسقط كالتعديل).
+({String? cancel, Map<String, dynamic> payload}) chainWorkVoid(Map<String, dynamic> payload, OutboxOp? prev) {
+  if (prev == null) return (cancel: null, payload: payload);
+  if (prev.status == 'pending' && prev.attempts == 0) {
+    // التعديل المحذوف كان مسلسلاً بعد تعديل أُرسل: الإلغاء يرث سلسلته (الإصدار المعروض قديم)
+    final after = prev.payload['p_after_op'];
+    return (cancel: prev.opId, payload: after is String ? ({...payload, 'p_after_op': after}..remove('p_expected_version')) : payload);
+  }
+  return (cancel: null, payload: {...payload, 'p_after_op': prev.opId}..remove('p_expected_version'));
+}
