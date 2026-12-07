@@ -114,6 +114,10 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
   if (w != null) {
     return VoidSend({...p, 'p_work': p['p_work'] ?? w.id, 'p_expected_version': w.version}..remove('p_after_op'), resolved: true);
   }
+  // مسلسل بعد تعديل انتهى دون تطبيق: العمل باقٍ في الخادم، فيُرسل بلا سلسلة بإصداره المعروض، والخادم يقرّر (تعارض يراجعه المعلم)
+  if (chained && !(create != null && (create.status == 'pending' || create.status == 'needs_attention'))) {
+    return VoidSend({...p}..remove('p_after_op'), resolved: true);
+  }
   // لم يبقَ الإنشاء في الطابور، أو انتهى مرفوضاً/متعارضاً/مُخفى، أو مطبَّقاً بلا row (تكرار لمرفوض): لا عمل في الخادم يُلغى
   if (create == null || const ['applied', 'rejected', 'invalid', 'conflict', 'dismissed'].contains(create.status)) return VoidDrop();
   if (create.status == 'pending') return VoidWait();
@@ -128,7 +132,12 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
       send.add(o);
       continue;
     }
-    final r = resolveWorkVoid(o, creates[deviceWorkOp(o)]);
+    var r = resolveWorkVoid(o, creates[deviceWorkOp(o)]);
+    // أُزيلت السلسلة وبقي معرّف العمل مجهولاً: يُحلّ من إنشائه
+    if (r is VoidSend && r.resolved && r.payload['p_work'] == null && r.payload['p_work_op'] != null) {
+      final again = resolveWorkVoid(o.withPayload(r.payload), creates[r.payload['p_work_op']]);
+      r = again is VoidSend ? VoidSend(again.payload, resolved: true) : again;
+    }
     switch (r) {
       case VoidWait():
         return (send: send, resolved: resolved, drop: drop);
@@ -164,7 +173,7 @@ bool onlySkippedVoids(List<OutboxOp> pending, Map<String, OutboxOp> creates) =>
       },
     );
   }
-  return (mergeInto: null, payload: {...payload, 'p_after_op': prev.opId}..remove('p_expected_version'));
+  return (mergeInto: null, payload: {...payload, 'p_after_op': prev.opId});
 }
 
 /// إلغاء عمل له تعديل في الطابور لم يُطبَّق ([prev]): إن لم يُرسل التعديل قط يُحذف ([cancel]) ويُلغى العمل بالإصدار المعروض،
@@ -174,7 +183,24 @@ bool onlySkippedVoids(List<OutboxOp> pending, Map<String, OutboxOp> creates) =>
   if (prev.status == 'pending' && prev.attempts == 0) {
     // التعديل المحذوف كان مسلسلاً بعد تعديل أُرسل: الإلغاء يرث سلسلته (الإصدار المعروض قديم)
     final after = prev.payload['p_after_op'];
-    return (cancel: prev.opId, payload: after is String ? ({...payload, 'p_after_op': after}..remove('p_expected_version')) : payload);
+    return (cancel: prev.opId, payload: after is String ? {...payload, 'p_after_op': after} : payload);
   }
-  return (cancel: null, payload: {...payload, 'p_after_op': prev.opId}..remove('p_expected_version'));
+  return (cancel: null, payload: {...payload, 'p_after_op': prev.opId});
 }
+
+/// كل العمليات التي يعتمد عليها إلغاء أو تعديل: التعديل السابق (p_after_op)، وإنشاؤه على الجهاز ما لم يُحلّ معرّفه.
+List<String> workRefOps(OutboxOp o) {
+  if (o.opType != OutboxOp.workVoid && o.opType != OutboxOp.workUpdate) return const [];
+  final p = o.payload;
+  return [
+    if (p['p_after_op'] is String) p['p_after_op'] as String,
+    if (p['p_work'] == null && p['p_work_op'] is String) p['p_work_op'] as String,
+  ];
+}
+
+bool dependsOn(OutboxOp o, String opId) => workRefOps(o).contains(opId);
+
+/// يعيد توجيه كل اعتماد على [from] إلى [to] (إعادة إرسال العملية التي يُعتمد عليها).
+Map<String, dynamic> repoint(Map<String, dynamic> p, String from, String to) => {
+      for (final e in p.entries) e.key: (const ['p_after_op', 'p_work_op'].contains(e.key) && e.value == from) ? to : e.value,
+    };

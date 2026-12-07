@@ -237,8 +237,8 @@ class SyncController extends Notifier<SyncState> {
   Future<Map<String, OutboxOp>> _voidCreates(LocalStore store, List<OutboxOp> ops) async {
     final creates = <String, OutboxOp>{};
     for (final o in ops) {
-      final wop = deviceWorkOp(o);
-      if (wop != null && !creates.containsKey(wop)) {
+      for (final wop in workRefOps(o)) {
+        if (creates.containsKey(wop)) continue;
         final c = await store.op(wop);
         if (c != null) creates[wop] = c;
       }

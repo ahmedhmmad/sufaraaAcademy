@@ -183,7 +183,7 @@ class OfflineActions {
     if (chain.cancel == null || await store.cancelUnsent(chain.cancel!)) {
       payload = chain.payload;
     } else {
-      payload = {...payload, 'p_after_op': prev!.opId}..remove('p_expected_version'); // أُرسل بين القراءة والحذف
+      payload = {...payload, 'p_after_op': prev!.opId}; // أُرسل بين القراءة والحذف
     }
     await store.enqueue(OutboxOp.workVoid, payload, circleId: circleId, workDate: date);
     await _done();
@@ -227,7 +227,7 @@ class OfflineActions {
       return true;
     }
     // أُرسل السابق بين القراءة والدمج: يُسلسَل بعده
-    final payload = chain.mergeInto != null ? ({...plan.payload, 'p_after_op': prev!.opId}..remove('p_expected_version')) : chain.payload;
+    final payload = chain.mergeInto != null ? ({...plan.payload, 'p_after_op': prev!.opId}) : chain.payload;
     await store.enqueue(OutboxOp.workUpdate, payload, circleId: circleId, workDate: date);
     await _done();
     return true;
@@ -298,8 +298,8 @@ class OfflineActions {
     // إلغاء أو تعديل ينتظر الإنشاء (أو التعديل) القديم يُعاد صفّه بعد الإنشاء الجديد (FIFO)، فلا يعود عمل ألغاه المعلم
     if (op.opType == OutboxOp.workCreate || op.opType == OutboxOp.workUpdate) {
       for (final v in await store.ops(statuses: ['pending', 'needs_attention'])) {
-        if (deviceWorkOp(v) == op.opId) {
-          await store.enqueue(v.opType, {...v.payload, v.payload['p_after_op'] == op.opId ? 'p_after_op' : 'p_work_op': id}, circleId: v.circleId, workDate: v.workDate);
+        if (dependsOn(v, op.opId)) {
+          await store.enqueue(v.opType, repoint(v.payload, op.opId, id), circleId: v.circleId, workDate: v.workDate);
           await store.dismiss(v.opId);
         }
       }
