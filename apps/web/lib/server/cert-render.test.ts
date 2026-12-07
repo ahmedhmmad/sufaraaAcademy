@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { fillBody, type RenderData } from './cert-render';
+
+const BODY =
+  'تشهد أكاديمية سفراء القرآن بأن {student_word} {student} و{born} في {birth_place} قد {completed} دورة {course} في {center} وقد {passed} اختبار لجنة مختصة ثم {got} على تقدير {grade}.';
+
+const make = (data: RenderData['data']): RenderData => ({
+  id: 'x', serial: 'S', verify_code: 'V', student: 'أحمد', center: 'مركز النور', center_code: 'C', created_at: '',
+  template: { kind: 'course_completion', title: 'شهادة', body: BODY, background_key: null },
+  data, signatures: [],
+});
+const strip = (s: string) => s.replace(/<\/?b>/g, '');
+
+describe('fillBody (spec/104)', () => {
+  it('صيغة المذكر مع مكان الميلاد', () => {
+    expect(strip(fillBody(BODY, make({ gender: 'm', birth_place: 'غزة', course: 'التجويد', grade: 'ممتاز' }), new Date()))).toBe(
+      'تشهد أكاديمية سفراء القرآن بأن الطالب أحمد والمولود في غزة قد أتمّ دورة التجويد في مركز النور وقد اجتاز اختبار لجنة مختصة ثم حصل على تقدير ممتاز.',
+    );
+  });
+  it('صيغة المؤنث', () => {
+    const out = strip(fillBody(BODY, make({ gender: 'f', birth_place: 'غزة', course: 'التجويد', grade: 'جيد جداً' }), new Date()));
+    expect(out).toContain('الطالبة أحمد والمولودة في غزة قد أتمّت');
+    expect(out).toContain('وقد اجتازت اختبار لجنة مختصة ثم حصلت على تقدير جيد جداً');
+  });
+  it('يحذف مقطع الميلاد إن غاب مكانه', () => {
+    const out = strip(fillBody(BODY, make({ gender: 'm', birth_place: null, course: 'التجويد', grade: 'ممتاز' }), new Date()));
+    expect(out).toContain('بأن الطالب أحمد قد أتمّ دورة');
+    expect(out).not.toContain('المولود');
+  });
+  it('القيم بخط عريض وكلمات الجنس بلا تمييز', () => {
+    const out = fillBody(BODY, make({ gender: 'm', birth_place: 'غزة', course: 'ت', grade: 'ج' }), new Date());
+    expect(out).toContain('<b>أحمد</b>');
+    expect(out).not.toContain('<b>الطالب</b>');
+  });
+});

@@ -11,7 +11,7 @@ export interface Signatory { id: string; user_id: string; name: string; title: s
 export interface Template { id: string; name: string; kind: string; title: string; body: string; signatory_ids: string[]; active: boolean; version: number }
 
 const DEFAULT_BODY: Record<string, string> = {
-  course_completion: 'تشهد أكاديمية سفراء القرآن بأن {student} قد أتمّ {course} بتقدير {grade}، سائلين الله له التوفيق والسداد.',
+  course_completion: 'تشهد أكاديمية سفراء القرآن بأن {student_word} {student} و{born} في {birth_place} قد {completed} دورة {course} في {center} وقد {passed} اختبار لجنة مختصة ثم {got} على تقدير {grade}.',
   khatm: 'تشهد أكاديمية سفراء القرآن بأن {student} قد أتمّ حفظ كتاب الله كاملاً، واجتاز اختبار الختم بتقدير {grade}، جعله الله من أهل القرآن.',
   juz_pass: 'تشهد أكاديمية سفراء القرآن بأن {student} قد اجتاز اختبار الجزء {juz} بتقدير {grade}، بارك الله فيه.',
   honor: 'تكرّم أكاديمية سفراء القرآن {student} {reason}، مع خالص الدعاء بالتوفيق.',
@@ -71,7 +71,7 @@ export function TemplateEditor({ initial, signatories }: { initial?: Template; s
           <input id={`t-title-${initial?.id ?? 'n'}`} name="title" required minLength={2} defaultValue={initial?.title ?? 'شهادة'} className={inputCls} />
         </Field>
       </div>
-      <Field label="نص الشهادة" htmlFor={`t-body-${initial?.id ?? 'n'}`} hint="المتغيرات: {student} {course} {exam} {juz} {grade} {score} {center} {date} {reason}">
+      <Field label="نص الشهادة" htmlFor={`t-body-${initial?.id ?? 'n'}`} hint="المتغيرات: {student} {course} {exam} {juz} {grade} {score} {center} {date} {reason} {birth_place}، وحسب جنس الطالب: {student_word} {born} {completed} {passed} {got}">
         <textarea id={`t-body-${initial?.id ?? 'n'}`} value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={2000} className={`${inputCls} h-auto w-full py-2`} />
       </Field>
       <div className="text-sm">
