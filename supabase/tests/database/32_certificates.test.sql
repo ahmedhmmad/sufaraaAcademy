@@ -1,6 +1,6 @@
 -- المرحلة 8 (spec/24، D91): الشهادات: المنحة، وSoD-6، والأهلية، وعدم التكرار، والتوقيع بالترتيب، والإصدار، والإلغاء، والتحقق، وسرية التوقيع
 begin;
-select plan(31);
+select plan(35);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -38,6 +38,8 @@ insert into public.center_memberships (user_id, center_id, role) values
 insert into public.students (id, profile_id, home_center_id, joined_at) values
   ('51000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000011', 'c0000000-0000-0000-0000-00000000000a', current_date - 60),
   ('51000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000012', 'c0000000-0000-0000-0000-00000000000a', current_date - 60);
+update public.profiles set gender = 'f' where id = 'a0000000-0000-0000-0000-000000000011';
+update public.students set birth_place = 'غزة' where id = '51000000-0000-0000-0000-000000000001';
 insert into public.guardian_students (guardian_id, student_id, is_primary) values
   ('a0000000-0000-0000-0000-000000000021', '51000000-0000-0000-0000-000000000001', true);
 -- منحة فردية لولي الأمر (ليثبت SoD-6 لا غياب المنحة)
@@ -122,6 +124,25 @@ reset role;
 select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).status, 'rendering', 'بعد الموافقة: بانتظار الرسم');
 select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).approved_by, 'a0000000-0000-0000-0000-000000000008'::uuid, 'D93: يُسجَّل صاحب الموافقة');
 select is((pg_temp.cert('51000000-0000-0000-0000-000000000002')).status, 'rejected', 'المرفوضة');
+
+-- ======================= spec/104: الجنس ومكان الميلاد في اللقطة، وترتيب توقيعات شهادة الدورة =======================
+select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).data_snapshot ->> 'gender', 'f', 'spec/104: اللقطة تحفظ جنس الطالب');
+select is((pg_temp.cert('51000000-0000-0000-0000-000000000001')).data_snapshot ->> 'birth_place', 'غزة', 'spec/104: ومكان ميلاده');
+select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+set local role authenticated;
+create temp table sg2 on commit drop as select
+  (public.save_signatory('a0000000-0000-0000-0000-000000000006', 'مشرف قسم الدورات') ->> 'id')::uuid as courses,
+  (public.save_signatory('a0000000-0000-0000-0000-000000000002', 'مدير المركز') ->> 'id')::uuid as center;
+grant select on sg2 to public;
+reset role;
+set local role service_role;
+select is((select array_agg(x ->> 'title' order by o) from jsonb_array_elements(private.certificate_signers((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id,
+  array[(select id from sg), (select courses from sg2)], true, false)) with ordinality t(x, o)),
+  array['مشرف قسم الدورات', 'مدير المركز', 'مدير الأكاديمية'], 'spec/104: شهادة الدورة من اليمين: قسم الدورات ثم المركز ثم الأكاديمية');
+select is((select array_agg(x ->> 'title' order by o) from jsonb_array_elements(private.certificate_signers((pg_temp.cert('51000000-0000-0000-0000-000000000002')).id,
+  array[(select id from sg), (select courses from sg2)], true, false)) with ordinality t(x, o))[3],
+  'مدير المركز', 'وغيرها على ترتيب D93 (المختارون ثم مشرف المركز)');
+reset role;
 
 -- ======================= الإصدار (service_role بعد الرسم والختم) =======================
 set local role service_role;

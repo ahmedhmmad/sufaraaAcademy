@@ -25,8 +25,12 @@ const esc = (s: unknown) =>
 
 const KIND_AR: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن الكريم', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة' };
 
-/** يملأ متغيرات النص: {student} {course} {exam} {juz} {grade} {score} {center} {date} {reason} */
+/** يملأ متغيرات النص: {student} {course} {exam} {juz} {grade} {score} {center} {date} {reason} {birth_place}
+ *  وصيغ الجنس (spec/104): {student_word} الطالب/الطالبة، {born} المولود/المولودة، {completed} أتمّ/أتمّت، {passed} اجتاز/اجتازت، {got} حصل/حصلت.
+ *  إن غاب مكان الميلاد يُحذف مقطع «و{born} في {birth_place}» كله */
 export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
+  const female = d.data.gender === 'f';
+  const birthPlace = String(d.data.birth_place ?? '').trim();
   const vars: Record<string, string> = {
     student: d.student,
     course: String(d.data.course ?? ''),
@@ -36,9 +40,18 @@ export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
     score: d.data.score === null || d.data.score === undefined ? '' : String(d.data.score),
     center: d.center,
     reason: String(d.data.reason ?? ''),
+    birth_place: birthPlace,
     date: issuedAt.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }),
   };
-  return esc(body).replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? `<b>${esc(vars[k])}</b>` : m));
+  const words: Record<string, string> = {
+    student_word: female ? 'الطالبة' : 'الطالب',
+    born: female ? 'المولودة' : 'المولود',
+    completed: female ? 'أتمّت' : 'أتمّ',
+    passed: female ? 'اجتازت' : 'اجتاز',
+    got: female ? 'حصلت' : 'حصل',
+  };
+  const text = birthPlace ? body : body.replace(/[\s،,]*و?\{born\}\s+في\s+\{birth_place\}/g, '').replace(/[\s،,]*\{birth_place\}/g, '');
+  return esc(text).replace(/\{(\w+)\}/g, (m, k: string) => (k in words ? words[k]! : k in vars ? `<b>${esc(vars[k])}</b>` : m));
 }
 
 async function dataUri(file: Buffer, ext: string) {
@@ -76,8 +89,8 @@ body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: 
 .rule { width: 70mm; height: 1mm; background: linear-gradient(90deg, ${BRAND.goldLight}, ${BRAND.gold}, ${BRAND.goldDark}); margin: 4mm 0 6mm; border-radius: 1mm; }
 .body { font-size: 17pt; line-height: 1.9; max-width: 210mm; }
 .body b { color: ${BRAND.navy}; }
-.sigs { margin-top: auto; display: flex; gap: 22mm; justify-content: center; align-items: flex-end; width: 100%; }
-.sig { min-width: 50mm; font-size: 11pt; } .sig img { height: 16mm; display: block; margin: 0 auto 1mm; }
+.sigs { margin-top: auto; margin-bottom: 20mm; display: flex; gap: 10mm; justify-content: center; align-items: flex-end; width: 100%; }
+.sig { min-width: 48mm; font-size: 11pt; } .sig img { height: 16mm; display: block; margin: 0 auto 1mm; }
 .sig .line { border-top: 0.4mm solid ${BRAND.navy}; padding-top: 1mm; font-weight: 700; color: ${BRAND.navy}; }
 .sig .t { color: ${BRAND.goldText}; font-weight: 700; }
 .sig .sc { font-size: 6.5pt; color: ${BRAND.inkMuted}; direction: ltr; margin: 0.5mm 0 1mm; }
