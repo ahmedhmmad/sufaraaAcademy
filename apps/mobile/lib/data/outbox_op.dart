@@ -59,6 +59,23 @@ class OutboxOp {
 
   Map<String, dynamic>? get error => (result?['error'] as Map?)?.cast<String, dynamic>();
 
+  /// نسخة بحمولة أخرى (إلغاء عمل حُلّ معرّفه قبل الإرسال).
+  OutboxOp withPayload(Map<String, dynamic> p) => OutboxOp(
+        seq: seq,
+        opId: opId,
+        opType: opType,
+        payload: p,
+        status: status,
+        createdAt: createdAt,
+        circleId: circleId,
+        workDate: workDate,
+        attempts: attempts,
+        nextAttemptAt: nextAttemptAt,
+        lastError: lastError,
+        result: result,
+        appliedAt: appliedAt,
+      );
+
   factory OutboxOp.fromRow(Map<String, Object?> r) => OutboxOp(
         seq: r['seq'] as int,
         opId: r['op_id'] as String,

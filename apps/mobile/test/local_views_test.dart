@@ -149,6 +149,29 @@ void main() {
     expect((s['attendance'] as Map)['note'], 'ممتاز', reason: 'الملاحظة من اللقطة تبقى');
   });
 
+  test('إلغاء عمل أُنشئ على الجهاز وأُرسل يخفيه فوراً (مطبَّقاً أو قيد الإرسال)', () {
+    final snap = snapshot(gen, teacherAttendance: [
+      {'work_date': '2026-11-20', 'status': 'present'},
+    ]);
+    final create = op(OutboxOp.workCreate, {'p_student': s1, 'p_kind': 'new_memorization', 'p_quarters': 2},
+        circleId: circle, date: '2026-11-20', status: 'applied');
+    // مطبَّق: الإلغاء يحمل معرّف الخادم ومعرّف عملية الإنشاء
+    final applied = LocalViews(snap, [
+      create,
+      op(OutboxOp.workVoid, {'p_work': 'srv1', 'p_work_op': create.opId}, circleId: circle, date: '2026-11-20'),
+    ]).circleDay(circle, '2026-11-20', now);
+    final w1 = ((applied['students'] as List).cast<Map>().first['work'] as List).cast<Map>();
+    expect(w1.where((w) => w['op_id'] == create.opId), isEmpty);
+    // قيد الإرسال: الإلغاء بلا p_work بعد
+    final inFlight = LocalViews(snap, [
+      create,
+      op(OutboxOp.workVoid, {'p_work_op': create.opId}, circleId: circle, date: '2026-11-20'),
+    ]).circleDay(circle, '2026-11-20', now);
+    final w2 = ((inFlight['students'] as List).cast<Map>().first['work'] as List).cast<Map>();
+    expect(w2.where((w) => w['op_id'] == create.opId), isEmpty);
+    expect(w2.map((w) => w['id']), ['w1'], reason: 'عمل الخادم الآخر باقٍ');
+  });
+
   test('بعد 14 يوماً دون اتصال: الإدخال مقفل والبيانات باقية (D25)', () {
     final v = LocalViews(snapshot(gen), const []);
     final later = gen.add(const Duration(days: 14, hours: 1));

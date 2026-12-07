@@ -210,7 +210,9 @@ class LocalViews {
             'pending': o.isQueued,
           });
         case OutboxOp.workVoid:
-          voided.add(p['p_work'] as String);
+          if (p['p_work'] is String) voided.add(p['p_work'] as String);
+          // إلغاء عمل أُنشئ على الجهاز: يخفي إدخاله المعلّق فوراً وإن لم يُعرف معرّف الخادم بعد
+          if (p['p_work_op'] is String) voided.add('op:${p['p_work_op']}');
         case OutboxOp.circleActivity:
           for (final sid in ((p['p_students'] as List?) ?? const []).cast<String>()) {
             final prev = attendance[sid];
@@ -222,7 +224,7 @@ class LocalViews {
           }
       }
     }
-    final fulfilled = {for (final w in pendingWork) if (w['fulfills_id'] != null) w['fulfills_id'] as String};
+    final fulfilled = {for (final w in pendingWork) if (w['fulfills_id'] != null && !voided.contains(w['id'])) w['fulfills_id'] as String};
 
     // D243: تغيير الحالة المعلّق يظهر فوراً (والأحدث يغلب)
     final stateOps = <String, OutboxOp>{
@@ -260,7 +262,7 @@ class LocalViews {
         if (weeklyMode) 'weekly': weeks[sid]?[date],
         'work': [
           ...works.where((w) => w['student_id'] == sid && !voided.contains(w['id'])),
-          ...pendingWork.where((w) => w['student_id'] == sid),
+          ...pendingWork.where((w) => w['student_id'] == sid && !voided.contains(w['id'])),
         ],
         'open_assignments': ((s['open_assignments'] as List?) ?? const []).where((a) => !fulfilled.contains((a as Map)['id'])).toList(),
       });
