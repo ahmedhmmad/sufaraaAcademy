@@ -248,6 +248,15 @@ class OfflineActions {
     if (p.containsKey('p_client_op_id')) p['p_client_op_id'] = id;
     await store.enqueue(op.opType, p, circleId: op.circleId, workDate: op.workDate, opId: id);
     await store.dismiss(op.opId);
+    // إلغاء ينتظر الإنشاء القديم يُعاد صفّه بعد الإنشاء الجديد (FIFO)، فلا يعود عمل ألغاه المعلم
+    if (op.opType == OutboxOp.workCreate) {
+      for (final v in await store.ops(statuses: ['pending', 'needs_attention'])) {
+        if (v.opType == OutboxOp.workVoid && v.payload['p_work_op'] == op.opId && v.payload['p_work'] == null) {
+          await store.enqueue(OutboxOp.workVoid, {...v.payload, 'p_work_op': id}, circleId: v.circleId, workDate: v.workDate);
+          await store.dismiss(v.opId);
+        }
+      }
+    }
     await _done();
   }
 

@@ -86,4 +86,19 @@ void main() {
     expect(plan2.send.single.payload['p_work'], 'srv1');
     expect(plan2.resolved.single.opId, 'void1');
   });
+  test('الإنشاء يحتاج انتباهاً: الإلغاء يُتخطى ولا يوقف العمليات الأخرى', () {
+    final c = create(status: 'needs_attention', attempts: 20);
+    final v = voidOp({'p_reason': 'خطأ', 'p_work_op': 'create1'});
+    final other = OutboxOp(seq: 3, opId: 'other', opType: OutboxOp.studentAttendance, payload: const {}, status: 'pending', createdAt: DateTime.utc(2026, 12, 8));
+    expect(resolveWorkVoid(v, c), isA<VoidSkip>());
+    final plan = planBatch([v, other], {'create1': c});
+    expect(plan.send.map((o) => o.opId), ['other']);
+    expect(plan.drop, isEmpty);
+  });
+
+  test('مطبَّق بلا row (تكرار لمرفوض): الإلغاء يسقط', () {
+    final c = create(status: 'applied', attempts: 1, result: {'status': 'duplicate', 'original_status': 'rejected'});
+    final v = voidOp({'p_reason': 'خطأ', 'p_work_op': 'create1'});
+    expect(resolveWorkVoid(v, c), isA<VoidDrop>());
+  });
 }

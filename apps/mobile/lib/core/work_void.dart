@@ -38,14 +38,18 @@ class VoidWait extends VoidResolution {}
 /// الإنشاء انتهى دون تطبيق: لا شيء يُلغى.
 class VoidDrop extends VoidResolution {}
 
+/// الإنشاء يحتاج انتباهاً: الإلغاء يُتخطى في هذه الدفعة (يبقى معلّقاً) ولا يوقف العمليات الأخرى.
+class VoidSkip extends VoidResolution {}
+
 VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
   final p = voidOp.payload;
   if (p['p_work'] != null || p['p_work_op'] == null) return VoidSend(p);
   final w = appliedWork(create);
   if (w != null) return VoidSend({...p, 'p_work': w.id, 'p_expected_version': w.version}, resolved: true);
-  // لم يبقَ الإنشاء في الطابور، أو انتهى مرفوضاً/متعارضاً/مُخفى: لا عمل في الخادم يُلغى
-  if (create == null || const ['rejected', 'invalid', 'conflict', 'dismissed'].contains(create.status)) return VoidDrop();
-  return VoidWait(); // معلّق، أو يحتاج انتباهاً، أو مطبَّق بلا معرّف بعد
+  // لم يبقَ الإنشاء في الطابور، أو انتهى مرفوضاً/متعارضاً/مُخفى، أو مطبَّقاً بلا row (تكرار لمرفوض): لا عمل في الخادم يُلغى
+  if (create == null || const ['applied', 'rejected', 'invalid', 'conflict', 'dismissed'].contains(create.status)) return VoidDrop();
+  if (create.status == 'pending') return VoidWait();
+  return VoidSkip(); // يحتاج انتباهاً أو حالة أخرى غير نهائية
 }
 
 /// خطة الدفعة: ما يُرسل (بالترتيب، وتتوقف قبل أول إلغاء منتظِر)، وما حُلّت حمولته (تُحفظ)، وما يُسقط محلياً.
@@ -60,6 +64,8 @@ VoidResolution resolveWorkVoid(OutboxOp voidOp, OutboxOp? create) {
     switch (r) {
       case VoidWait():
         return (send: send, resolved: resolved, drop: drop);
+      case VoidSkip():
+        continue;
       case VoidDrop():
         drop.add(o);
       case VoidSend(:final payload, resolved: final isResolved):
