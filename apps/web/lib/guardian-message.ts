@@ -80,7 +80,7 @@ export function guardianMonthlyMessage(p: GuardianPayload): string {
   const m = p.monthly!;
   const month = new Date(`${p.work_date}T00:00:00Z`).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const lines = [
-    '*التقرير الشهري للطالب*',
+    'التقرير الشهري للطالب',
     'بطاقة إنجاز الطالب',
     'السلام عليكم ورحمة الله وبركاته',
     guardianLine(p),
@@ -126,7 +126,7 @@ export function guardianMessage(p: GuardianPayload): string {
   const missed = (k: 'new_memorization' | 'review') => (p.missed?.includes(k) ? MISSED[k] : '');
   const assignment = p.work.filter((w) => w.kind === 'new_assignment').map((w) => (w.quarters || w.start_idx != null ? text(w) : '')).filter(Boolean).join('، ');
   const lines = [
-    '*التقرير اليومي للطالب*',
+    'التقرير اليومي للطالب',
     'السلام عليكم ورحمة الله وبركاته',
     guardianLine(p),
     'تقرير أداء الطالب اليومي',
