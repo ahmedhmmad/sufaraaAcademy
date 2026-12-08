@@ -284,7 +284,8 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   // The teacher dashboard already prepares the roster; leave other destinations on demand.
-  const prefetch = teacherOnly && (pathname === '/' || pathname === '/students') ? false : undefined;
+  const prioritizeTabs = pathname === '/programs' || pathname === '/reports/monthly';
+  const prefetch = prioritizeTabs || teacherOnly && (pathname === '/' || pathname === '/students') ? false : undefined;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
 
@@ -343,7 +344,7 @@ export function AppShell({
                     href={t.href}
                     prefetch={
                       (!active && (t.href === '/centers' || t.href === '/reports/export')) ||
-                      (t.href === '/sections/hifz' && pathname === '/centers') || undefined
+                      (t.href === '/sections/hifz' && pathname === '/centers') || (prioritizeTabs ? false : undefined)
                     }
                     role="tab"
                     aria-selected={active}
