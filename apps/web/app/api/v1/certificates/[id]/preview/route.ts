@@ -22,6 +22,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     p_signatories: signatories,
     p_supervisor: q.get('supervisor') === '1',
     p_teacher: q.get('teacher') === '1',
+    p_committee: (q.get('committee') ?? '').split(',').filter((x) => UUID_RE.test(x)),
   });
   if (error || !render) return NextResponse.json({ code: 'not_found' }, { status: 404 });
   const d = render as RenderData;

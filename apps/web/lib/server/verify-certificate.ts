@@ -17,6 +17,7 @@ export interface VerifyResult {
   revoke_reason: string | null;
   pdf_sha256: string;
   replaced_by: { serial: string; code: string } | null;
+  previous: { pdf_sha256: string; replaced_at: string }[];
   seal_valid: boolean;
 }
 
@@ -41,6 +42,6 @@ export async function verifyCertificate(code: string): Promise<VerifyResult | nu
   return {
     serial: d.serial, status: d.status, kind: d.kind, title: d.title, student: d.student, name_hidden: d.name_hidden, related: d.related,
     center: d.center, issued_at: d.issued_at, revoked_at: d.revoked_at, revoke_reason: d.revoke_reason, pdf_sha256: d.pdf_sha256,
-    replaced_by: d.replaced_by, seal_valid,
+    replaced_by: d.replaced_by, previous: d.previous ?? [], seal_valid,
   };
 }

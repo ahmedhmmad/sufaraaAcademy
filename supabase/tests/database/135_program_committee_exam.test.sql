@@ -1,6 +1,6 @@
 -- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة: قالب لكل برنامج، والإنشاء بلجنة من معلمي المركز، والرصد لأي عضو.
 begin;
-select plan(90);
+select plan(105);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -394,6 +394,69 @@ select is((select count(*)::int from public.notifications
 select pg_temp.login('a0000000-0000-0000-0000-000000000012');
 set local role authenticated;
 select is((select count(*)::int from public.exam_results where exam_id = (select (j ->> 'id')::uuid from ex4)), 1, 'والراسب يرى درجته');
+
+-- ======================= spec/108: توقيع اللجنة وترتيبه، وتغيير القالب وإعادة الإصدار =======================
+reset role;
+insert into public.signatories (id, user_id, title) values
+  ('5a000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000008', 'مدير الأكاديمية'),
+  ('5a000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000007', 'مشرف المركز'),
+  ('5a000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000003', 'المعلم');
+create temp table c108 as select pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001') id;
+grant select on c108 to public;
+create function pg_temp.order108(p_committee uuid[], p_teacher boolean) returns text language sql security definer as $$
+  select string_agg(x ->> 'title' || ':' || (x ->> 'name'), ' | ' order by o)
+    from jsonb_array_elements(private.certificate_signers((select id from c108), array['5a000000-0000-0000-0000-000000000001']::uuid[], true, p_teacher, p_committee))
+         with ordinality t(x, o) $$;
+select is(pg_temp.order108(array['a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004']::uuid[], false),
+  'عضو لجنة الاختبار:عضو اللجنة | عضو لجنة الاختبار:معلم الحلقة | مشرف المركز:مشرف | مدير الأكاديمية:مدير الأكاديمية',
+  'spec/108: اللجنة يميناً ثم مشرف المركز ثم مدير الأكاديمية');
+select is(pg_temp.order108(array['a0000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000005']::uuid[], true),
+  'عضو لجنة الاختبار:عضو اللجنة | مشرف المركز:مشرف | مدير الأكاديمية:مدير الأكاديمية',
+  'يُطبع من اختاره الموافق وحده، ولا يُقبل من خارج اللجنة، ولا يُضاف المعلم');
+select is(pg_temp.order108('{}'::uuid[], false), 'مشرف المركز:مشرف | مدير الأكاديمية:مدير الأكاديمية', 'بلا اختيار من اللجنة: لا أعضاء');
+select is((select count(*)::int from private.certificate_committee((select id from c108))), 2, 'أعضاء لجنة الشهادة من اختبارها');
+
+-- تغيير القالب قبل الإصدار وبعده
+insert into public.certificate_templates (id, name, kind, title, body, signatory_ids, active) values
+  ('7a000000-0000-0000-0000-000000000001', 'قالب بديل', (select template_snapshot ->> 'kind' from public.certificates where id = (select id from c108)), 'شهادة بديلة', 'نص بديل {student}', '{}', true),
+  ('7a000000-0000-0000-0000-000000000002', 'تكريم', 'honor', 'شهادة تكريم', 'نص {student}', '{}', true);
+create temp table pend108 as select id from public.certificates where status = 'pending_signatures' and id <> (select id from c108) limit 1;
+grant select on pend108 to public;
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+select is(pg_temp.err($$select public.change_certificate_template(array[(select id from c108)], '7a000000-0000-0000-0000-000000000001')$$), 'forbidden', 'المعلم لا يغيّر القالب');
+reset role;
+select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+set local role authenticated;
+select is(pg_temp.err($$select public.change_certificate_template(array[(select id from c108)], '7a000000-0000-0000-0000-000000000001')$$),
+  'invalid_state|certificate_not_pending', 'التغيير المباشر قبل الإصدار فقط');
+select is(pg_temp.err($$select public.request_certificate_reissue((select id from c108), '7a000000-0000-0000-0000-000000000001', 'تصحيح')$$),
+  'invalid_state|certificate_not_issued', 'وإعادة الإصدار بعد الإصدار فقط');
+reset role;
+set local role service_role;
+select public.admin_finalize_certificate((select id from c108), '22222222-2222-2222-2222-222222222222.pdf', repeat('a', 64), 'c2VhbA', 'k1', now());
+reset role;
+select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+set local role authenticated;
+select is(pg_temp.err($$select public.request_certificate_reissue((select id from c108), '7a000000-0000-0000-0000-000000000002', 'تصحيح')$$),
+  'invalid_state|template_kind_mismatch', 'قالب من نوع آخر مرفوض');
+select is(pg_temp.err($$select public.request_certificate_reissue((select id from c108), '7a000000-0000-0000-0000-000000000001', '')$$),
+  'validation_failed', 'السبب مطلوب');
+select is(public.request_certificate_reissue((select id from c108), '7a000000-0000-0000-0000-000000000001', 'تصحيح القالب') ->> 'reissue', 'true', 'طلب إعادة الإصدار');
+reset role;
+select is((select status || ' ' || (template_snapshot ->> 'title') from public.certificates where id = (select id from c108)), 'issued شهادة إنهاء برنامج',
+  'الشهادة صادرة بقالبها حتى ينجح الرسم الجديد') ;
+set local role service_role;
+select is(public.admin_certificate_render_data((select id from c108)) -> 'template' ->> 'title', 'شهادة بديلة', 'الرسم بالقالب الجديد');
+select is(public.admin_finalize_certificate_reissue((select id from c108), '33333333-3333-3333-3333-333333333333.pdf', repeat('b', 64), 'c2VhbDI', 'k1') ->> 'pdf_sha256',
+  repeat('b', 64), 'تثبيت النسخة الجديدة');
+select is((select jsonb_array_length(public.admin_verify_certificate(verify_code) -> 'previous') || ' ' || (public.admin_verify_certificate(verify_code) -> 'previous' -> 0 ->> 'pdf_sha256')
+             from public.certificates where id = (select id from c108)), '1 ' || repeat('a', 64), 'صفحة التحقق تعرف الملف السابق');
+reset role;
+select is((select (template_snapshot ->> 'title') || ' ' || (reissue is null)::text || ' ' || jsonb_array_length(template_snapshot -> 'signatories')::text
+             from public.certificates where id = (select id from c108)),
+  'شهادة بديلة true ' || (select jsonb_array_length(template_snapshot -> 'signatories')::text from public.certificate_versions where certificate_id = (select id from c108)),
+  'القالب الجديد بالموقّعين أنفسهم');
 
 select * from finish();
 rollback;

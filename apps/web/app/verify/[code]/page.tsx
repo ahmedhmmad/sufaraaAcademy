@@ -62,7 +62,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
             ) : null}
           </section>
         )}
-        {r ? <FileCheck sha256={r.pdf_sha256} /> : null}
+        {r ? <FileCheck sha256={r.pdf_sha256} previous={r.previous} /> : null}
       </div>
     </main>
   );

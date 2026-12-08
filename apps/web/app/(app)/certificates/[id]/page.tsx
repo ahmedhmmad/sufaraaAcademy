@@ -4,12 +4,13 @@ import { Badge, Card, Notice, PageHeader } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { CERT_KIND as KIND_AR, CERT_STATUS } from '@/lib/labels';
-import { IssueButton, RevokePanel } from '../CertForms';
+import { IssueButton, RevokePanel, TemplateChange } from '../CertForms';
 
 interface Detail {
   id: string; serial: string; status: string; student: string; center: string; verify_code: string; created_at: string; issued_at: string | null;
   template_snapshot: { title: string; kind: string }; data_snapshot: Record<string, string | number | null>; justification: string | null;
   decision_note: string | null; revoke_reason: string | null; public_name_hidden: boolean; has_pdf: boolean; can_revoke: boolean; approver: string | null; approved_at: string | null;
+  can_change_template?: boolean; versions?: number; templates?: { id: string; name: string; title: string; current: boolean }[];
 }
 
 export default async function CertificatePage({ params }: { params: Promise<{ id: string }> }) {
@@ -58,6 +59,13 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
           <Card title="الإصدار">
             <p className="mb-3 text-sm text-ink-muted">تمت الموافقة؛ يرسم الخادم الشهادة ويختمها.</p>
             <IssueButton certId={c.id} />
+          </Card>
+        ) : null}
+
+        {c.can_change_template ? (
+          <Card title={c.status === 'issued' ? 'إعادة الإصدار بقالب آخر' : 'قالب الشهادة'}>
+            {c.versions ? <p className="mb-3 text-sm text-ink-muted">أُعيد إصدارها {c.versions} مرة؛ النسخ السابقة تبقى قابلة للتحقق.</p> : null}
+            <TemplateChange certId={c.id} issued={c.status === 'issued'} templates={c.templates ?? []} />
           </Card>
         ) : null}
 
