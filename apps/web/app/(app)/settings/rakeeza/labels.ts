@@ -49,3 +49,26 @@ export const FIELD_LABELS: Record<string, string> = {
   teacher: 'المحفّظ',
   attendance: 'الحضور',
 };
+
+// spec/109: أجزاء المزامنة وسياسات الحقول الشخصية
+export type SyncPart = 'structure' | 'students_new' | 'enrollments' | 'profile' | 'attendance';
+export type SyncParts = Record<SyncPart, boolean>;
+export const PART_LABELS: Record<SyncPart, string> = {
+  structure: 'المحفّظون والشعب',
+  students_new: 'الطلاب الجدد',
+  enrollments: 'التسجيل والنقل والفصل',
+  profile: 'البيانات الشخصية',
+  attendance: 'الحضور والغياب',
+};
+export const PARTS = Object.keys(PART_LABELS) as SyncPart[];
+export const ALL_PARTS: SyncParts = { structure: true, students_new: true, enrollments: true, profile: true, attendance: true };
+export const ATTENDANCE_ONLY: SyncParts = { structure: false, students_new: false, enrollments: false, profile: false, attendance: true };
+
+export type FieldPolicy = 'off' | 'empty' | 'default' | 'always';
+export const POLICY_LABELS: Record<FieldPolicy, string> = {
+  off: 'لا يُحدَّث',
+  empty: 'يملأ الفارغ فقط',
+  default: 'من الركيزة ما لم يُعدَّل في سفراء',
+  always: 'الركيزة دائماً (يكتب فوق سفراء)',
+};
+export const POLICY_FIELDS = ['full_name', 'birth_date', 'gender', 'whatsapp', 'guardian_phone', 'national_id'] as const;

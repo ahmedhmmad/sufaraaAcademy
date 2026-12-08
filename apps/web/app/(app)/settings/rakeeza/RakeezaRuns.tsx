@@ -1,6 +1,6 @@
 // سجل تشغيلات مزامنة الركيزة (D231): الوقت، ومن شغّله، والحالة، والأعداد، والأخطاء.
 import { Badge, Empty } from '@/components/ui';
-import { COUNT_LABELS } from './labels';
+import { COUNT_LABELS, PART_LABELS, PARTS, type SyncParts } from './labels';
 
 export interface Run {
   id: string;
@@ -11,6 +11,13 @@ export interface Run {
   counts: Record<string, number>;
   errors: string[];
   started_by: string | null;
+  /** spec/109: أجزاء التشغيل (null للتشغيلات الأقدم = الكل) */
+  parts?: Partial<SyncParts> | null;
+}
+
+function partsText(p: Run['parts']): string {
+  if (!p || PARTS.every((k) => p[k] !== false)) return '';
+  return ` · ${PARTS.filter((k) => p[k] !== false).map((k) => PART_LABELS[k]).join('، ')}`;
 }
 
 const fmt = (iso: string) => new Date(iso).toLocaleString('ar-EG-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' });
@@ -30,6 +37,7 @@ export function RakeezaRuns({ runs }: { runs: Run[] }) {
                 {r.trigger === 'timer' ? 'مجدول' : `يدوي${r.started_by ? `: ${r.started_by}` : ''}`}
                 {r.finished_at ? ` · ${Math.max(1, Math.round((Date.parse(r.finished_at) - Date.parse(r.started_at)) / 1000))} ث` : ''}
                 {` · طلاب ${r.counts.students ?? 0} · حضور ${r.counts.attendance_written ?? 0}`}
+                {partsText(r.parts)}
                 {r.errors.length ? ` · أخطاء ${r.errors.length}` : ''}
               </span>
             </summary>

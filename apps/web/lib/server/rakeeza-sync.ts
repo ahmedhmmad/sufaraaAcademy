@@ -35,7 +35,11 @@ export interface SyncResult {
 }
 
 type Runtime = { base_url: string; anon_key: string; key_enc: string };
-type Begin = { run_id?: string; skipped?: string; actor: string; cursors: Record<string, string>; last_seq: number; full?: boolean };
+type Begin = { run_id?: string; skipped?: string; actor: string; cursors: Record<string, string>; last_seq: number; full?: boolean; parts?: Partial<SyncParts> };
+
+/** spec/109: أجزاء المزامنة */
+export interface SyncParts { structure: boolean; students_new: boolean; enrollments: boolean; profile: boolean; attendance: boolean }
+export const ALL_PARTS: SyncParts = { structure: true, students_new: true, enrollments: true, profile: true, attendance: true };
 
 async function rpc<T>(admin: AdminClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await admin.rpc(fn, args);
@@ -57,9 +61,13 @@ export function attendanceFullFrom(now: Date): string {
 
 export async function runRakeezaSync(
   admin: AdminClient,
-  opts: { trigger: 'manual' | 'timer'; by: string | null; full?: boolean; now?: Date; deps?: ClientDeps; rawKey?: string },
+  opts: { trigger: 'manual' | 'timer'; by: string | null; full?: boolean; parts?: Partial<SyncParts> | null; now?: Date; deps?: ClientDeps; rawKey?: string },
 ): Promise<SyncResult> {
-  const begin = await rpc<Begin>(admin, 'admin_rakeeza_begin', { p_trigger: opts.trigger, p_by: opts.by, p_full: opts.full === true });
+  const begin = await rpc<Begin>(admin, 'admin_rakeeza_begin', { p_trigger: opts.trigger, p_by: opts.by, p_full: opts.full === true, p_parts: opts.parts ?? null });
+  // spec/109: الأجزاء التي يشملها التشغيل (الناقص مفعَّل)
+  const parts: SyncParts = { ...ALL_PARTS, ...(begin.parts ?? {}) };
+  const studentsAll = parts.students_new && parts.enrollments && parts.profile;
+  const studentsAny = parts.students_new || parts.enrollments || parts.profile;
   if (begin.skipped || !begin.run_id) return { ok: true, skipped: begin.skipped ?? 'disabled', counts: {}, errors: [] };
   const runId = begin.run_id;
   const actor = begin.actor;
@@ -97,19 +105,19 @@ export async function runRakeezaSync(
     }
 
     // 1. المحفّظون (كاملاً كل مرة: قليلون)
-    await step('المحفّظون', async () => {
+    if (parts.structure) await step('المحفّظون', async () => {
       const { items } = await client.all<RkTeacher>('export_teachers', { p_limit: 500 });
       for (const part of chunks(items, 500)) add(counts, await rpc(admin, 'admin_rakeeza_teachers', { p_actor: actor, p_items: part }));
     });
 
     // 2. الشعب (كاملاً كل مرة)
-    await step('الشعب', async () => {
+    if (parts.structure) await step('الشعب', async () => {
       const { items } = await client.all<Record<string, unknown>>('export_programs', { p_limit: 500 });
       add(counts, await rpc(admin, 'admin_rakeeza_programs', { p_actor: actor, p_items: items }));
     });
 
     // 3. الطلاب: تزايدي، وكاملاً أول مرة وكل 30 يوماً وبعد أي قرار ربط من الصفحة
-    await step('الطلاب', async () => {
+    if (studentsAny) await step('الطلاب', async () => {
       const fullAt = begin.cursors.students_full_at ? Date.parse(begin.cursors.students_full_at) : NaN;
       const full = !begin.cursors.students || !Number.isFinite(fullAt) || now.getTime() - fullAt > FULL_STUDENTS_EVERY_MS;
       const since = full ? null : sinceWithOverlap(begin.cursors.students);
@@ -127,7 +135,7 @@ export async function runRakeezaSync(
         for (const e of r.errors) errors.push(`الطالب «${e.name}»: ${e.message}`);
       });
       // الجدد: حساب دخول باسم = الهوية والكلمة الافتراضية (D170)، ثم الملف والتسجيل في معاملة واحدة
-      for (const c of toCreate) {
+      for (const c of parts.students_new ? toCreate : []) {
         const item = byId.get(c.rakeeza_id);
         if (!item) continue;
         const created = await admin.auth.admin.createUser({
@@ -148,12 +156,13 @@ export async function runRakeezaSync(
         }
         counts.students_created = (counts.students_created ?? 0) + 1;
       }
-      if (latest) cursors.students = latest;
-      if (full) cursors.students_full_at = now.toISOString();
+      // جزء من الطلاب مطفأ: لا يتقدم المؤشر، فيلتقط التشغيل الذي يشمله ما فات
+      if (studentsAll && latest) cursors.students = latest;
+      if (studentsAll && full) cursors.students_full_at = now.toISOString();
     });
 
     // 4. الحضور: آخر 31 يوماً تزايدياً، و«مزامنة كاملة» من أول الشهر الماضي، وأول مرة (أو بعد قرار ربط) من بدء دورات الركيزة
-    await step('الحضور', async () => {
+    if (parts.attendance) await step('الحضور', async () => {
       const first = !begin.cursors.attendance;
       const from = begin.full
         ? attendanceFullFrom(now)
