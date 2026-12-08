@@ -1,45 +1,39 @@
 -- spec/106: فصل التقدّم بين البرامج. رصد برنامج غير التحفيظ (تحسين تلاوة وغيره) لا يدخل إنجاز التحفيظ (الأرباع والأجزاء
 -- والموضع والخريطة)، ولكل برنامج بدايته (آخر حفظ جديد فيه) وسجله. والعمل بلا برنامج (الصفوف القديمة) تحفيظ: نتائجهم كما هي.
 --
--- أثر النشر (spec/106 §أثر): يُشغَّل قبل النشر ويُعرض على المالك؛ الطلاب الذين لهم رصد في برنامج غير التحفيظ، بالأرباع الحالية
--- (المحسوبة مع ذلك الرصد) والأرباع بعد الفصل (التحفيظ وحده):
---   select p.full_name as student, c.name as center,
---          sp.total_new_quarters as old_new_quarters,
---          coalesce(sum(w.quarters) filter (where w.kind = 'new_memorization' and coalesce(w.program, 'hifz') = 'hifz'), 0) as new_new_quarters,
---          sp.total_review_quarters as old_review_quarters,
---          coalesce(sum(w.quarters) filter (where w.kind = 'review' and coalesce(w.program, 'hifz') = 'hifz'), 0) as new_review_quarters,
---          sp.current_juz as old_current_juz, sp.juz_completed_count as old_completed_juz
---     from public.students s
---     join public.profiles p on p.id = s.profile_id
---     join public.centers c on c.id = s.home_center_id
---     left join public.student_progress sp on sp.student_id = s.id
---     join public.student_work w on w.student_id = s.id and w.voided_at is null
---    where exists (select 1 from public.student_work x where x.student_id = s.id and x.voided_at is null
---                    and coalesce(x.program, 'hifz') <> 'hifz' and x.kind in ('new_memorization', 'review'))
---    group by p.full_name, c.name, sp.total_new_quarters, sp.total_review_quarters, sp.current_juz, sp.juz_completed_count
---    order by c.name, p.full_name;
+-- أثر النشر (spec/106 §أثر): يُشغَّل قبل النشر ويُعرض على المالك، داخل معاملة تُلغى فلا يتغير شيء:
+--   begin;
+--   \i supabase/migrations/20261208000101_program_progress_separation.sql
+--   select student, center, old_new_quarters, new_new_quarters, old_review_quarters, new_review_quarters,
+--          completed_juz, uncovered_completions from private.program_separation_impact();
+--   rollback;
+-- لكل طالب له رصد في برنامج غير التحفيظ: الأرباع قبل الفصل وبعده، وعدد الأجزاء المتمَّة، والإتمامات التي لا يسندها التحفيظ
+-- (الجزء، ومن أكّده، ومتى). هذه الإتمامات لا يحذفها الترحيل؛ حذفها قرار المالك.
 
 -- ---------------------------------------------------------------- العمل يحسب في التحفيظ؟
 create function private.work_counts_as_hifz(p_program text) returns boolean
 language sql immutable set search_path = '' as $$ select p_program is null or p_program = 'hifz' $$;
-revoke all on function private.work_counts_as_hifz(text) from public, anon;
-grant execute on function private.work_counts_as_hifz(text) to authenticated;
+revoke all on function private.work_counts_as_hifz(text) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- المحركان: الأرباع من التحفيظ وحده
--- (المحرك بالموضع D174 والمحرك القديم بالأرباع؛ جملة المجموع فيهما واحدة)
+-- (المحرك بالموضع D174 والمحرك القديم بالأرباع). وآخر تاريخ عمل يبقى من كل البرامج (آخر نشاط)
 do $patch$
 declare
   v_sig text;
   v_def text;
-  v_old constant text := 'from public.student_work where student_id = p_student and voided_at is null;';
-  v_new constant text := 'from public.student_work where student_id = p_student and voided_at is null and private.work_counts_as_hifz(program);';
+  v_kind text;
+  v_old text;
   v_n int;
 begin
   foreach v_sig in array array['private.recompute_student_progress(uuid)', 'private.recompute_progress_by_quarters(uuid)'] loop
     v_def := pg_get_functiondef(v_sig::regprocedure);
-    v_n := (length(v_def) - length(replace(v_def, v_old, ''))) / length(v_old);
-    if v_n <> 1 then raise exception 'spec/106: % فيها % موضعاً والمتوقع 1', v_sig, v_n; end if;
-    execute replace(v_def, v_old, v_new);
+    foreach v_kind in array array['new_memorization', 'review'] loop
+      v_old := format('sum(quarters) filter (where kind = %L)', v_kind);
+      v_n := (length(v_def) - length(replace(v_def, v_old, ''))) / length(v_old);
+      if v_n <> 1 then raise exception 'spec/106: % فيها % موضعاً لـ% والمتوقع 1', v_sig, v_n, v_kind; end if;
+      v_def := replace(v_def, v_old, format('sum(quarters) filter (where kind = %L and private.work_counts_as_hifz(program))', v_kind));
+    end loop;
+    execute v_def;
   end loop;
 end
 $patch$;
@@ -164,12 +158,48 @@ language sql stable security invoker set search_path = '' as $$ select private.l
 revoke all on function private.list_student_work(uuid, int, text, text), public.list_student_work(uuid, int, text, text) from public, anon, authenticated;
 grant execute on function private.list_student_work(uuid, int, text, text), public.list_student_work(uuid, int, text, text) to authenticated;
 
+-- ---------------------------------------------------------------- أثر الفصل للمالك (spec/106 §أثر)
+-- لكل طالب له رصد قائم في برنامج غير التحفيظ: الأرباع قبل الفصل (كل البرامج) وبعده (التحفيظ وحده)، وعدد الأجزاء المتمَّة،
+-- والإتمامات التي لا يسندها التحفيظ: بموضع تحفيظ معروف = ما لا يُتمّه الموضع؛ وبلا موضع = ما سُجِّل عند أرباع تزيد على أرباع التحفيظ.
+-- لا تُحذف هذه الإتمامات في الترحيل (قد يكون المعلم أكّدها): القرار للمالك. لا يُمنح لأحد (يُشغَّل من psql).
+create function private.program_separation_impact()
+returns table (student_id uuid, student text, center text, old_new_quarters numeric, new_new_quarters numeric,
+               old_review_quarters numeric, new_review_quarters numeric, completed_juz int, uncovered_completions jsonb)
+language sql stable security definer set search_path = '' as $$
+  with st as (
+    select s.id, p.full_name, c.name as center, private.student_last_idx(s.id) as pos,
+           coalesce(sp.direction, 'asc') as dir, coalesce(sp.start_juz, case when sp.direction = 'desc' then 30 else 1 end) as start_juz,
+           coalesce(sum(w.quarters) filter (where w.kind = 'new_memorization'), 0) as old_new,
+           coalesce(sum(w.quarters) filter (where w.kind = 'new_memorization' and private.work_counts_as_hifz(w.program)), 0) as new_new,
+           coalesce(sum(w.quarters) filter (where w.kind = 'review'), 0) as old_rev,
+           coalesce(sum(w.quarters) filter (where w.kind = 'review' and private.work_counts_as_hifz(w.program)), 0) as new_rev
+      from public.students s
+      join public.profiles p on p.id = s.profile_id
+      join public.centers c on c.id = s.home_center_id
+      left join public.student_progress sp on sp.student_id = s.id
+      join public.student_work w on w.student_id = s.id and w.voided_at is null
+     where exists (select 1 from public.student_work x where x.student_id = s.id and x.voided_at is null
+                     and not private.work_counts_as_hifz(x.program))
+     group by s.id, p.full_name, c.name, sp.direction, sp.start_juz)
+  select st.id, st.full_name, st.center, st.old_new, st.new_new, st.old_rev, st.new_rev,
+         (select count(distinct j.juz)::int from public.student_juz_completions j where j.student_id = st.id),
+         (select coalesce(jsonb_agg(jsonb_build_object('juz', j.juz, 'confirmed_by', j.confirmed_by, 'confirmed_at', j.confirmed_at) order by j.juz), '[]')
+            from public.student_juz_completions j
+           where j.student_id = st.id
+             and case when st.pos is not null
+                      then not coalesce((private.position_progress(st.dir, st.start_juz, st.pos) -> 'completed') @> to_jsonb(j.juz::int), false)
+                      else j.at_total_quarters > st.new_new end)
+    from st
+   order by st.center, st.full_name
+$$;
+revoke all on function private.program_separation_impact() from public, anon, authenticated;
+
 -- ---------------------------------------------------------------- إعادة الحساب لمن له رصد في برنامج غير التحفيظ
 do $recompute$
 declare
   r record;
 begin
-  for r in select distinct w.student_id from public.student_work w where coalesce(w.program, 'hifz') <> 'hifz' loop
+  for r in select distinct w.student_id from public.student_work w where coalesce(w.program, 'hifz') <> 'hifz' and w.voided_at is null loop
     perform private.recompute_student_progress(r.student_id);
   end loop;
 end

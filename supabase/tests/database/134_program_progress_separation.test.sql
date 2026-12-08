@@ -1,10 +1,18 @@
 -- spec/106: فصل التقدّم بين البرامج. رصد «تحسين التلاوة» لا يدخل إنجاز التحفيظ ولا بدايته، ولكل برنامج بدايته وسجله؛
 -- والعمل بلا برنامج (الصفوف القديمة) تحفيظ.
 begin;
-select plan(15);
+select plan(21);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
+$$;
+create function pg_temp.err(p_sql text) returns text language plpgsql as $$
+begin
+  execute p_sql;
+  return 'no_error';
+exception when others then
+  return sqlerrm;
+end
 $$;
 create function pg_temp.idx(p_surah int, p_ayah int) returns int language sql as $$ select idx::int from ref.quran_ayahs where surah = p_surah and ayah = p_ayah $$;
 
@@ -12,16 +20,20 @@ insert into public.centers (id, name, code, country_code, currency, timezone) va
   ('c0000000-0000-0000-0000-00000000000a', 'مركز أ', 'CA', 'EG', 'EGP', 'UTC');
 insert into public.profiles (id, full_name, username, account_kind, gender, phone) values
   ('a0000000-0000-0000-0000-000000000003', 'معلم 1', 'teacher.one', 'staff', null, null),
-  ('a0000000-0000-0000-0000-000000000011', 'طالب 1', 'student.one', 'student', 'm', null);
+  ('a0000000-0000-0000-0000-000000000004', 'موظف بلا مركز', 'staff.none', 'staff', null, null),
+  ('a0000000-0000-0000-0000-000000000011', 'طالب 1', 'student.one', 'student', 'm', null),
+  ('a0000000-0000-0000-0000-000000000012', 'طالب 2', 'student.two', 'student', 'm', null);
 insert into public.center_memberships (user_id, center_id, role) values ('a0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-00000000000a', 'teacher');
 insert into public.students (id, profile_id, home_center_id, joined_at) values
-  ('51000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000011', 'c0000000-0000-0000-0000-00000000000a', current_date - 90);
+  ('51000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000011', 'c0000000-0000-0000-0000-00000000000a', current_date - 90),
+  ('51000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000012', 'c0000000-0000-0000-0000-00000000000a', current_date - 90);
 insert into public.circles (id, center_id, name, type, gender) values
   ('c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'حلقة أ1', 'hifz', 'mixed');
 insert into public.circle_teachers (circle_id, user_id, kind, valid_from) values
   ('c1000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000003', 'main', current_date - 60);
 insert into public.enrollments (student_id, circle_id, start_date) values
-  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', current_date - 60);
+  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', current_date - 60),
+  ('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', current_date - 60);
 
 -- تحفيظ: الفاتحة (صف قديم بلا برنامج)، ثم البقرة 1–5؛ ثم تحسين تلاوة البقرة 6–156 (يتجاوز آخر الجزء الأول)
 insert into public.student_work (student_id, circle_id, center_id, entered_by, work_date, kind, quarters, start_idx, end_idx, program) values
@@ -70,6 +82,37 @@ select is((public.next_work_start('51000000-0000-0000-0000-000000000001', 'hifz'
 reset role;
 select is((select total_new_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 3::numeric,
   'والأرباع: التحفيظ وحده');
+
+-- مراجعة في تحسين التلاوة لا تدخل أرباع مراجعة التحفيظ
+insert into public.student_work (student_id, circle_id, center_id, entered_by, work_date, kind, quarters, program) values
+  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a',
+   'a0000000-0000-0000-0000-000000000003', current_date - 1, 'review', 6, 'tajweed_improvement');
+select is((select total_review_quarters from public.student_progress where student_id = '51000000-0000-0000-0000-000000000001'), 0::numeric,
+  'مراجعة تحسين التلاوة لا تُجمع في مراجعة التحفيظ');
+
+-- من لا يقرأ تقدم الطالب: البداية بالمعامل الجديد مرفوضة
+select pg_temp.login('a0000000-0000-0000-0000-000000000004');
+set local role authenticated;
+select isnt(pg_temp.err($$select public.next_work_start('51000000-0000-0000-0000-000000000001', 'tajweed_improvement')$$), 'no_error',
+  'next_work_start بالبرنامج: مرفوض لمن لا يقرأ تقدم الطالب');
+reset role;
+
+-- طالب برصد تحسين تلاوة وحده وله إتمام قائم من قبل الفصل (قد يكون مؤكَّداً): لا يُحذف، ويظهر في تقرير الأثر
+insert into public.student_work (student_id, circle_id, center_id, entered_by, work_date, kind, quarters, start_idx, end_idx, program) values
+  ('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a',
+   'a0000000-0000-0000-0000-000000000003', current_date - 2, 'new_memorization', 90, pg_temp.idx(1, 1), pg_temp.idx(2, 141), 'tajweed_improvement');
+insert into public.student_juz_completions (student_id, center_id, juz, at_total_quarters, carry_quarters, confirmed_by) values
+  ('51000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-00000000000a', 1, 80, 0, 'a0000000-0000-0000-0000-000000000003');
+select private.recompute_student_progress('51000000-0000-0000-0000-000000000002');
+select is((select count(*)::int from public.student_juz_completions where student_id = '51000000-0000-0000-0000-000000000002' and juz = 1), 1,
+  'إعادة الحساب لا تحذف الإتمام القائم');
+select is((select last_work_date from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), current_date - 2,
+  'آخر تاريخ عمل من كل البرامج (آخر نشاط)');
+select is((select uncovered_completions -> 0 ->> 'juz' from private.program_separation_impact() where student_id = '51000000-0000-0000-0000-000000000002'), '1',
+  'تقرير الأثر: الإتمام الذي لا يسنده التحفيظ');
+select is((select array[old_new_quarters, new_new_quarters, completed_juz::numeric, jsonb_array_length(uncovered_completions)::numeric]
+             from private.program_separation_impact() where student_id = '51000000-0000-0000-0000-000000000001'), array[13, 3, 0, 0]::numeric[],
+  'تقرير الأثر: الأرباع قبل الفصل وبعده، ولا إتمامات للطالب الأول');
 
 select * from finish();
 rollback;
