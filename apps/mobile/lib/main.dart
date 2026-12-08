@@ -27,7 +27,10 @@ class _BootstrapState extends State<_Bootstrap> {
   late Future<AppConfig> _config = _init();
 
   Future<AppConfig> _init() async {
-    final config = await AppConfig.load();
+    // المحفوظ فوراً والتحديث في الخلفية؛ إن أعلن الخادم صيانة أو نسخة دنيا أحدث تُعرض حالتها
+    final config = await AppConfig.load(onFresh: (fresh) {
+      if ((fresh.updateRequired || fresh.maintenance) && mounted) setState(() => _config = Future.value(fresh));
+    });
     if (!config.updateRequired && !config.maintenance) {
       try {
         Supabase.instance.client;
