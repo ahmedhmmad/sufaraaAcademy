@@ -78,7 +78,7 @@ function NavList({ groups, pathname, onNavigate, prefetch }: { groups: NavGroup[
                 <li key={it.href}>
                   <Link
                     href={it.href}
-                    prefetch={prefetch}
+                    prefetch={prefetch ?? (it.href === '/' ? true : undefined)}
                     onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
                     className={`ui-navitem group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition ${
@@ -341,6 +341,7 @@ export function AppShell({
                   <Link
                     key={t.href}
                     href={t.href}
+                    prefetch={t.href === '/sections/hifz' && pathname === '/centers' ? true : undefined}
                     role="tab"
                     aria-selected={active}
                     className={`ui-tab whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-gold-50 text-primary-container shadow-card ring-1 ring-gold/60' : 'text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
