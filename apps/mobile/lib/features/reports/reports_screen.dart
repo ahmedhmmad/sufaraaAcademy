@@ -14,7 +14,7 @@ final _reportsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async 
   return list;
 });
 
-/// التقارير: اختبارات بانتظار رصدي (my_exams_to_score)، والتقارير الشهرية لحلقاتي، وإنشاء تقرير الشهر لحلقة لم يُنشأ لها.
+/// التقارير: التقارير الشهرية لحلقاتي، وإنشاء تقرير الشهر لحلقة لم يُنشأ لها.
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
 
@@ -42,7 +42,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final reports = ref.watch(_reportsProvider);
-    final exams = ref.watch(examsToScoreProvider);
     final circles = (ref.watch(teacherDayProvider).value?['circles'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final now = DateTime.now();
     final thisMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
@@ -58,24 +57,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               return ref.refresh(_reportsProvider.future);
             },
             child: ListView(padding: const EdgeInsets.all(16), children: [
-              // الاختبارات
-              if (circles.any((c) => c['type'] == 'hifz'))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: PrimaryButton(label: 'اختبار برنامج بلجنة', icon: Icons.add, onPressed: () => context.push('/exam/new')),
-                ),
-              ...exams.when(
-                loading: () => const [SizedBox.shrink()],
-                error: (e, _) => [AsyncBody.error(e, onRetry: () => ref.invalidate(examsToScoreProvider))],
-                data: (list) => list.isEmpty
-                    ? const <Widget>[]
-                    : [
-                        SectionHeading(kicker: 'بانتظار رصدك', title: 'الاختبارات', trailing: CountBadge('${list.length}')),
-                        const SizedBox(height: 10),
-                        for (final e in list) _ExamCard(e),
-                        const SizedBox(height: 18),
-                      ],
-              ),
               SectionHeading(kicker: arabicMonth(now), title: 'التقارير الشهرية'),
               const SizedBox(height: 10),
               ...reports.when(
@@ -112,47 +93,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         ),
       ]),
-    );
-  }
-}
-
-class _ExamCard extends StatelessWidget {
-  const _ExamCard(this.e);
-  final Map<String, dynamic> e;
-
-  @override
-  Widget build(BuildContext context) {
-    final circle = e['circle'] as Map<String, dynamic>?;
-    final at = parseDate(e['scheduled_at'])?.toLocal();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: CardBox(
-        stripe: circle == null ? null : kindStripe(circle['type'] as String? ?? 'hifz'),
-        onTap: () => context.push('/exam/${e['id']}'),
-        child: Row(children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(color: Brand.navyLight, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.emoji_events_outlined, color: Brand.navy),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(e['title'] as String? ?? '', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              Text(
-                [
-                  if (at != null) arabicDay(at),
-                  if (circle != null) circle['name'],
-                  'رُصد ${e['scored']} من ${e['candidates']}',
-                ].join(' · '),
-                style: const TextStyle(color: Brand.inkMuted, fontSize: 13),
-              ),
-            ]),
-          ),
-          const Icon(Icons.chevron_left, color: Brand.navy),
-        ]),
-      ),
     );
   }
 }

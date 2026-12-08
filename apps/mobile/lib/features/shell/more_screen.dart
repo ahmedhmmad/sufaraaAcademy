@@ -30,6 +30,7 @@ class MoreScreen extends ConsumerWidget {
     final links = <(IconData, String, String)>[
       if (canOpen) (Icons.add_circle_outline, 'افتتاح حلقة تحفيظ', '/open-circle'),
       (Icons.bar_chart_rounded, 'التقارير', '/reports'),
+      (Icons.quiz_outlined, 'الاختبارات', '/exams'),
       (Icons.emoji_events_outlined, 'الإحصائيات', '/leaderboard'),
       (Icons.fact_check_outlined, 'حضور الطلاب', '/student-attendance'),
       (Icons.badge_outlined, 'كشف بيانات الطلاب', '/students-roster'),
