@@ -35,6 +35,7 @@ export const AUDIT_TABLES: Record<string, string> = {
   evaluation_templates: 'قوالب التقييم',
   exam_results: 'نتائج الاختبارات',
   exams: 'الاختبارات',
+  exam_committee: 'لجان الاختبارات',
   expenses: 'المصروفات',
   finance_pay_settings: 'إعدادات الرواتب حسب الفترة',
   finance_payroll: 'كشوف رواتب المراكز',

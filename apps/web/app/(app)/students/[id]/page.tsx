@@ -28,7 +28,7 @@ import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { programLabel, StudentPrograms, type ProgramsHistory } from './StudentPrograms';
 import { TransferRequests, type TransferRequestRow } from '../../circles/[id]/TransferRequest';
 import type { GuardianMonthlyState } from './GuardianMonthly';
-import { EnrollInCircle, EnrollmentProgram, GuardianCreate, ProgramExam, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
+import { EnrollInCircle, EnrollmentProgram, GuardianCreate, SetPrimaryGuardian, StatusForm, UnlinkGuardian } from './StudentForms';
 import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 
 const STATE_SOURCE: Record<string, string> = { manual: 'يدوي', auto: 'تلقائي', attendance: 'بالحضور', monthly_end: 'إنهاء شهري', exam: 'بالاختبار' };
@@ -595,7 +595,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                     return (
                       <tr key={e.id}>
                         <td className={td}>{c ? <span className="flex flex-wrap items-center gap-2"><Link href={`/circles/${c.id}`} className="font-bold text-navy hover:underline">{circleName(c)}</Link><KindTag type={c.type} short /></span> : '—'}</td>
-                        <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} today={programToday.get(e.id) ?? e.start_date} minDate={can(me, 'settings.manage') ? e.start_date : (programToday.get(e.id) ?? e.start_date)} />{e.status === 'active' && c?.type !== 'course' && (can(me, 'enrollments.manage', e.center_id as string) || me.memberships.some((m) => m.role === 'teacher' && m.center_id === e.center_id)) ? <ProgramExam enrollmentId={e.id} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} today={programToday.get(e.id) ?? e.start_date} /> : null}</td>
+                        <td className={td}><EnrollmentProgram enrollmentId={e.id} version={e.version} program={e.program as string | null} options={((e.circles as unknown as { programs: string[] } | null)?.programs) ?? []} editable={e.status === 'active' && can(me, 'enrollments.manage', centerId)} today={programToday.get(e.id) ?? e.start_date} minDate={can(me, 'settings.manage') ? e.start_date : (programToday.get(e.id) ?? e.start_date)} /></td>
                         <td className={`${td} tabular-nums`}>{e.start_date}</td>
                         <td className={`${td} tabular-nums`}>{e.end_date ?? '—'}</td>
                         <td className={td}><span className="flex flex-wrap items-center gap-1.5"><Badge tone={e.status === 'active' ? 'green' : 'gray'}>{e.status === 'active' ? 'قائم' : e.status === 'ended' ? 'منتهٍ' : 'منقول'}</Badge>{e.status === 'active' ? <EnrollmentStateBadge s={e} showRegular /> : null}</span>{e.status === 'active' && (can(me, 'enrollments.state', e.center_id as string) || me.memberships.some((m) => m.role === 'teacher' && m.center_id === e.center_id)) ? <EnrollmentStateButton enrollmentId={e.id} current={e} /> : null}</td>
@@ -609,7 +609,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
               )}
               {programExams.length ? (
                 <div className="mt-4">
-                  <h3 className="mb-2 text-sm font-extrabold text-navy">اختبارات البرامج</h3>
+                  <h3 className="mb-2 text-sm font-extrabold text-navy">اختبارات البرامج السابقة</h3>
+                  <p className="mb-2 text-xs text-ink-muted">نتائج قديمة مسجّلة قبل اختبار اللجنة، للاطلاع فقط.</p>
                   <ul className="grid gap-1 text-sm">
                     {programExams.map((x) => (
                       <li key={x.id} className="flex flex-wrap gap-2 border-b border-line py-1.5">
