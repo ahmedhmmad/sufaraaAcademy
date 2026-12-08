@@ -1,5 +1,5 @@
 // «مزامنة الآن» من صفحة التكامل مع الركيزة (D231، spec/93 §3): بصلاحية sync.rakeeza (أو settings.rakeeza)، والكتابة باسم من ضغط الزر.
-// الجسم: { full?: boolean; parts?: {structure, students_new, enrollments, profile, attendance} } (spec/109) — «مزامنة كاملة»: الطلاب كاملين والحضور من أول الشهر الماضي.
+// الجسم: { full?: boolean; parts?: {structure, students_new, enrollments, profile, attendance} } (spec/110) — «مزامنة كاملة»: الطلاب كاملين والحضور من أول الشهر الماضي.
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/server/admin-client';
 import { rakeezaMessage } from '@/lib/server/rakeeza';
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ code: 'forbidden', message_ar: 'مزامنة الركيزة لمن يملك صلاحية «مزامنة الركيزة»' }, { status: 403, headers: NO_STORE });
   }
   const body = (await request.json().catch(() => null)) as { full?: unknown; parts?: unknown } | null;
-  // spec/109: الأجزاء المختارة لهذا التشغيل (مفاتيح منطقية فقط)
+  // spec/110: الأجزاء المختارة لهذا التشغيل (مفاتيح منطقية فقط)
   const parts = body?.parts && typeof body.parts === 'object'
     ? Object.fromEntries(Object.entries(body.parts as Record<string, unknown>).filter(([k, v]) => k in ALL_PARTS && typeof v === 'boolean')) as Partial<SyncParts>
     : null;

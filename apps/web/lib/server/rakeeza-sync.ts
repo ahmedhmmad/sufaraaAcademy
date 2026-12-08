@@ -37,7 +37,7 @@ export interface SyncResult {
 type Runtime = { base_url: string; anon_key: string; key_enc: string };
 type Begin = { run_id?: string; skipped?: string; actor: string; cursors: Record<string, string>; last_seq: number; full?: boolean; parts?: Partial<SyncParts> };
 
-/** spec/109: أجزاء المزامنة */
+/** spec/110: أجزاء المزامنة */
 export interface SyncParts { structure: boolean; students_new: boolean; enrollments: boolean; profile: boolean; attendance: boolean }
 export const ALL_PARTS: SyncParts = { structure: true, students_new: true, enrollments: true, profile: true, attendance: true };
 
@@ -64,7 +64,7 @@ export async function runRakeezaSync(
   opts: { trigger: 'manual' | 'timer'; by: string | null; full?: boolean; parts?: Partial<SyncParts> | null; now?: Date; deps?: ClientDeps; rawKey?: string },
 ): Promise<SyncResult> {
   const begin = await rpc<Begin>(admin, 'admin_rakeeza_begin', { p_trigger: opts.trigger, p_by: opts.by, p_full: opts.full === true, p_parts: opts.parts ?? null });
-  // spec/109: الأجزاء التي يشملها التشغيل (الناقص مفعَّل)
+  // spec/110: الأجزاء التي يشملها التشغيل (الناقص مفعَّل)
   const parts: SyncParts = { ...ALL_PARTS, ...(begin.parts ?? {}) };
   const studentsAll = parts.students_new && parts.enrollments && parts.profile;
   const studentsAny = parts.students_new || parts.enrollments || parts.profile;

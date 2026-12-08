@@ -1,4 +1,4 @@
--- spec/109 (بطلب المالك 2026-12-08): خيارات مزامنة الركيزة.
+-- spec/110 (بطلب المالك 2026-12-08): خيارات مزامنة الركيزة.
 --   (1) أجزاء المزامنة تُختار لكل تشغيل يدوي، وللمجدولة أجزاء محفوظة: structure (المحفّظون والشعب)، students_new (الجدد)،
 --       enrollments (التسجيل والنقل والفصل)، profile (البيانات الشخصية)، attendance (الحضور والغياب).
 --   (2) سياسة لكل حقل شخصي: off (لا يُحدَّث)، empty (يملأ الفارغ فقط)، default (ما لم يُعدَّل في سفراء: القاعدة الحالية)، always (الركيزة دائماً).
@@ -76,15 +76,15 @@ begin
   select pg_get_functiondef(p.oid) into v_def
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where p.proname = 'rakeeza_apply_student' and n.nspname = 'private';
-  if v_def is null then raise exception 'spec/109: private.rakeeza_apply_student غير موجودة'; end if;
+  if v_def is null then raise exception 'spec/110: private.rakeeza_apply_student غير موجودة'; end if;
 
   select count(*) into v_n from regexp_matches(v_def, 'private\.rakeeza_decide\(''student'', ', 'g');
-  if v_n <> 1 then raise exception 'spec/109: موضع rakeeza_decide % والمتوقع 1', v_n; end if;
+  if v_n <> 1 then raise exception 'spec/110: موضع rakeeza_decide % والمتوقع 1', v_n; end if;
   v_def := replace(v_def, 'private.rakeeza_decide(''student'', ', 'private.rakeeza_student_decide(');
 
-  if position(v_anchor in v_def) = 0 then raise exception 'spec/109: موضع التسجيلات غير موجود'; end if;
+  if position(v_anchor in v_def) = 0 then raise exception 'spec/110: موضع التسجيلات غير موجود'; end if;
   v_def := replace(v_def, v_anchor,
-    E'  -- spec/109: جزء التسجيل مطفأ: لا تسجيل ولا نقل ولا فصل ولا تغيير حالة\n'
+    E'  -- spec/110: جزء التسجيل مطفأ: لا تسجيل ولا نقل ولا فصل ولا تغيير حالة\n'
     || E'  if not private.rakeeza_part(''enrollments'') then\n'
     || E'    return jsonb_build_object(''enrolled'', 0, ''ended'', 0, ''profile'', n_profile, ''conflicts'', n_conflicts, ''warnings'', v_warn);\n'
     || E'  end if;\n\n' || v_anchor);
@@ -150,9 +150,9 @@ begin
   select pg_get_functiondef(p.oid) into v_def
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where p.proname = 'admin_rakeeza_finish' and n.nspname = 'private';
-  if v_def is null then raise exception 'spec/109: private.admin_rakeeza_finish غير موجودة'; end if;
+  if v_def is null then raise exception 'spec/110: private.admin_rakeeza_finish غير موجودة'; end if;
   select count(*) into v_n from regexp_matches(v_def, 'running_run = null', 'g');
-  if v_n <> 1 then raise exception 'spec/109: موضع running_run في finish % والمتوقع 1', v_n; end if;
+  if v_n <> 1 then raise exception 'spec/110: موضع running_run في finish % والمتوقع 1', v_n; end if;
   v_def := replace(v_def, 'running_run = null', 'running_run = null, run_parts = null');
   execute v_def;
 end

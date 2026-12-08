@@ -12,7 +12,7 @@ type SyncOut = { ok: boolean; skipped?: string; counts: Record<string, number>; 
 export function RakeezaSyncPanel({ ready, running }: { ready: boolean; running: boolean }) {
   const sync = useAction();
   const [full, setFull] = useState(false);
-  // spec/109: أجزاء هذا التشغيل
+  // spec/110: أجزاء هذا التشغيل
   const [parts, setParts] = useState<SyncParts>(ALL_PARTS);
   const all = PARTS.every((k) => parts[k]);
   const none = PARTS.every((k) => !parts[k]);

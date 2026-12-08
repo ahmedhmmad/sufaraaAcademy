@@ -50,7 +50,7 @@ export const FIELD_LABELS: Record<string, string> = {
   attendance: 'الحضور',
 };
 
-// spec/109: أجزاء المزامنة وسياسات الحقول الشخصية
+// spec/110: أجزاء المزامنة وسياسات الحقول الشخصية
 export type SyncPart = 'structure' | 'students_new' | 'enrollments' | 'profile' | 'attendance';
 export type SyncParts = Record<SyncPart, boolean>;
 export const PART_LABELS: Record<SyncPart, string> = {

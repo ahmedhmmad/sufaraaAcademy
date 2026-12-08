@@ -1,6 +1,6 @@
 'use client';
 
-// spec/109: أجزاء المزامنة المجدولة، وسياسة كل حقل شخصي من ملف الطالب في الركيزة (تُطبَّق على اليدوي والمجدول). لمن يملك settings.rakeeza.
+// spec/110: أجزاء المزامنة المجدولة، وسياسة كل حقل شخصي من ملف الطالب في الركيزة (تُطبَّق على اليدوي والمجدول). لمن يملك settings.rakeeza.
 import { useState } from 'react';
 import { btnPrimary, inputCls } from '@/components/ui';
 import { rpc } from '@/lib/client-api';

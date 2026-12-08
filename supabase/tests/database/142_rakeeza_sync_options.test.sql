@@ -1,4 +1,4 @@
--- spec/109: خيارات مزامنة الركيزة: سياسة كل حقل شخصي، وجزء التسجيل، وبدء التشغيل بأجزائه، والضبط بالصلاحية والتدقيق.
+-- spec/110: خيارات مزامنة الركيزة: سياسة كل حقل شخصي، وجزء التسجيل، وبدء التشغيل بأجزائه، والضبط بالصلاحية والتدقيق.
 begin;
 select plan(17);
 
@@ -17,7 +17,7 @@ $$;
 insert into public.centers (id, name, code, country_code, currency, timezone) values
   ('b2700000-0000-0000-0000-000000000001', 'مدرسة الاختبار', 'TSO', 'EG', 'EGP', 'UTC');
 update private.rakeeza_settings set center_id = 'b2700000-0000-0000-0000-000000000001', field_policies = '{}', run_parts = null,
-  key_enc = 'v1:x:y:z', base_url = 'https://abc.supabase.co', anon_key = 'anon-public-key-123456', running_since = null;
+  key_enc = 'v1:x:y:z', key_last4 = 'abcd', base_url = 'https://abc.supabase.co', anon_key = 'anon-public-key-123456', running_since = null;
 insert into public.profiles (id, full_name, username, account_kind, birth_date, gender) values
   ('b2700000-0000-0000-0000-0000000000a1', 'مدير', 'test.so.admin', 'staff', null, null),
   ('b2700000-0000-0000-0000-0000000000a2', 'موظف', 'test.so.staff', 'staff', null, null),
@@ -26,6 +26,7 @@ insert into public.user_global_roles (user_id, role) values ('b2700000-0000-0000
 update private.rakeeza_settings set key_set_by = 'b2700000-0000-0000-0000-0000000000a1';
 insert into public.students (id, profile_id, home_center_id) values
   ('b2700000-0000-0000-0000-0000000000d1', 'b2700000-0000-0000-0000-0000000000b1', 'b2700000-0000-0000-0000-000000000001');
+insert into public.student_details (student_id) values ('b2700000-0000-0000-0000-0000000000d1');
 insert into public.circles (id, center_id, name, type) values
   ('b2700000-0000-0000-0000-000000000c01', 'b2700000-0000-0000-0000-000000000001', 'تحفيظ - الأول', 'hifz');
 -- الطالب مربوط، وما طُبِّق من الركيزة سابقاً يختلف عن قيم سفراء الحالية (عُدِّلت هنا)
@@ -37,7 +38,7 @@ insert into private.rakeeza_links (kind, rakeeza_id, sufraa_id, status, data) va
 create function pg_temp.sync() returns jsonb language sql as $$
   select public.admin_rakeeza_students('b2700000-0000-0000-0000-0000000000a1', $j$[
     {"id":"b2700000-0000-0000-0000-00000000ae01","full_name":"الاسم في الركيزة","birth_date":"2016-02-02","gender":"male",
-     "phone":"0501234567","guardian_phone":null,"id_hash":null,
+     "phone":"00966501234567","guardian_phone":null,"id_hash":null,
      "enrollments":[{"id":"b2700000-0000-0000-0000-00000000af01","section_id":"b2700000-0000-0000-0000-00000000ad01","status":"active","enrolled_at":"2026-09-01T06:00:00+00:00"}],
      "deleted":false}
   ]$j$)
@@ -83,8 +84,8 @@ set local role service_role;
 select is(public.admin_rakeeza_begin('manual', 'b2700000-0000-0000-0000-0000000000a1', false,
             '{"structure":false,"students_new":false,"enrollments":false,"profile":false,"attendance":true}') -> 'parts' ->> 'profile', 'false',
   'اليدوي يبدأ بالأجزاء المختارة');
-select is((select r.parts ->> 'attendance' from private.rakeeza_runs r order by r.started_at desc limit 1), 'true', 'والتشغيل يسجّل أجزاءه');
 reset role;
+select is((select r.parts ->> 'attendance' from private.rakeeza_runs r order by r.started_at desc limit 1), 'true', 'والتشغيل يسجّل أجزاءه');
 update private.rakeeza_settings set running_since = null, running_run = null;
 select is(pg_temp.err($$select private.admin_rakeeza_begin('manual', 'b2700000-0000-0000-0000-0000000000a1', false,
             '{"structure":false,"students_new":false,"enrollments":false,"profile":false,"attendance":false}')$$), 'validation_failed', 'ولا تشغيل بلا جزء');

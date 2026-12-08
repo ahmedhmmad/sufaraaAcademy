@@ -11,7 +11,7 @@ export interface Run {
   counts: Record<string, number>;
   errors: string[];
   started_by: string | null;
-  /** spec/109: أجزاء التشغيل (null للتشغيلات الأقدم = الكل) */
+  /** spec/110: أجزاء التشغيل (null للتشغيلات الأقدم = الكل) */
   parts?: Partial<SyncParts> | null;
 }
 

@@ -144,7 +144,7 @@ describe('محرّك مزامنة الركيزة', () => {
   });
 });
 
-describe('أجزاء المزامنة (spec/109)', () => {
+describe('أجزاء المزامنة (spec/110)', () => {
   it('«الحضور فقط»: لا محفّظين ولا شعب ولا طلاب، ولا يتقدم مؤشر الطلاب، ويُمرَّر الاختيار للبدء', async () => {
     const parts = { structure: false, students_new: false, enrollments: false, profile: false, attendance: true };
     const { admin, calls, created } = fakeAdmin({ begin: { parts } });
