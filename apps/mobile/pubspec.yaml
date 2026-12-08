@@ -1,7 +1,7 @@
 name: sufaraa_app
 description: "ØªØ·Ø¨ÙŠÙ‚ Ø£ÙƒØ§Ø¯ÙŠÙ…ÙŠØ© Ø³ÙØ±Ø§Ø¡ Ø§Ù„Ù‚Ø±Ø¢Ù† (Ø§Ù„Ù…Ø¹Ù„Ù… Ø£ÙˆÙ„Ø§Ù‹ØŒ D132 ÙˆD135)"
 publish_to: 'none'
-version: 1.4.4+5022
+version: 1.4.5+5023
 
 environment:
   sdk: ^3.13.5
