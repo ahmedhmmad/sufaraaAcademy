@@ -24,7 +24,12 @@ export function SheetEditor({ sheet }: { sheet: CourseSheet }) {
   const passMark = sheet.course.pass_mark;
   const today = new Date().toISOString().slice(0, 10);
   /** النتيجة من الدرجة المكتوبة الآن (قبل الحفظ) */
-  const passedNow = (mark: string) => (mark.trim() === '' || Number.isNaN(Number(mark)) ? null : Number(mark) >= passMark);
+  /** النتيجة من الدرجة المكتوبة الآن؛ ودرجة اختبار اللجنة غير المعدَّلة نتيجتها حكم اللجنة (spec/109) */
+  const passedNow = (mark: string, i?: number) => {
+    const s = i === undefined ? undefined : sheet.students[i];
+    if (s?.source_exam_id && s.theory_mark !== null && mark.trim() !== '' && Number(mark) === Number(s.theory_mark)) return s.passed;
+    return mark.trim() === '' || Number.isNaN(Number(mark)) ? null : Number(mark) >= passMark;
+  };
 
   const doSave = () =>
     run(
@@ -40,7 +45,7 @@ export function SheetEditor({ sheet }: { sheet: CourseSheet }) {
 
   /** النجاح ينهي تسجيل الطالب في الدورة (spec/105): تأكيد بأسماء من سيُنهى تسجيلهم */
   const save = async () => {
-    const ending = sheet.students.filter((s, i) => s.enrolled && passedNow(rows[i]!.mark) === true).map((s) => s.name);
+    const ending = sheet.students.filter((s, i) => s.enrolled && !s.source_exam_id && passedNow(rows[i]!.mark, i) === true).map((s) => s.name);
     if (ending.length && !window.confirm(['بالنجاح ينتهي تسجيل هؤلاء في الدورة (ويبقون في الكشف):', ...ending, 'متابعة؟'].join('\n'))) return false;
     return doSave();
   };
@@ -96,10 +101,17 @@ export function SheetEditor({ sheet }: { sheet: CourseSheet }) {
                 </td>
                 <td className={`${cell} whitespace-nowrap text-center text-xs font-bold`}>
                   {(() => {
-                    const p = passedNow(rows[i]!.mark);
+                    const p = passedNow(rows[i]!.mark, i);
                     if (p === null) return '—';
                     if (!p) return <span className="text-bad-fg">راسب</span>;
-                    return <span className="text-ok-fg">{s.enrolled ? 'ناجح' : 'ناجح · أنهى الدورة'}</span>;
+                    return (
+                      <span className="text-ok-fg">
+                        {s.enrolled ? 'ناجح' : 'ناجح · أنهى الدورة'}
+                        {s.source_exam_id && Number(rows[i]!.mark) === Number(s.theory_mark) ? (
+                          <a href={`/exams/${s.source_exam_id}`} className="block text-navy hover:underline">من اختبار اللجنة</a>
+                        ) : null}
+                      </span>
+                    );
                   })()}
                 </td>
                 <td className={cell}>
