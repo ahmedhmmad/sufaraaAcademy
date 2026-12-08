@@ -1,0 +1,384 @@
+-- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة. قالب لكل برنامج (درجة من 100، شرائح تقدير، درجة نجاح)،
+-- والمعلم ينشئ الاختبار لطلاب برنامج واحد من حلقته ويختار لجنة من معلمي المركز نفسه، فيبدأ الرصد مباشرة،
+-- ويرصد أي عضو في اللجنة. يحل محل رصد D250 (record_program_exam) في كل البرامج؛ ونتائج D250 تبقى للقراءة.
+
+-- ---------------------------------------------------------------- الأنواع
+do $do$
+declare r record;
+begin
+  for r in select conrelid::regclass::text as t, conname from pg_constraint
+            where conrelid in ('public.exams'::regclass, 'public.evaluation_templates'::regclass) and contype = 'c'
+              and pg_get_constraintdef(oid) like '%kind%course_test%' loop
+    execute format('alter table %s drop constraint %I', r.t, r.conname);
+  end loop;
+end
+$do$;
+alter table public.exams add constraint exams_kind_check
+  check (kind in ('juz_test', 'monthly', 'recital', 'khatm', 'course_final', 'course_test', 'program_final'));
+alter table public.evaluation_templates add constraint evaluation_templates_kind_check
+  check (kind in ('juz_test', 'monthly', 'recital', 'khatm', 'course_final', 'course_test', 'program_final'));
+
+-- القوائم المكتوبة في دالتي الإنشاء
+do $do$
+declare
+  v_fn text;
+  v_def text;
+  v_new text;
+begin
+  foreach v_fn in array array['private.create_exam(text,text,uuid,uuid,uuid,uuid[],int,int,timestamptz,uuid,uuid)',
+                              'private.upsert_evaluation_template(text,text,jsonb,jsonb,uuid)'] loop
+    v_def := pg_get_functiondef(v_fn::regprocedure);
+    v_new := replace(v_def, $q$'course_final', 'course_test')$q$, $q$'course_final', 'course_test', 'program_final')$q$);
+    if v_new = v_def then raise exception 'kind list not found in %', v_fn; end if;
+    execute v_new;
+  end loop;
+end
+$do$;
+
+-- ---------------------------------------------------------------- الأعمدة والجداول
+alter table public.hifz_programs add column exam_template_id uuid references public.evaluation_templates (id);
+
+alter table public.exams
+  add column program text references public.hifz_programs (code),
+  add column exam_date date,
+  add constraint exams_program_final_program check (kind <> 'program_final' or (program is not null and exam_date is not null));
+alter table public.exam_candidates add column next_program text references public.hifz_programs (code);
+
+create table public.exam_committee (
+  exam_id uuid not null references public.exams (id) on delete cascade,
+  user_id uuid not null references public.profiles (id),
+  created_at timestamptz not null default now(),
+  primary key (exam_id, user_id)
+);
+create index exam_committee_user_idx on public.exam_committee (user_id);
+create trigger trg_audit after insert or update or delete on public.exam_committee for each row execute function private.audit_row();
+alter table public.exam_committee enable row level security;
+alter table public.exam_committee force row level security;
+
+-- البرنامج والتاريخ لا يتغيران بعد الإنشاء
+create or replace function private.exams_immutable() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if new.kind <> old.kind or new.template_id <> old.template_id or new.template_snapshot <> old.template_snapshot
+     or new.center_id <> old.center_id or new.circle_id is distinct from old.circle_id
+     or (new.examiner_id <> old.examiner_id and old.status <> 'pending_approval')
+     or new.scope_start_idx is distinct from old.scope_start_idx or new.scope_end_idx is distinct from old.scope_end_idx
+     or new.program is distinct from old.program then
+    perform private.raise_error('invalid_state', jsonb_build_object('reason', 'exam_core_fields_are_immutable'));
+  end if;
+  return new;
+end
+$$;
+
+-- ---------------------------------------------------------------- الوصول
+-- من يرصد: صلاحية exams.score، أو المختبِر المعيَّن، أو عضو في لجنة الاختبار
+create function private.can_score_exam(p_exam uuid, p_actor uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select p_actor is not null and private.actor_ok(p_actor) and exists (
+    select 1 from public.exams e
+    where e.id = p_exam and (
+      (p_actor = (select auth.uid()) and private.has_permission('exams.score', e.center_id, private.exam_qualifier(e.kind)))
+      or e.examiner_id = p_actor
+      or exists (select 1 from public.exam_committee c where c.exam_id = e.id and c.user_id = p_actor)))
+$$;
+
+create or replace function private.exam_staff_access(p_exam uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select private.current_user_active() and exists (
+    select 1 from public.exams e
+    where e.id = p_exam and (
+      private.has_permission('exams.read', e.center_id)
+      or e.examiner_id = (select auth.uid())
+      or (e.circle_id is not null and private.teaches_circle_for((select auth.uid()), e.circle_id))
+      or exists (select 1 from public.exam_committee c where c.exam_id = e.id and c.user_id = (select auth.uid()))))
+$$;
+
+create policy exam_committee_select on public.exam_committee for select to authenticated using (private.exam_staff_access(exam_id));
+grant select on public.exam_committee to authenticated;
+
+-- ---------------------------------------------------------------- قالب البرنامج (الإدارة)
+-- p_grade_bands = null يزيل الاختبار عن البرنامج؛ وإلا يُنشأ إصدار جديد للقالب «program:<code>» ويُربط به
+create function private.set_program_exam_template(p_code text, p_pass_mark numeric, p_grade_bands jsonb) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  h public.hifz_programs;
+  t public.evaluation_templates;
+  v_name text := 'program:' || p_code;
+  v_version int;
+begin
+  perform private.require_perm('settings.manage', null);
+  select * into h from public.hifz_programs where code = p_code for update;
+  if not found then perform private.raise_error('not_found'); end if;
+  if p_grade_bands is null then
+    update public.hifz_programs set exam_template_id = null, has_exam = false where code = p_code;
+    return null;
+  end if;
+  if p_pass_mark is null or p_pass_mark < 0 or p_pass_mark > 100 then
+    perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('pass_mark')));
+  end if;
+  select max(version) into v_version from public.evaluation_templates where name = v_name;
+  update public.evaluation_templates set active = false where name = v_name and active;
+  insert into public.evaluation_templates (name, kind, version, criteria, grade_bands)
+  values (v_name, 'program_final', coalesce(v_version, 0) + 1,
+          jsonb_build_object('items', jsonb_build_array(jsonb_build_object('key', 'mark', 'label', 'الدرجة', 'weight', 100, 'max', 100)),
+                             'penalties', jsonb_build_object('mistake', 0, 'hesitation', 0), 'pass_mark', p_pass_mark),
+          p_grade_bands)
+  returning * into t;
+  update public.hifz_programs set exam_template_id = t.id, has_exam = true, exam_pass_mark = p_pass_mark where code = p_code;
+  return t.id;
+end
+$$;
+
+-- ---------------------------------------------------------------- إنشاء اختبار البرنامج
+-- p_candidates: [{student_id, next_program}]
+create function private.create_program_exam(p_circle uuid, p_title text, p_candidates jsonb, p_committee uuid[], p_exam_date date, p_client_op_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+  c public.circles;
+  h public.hifz_programs;
+  t public.evaluation_templates;
+  e public.exams;
+  it jsonb;
+  v_student uuid;
+  v_next text;
+  v_prog text;
+  v_program text;
+  v_students uuid[] := '{}';
+  v_nexts text[] := '{}';
+begin
+  select * into c from public.circles where id = p_circle;
+  if not found then perform private.raise_error('not_found'); end if;
+  if not (private.has_permission('exams.create', c.center_id, 'hifz')
+          or (private.actor_ok(v_actor) and private.teaches_circle_for(v_actor, p_circle))) then
+    perform private.raise_error('forbidden', jsonb_build_object('permission', 'exams.create'));
+  end if;
+  if p_client_op_id is not null then
+    select * into e from public.exams where created_by = v_actor and client_op_id = p_client_op_id;
+    if found then
+      return to_jsonb(e) || jsonb_build_object('candidates', (select count(*) from public.exam_candidates x where x.exam_id = e.id));
+    end if;
+  end if;
+  if c.type <> 'hifz' then
+    perform private.raise_error('invalid_state', jsonb_build_object('reason', 'exam_kind_circle_type_mismatch'));
+  end if;
+  if p_title is null or char_length(btrim(p_title)) not between 2 and 160 then
+    perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('title')));
+  end if;
+
+  -- اللجنة: معلم أو أكثر من أعضاء المركز النشطين (والمنشئ منهم إن شاء)
+  if p_committee is null or cardinality(p_committee) = 0 or cardinality(p_committee) > 20 then
+    perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('committee'), 'reason', 'committee_required'));
+  end if;
+  if exists (select 1 from unnest(p_committee) u where u is null or not exists (
+               select 1 from public.center_memberships m
+                where m.user_id = u and m.center_id = c.center_id and m.active and private.actor_ok(u))) then
+    perform private.raise_error('invalid_state', jsonb_build_object('reason', 'committee_not_in_center'));
+  end if;
+
+  -- المختبَرون: مسجَّلون الآن في الحلقة، كلهم في البرنامج نفسه
+  if p_candidates is null or jsonb_typeof(p_candidates) <> 'array' or jsonb_array_length(p_candidates) not between 1 and 500 then
+    perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('candidates'), 'reason', 'candidates_invalid'));
+  end if;
+  for it in select * from jsonb_array_elements(p_candidates) loop
+    begin
+      v_student := (it ->> 'student_id')::uuid;
+      v_next := nullif(btrim(it ->> 'next_program'), '');
+    exception when others then
+      perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('candidates'), 'reason', 'candidates_invalid'));
+    end;
+    select en.program into v_prog from public.enrollments en
+     where en.circle_id = p_circle and en.student_id = v_student and en.status = 'active' limit 1;
+    if not found or v_student = any (v_students) then
+      perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('candidates'), 'reason', 'candidates_invalid'));
+    end if;
+    if v_program is null then
+      v_program := v_prog;
+    elsif v_prog is distinct from v_program then
+      perform private.raise_error('invalid_state', jsonb_build_object('reason', 'candidates_mixed_programs'));
+    end if;
+    if v_next is null or v_next = v_prog or not (v_next = any (c.programs))
+       or not exists (select 1 from public.hifz_programs x where x.code = v_next and x.active) then
+      perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('next_program'), 'reason', 'next_program_invalid'));
+    end if;
+    v_students := v_students || v_student;
+    v_nexts := v_nexts || v_next;
+  end loop;
+
+  select * into h from public.hifz_programs where code = v_program;
+  if not found or h.exam_template_id is null then
+    perform private.raise_error('invalid_state', jsonb_build_object('reason', 'program_has_no_exam'));
+  end if;
+  select * into t from public.evaluation_templates where id = h.exam_template_id;
+
+  insert into public.exams (title, kind, template_id, template_snapshot, circle_id, center_id, examiner_id, client_op_id, status, program, exam_date)
+  values (btrim(p_title), 'program_final', t.id,
+          jsonb_build_object('name', t.name, 'version', t.version, 'kind', t.kind, 'criteria', t.criteria, 'grade_bands', t.grade_bands),
+          p_circle, c.center_id, v_actor, p_client_op_id, 'scoring', v_program, coalesce(p_exam_date, private.center_today(c.center_id)))
+  returning * into e;
+  insert into public.exam_candidates (exam_id, student_id, next_program)
+  select e.id, s, n from unnest(v_students, v_nexts) x(s, n);
+  insert into public.exam_committee (exam_id, user_id) select distinct e.id, u from unnest(p_committee) u;
+  return to_jsonb(e) || jsonb_build_object('candidates', cardinality(v_students));
+end
+$$;
+
+-- ---------------------------------------------------------------- الرصد: يشمل اللجنة، واختبار البرنامج بالدرجة وحدها
+create or replace function private.submit_exam_scores(p_exam uuid, p_items jsonb) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+  e public.exams;
+  it jsonb;
+  v_student uuid;
+  v_calc jsonb;
+  v_mistakes int;
+  v_hes int;
+  v_op uuid;
+  v_base int;
+  r public.exam_results;
+  v_out jsonb := '[]';
+begin
+  select * into e from public.exams where id = p_exam for update;
+  if not found then perform private.raise_error('not_found'); end if;
+  if not private.can_score_exam(e.id, v_actor) then
+    perform private.raise_error('forbidden', jsonb_build_object('permission', 'exams.score'));
+  end if;
+  if e.status <> 'scoring' then
+    perform private.raise_error('invalid_state', jsonb_build_object('reason', 'exam_not_scoring'));
+  end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 500 then
+    perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('items'), 'max', 500));
+  end if;
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    begin
+      v_student := (it ->> 'student_id')::uuid;
+      v_op := nullif(it ->> 'client_op_id', '')::uuid;
+      v_base := nullif(it ->> 'base_version', '')::int;
+      v_mistakes := coalesce((it ->> 'mistakes')::int, 0);
+      v_hes := coalesce((it ->> 'hesitations')::int, 0);
+    exception when others then
+      perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('items'), 'reason', 'scores_invalid'));
+    end;
+    if v_mistakes not between 0 and 1000 or v_hes not between 0 and 1000 then
+      perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('mistakes', 'hesitations'), 'reason', 'scores_invalid'));
+    end if;
+    -- اختبار البرنامج: الدرجة من 100 وحدها
+    if e.kind = 'program_final' and (v_mistakes <> 0 or v_hes <> 0) then
+      perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('scores'), 'reason', 'scores_invalid'));
+    end if;
+    if not exists (select 1 from public.exam_candidates c where c.exam_id = e.id and c.student_id = v_student) then
+      perform private.raise_error('invalid_state', jsonb_build_object('reason', 'student_not_candidate'));
+    end if;
+    -- إعادة الإرسال بنفس المعرّف ترجع السجل الأصلي
+    if v_op is not null then
+      select * into r from public.exam_results where entered_by = v_actor and client_op_id = v_op;
+      if found then
+        v_out := v_out || jsonb_build_array(to_jsonb(r));
+        continue;
+      end if;
+    end if;
+    v_calc := private.compute_exam_result(e.template_snapshot, it -> 'scores', v_mistakes, v_hes);
+
+    select * into r from public.exam_results where exam_id = e.id and student_id = v_student for update;
+    if found then
+      if v_base is not null and v_base <> r.version then
+        perform private.raise_error('stale_version', jsonb_build_object('student_id', v_student));
+      end if;
+      update public.exam_results set
+        scores = it -> 'scores', mistakes = v_mistakes, hesitations = v_hes,
+        total = (v_calc ->> 'total')::numeric, grade = v_calc ->> 'grade', passed = (v_calc ->> 'passed')::boolean,
+        notes = nullif(btrim(it ->> 'notes'), ''), entered_by = v_actor, client_op_id = coalesce(v_op, client_op_id)
+      where id = r.id returning * into r;
+    else
+      insert into public.exam_results (exam_id, student_id, center_id, scores, mistakes, hesitations, total, grade, passed, notes, entered_by, client_op_id)
+      values (e.id, v_student, e.center_id, it -> 'scores', v_mistakes, v_hes, (v_calc ->> 'total')::numeric, v_calc ->> 'grade',
+              (v_calc ->> 'passed')::boolean, nullif(btrim(it ->> 'notes'), ''), v_actor, v_op)
+      returning * into r;
+    end if;
+    v_out := v_out || jsonb_build_array(to_jsonb(r));
+  end loop;
+  return v_out;
+end
+$$;
+
+-- «بانتظار رصدي»: يشمل اختبارات اللجنة، ومعها البرنامج (ولقطة التطبيق دون اتصال تبنى عليها)
+create or replace function private.my_exams_to_score(p_limit int, p_cursor text) returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_actor uuid := (select auth.uid());
+  v_limit int := least(greatest(coalesce(p_limit, 20), 1), 100);
+  v_at timestamptz;
+  v_id uuid;
+  v_rows jsonb;
+  v_n int;
+begin
+  if v_actor is null or not private.actor_ok(v_actor) then perform private.raise_error('unauthenticated'); end if;
+  if p_cursor is not null then
+    begin
+      v_at := split_part(p_cursor, '|', 1)::timestamptz;
+      v_id := split_part(p_cursor, '|', 2)::uuid;
+    exception when others then
+      perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('cursor')));
+    end;
+  end if;
+  with x as (
+    select e.*, coalesce(e.scheduled_at, e.created_at) as k
+      from public.exams e
+     where e.status = 'scoring'
+       and private.can_score_exam(e.id, v_actor)
+       and (p_cursor is null or (coalesce(e.scheduled_at, e.created_at), e.id) > (v_at, v_id))
+     order by coalesce(e.scheduled_at, e.created_at), e.id
+     limit v_limit + 1)
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', x.id, 'title', x.title, 'kind', x.kind, 'status', x.status, 'scheduled_at', x.scheduled_at,
+           'program', x.program, 'exam_date', x.exam_date,
+           'circle', (select jsonb_build_object('id', c.id, 'name', c.name, 'type', c.type) from public.circles c where c.id = x.circle_id),
+           'candidates', (select count(*) from public.exam_candidates ec where ec.exam_id = x.id),
+           'scored', (select count(*) from public.exam_results r where r.exam_id = x.id),
+           'cursor', to_char(x.k at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || x.id) order by x.k, x.id), '[]'),
+         count(*)
+    into v_rows, v_n from x;
+  if v_n > v_limit then
+    v_rows := v_rows - v_limit;
+    return jsonb_build_object('items', v_rows, 'next_cursor', v_rows -> (v_limit - 1) ->> 'cursor');
+  end if;
+  return jsonb_build_object('items', v_rows, 'next_cursor', null);
+end
+$$;
+
+-- ---------------------------------------------------------------- D250 متوقف: اللجنة تحل محله
+create or replace function private.record_program_exam(p_enrollment uuid, p_mark numeric, p_exam_date date, p_next_program text, p_notes text) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.raise_error('invalid_state', jsonb_build_object('reason', 'program_exam_replaced_by_committee'));
+  return null;
+end
+$$;
+
+-- ---------------------------------------------------------------- الأغلفة والامتيازات
+create function public.set_program_exam_template(p_code text, p_pass_mark numeric, p_grade_bands jsonb) returns uuid
+language sql security invoker set search_path = '' as $$ select private.set_program_exam_template(p_code, p_pass_mark, p_grade_bands) $$;
+create function public.create_program_exam(p_circle uuid, p_title text, p_candidates jsonb, p_committee uuid[],
+                                           p_exam_date date default null, p_client_op_id uuid default null) returns jsonb
+language sql security invoker set search_path = ''
+as $$ select private.create_program_exam(p_circle, p_title, p_candidates, p_committee, p_exam_date, p_client_op_id) $$;
+
+revoke all on function private.can_score_exam(uuid, uuid), private.set_program_exam_template(text, numeric, jsonb),
+  private.create_program_exam(uuid, text, jsonb, uuid[], date, uuid),
+  public.set_program_exam_template(text, numeric, jsonb), public.create_program_exam(uuid, text, jsonb, uuid[], date, uuid)
+  from public, anon;
+grant execute on function private.can_score_exam(uuid, uuid), private.set_program_exam_template(text, numeric, jsonb),
+  private.create_program_exam(uuid, text, jsonb, uuid[], date, uuid),
+  public.set_program_exam_template(text, numeric, jsonb), public.create_program_exam(uuid, text, jsonb, uuid[], date, uuid)
+  to authenticated;

@@ -1,6 +1,6 @@
 -- spec/105: رصد درجة الاختبار من 100؛ النجاح ينهي الدورة للطالب، أو ينقله في حلقة التحفيظ إلى البرنامج التالي من تاريخ الاختبار.
 begin;
-select plan(22);
+select plan(18);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -89,32 +89,16 @@ reset role;
 select is((select status from public.enrollments where student_id = '51000000-0000-0000-0000-000000000001'), 'active', 'ويعود مسجّلاً');
 set local role authenticated;
 
--- ---------------------------------------------------------------- (ب) التحفيظ
+-- ---------------------------------------------------------------- (ب) التحفيظ: رصد D250 حلّت محله لجنة spec/107 (الاختبار 135)
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
-select is(pg_temp.err($$select public.record_program_exam(pg_temp.hz(), 80, null, 'tajweed_improvement')$$),
-  'invalid_state|program_has_no_exam', 'لا اختبار لبرنامج غير معلَّم');
 select is(pg_temp.err($$select public.set_program_exam('arabic_reading', true, 70)$$), 'forbidden', 'تعليم البرنامج للإدارة');
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
 select lives_ok($$select public.set_program_exam('arabic_reading', true, 70)$$, 'الإدارة تعلّم القراءة العربية بنجاح 70');
-select pg_temp.login('a0000000-0000-0000-0000-000000000004');
-select is(pg_temp.err($$select public.record_program_exam(pg_temp.hz(), 80, null, 'tajweed_improvement')$$), 'forbidden', 'معلم حلقة أخرى لا يرصد');
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
-select is(pg_temp.err($$select public.record_program_exam(pg_temp.hz(), 80, (pg_temp.m0() - 1), 'tajweed_improvement')$$),
-  'forbidden|backdated_exam', 'المعلم لا يرصد قبل الشهر الجاري');
-select is(pg_temp.err($$select public.record_program_exam(pg_temp.hz(), 80, null, null)$$),
-  'validation_failed|next_program_required', 'النجاح يتطلب البرنامج التالي');
-create temp table fx as select public.record_program_exam(pg_temp.hz(), 65) j;
+select is(pg_temp.err($$select public.record_program_exam(pg_temp.hz(), 85, null, 'tajweed_improvement')$$),
+  'invalid_state|program_exam_replaced_by_committee', 'رصد المعلم المنفرد متوقف (spec/107)');
 reset role;
-select is((select j ->> 'passed' from fx) || ' ' || (select program from public.enrollments where id = pg_temp.hz()),
-  'false arabic_reading', 'الراسب يبقى في برنامجه');
-set local role authenticated;
-create temp table px as select public.record_program_exam(pg_temp.hz(), 85, null, 'tajweed_improvement') j;
-reset role;
-select is((select j ->> 'passed' from px)
-          || ' ' || (select program from public.enrollments where id = pg_temp.hz())
-          || ' ' || (select (valid_from = current_date)::text from public.enrollment_program_periods where enrollment_id = pg_temp.hz() and program = 'tajweed_improvement')
-          || ' ' || jsonb_array_length(public.list_program_exams('51000000-0000-0000-0000-000000000003')),
-  'true tajweed_improvement true 2', 'النجاح ينقله إلى البرنامج التالي من تاريخ الاختبار، والسجل يحفظ المحاولتين');
+select is((select program from public.enrollments where id = pg_temp.hz()), 'arabic_reading', 'ولا يتغير البرنامج');
 
 select * from finish();
 rollback;
