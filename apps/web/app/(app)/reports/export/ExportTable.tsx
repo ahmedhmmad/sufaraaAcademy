@@ -3,7 +3,7 @@
 import { PdfDownload } from '@/components/PdfDownload';
 import { TableExport } from '@/components/TableExport';
 import { KindTag } from '@/components/CircleKind';
-import { Table, td } from '@/components/ui';
+import { td } from '@/components/ui';
 
 export interface ExportCircle {
   id: string;
@@ -16,7 +16,17 @@ export interface ExportCircle {
 export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
   const link = 'inline-flex h-9 items-center rounded-lg px-3 text-xs font-bold';
   return (
-    <Table head={['الحلقة أو الدورة', 'المركز', 'المحفظ / المعلم', 'تصدير', 'كشف بيانات الطلاب']}>
+    <div className="ui-table overflow-x-auto rounded-xl border border-line">
+      <table className="w-full min-w-[68rem] table-fixed border-collapse text-sm">
+        <colgroup>
+          {['20%', '14%', '15%', '23%', '28%'].map(width => <col key={width} style={{ width }} />)}
+        </colgroup>
+        <thead className="bg-navy-50 text-primary-container">
+          <tr>{['الحلقة أو الدورة', 'المركز', 'المحفظ / المعلم', 'تصدير', 'كشف بيانات الطلاب'].map(label =>
+            <th key={label} className="px-4 py-3 text-right text-xs font-bold">{label}</th>
+          )}</tr>
+        </thead>
+        <tbody className="divide-y divide-line-soft [&>tr:hover]:bg-[#faf8f3]">
       {list.map((c) => (
         <tr key={c.id}>
           <td className={td}>
@@ -43,6 +53,8 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
           </td>
         </tr>
       ))}
-    </Table>
+        </tbody>
+      </table>
+    </div>
   );
 }

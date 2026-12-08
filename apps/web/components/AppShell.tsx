@@ -282,7 +282,6 @@ export function AppShell({
   roleSwitcher?: ReactNode;
   children: ReactNode;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   // The teacher dashboard already prepares the roster; leave other destinations on demand.
   const prefetch = teacherOnly && (pathname === '/' || pathname === '/students') ? false : undefined;
@@ -342,10 +341,10 @@ export function AppShell({
                   <Link
                     key={t.href}
                     href={t.href}
-                    onPointerDown={t.href === '/reports/export' ? (event) => {
-                      if (event.isPrimary && event.button === 0) router.prefetch(t.href);
-                    } : undefined}
-                    prefetch={t.href === '/sections/hifz' && pathname === '/centers' ? true : undefined}
+                    prefetch={
+                      (!active && (t.href === '/centers' || t.href === '/reports/export')) ||
+                      (t.href === '/sections/hifz' && pathname === '/centers') || undefined
+                    }
                     role="tab"
                     aria-selected={active}
                     className={`ui-tab whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition ${active ? 'bg-gold-50 text-primary-container shadow-card ring-1 ring-gold/60' : 'text-ink-muted hover:bg-navy-50 hover:text-primary-container'}`}
