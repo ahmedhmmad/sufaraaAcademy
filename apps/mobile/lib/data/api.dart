@@ -100,8 +100,9 @@ class TeacherApi {
       _rpc<Map<String, dynamic>>('get_student_progress', {'p_student': studentId});
 
   /// صفحة من سجل الأعمال (الأحدث أولاً) بمؤشر.
-  Future<Map<String, dynamic>> studentWork(String studentId, {String? cursor, int limit = 30}) =>
-      _rpc<Map<String, dynamic>>('list_student_work', {'p_student': studentId, 'p_limit': limit, 'p_cursor': cursor});
+  /// [program]: أعمال برنامج واحد فقط، والترشيح في الخادم (spec/106)؛ null = كل البرامج
+  Future<Map<String, dynamic>> studentWork(String studentId, {String? cursor, int limit = 30, String? program}) =>
+      _rpc<Map<String, dynamic>>('list_student_work', {'p_student': studentId, 'p_limit': limit, 'p_cursor': cursor, 'p_program': ?program});
 
   // الأجهزة (D135)
   Future<Map<String, dynamic>> registerDevice({
@@ -223,8 +224,9 @@ class TeacherApi {
     }
   }
 
-  Future<Map<String, dynamic>> nextWorkStart(String studentId) =>
-      _rpc<Map<String, dynamic>>('next_work_start', {'p_student': studentId});
+  /// بداية الحفظ التالي من سجل برنامج الطالب فقط (spec/106)؛ بلا برنامج = تحفيظ
+  Future<Map<String, dynamic>> nextWorkStart(String studentId, {String? program}) =>
+      _rpc<Map<String, dynamic>>('next_work_start', {'p_student': studentId, 'p_program': program ?? 'hifz'});
 
   /// خريطة المصحف (D161): نسب الأجزاء من نطاقات الحفظ، والمحفوظ قبل الالتحاق وخيار عرضه
   Future<Map<String, dynamic>> studentQuranMap(String studentId) =>

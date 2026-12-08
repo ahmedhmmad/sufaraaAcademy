@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sufaraa_app/core/program_filter.dart';
 import 'package:sufaraa_app/core/quran.dart';
 import 'package:sufaraa_app/core/work_overlap.dart';
 
@@ -36,5 +37,19 @@ void main() {
     expect(findOverlap(q, 'tathbeet', i(2, 1), i(2, 25), past), isNull);
     expect(findOverlap(q, 'new_memorization', i(2, 30), i(2, 40), past), isNull);
     expect(overlapWarning(q, 'الحفظ', i(2, 1), i(2, 25), hit!), 'الحفظ: البقرة 1–25 يتداخل مع ما سُجّل له يوم 2026-11-27 (البقرة 1–20). هل تحفظه مع ذلك؟');
+  });
+
+  test('spec/106: النطاق نفسه في برنامج آخر لا يحذّر، والسجل بلا برنامج تحفيظ', () {
+    final works = <Map<String, dynamic>>[
+      {'kind': 'new_memorization', 'start_idx': i(2, 1), 'end_idx': i(2, 20), 'work_date': '2026-11-27', 'program': 'tajweed_improvement'},
+      {'kind': 'new_memorization', 'start_idx': i(3, 1), 'end_idx': i(3, 10), 'work_date': '2026-11-20', 'program': null},
+    ];
+    List<PastRange> rangesFor(String? program) => [
+          for (final w in ofProgram(works, program))
+            (kind: '${w['kind']}', start: w['start_idx'] as int?, end: w['end_idx'] as int?, date: '${w['work_date']}'),
+        ];
+    expect(findOverlap(q, 'new_memorization', i(2, 1), i(2, 25), rangesFor('hifz')), isNull);
+    expect(findOverlap(q, 'new_memorization', i(2, 1), i(2, 25), rangesFor('tajweed_improvement'))?.date, '2026-11-27');
+    expect(findOverlap(q, 'new_memorization', i(3, 5), i(3, 15), rangesFor('hifz'))?.date, '2026-11-20');
   });
 }
