@@ -110,7 +110,7 @@ select is((pg_temp.cell('c1000000-0000-0000-0000-00000000000d', current_date - 1
 -- 8) المتوقف إجازةً لا يدخل المنضمّين ما لم يُسجَّل له شيء
 select is(pg_temp.cell('c1000000-0000-0000-0000-00000000000e', current_date),
   jsonb_build_object('day', current_date::text, 'enrolled', 1, 'recorded', 0, 'no_session', false), 'المتوقف إجازةً خارج المنضمّين');
--- عمل قديم سُجّل قبل منع الرصد للمتوقف (تعديل D244، 20261211000201): يُدرج والمنع معطَّل مؤقتاً
+-- عمل قديم سُجّل قبل منع الرصد للمتوقف (تعديل D244، 20261212000201): يُدرج والمنع معطَّل مؤقتاً
 alter table public.student_work disable trigger trg_work_refuse_inactive_state;
 select pg_temp.work(12, 'c1000000-0000-0000-0000-00000000000e', current_date, false);
 alter table public.student_work enable trigger trg_work_refuse_inactive_state;
