@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/attendance_tap.dart';
 import '../../core/errors.dart';
 import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
@@ -117,9 +118,28 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   }
 
   String? _statusOf(Map<String, dynamic> s) =>
-      _pending[s['student_id']] ?? (s['attendance'] as Map?)?['status'] as String?;
+      shownAttendance(recorded: (s['attendance'] as Map?)?['status'] as String?, pending: _pending[s['student_id']]);
 
-  void _setPending(String studentId, String status) => setState(() => _pending[studentId] = status);
+  /// ضغطة على حالة: تُختار، والضغط على الحالة الحالية مرة ثانية يلغي حضور اليوم (طلب المالك 2026-12-08).
+  /// من رُصد له عمل اليوم لا يُلغى حضوره قبل إلغاء العمل (الرصد يشترط الحضور).
+  Future<void> _tapStatus(Map<String, dynamic> s, String tapped) async {
+    final id = s['student_id'] as String;
+    if (isAttendanceBlocked(s)) {
+      if (tapped != 'present' || !isIntermittent(s)) return;
+      if (!await confirmReturnToRegular(context, ref, widget.circleId, s)) return;
+      if (mounted) setState(() => _pending[id] = 'present');
+      return;
+    }
+    final att = s['attendance'] as Map?;
+    // D246: الحاضر بنشاط حالته «نشاط»، فالضغط على «حاضر» يختار الحضور بلا نشاط لا الإلغاء
+    final recorded = att?['activity'] != null ? 'activity' : att?['status'] as String?;
+    final next = attendanceAfterTap(recorded: recorded, pending: _pending[id], tapped: tapped);
+    if (next == clearAttendance && ((s['work'] as List?) ?? const []).isNotEmpty) {
+      showToast(context, 'رُصد لـ${s['name']} عمل اليوم: ألغِه من «رصد الأداء» قبل إلغاء حضوره', error: true);
+      return;
+    }
+    setState(() => next == null ? _pending.remove(id) : _pending[id] = next);
+  }
 
   /// يُحفظ على الجهاز فوراً ويُرسل عند الاتصال (F2). الإصدار المقروء يُرسل معه، فتعديل غيرك بعده يعود تعارضاً
   /// يُعرض عليك في «العمليات المعلّقة» (ف-4). والملاحظة المحفوظة تُرسل مع الحالة لأن الخادم يستبدلها معها.
@@ -135,21 +155,30 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
           if (((s['attendance'] as Map?)?['activity'] as String?) != null) s['student_id'] as String,
       };
       // D246: «حاضر» أو «غائب» لطالب له نشاط يزيل النشاط
+      final marks = {for (final e in _pending.entries) if (e.value != clearAttendance) e.key: e.value};
       final items = [
-        for (final e in _pending.entries)
+        for (final e in marks.entries)
           if (!acts.contains(e.key)) (studentId: e.key, status: e.value, note: notes[e.key], withNote: true),
       ];
       final clear = [
-        for (final e in _pending.entries)
+        for (final e in marks.entries)
           if (acts.contains(e.key)) (studentId: e.key, status: e.value, note: notes[e.key], withNote: true),
       ];
+      // الضغطة الثانية على الحالة: يُلغى حضور اليوم
+      final unmark = [for (final e in _pending.entries) if (e.value == clearAttendance) e.key];
       final actions = ref.read(offlineActionsProvider);
       final date = ref.read(selectedYmdProvider);
       if (items.isNotEmpty) await actions.saveAttendance(widget.circleId, date, items);
       if (clear.isNotEmpty) await actions.saveAttendance(widget.circleId, date, clear, withActivity: true, activity: null);
+      if (unmark.isNotEmpty) await actions.clearAttendance(widget.circleId, date, unmark);
       final n = items.length + clear.length;
       _pending.clear();
-      if (mounted) showToast(context, 'حُفظ حضور $n ${n == 1 ? 'طالب' : 'طلاب'}');
+      if (mounted) {
+        showToast(context, [
+          if (n > 0) 'حُفظ حضور $n ${n == 1 ? 'طالب' : 'طلاب'}',
+          if (unmark.isNotEmpty) 'أُلغي حضور ${unmark.length} ${unmark.length == 1 ? 'طالب' : 'طلاب'}',
+        ].join('، '));
+      }
       return true;
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
@@ -469,7 +498,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               status: _statusOf(students[i]),
               onState: () => showEnrollmentStateSheet(context, ref, circleId: widget.circleId, student: students[i]),
               enabled: !closed,
-              onStatus: (st) => _setPending(students[i]['student_id'] as String, st),
+              onStatus: (st) => _tapStatus(students[i], st),
               activitySelected: !_pending.containsKey(students[i]['student_id']) && ((students[i]['attendance'] as Map?)?['activity'] as String?) != null,
               onActivity: () => _studentActivity(students, students[i]),
               isCourse: type == 'course',
@@ -543,7 +572,8 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               alt: i.isOdd,
               week: _weekOf(students[i]),
               unsaved: _pendingWeek.containsKey(students[i]['student_id']),
-              enabled: !closed,
+              // تعديل D244 (مراجعة 2): المتوقف والمنقطع لا يُسجَّل لهم أسبوع ولا رصد
+              enabled: !closed && !isAttendanceBlocked(students[i]),
               isCourse: isCourse,
               onEdit: () => _editWeek(students[i], days),
               onState: () => showEnrollmentStateSheet(context, ref, circleId: widget.circleId, student: students[i]),
@@ -641,6 +671,7 @@ class _WeekRow extends StatelessWidget {
             ]),
           ),
         ),
+        if (isAttendanceBlocked(student)) const BlockedHint(),
         if (enabled && onRecord != null) ...[
           const SizedBox(height: 8),
           Align(
@@ -696,7 +727,9 @@ class _StudentRow extends StatelessWidget {
     final name = student['name'] as String? ?? '';
     final works = isCourse && onBook == null ? 0 : (student['work'] as List?)?.length ?? 0;
     final String? note = isCourse ? ((student['attendance'] as Map?)?['note'] as String?) : null;
-    final canRecord = status == 'present' && !activitySelected;
+    // D244: المتوقف إجازةً والمنقطع لا حضور لهما ولا رصد (والخادم يتخطى حضورهما)
+    final blocked = isAttendanceBlocked(student);
+    final canRecord = status == 'present' && !activitySelected && !blocked;
     final activity = (student['attendance'] as Map?)?['activity'] as String?;
     final pendingSync = (student['attendance'] as Map?)?['pending'] == true ||
         ((student['work'] as List?) ?? const []).any((w) => (w as Map)['pending'] == true);
@@ -741,6 +774,11 @@ class _StudentRow extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: 10),
+        if (blocked)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(isIntermittent(student) ? 'اضغط «حاضر» لإعادته «مسجّلاً»' : 'غيّر الحالة إلى «مسجّل» لتسجيل حضوره', style: TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
         Row(children: [
           for (final e in attendanceLabels.entries)
             Expanded(
@@ -749,8 +787,9 @@ class _StudentRow extends StatelessWidget {
                 child: _StatusChip(
                   label: e.value,
                   color: statusColor(e.key),
-                  selected: status == e.key && !activitySelected,
-                  onTap: enabled && !isAttendanceBlocked(student) ? () => onStatus(e.key) : null,
+                  selected: status == e.key && !activitySelected && !blocked,
+                  // المتقطّع: «حاضر» وحده متاح، ويسأل عن إعادته «مسجّلاً» (قرار المالك 2026-12-08)
+                  onTap: enabled && (!blocked || (e.key == 'present' && isIntermittent(student))) ? () => onStatus(e.key) : null,
                 ),
               ),
             ),
@@ -762,8 +801,8 @@ class _StudentRow extends StatelessWidget {
                 child: _StatusChip(
                   label: 'نشاط',
                   color: StatusColors.info,
-                  selected: activitySelected,
-                  onTap: enabled && !isAttendanceBlocked(student) ? onActivity : null,
+                  selected: activitySelected && !blocked,
+                  onTap: enabled && !blocked ? onActivity : null,
                 ),
               ),
             ),
@@ -808,25 +847,31 @@ class _StatusChip extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
+  /// معطَّل (المتوقف إجازةً والمنقطع D244، أو يوم مغلق): باهت بخلفية الورق فلا يبدو قابلاً للضغط
+  bool get disabled => onTap == null;
+
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? color.fg : Brand.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: selected ? color.fg : Brand.line),
+  Widget build(BuildContext context) => Opacity(
+        opacity: disabled ? 0.45 : 1,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? color.fg : disabled ? Brand.paper : Brand.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: selected ? color.fg : Brand.line),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                  color: selected ? Brand.white : Brand.inkMuted,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 14,
+                )),
           ),
-          child: Text(label,
-              style: TextStyle(
-                color: selected ? Brand.white : Brand.inkMuted,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                fontSize: 14,
-              )),
         ),
       );
 }

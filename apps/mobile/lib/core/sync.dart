@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/outbox_op.dart';
+import 'attendance_tap.dart';
 import 'config.dart';
 import 'local_store.dart';
 import 'providers.dart';
@@ -219,7 +220,13 @@ class SyncController extends Notifier<SyncState> {
       switch (r['status']) {
         case 'applied':
         case 'duplicate':
-          await store.markResult(opId, 'applied', r, appliedAt: serverTime);
+          // مراجعة 3: حضور تخطّى الخادم بعض طلابه (لم يُعَد «مسجّلاً») يظهر في المراجعة لا مطبَّقاً بصمت
+          final skipped = skippedAttendanceError(o.opType, r);
+          if (skipped != null) {
+            await store.markResult(opId, 'rejected', {...r, 'error': skipped});
+          } else {
+            await store.markResult(opId, 'applied', r, appliedAt: serverTime);
+          }
         case 'conflict':
         case 'rejected':
         case 'invalid':

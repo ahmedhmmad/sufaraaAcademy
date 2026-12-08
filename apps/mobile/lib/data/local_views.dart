@@ -219,6 +219,10 @@ class LocalViews {
           if (p['p_work'] is String) voided.add(p['p_work'] as String);
           // إلغاء عمل أُنشئ على الجهاز: يخفي إدخاله المعلّق فوراً وإن لم يُعرف معرّف الخادم بعد
           if (p['p_work_op'] is String) voided.add('op:${p['p_work_op']}');
+        case OutboxOp.studentAttendanceClear:
+          for (final sid in ((p['p_students'] as List?) ?? const []).cast<String>()) {
+            attendance.remove(sid);
+          }
         case OutboxOp.circleActivity:
           for (final sid in ((p['p_students'] as List?) ?? const []).cast<String>()) {
             final prev = attendance[sid];

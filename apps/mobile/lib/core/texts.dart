@@ -163,13 +163,14 @@ String dailySummaryText(DailySummary s) {
     '👑 ${s.circle} 👑',
     '• $enrolledLabel: ${s.enrolled} $unit',
     '• $presentLabel: ${s.present} $unit',
-    '• صفحات الحفظ: ${pagesOf(s.newQuarters)} صفحة',
-    if (s.readingQuarters > 0) '• صفحات القراءة العربية: ${pagesOf(s.readingQuarters)} صفحة',
+    // D247 وطلب المالك 2026-12-08: الأصناف الأربعة دائماً، كلٌّ بسطر وعدد صفحاته (ولو 0)، بلا نجمات
+    '• صفحات القراءة العربية: ${pagesOf(s.readingQuarters)} صفحة',
     '• صفحات المراجعة: ${pagesOf(s.reviewQuarters)} صفحة',
-    if (s.tathbeetQuarters > 0) '• صفحات التثبيت: ${pagesOf(s.tathbeetQuarters)} صفحة',
+    '• صفحات الحفظ: ${pagesOf(s.newQuarters)} صفحة',
+    '• صفحات التثبيت: ${pagesOf(s.tathbeetQuarters)} صفحة',
     if (s.activities.isNotEmpty) '• الأنشطة: ${s.activities.join('، ')}',
     for (final h in honors) '• التكريم: ${h.count} $unit (${h.title})',
-    '*${s.teacherGender == 'f' ? 'المحفظة' : 'المحفظ'}: ${s.teacher}',
+    '${s.teacherGender == 'f' ? 'المحفظة' : 'المحفظ'}: ${s.teacher}',
     s.center,
     '✨✨✨✨✨✨✨✨✨',
   ].join('\n');

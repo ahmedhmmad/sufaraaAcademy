@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sufaraa_app/core/offline_actions.dart';
 import 'package:sufaraa_app/core/providers.dart';
 import 'package:sufaraa_app/core/quran.dart';
 import 'package:sufaraa_app/features/students/student_form_screen.dart';
 import 'package:sufaraa_app/features/students/student_screen.dart';
+import 'package:sufaraa_app/features/today/circle_screen.dart';
 import 'package:sufaraa_app/features/today/work_screen.dart';
 import 'package:sufaraa_app/theme/brand.dart';
 
@@ -37,6 +39,21 @@ final _opts = {
   'hifz_programs': [{'code': 'hifz', 'name': 'تحفيظ', 'measure': 'quran'}, {'code': 'arabic_reading', 'name': 'قراءة عربية', 'measure': 'book'}],
   'course_programs': [],
 };
+
+class _FakeActions extends OfflineActions {
+  _FakeActions(super.ref, this.calls);
+  final List<String> calls;
+  @override
+  Future<void> setEnrollmentState({
+    required String circleId,
+    required String enrollmentId,
+    required String state,
+    String? pauseReason,
+    String? expectedReturn,
+    required String reason,
+  }) async =>
+      calls.add('$enrollmentId:$state');
+}
 
 Widget _app(Widget child, {Map<String, dynamic>? day}) => ProviderScope(
       overrides: [
@@ -126,5 +143,70 @@ void main() {
     await t.tap(find.text('قراءة عربية').last);
     await t.pumpAndSettle();
     expect(find.text('اتجاه الحفظ :'), findsNothing);
+  });
+
+  // تعديل D244 (مراجعة 2): الرصد الأسبوعي يمنع المتوقف والمنقطع كاليومي
+  final weekDay = {
+    ..._circleDay,
+    'recording_mode': 'weekly',
+    'week': {'start': '2026-11-17', 'end': '2026-11-23', 'scheduled_days': 5, 'last_week_end': null},
+    'students': [
+      (_circleDay['students'] as List)[0],
+      {...((_circleDay['students'] as List)[1] as Map<String, dynamic>), 'attendance_state': 'paused', 'pause_reason': 'intermittent'},
+    ],
+  };
+
+  testWidgets('الأسبوعي: لا تسجيل ولا رصد للمتوقف في شاشة الحلقة', (t) async {
+    await pump(t, const CircleScreen(circleId: 'c1'), day: weekDay);
+    expect(find.text('رصد إنجاز الأسبوع'), findsOneWidget);
+    expect(find.text('غيّر الحالة إلى «مسجّل» لتسجيل حضوره ورصده'), findsOneWidget);
+  });
+
+  // قرار المالك 2026-12-08 (تعديل D244): «حاضر» للمتقطّع يسأل «إعادته إلى مسجّل؟»، فتُطابَق الحالة قبل الحضور
+  Map<String, dynamic> dayWith(String state, String? reason) => {
+        ..._circleDay,
+        'students': [
+          (_circleDay['students'] as List)[0],
+          {...((_circleDay['students'] as List)[1] as Map<String, dynamic>), 'enrollment_id': 'e2', 'attendance_state': state, 'pause_reason': reason},
+        ],
+      };
+
+  testWidgets('المتقطّع: «حاضر» يسأل ثم يعيده مسجّلاً قبل الحضور', (t) async {
+    final fake = <String>[];
+    t.view.physicalSize = const Size(860, 5200);
+    t.view.devicePixelRatio = 2;
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        circleDayProvider('c1').overrideWith((ref) async => dayWith('paused', 'intermittent')),
+        selectedYmdProvider.overrideWithValue('2026-11-23'),
+        offlineActionsProvider.overrideWith((ref) => _FakeActions(ref, fake)),
+      ],
+      child: MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+        home: const CircleScreen(circleId: 'c1'),
+      ),
+    ));
+    await t.pumpAndSettle();
+    await t.tap(find.text('حاضر').last);
+    await t.pumpAndSettle();
+    expect(find.text('إعادته إلى «مسجّل»؟'), findsOneWidget);
+    await t.tap(find.text('نعم، أعده مسجّلاً'));
+    await t.pumpAndSettle();
+    expect(fake, ['e2:regular']);
+  });
+
+  testWidgets('المتوقف إجازةً: «حاضر» معطّل بلا سؤال', (t) async {
+    await pump(t, const CircleScreen(circleId: 'c1'), day: dayWith('paused', 'temporary'));
+    await t.tap(find.text('حاضر').last);
+    await t.pumpAndSettle();
+    expect(find.text('إعادته إلى «مسجّل»؟'), findsNothing);
+  });
+
+  testWidgets('الأسبوعي: شاشة الرصد بلا حفظ للمتوقف', (t) async {
+    await pump(t, const WorkScreen(circleId: 'c1', studentId: 's2'), day: weekDay);
+    expect(find.text('حفظ والانتقال للتالي'), findsNothing);
+    expect(find.text('غيّر الحالة إلى «مسجّل» لتسجيل حضوره ورصده'), findsOneWidget);
   });
 }

@@ -8,6 +8,7 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/outbox_op.dart';
+import 'attendance_tap.dart' show planAttendanceClear;
 
 /// المخزن المحلي لكل مستخدم (07 §1، spec/53 §2.1): ملف SQLite مشفر بـ SQLCipher باسم `user_<id>.db`،
 /// ومفتاحه العشوائي (256 بت) في التخزين الآمن. لا يفتح التطبيق إلا قاعدة المستخدم الداخل.
@@ -148,11 +149,10 @@ class LocalStore {
   /// فلا تحتاج إصداراً لا يُعرف دون اتصال. ما أُرسل مرة لا يُمس (قد يكون الخادم طبّقه).
   Future<String> enqueueAttendance(String circleId, String date, List<Map<String, dynamic>> items) async {
     return _db.transaction((tx) async {
-      final rows = await tx.query('outbox',
-          where: "op_type = ? and circle_id = ? and work_date = ? and status = 'pending' and attempts = 0",
-          whereArgs: [OutboxOp.studentAttendance, circleId, date],
-          orderBy: 'seq desc',
-          limit: 1);
+      // آخر عملية حضور أو مسح للحلقة واليوم: يُدمج فيها إن كانت حضوراً لم يُرسل؛ وبعد مسح لم يُرسل تُضاف عملية جديدة
+      // (الدمج في حضور قبل المسح يقلب الترتيب، فيمسح المسحُ ما اختير بعده)
+      final last = await _lastAttendanceOp(tx, circleId, date);
+      final rows = [if (last != null && last['op_type'] == OutboxOp.studentAttendance && last['attempts'] == 0) last];
       if (rows.isNotEmpty) {
         final op = OutboxOp.fromRow(rows.first);
         final merged = {
@@ -181,6 +181,48 @@ class LocalStore {
         'status': 'pending',
       });
       return id;
+    });
+  }
+
+  static Future<Map<String, Object?>?> _lastAttendanceOp(Transaction tx, String circleId, String date) async {
+    final rows = await tx.query('outbox',
+        where: "op_type in (?, ?) and circle_id = ? and work_date = ? and status = 'pending'",
+        whereArgs: [OutboxOp.studentAttendance, OutboxOp.studentAttendanceClear, circleId, date],
+        orderBy: 'seq desc',
+        limit: 1);
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  /// مسح حضور طلاب في يوم (ضغطة ثانية على الحالة، طلب المالك 2026-12-08)، دون اتصال كالحضور:
+  /// الخطة في planAttendanceClear: يُحذفون من كل حضور لم يُرسل، ويُصفّ `student_attendance.clear` لمن بقي له حضور
+  /// في اللقطة ([recorded]) أو في عملية لا تُعدَّل (حضور أُرسل أو طُبّق، أو نشاط للحلقة). يعيد عدد من صُفّ مسحهم للخادم.
+  Future<int> clearAttendance(String circleId, String date, List<String> studentIds, {required Set<String> recorded}) {
+    return _db.transaction((tx) async {
+      final rows = await tx.query('outbox',
+          where: "op_type in (?, ?) and circle_id = ? and work_date = ? and status in ('pending', 'needs_attention', 'applied')",
+          whereArgs: [OutboxOp.studentAttendance, OutboxOp.circleActivity, circleId, date],
+          orderBy: 'seq');
+      final plan = planAttendanceClear(rows.map(OutboxOp.fromRow).toList(), studentIds, recorded: recorded);
+      for (final e in plan.rewrite.entries) {
+        if (e.value == null) {
+          await tx.delete('outbox', where: "seq = ? and attempts = 0", whereArgs: [e.key]);
+        } else {
+          await tx.update('outbox', {'payload': jsonEncode(e.value)}, where: "seq = ? and attempts = 0", whereArgs: [e.key]);
+        }
+      }
+      final toServer = plan.toServer;
+      if (toServer.isEmpty) return 0;
+      final id = _uuid.v4();
+      await tx.insert('outbox', {
+        'op_id': id,
+        'op_type': OutboxOp.studentAttendanceClear,
+        'payload': jsonEncode({'p_circle': circleId, 'p_work_date': date, 'p_students': toServer, 'p_client_op_id': id}),
+        'circle_id': circleId,
+        'work_date': date,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'status': 'pending',
+      });
+      return toServer.length;
     });
   }
 

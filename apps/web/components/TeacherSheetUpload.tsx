@@ -396,7 +396,11 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
         p_rows: toSave.map((e) => (e.payload && ids.has(e.payload.student_id) ? { ...e.payload, student_id: ids.get(e.payload.student_id)! } : e.payload)),
       });
       if (!res.ok) return setError((res.row ? `الصف ${res.row}${(() => { const e = toSave.find((x) => x.r.row === res.row); return e ? ` («${e.r.name}»)` : ''; })()}: ` : '') + res.message + failNote + (made ? ` (سُجِّل ${ids.size} طالباً جديداً؛ يُربطون تلقائياً عند إعادة رفع الملف)` : ''));
-      const sk = res.data.skipped.length ? `؛ وتُخطّيت الأجزاء والخطة لـ${res.data.skipped.length} (بلا صلاحية)` : '';
+      const perm = res.data.skipped.filter((s) => s.reason === 'progress_needs_permission');
+      // تعديل D244 (مراجعة 2): المتوقف والمنقطع لا يُرصد لهم عمل من الملف، ويُذكر صفّهم
+      const inactive = res.data.skipped.filter((s) => s.reason === 'enrollment_not_regular').map((s) => s.row);
+      const sk = (perm.length ? `؛ وتُخطّيت الأجزاء والخطة لـ${perm.length} (بلا صلاحية)` : '')
+        + (inactive.length ? `؛ ولم يُرصد عمل للمتوقفين والمنقطعين في الصفوف ${inactive.join('، ')}` : '');
       const nw = made ? `، منهم ${made} طالباً جديداً «بيانات ناقصة» (يُكمل رقم هويته من ملفه)` : '';
       setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${nw}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.${failNote}`);
       setSheet(null);

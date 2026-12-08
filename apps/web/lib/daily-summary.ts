@@ -56,14 +56,14 @@ export function dailySummaryText(s: DailySummary): string {
     `👑 ${s.circle} 👑`,
     `• ${enrolledLabel}: ${s.enrolled} ${unit}`,
     `• ${presentLabel}: ${s.present} ${unit}`,
-    `• صفحات الحفظ: ${pagesOf(s.newQuarters)} صفحة`,
-    // D247: كل صنف على حدة؛ القراءة العربية والتثبيت يظهران إن سُجّل منهما شيء اليوم
-    ...(s.readingQuarters > 0 ? [`• صفحات القراءة العربية: ${pagesOf(s.readingQuarters)} صفحة`] : []),
+    // D247 وطلب المالك 2026-12-08: الأصناف الأربعة دائماً، كلٌّ بسطر وعدد صفحاته (ولو 0)، بلا نجمات
+    `• صفحات القراءة العربية: ${pagesOf(s.readingQuarters)} صفحة`,
     `• صفحات المراجعة: ${pagesOf(s.reviewQuarters)} صفحة`,
-    ...((s.tathbeetQuarters ?? 0) > 0 ? [`• صفحات التثبيت: ${pagesOf(s.tathbeetQuarters ?? 0)} صفحة`] : []),
+    `• صفحات الحفظ: ${pagesOf(s.newQuarters)} صفحة`,
+    `• صفحات التثبيت: ${pagesOf(s.tathbeetQuarters ?? 0)} صفحة`,
     ...(s.activities.length ? [`• الأنشطة: ${s.activities.join('، ')}`] : []),
     ...honors.map((h) => `• التكريم: ${h.count} ${unit} (${h.title})`),
-    `*${s.teacherGender === 'f' ? 'المحفظة' : 'المحفظ'}: ${s.teacher}`,
+    `${s.teacherGender === 'f' ? 'المحفظة' : 'المحفظ'}: ${s.teacher}`,
     s.center,
     '✨✨✨✨✨✨✨✨✨',
   ].join('\n');

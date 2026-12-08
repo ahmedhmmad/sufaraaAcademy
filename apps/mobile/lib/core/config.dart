@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -15,8 +16,10 @@ const academyDomain = String.fromEnvironment('ACADEMY_DOMAIN', defaultValue: 'ac
 /// (مشرف، مدير...) إلا ما يراه بصفته معلماً. يرسله عميل Supabase ومسارات الويب (المزامنة والملفات).
 const sessionRoleHeaders = {'x-sufraa-role': 'teacher'};
 
-/// نسخة التطبيق للمقارنة مع min_app_version.
-const appVersion = '1.3.1';
+/// نسخة التطبيق للعرض في «حسابي» وللمقارنة مع min_app_version. كانت ثابتة على 1.3.1 منذ إصدارها فلم تتبع pubspec.
+/// test/config_test.dart يفشل إن اختلفت عن `version:` في pubspec.yaml، ويمكن تمريرها عند البناء:
+/// `flutter build --dart-define=APP_VERSION=x.y.z`.
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.4.7');
 
 /// إعداد العميل من GET /api/v1/config (D1): التطبيق لا يضمّن عنوان Supabase، ويحفظ آخر قيمة.
 class AppConfig {
@@ -38,9 +41,25 @@ class AppConfig {
         maintenance: j['maintenance'] == true,
       );
 
-  /// يقرأ الإعداد من الخادم، وعند الانقطاع آخر قيمة محفوظة. يرمي إن لم يوجد أيهما.
-  static Future<AppConfig> load({http.Client? client}) async {
+  /// آخر إعداد محفوظ يُعاد فوراً، ويُحدَّث من الخادم في الخلفية ([onFresh] بالجديد):
+  /// كان التطبيق ينتظر الشبكة (حتى 10 ثوانٍ) قبل أن يظهر شيء في كل فتح.
+  /// بلا محفوظ: ينتظر الخادم. يرمي إن لم يوجد أيهما.
+  static Future<AppConfig> load({http.Client? client, void Function(AppConfig fresh)? onFresh}) async {
     final prefs = await SharedPreferences.getInstance();
+    final cached = prefs.getString(_cacheKey);
+    if (cached != null) {
+      final c = AppConfig.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+      unawaited(_fetch(prefs, client).then((f) {
+        if (f != null) onFresh?.call(f);
+      }));
+      return c;
+    }
+    final f = await _fetch(prefs, client);
+    if (f == null) throw const ConfigUnavailable();
+    return f;
+  }
+
+  static Future<AppConfig?> _fetch(SharedPreferences prefs, http.Client? client) async {
     try {
       final res = await (client ?? http.Client())
           .get(Uri.parse('$apiBase/api/v1/config'))
@@ -53,8 +72,7 @@ class AppConfig {
       // نكمل بالمحفوظ
     }
     final cached = prefs.getString(_cacheKey);
-    if (cached == null) throw const ConfigUnavailable();
-    return AppConfig.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+    return cached == null ? null : AppConfig.fromJson(jsonDecode(cached) as Map<String, dynamic>);
   }
 }
 

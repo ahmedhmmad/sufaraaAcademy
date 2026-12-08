@@ -332,6 +332,18 @@ class _NextStep extends StatelessWidget {
             padding: EdgeInsets.only(top: 8),
             child: Text('سجّل حضورك أولاً ليُفعَّل', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
           ),
+        // شاشة اليوم (فيها اختيار التاريخ) متاحة دائماً: كان طريقها الوحيد «بدء الحلقة» المقفل إن لم تنعقد الحلقة اليوم
+        // أو لم يُقرّ المعلم، فلا يرصد معلم الحلقة الواحدة يوماً سابقاً (من له حلقات كثيرة تنعقد إحداها غالباً)
+        if (day['locked'] != true)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: start,
+              style: TextButton.styleFrom(foregroundColor: Brand.goldText),
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: const Text('اختيار يوم آخر', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
       ]),
     );
   }
@@ -442,7 +454,7 @@ class _Today extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _WhatsAppButton(
-                label: summaries.length > 1 ? 'واتساب: ${s['circle']}' : 'إرسال واتساب إلى جروب المركز',
+                label: summaries.length > 1 ? 'أرسل من واتسابك: ${s['circle']}' : 'أرسل من واتسابك إلى جروب المركز',
                 text: dailySummaryText(DailySummary.fromJson(s, date: date, teacher: teacher, teacherGender: teacherGender)),
               ),
             ),
@@ -473,10 +485,37 @@ class _WhatsAppButton extends StatelessWidget {
             side: BorderSide(color: StatusColors.ok.bd),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
-          icon: const Icon(Icons.chat_outlined, size: 18),
+          icon: const WhatsAppSendIcon(),
           label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
       );
+}
+
+/// أيقونة «يُرسل من واتساب المعلم» (طلب المالك 2026-12-08): فقاعة محادثة بسماعة هاتف كشعار واتساب،
+/// وعلامة إرسال في زاويتها. من أيقونات Material وبلون الزر نفسه (لا ألوان جديدة).
+class WhatsAppSendIcon extends StatelessWidget {
+  const WhatsAppSendIcon({super.key, this.size = 22});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = IconTheme.of(context).color;
+    return SizedBox(
+      width: size + 4,
+      height: size,
+      child: Stack(clipBehavior: Clip.none, children: [
+        Icon(Icons.chat_bubble_outline, size: size, color: color),
+        Positioned.fill(
+          child: Align(alignment: const Alignment(0, -0.15), child: Icon(Icons.phone, size: size * 0.45, color: color)),
+        ),
+        PositionedDirectional(
+          end: -2,
+          bottom: -3,
+          child: Icon(Icons.send, size: size * 0.48, color: color),
+        ),
+      ]),
+    );
+  }
 }
 
 /// «بحاجة إلى انتباهك»: من تحتاج خطتهم مراجعة (D147)

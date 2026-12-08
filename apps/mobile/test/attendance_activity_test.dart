@@ -53,7 +53,7 @@ void main() {
   test('D244: المتوقف إجازةً والمنقطع لا يُسجَّل لهما حضور، والمتقطّع يُسجَّل', () {
     expect(isAttendanceBlocked({'attendance_state': 'lapsed'}), true);
     expect(isAttendanceBlocked({'attendance_state': 'paused', 'pause_reason': 'temporary'}), true);
-    expect(isAttendanceBlocked({'attendance_state': 'paused', 'pause_reason': 'intermittent'}), false);
+    expect(isAttendanceBlocked({'attendance_state': 'paused', 'pause_reason': 'intermittent'}), true); // تعديل المالك 2026-12-08
     expect(isAttendanceBlocked({'attendance_state': 'regular'}), false);
   });
 }

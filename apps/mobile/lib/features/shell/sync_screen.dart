@@ -30,6 +30,7 @@ const _opLabels = {
   OutboxOp.examScores: 'رصد درجات اختبار',
   OutboxOp.enrollmentState: 'حالة تسجيل طالب',
   OutboxOp.circleActivity: 'نشاط للحلقة',
+  OutboxOp.studentAttendanceClear: 'إلغاء حضور طالب',
   OutboxOp.weeklyAttendance: 'حضور الأسبوع',
 };
 
