@@ -60,6 +60,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const TABS = [
     ...(isCenterSup ? [['center', `بانتظار اعتماد المركز (${centerPending.length})`]] : []),
     ...(approval ? [['pending', `بانتظار الموافقة (${approval.pending.length})`]] : []),
+    ...(rerequest.length ? [['rejected', `رفضتها الإدارة (${rerequest.length})`]] : []),
     ['log', `السجل (${rows.length})`],
     ...(canRequest ? [['request', 'طلب شهادة']] : []),
   ] as [string, string][];
@@ -103,7 +104,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
         </Section>
       ) : null}
 
-      {(tab === 'center' || tab === 'pending') && rerequest.length ? (
+      {tab === 'rejected' && rerequest.length ? (
         <Section title={`رفضتها الإدارة (${rerequest.length})`} subtitle="تبقى نتيجة الطالب وإنهاء برنامجه؛ أعد طلب الشهادة (بعد تصحيح القالب مثلاً) فتذهب إلى الإدارة مباشرة">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
             <RerequestBox items={rerequest} />

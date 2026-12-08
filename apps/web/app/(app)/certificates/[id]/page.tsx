@@ -4,7 +4,7 @@ import { Badge, Card, Notice, PageHeader } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { CERT_KIND as KIND_AR, CERT_STATUS } from '@/lib/labels';
-import { IssueButton, RevokePanel, TemplateChange } from '../CertForms';
+import { IssueButton, RerequestBox, RevokePanel, TemplateChange, type Rerequestable } from '../CertForms';
 
 interface Detail {
   id: string; serial: string; status: string; student: string; center: string; verify_code: string; created_at: string; issued_at: string | null;
@@ -20,6 +20,12 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
   const { data } = await supabase.rpc('certificate_detail', { p_cert: id });
   if (!data) notFound();
   const c = data as Detail;
+  // الشهادة المرفوضة من الإدارة: زر إعادة الطلب هنا أيضاً (لمن يملكه، والقاعدة تفرض الشروط)
+  let rerequest: Rerequestable[] = [];
+  if (c.status === 'rejected') {
+    const { data: rr } = await supabase.rpc('rerequestable_certificates');
+    rerequest = ((rr ?? []) as Rerequestable[]).filter((r) => r.id === c.id);
+  }
   const st = CERT_STATUS[c.status] ?? { label: c.status, tone: 'gray' as const };
   return (
     <>
@@ -54,6 +60,13 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
           {c.decision_note ? <div className="mt-3"><Notice kind="info">ملاحظة: {c.decision_note}</Notice></div> : null}
           {c.revoke_reason ? <div className="mt-3"><Notice kind="error">أُلغيت: {c.revoke_reason}</Notice></div> : null}
         </Card>
+
+        {rerequest.length ? (
+          <Card title="إعادة طلب الشهادة">
+            <p className="mb-3 text-sm text-ink-muted">رفضتها الإدارة وبقيت نتيجة الطالب وإنهاء برنامجه؛ أعد طلبها فتذهب إلى الإدارة مباشرة برقم جديد.</p>
+            <RerequestBox items={rerequest} />
+          </Card>
+        ) : null}
 
         {c.status === 'rendering' ? (
           <Card title="الإصدار">
