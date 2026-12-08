@@ -1,6 +1,6 @@
 -- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة: قالب لكل برنامج، والإنشاء بلجنة من معلمي المركز، والرصد لأي عضو.
 begin;
-select plan(83);
+select plan(87);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -78,6 +78,19 @@ select is((select exam_template_id is null from public.hifz_programs where code 
 select is((select t.kind || ' ' || t.name || ' ' || (t.criteria ->> 'pass_mark') || ' ' || (t.criteria -> 'items' -> 0 ->> 'key')
              from public.hifz_programs h join public.evaluation_templates t on t.id = h.exam_template_id where h.code = 'arabic_reading'),
   'program_final program:arabic_reading 60 mark', 'القالب مربوط بالبرنامج');
+
+-- قالب البرنامج يُدار من الإعدادات فقط، ولا يُستعمل لاختبار عادي (مراجعة task-3)
+select pg_temp.login('a0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select is(pg_temp.err($$select public.upsert_evaluation_template('قالب', 'program_final', '{"items":[{"key":"mark","label":"الدرجة","weight":100,"max":100}],"penalties":{"mistake":0,"hesitation":0},"pass_mark":60}', '[{"min":0,"label":"راسب"}]', null)$$),
+  'validation_failed', 'لا يُنشأ قالب program_final من شاشة القوالب');
+select is(pg_temp.err($$select public.upsert_evaluation_template('program:arabic_reading', 'juz_test', '{"items":[{"key":"mark","label":"الدرجة","weight":100,"max":100}],"penalties":{"mistake":0,"hesitation":0},"pass_mark":60}', '[{"min":0,"label":"راسب"}]', null)$$),
+  'validation_failed', 'ولا يُعدَّل قالب البرنامج باسمه');
+select is(pg_temp.err($$select public.set_evaluation_template_active((select exam_template_id from public.hifz_programs where code = 'arabic_reading'), false)$$),
+  'invalid_state|program_template_managed_in_settings', 'ولا يُوقف من شاشة القوالب');
+select is(pg_temp.err($$select public.create_exam('اختبار', 'juz_test', (select exam_template_id from public.hifz_programs where code = 'arabic_reading'), null, p_circle => 'c1000000-0000-0000-0000-000000000002')$$),
+  'invalid_state|template_kind_mismatch', 'ولا يُستعمل قالب البرنامج لاختبار عادي');
+reset role;
 
 -- ---------------------------------------------------------------- الإنشاء
 select pg_temp.login('a0000000-0000-0000-0000-000000000005');

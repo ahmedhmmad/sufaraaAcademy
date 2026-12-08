@@ -22,7 +22,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
   const { supabase, me } = await requireSession();
   if (!can(me, 'evaluation_templates.manage') && !can(me, 'exams.create') && !me.memberships.length) notFound();
 
-  const { data, error } = await supabase.from('evaluation_templates').select('*').order('name').order('version', { ascending: false });
+  const { data, error } = await supabase.from('evaluation_templates').select('*').neq('kind', 'program_final').order('name').order('version', { ascending: false });
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as TemplateRow[];
   const manage = can(me, 'evaluation_templates.manage');

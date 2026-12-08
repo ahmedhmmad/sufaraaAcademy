@@ -25,13 +25,36 @@ declare
   v_def text;
   v_new text;
 begin
-  foreach v_fn in array array['private.create_exam(text,text,uuid,uuid,uuid,uuid[],int,int,timestamptz,uuid,uuid)',
-                              'private.upsert_evaluation_template(text,text,jsonb,jsonb,uuid)'] loop
-    v_def := pg_get_functiondef(v_fn::regprocedure);
-    v_new := replace(v_def, $q$'course_final', 'course_test')$q$, $q$'course_final', 'course_test', 'program_final')$q$);
-    if v_new = v_def then raise exception 'kind list not found in %', v_fn; end if;
-    execute v_new;
-  end loop;
+  -- create_exam يقبل النوع، وقالب البرنامج لا يصلح إلا لاختبار برنامج (والعكس)
+  v_fn := 'private.create_exam(text,text,uuid,uuid,uuid,uuid[],int,int,timestamptz,uuid,uuid)';
+  v_def := pg_get_functiondef(v_fn::regprocedure);
+  v_new := replace(v_def, $q$'course_final', 'course_test')$q$, $q$'course_final', 'course_test', 'program_final')$q$);
+  v_new := replace(v_new, $q$if (t.kind like 'course%') <> (p_kind like 'course%') then$q$,
+                          $q$if (t.kind like 'course%') <> (p_kind like 'course%') or (t.kind = 'program_final') <> (p_kind = 'program_final') then$q$);
+  if v_new = v_def or v_new not like '%program_final'') <> (p_kind%' then raise exception 'create_exam patch failed'; end if;
+  execute v_new;
+
+  -- قالب البرنامج (program_final، الاسم 'program:<code>') لا يُنشأ ولا يُعدَّل من شاشة القوالب:
+  -- قائمة الأنواع فيها تبقى بلا program_final، ويُرفض الاسم المحجوز؛ set_program_exam_template يكتب الصف بنفسه
+  v_fn := 'private.upsert_evaluation_template(text,text,jsonb,jsonb,uuid)';
+  v_def := pg_get_functiondef(v_fn::regprocedure);
+  v_new := replace(v_def, $q$  -- إصدار جديد: النوع ثابت لاسم القالب$q$,
+                          $q$  if v_name like 'program:%' then
+    perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('name')));
+  end if;
+  -- إصدار جديد: النوع ثابت لاسم القالب$q$);
+  if v_new = v_def then raise exception 'upsert_evaluation_template patch failed'; end if;
+  execute v_new;
+
+  v_fn := 'private.set_evaluation_template_active(uuid,boolean)';
+  v_def := pg_get_functiondef(v_fn::regprocedure);
+  v_new := replace(v_def, $q$  if p_active is null then$q$,
+                          $q$  if t.kind = 'program_final' then
+    perform private.raise_error('invalid_state', jsonb_build_object('reason', 'program_template_managed_in_settings'));
+  end if;
+  if p_active is null then$q$);
+  if v_new = v_def then raise exception 'set_evaluation_template_active patch failed'; end if;
+  execute v_new;
 end
 $do$;
 

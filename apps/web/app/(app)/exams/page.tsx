@@ -61,7 +61,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   let students: { id: string; name: string; center_id: string }[] = [];
   if (canCreate) {
     const [{ data: t }, { data: s }, { data: st }] = await checkedAll([
-      supabase.from('evaluation_templates').select('id, name, kind, version').eq('active', true).order('name'),
+      supabase.from('evaluation_templates').select('id, name, kind, version').eq('active', true).neq('kind', 'program_final').order('name'),
       supabase.from('center_memberships').select('user_id, center_id, profiles(full_name)').eq('active', true).limit(1000),
       supabase.from('students').select('id, home_center_id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').order('created_at').limit(5000),
     ]);
