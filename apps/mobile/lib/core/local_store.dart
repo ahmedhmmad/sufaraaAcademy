@@ -8,6 +8,7 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/outbox_op.dart';
+import 'attendance_tap.dart' show planAttendanceClear;
 
 /// المخزن المحلي لكل مستخدم (07 §1، spec/53 §2.1): ملف SQLite مشفر بـ SQLCipher باسم `user_<id>.db`،
 /// ومفتاحه العشوائي (256 بت) في التخزين الآمن. لا يفتح التطبيق إلا قاعدة المستخدم الداخل.
@@ -193,34 +194,23 @@ class LocalStore {
   }
 
   /// مسح حضور طلاب في يوم (ضغطة ثانية على الحالة، طلب المالك 2026-12-08)، دون اتصال كالحضور:
-  /// يُحذف اختيارهم من آخر عملية حضور لم تُرسل، ويُصفّ `student_attendance.clear` لمن له حضور في الخادم
-  /// ([recorded]: في اللقطة) أو في عملية أُرسلت أو طُبّقت ولم تصل لقطتها. يعيد عدد من صُفّ مسحهم للخادم.
+  /// الخطة في planAttendanceClear: يُحذفون من كل حضور لم يُرسل، ويُصفّ `student_attendance.clear` لمن بقي له حضور
+  /// في اللقطة ([recorded]) أو في عملية لا تُعدَّل (حضور أُرسل أو طُبّق، أو نشاط للحلقة). يعيد عدد من صُفّ مسحهم للخادم.
   Future<int> clearAttendance(String circleId, String date, List<String> studentIds, {required Set<String> recorded}) {
     return _db.transaction((tx) async {
-      final ids = studentIds.toSet();
-      final last = await _lastAttendanceOp(tx, circleId, date);
-      if (last != null && last['op_type'] == OutboxOp.studentAttendance && last['attempts'] == 0) {
-        final op = OutboxOp.fromRow(last);
-        final items = ((op.payload['p_items'] as List?) ?? const []).cast<Map>().where((it) => !ids.contains(it['student_id'])).toList();
-        if (items.isEmpty) {
-          await tx.delete('outbox', where: 'seq = ?', whereArgs: [op.seq]);
+      final rows = await tx.query('outbox',
+          where: "op_type in (?, ?) and circle_id = ? and work_date = ? and status in ('pending', 'needs_attention', 'applied')",
+          whereArgs: [OutboxOp.studentAttendance, OutboxOp.circleActivity, circleId, date],
+          orderBy: 'seq');
+      final plan = planAttendanceClear(rows.map(OutboxOp.fromRow).toList(), studentIds, recorded: recorded);
+      for (final e in plan.rewrite.entries) {
+        if (e.value == null) {
+          await tx.delete('outbox', where: "seq = ? and attempts = 0", whereArgs: [e.key]);
         } else {
-          await tx.update('outbox', {'payload': jsonEncode({...op.payload, 'p_items': items})}, where: 'seq = ?', whereArgs: [op.seq]);
+          await tx.update('outbox', {'payload': jsonEncode(e.value)}, where: "seq = ? and attempts = 0", whereArgs: [e.key]);
         }
       }
-      final sent = <String>{};
-      final rows = await tx.query('outbox',
-          where: "op_type in (?, ?) and circle_id = ? and work_date = ? and (status in ('applied', 'needs_attention') or (status = 'pending' and attempts > 0))",
-          whereArgs: [OutboxOp.studentAttendance, OutboxOp.circleActivity, circleId, date]);
-      for (final o in rows.map(OutboxOp.fromRow)) {
-        final p = o.payload;
-        sent.addAll([
-          for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>()) '${it['student_id']}',
-          for (final s in ((p['p_students'] as List?) ?? const [])) '$s',
-          for (final s in ((p['p_absent'] as List?) ?? const [])) '$s',
-        ]);
-      }
-      final toServer = [for (final s in ids) if (recorded.contains(s) || sent.contains(s)) s];
+      final toServer = plan.toServer;
       if (toServer.isEmpty) return 0;
       final id = _uuid.v4();
       await tx.insert('outbox', {

@@ -27,10 +27,15 @@ class _BootstrapState extends State<_Bootstrap> {
   late Future<AppConfig> _config = _init();
 
   Future<AppConfig> _init() async {
-    // المحفوظ فوراً والتحديث في الخلفية؛ إن أعلن الخادم صيانة أو نسخة دنيا أحدث تُعرض حالتها
+    // المحفوظ فوراً والتحديث في الخلفية؛ إن تغيّرت حالة الصيانة أو النسخة الدنيا (بدءاً أو انتهاءً) يُعاد التهيؤ
+    // بالإعداد الجديد (صار المحفوظ). ما حُفظ في الطابور باقٍ، وما لم يُحفظ في الشاشة قد يضيع عند ظهور الصيانة.
+    AppConfig? cached;
     final config = await AppConfig.load(onFresh: (fresh) {
-      if ((fresh.updateRequired || fresh.maintenance) && mounted) setState(() => _config = Future.value(fresh));
+      final c = cached;
+      if (c == null || !mounted) return;
+      if (fresh.updateRequired != c.updateRequired || fresh.maintenance != c.maintenance) setState(() => _config = _init());
     });
+    cached = config;
     if (!config.updateRequired && !config.maintenance) {
       try {
         Supabase.instance.client;
