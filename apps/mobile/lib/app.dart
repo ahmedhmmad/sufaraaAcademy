@@ -15,6 +15,7 @@ import 'features/messages/conversation_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/messages/notifications_screen.dart';
 import 'features/reports/exam_sheet_screen.dart';
+import 'features/exams/exams_screen.dart';
 import 'features/reports/program_exam_create_screen.dart';
 import 'features/reports/monthly_report_screen.dart';
 import 'features/reports/report_table_screen.dart';
@@ -128,7 +129,8 @@ final _router = GoRouter(
     GoRoute(path: '/conversation/:id', builder: (_, s) => ConversationScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/report/:id', builder: (_, s) => MonthlyReportScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/exam/new', builder: (_, _) => const ProgramExamCreateScreen()),
-    GoRoute(path: '/exam/:id',builder: (_, s) => ExamSheetScreen(id: s.pathParameters['id']!)),
+    GoRoute(path: '/exams', builder: (_, _) => const ExamsScreen()),
+    GoRoute(path: '/exam/:id', builder: (_, s) => ExamSheetScreen(id: s.pathParameters['id']!)),
     GoRoute(
       path: '/circle/:id',
       builder: (_, s) => CircleScreen(circleId: s.pathParameters['id']!),
