@@ -82,7 +82,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       const course = active.type === 'course';
       const [center, previousWork, reportHints] = await Promise.all([
         supabase.from('centers').select('name').eq('id', board.circle.center_id).maybeSingle(),
-        course ? {} : loadWorkHistory(supabase, board.students, day.date),
+        course ? {} : loadWorkHistory(supabase, active.id, board.students, day.date),
         course ? {} : reportStarts(supabase, active.id),
       ]);
       centerName = center.data?.name ?? '';

@@ -1,7 +1,7 @@
 -- spec/106: فصل التقدّم بين البرامج. رصد «تحسين التلاوة» لا يدخل إنجاز التحفيظ ولا بدايته، ولكل برنامج بدايته وسجله؛
 -- والعمل بلا برنامج (الصفوف القديمة) تحفيظ.
 begin;
-select plan(27);
+select plan(30);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -72,29 +72,45 @@ select is(jsonb_array_length(public.list_student_work('51000000-0000-0000-0000-0
 reset role;
 
 -- سجل لوحة التسجيل بطلب واحد (circle_work_history): أعمال برنامج الطالب الحالي فقط، بحد لكل طالب، ومعها آخر حفظ جديد
-select is(jsonb_array_length(public.circle_work_history(array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001'), 2,
+select is(jsonb_array_length(public.circle_work_history('c1000000-0000-0000-0000-00000000000a', array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001'), 2,
   'سجل اللوحة: عملا التحفيظ وحدهما (لا تحسين التلاوة)');
-select is((public.circle_work_history(array['51000000-0000-0000-0000-000000000001']::uuid[], 1, current_date) -> '51000000-0000-0000-0000-000000000001' -> 0 ->> 'end_idx')::int, pg_temp.idx(2, 5),
+select is((public.circle_work_history('c1000000-0000-0000-0000-00000000000a', array['51000000-0000-0000-0000-000000000001']::uuid[], 1, current_date) -> '51000000-0000-0000-0000-000000000001' -> 0 ->> 'end_idx')::int, pg_temp.idx(2, 5),
   'بحد 1: آخر عمل تحفيظ البقرة 5 ولو سُجّل تحسين التلاوة بعده');
 savepoint hist;
 insert into public.student_work (student_id, circle_id, center_id, entered_by, work_date, kind, quarters, start_idx, end_idx, program) values
   ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a',
    'a0000000-0000-0000-0000-000000000003', current_date - 1, 'review', 1, pg_temp.idx(1, 1), pg_temp.idx(1, 7), null);
-select is((select array_agg(x ->> 'kind' order by ord) from jsonb_array_elements(public.circle_work_history(array['51000000-0000-0000-0000-000000000001']::uuid[], 1, current_date) -> '51000000-0000-0000-0000-000000000001') with ordinality as t(x, ord)),
+select is((select array_agg(x ->> 'kind' order by ord) from jsonb_array_elements(public.circle_work_history('c1000000-0000-0000-0000-00000000000a', array['51000000-0000-0000-0000-000000000001']::uuid[], 1, current_date) -> '51000000-0000-0000-0000-000000000001') with ordinality as t(x, ord)),
   array['review', 'new_memorization'], 'بعد مراجعة أحدث: يُضاف آخر حفظ جديد خارج الحد');
 rollback to savepoint hist;
 savepoint hist2;
 reset role;
 update public.enrollments set program = 'tajweed_improvement' where student_id = '51000000-0000-0000-0000-000000000001';
 set local role authenticated;
-select is((public.circle_work_history(array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001' -> 0 ->> 'program'), 'tajweed_improvement',
+select is((public.circle_work_history('c1000000-0000-0000-0000-00000000000a', array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001' -> 0 ->> 'program'), 'tajweed_improvement',
   'برنامجه الحالي تحسين التلاوة: سجله تحسين التلاوة');
-select is(jsonb_array_length(public.circle_work_history(array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001'), 1, 'وحده');
+select is(jsonb_array_length(public.circle_work_history('c1000000-0000-0000-0000-00000000000a', array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001'), 1, 'وحده');
 rollback to savepoint hist2;
+savepoint hist3;
+reset role;
+insert into public.circles (id, center_id, name, type, gender) values
+  ('c1000000-0000-0000-0000-00000000000b', 'c0000000-0000-0000-0000-00000000000a', 'حلقة أ2', 'hifz', 'mixed'),
+  ('c1000000-0000-0000-0000-00000000000c', 'c0000000-0000-0000-0000-00000000000a', 'حلقة أ3', 'hifz', 'mixed');
+insert into public.enrollments (student_id, circle_id, start_date, program, status, end_date) values
+  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', current_date - 5, 'tajweed_improvement', 'active', null),
+  ('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000c', current_date - 4, 'tajweed_improvement', 'transferred', current_date);
+set local role authenticated;
+select is(jsonb_array_length(public.circle_work_history('c1000000-0000-0000-0000-00000000000a', array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001'), 2,
+  'تسجيلان نشطان ببرنامجين: سجل لوحة الحلقة ببرنامج تسجيله فيها (التحفيظ)');
+select is((public.circle_work_history('c1000000-0000-0000-0000-00000000000b', array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001' -> 0 ->> 'program'), 'tajweed_improvement',
+  'وفي الحلقة الأخرى ببرنامجها (تحسين التلاوة)');
+select is(jsonb_array_length(public.circle_work_history('c1000000-0000-0000-0000-00000000000c', array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) -> '51000000-0000-0000-0000-000000000001'), 2,
+  'تسجيل منقول ينتهي اليوم لا يُعتمد (القديم كان يقبله): تحفيظ');
+rollback to savepoint hist3;
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');
 set local role authenticated;
-select ok(not (public.circle_work_history(array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) ? '51000000-0000-0000-0000-000000000001'), 'من لا يقرأ تسميع الطالب لا يرى سجله');
+select ok(not (public.circle_work_history('c1000000-0000-0000-0000-00000000000a', array['51000000-0000-0000-0000-000000000001']::uuid[], 12, current_date) ? '51000000-0000-0000-0000-000000000001'), 'من لا يقرأ تسميع الطالب لا يرى سجله');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 

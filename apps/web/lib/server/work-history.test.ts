@@ -17,15 +17,15 @@ describe('سجل لوحة التسجيل بطلب واحد (spec/106)', () => {
       ],
       b: [],
     };
-    const h = await loadWorkHistory(fake(data, calls), [{ student_id: 'a' }, { student_id: 'b' }], '2026-12-01');
-    expect(calls).toEqual([['circle_work_history', { p_students: ['a', 'b'], p_limit: 12, p_before: '2026-12-01' }]]);
+    const h = await loadWorkHistory(fake(data, calls), 'c1', [{ student_id: 'a' }, { student_id: 'b' }], '2026-12-01');
+    expect(calls).toEqual([['circle_work_history', { p_circle: 'c1', p_students: ['a', 'b'], p_limit: 12, p_before: '2026-12-01' }]]);
     expect(h.a!.find((x) => x.kind === 'new_memorization')).toEqual({ date: '2026-11-01', kind: 'new_memorization', quarters: 4, note: 'x', start: 8, end: 500, program: 'hifz' });
     expect(h.b).toBeUndefined();
   });
 
   it('بلا طلاب لا طلب', async () => {
     const calls: unknown[][] = [];
-    expect(await loadWorkHistory(fake({}, calls), [], '2026-12-01')).toEqual({});
+    expect(await loadWorkHistory(fake({}, calls), 'c1', [], '2026-12-01')).toEqual({});
     expect(calls).toEqual([]);
   });
 });

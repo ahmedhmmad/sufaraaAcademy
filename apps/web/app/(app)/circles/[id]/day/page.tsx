@@ -92,7 +92,7 @@ export default async function CircleDayPage({
   if (closuresRes.error) throw new Error(closuresRes.error.message);
   const closures = closuresRes.data ?? [];
   // التحفيظ: لوحة التسجيل الكاملة نفسها التي في «اليوم» للمعلم (من سورة/آية إلى سورة/آية، والبداية المقترحة، والسجل)
-  const [history, starts] = day.circle.type === 'course' ? [{}, {}] : await Promise.all([loadWorkHistory(supabase, day.students, day.date), reportStarts(supabase, id)]);
+  const [history, starts] = day.circle.type === 'course' ? [{}, {}] : await Promise.all([loadWorkHistory(supabase, id, day.students, day.date), reportStarts(supabase, id)]);
   const main = (teachers ?? []).find((t) => t.kind === 'main');
   const mainName = (main?.profiles as unknown as { full_name: string } | null)?.full_name;
 
