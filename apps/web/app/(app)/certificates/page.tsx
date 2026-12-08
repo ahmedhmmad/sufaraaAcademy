@@ -6,7 +6,7 @@ import { cell, DataTable, ListHeader, primaryLink } from '@/components/ListKit';
 import { requireSession } from '@/lib/server/session';
 import { CERT_KIND as KIND_AR, CERT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
-import { ApprovalBox, CenterApprovalBox, RequestCertificate, type CenterPending, type Pending, type Signer } from './CertForms';
+import { ApprovalBox, CenterApprovalBox, RequestCertificate, RerequestBox, type CenterPending, type Pending, type Rerequestable, type Signer } from './CertForms';
 
 interface Row { id: string; serial: string; status: string; kind: string; title: string; student: string; center: string; created_at: string; issued_at: string | null; related: string | null }
 const SORTS = { date: 'التاريخ', student: 'الطالب', title: 'الشهادة', center: 'المركز', status: 'الحالة' } as const;
@@ -51,6 +51,12 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     if (error) throw new Error(error.message);
     centerPending = (data ?? []) as CenterPending[];
   }
+  // ما رفضته الإدارة ويعاد طلبه: لمشرف المركز ومن يوافق
+  let rerequest: Rerequestable[] = [];
+  if (isCenterSup || canApprove) {
+    const { data } = await supabase.rpc('rerequestable_certificates');
+    rerequest = (data ?? []) as Rerequestable[];
+  }
   const TABS = [
     ...(isCenterSup ? [['center', `بانتظار اعتماد المركز (${centerPending.length})`]] : []),
     ...(approval ? [['pending', `بانتظار الموافقة (${approval.pending.length})`]] : []),
@@ -90,9 +96,17 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       <TabBar base="/certificates" tabs={TABS} current={tab} label="أقسام الشهادات" />
 
       {tab === 'center' && isCenterSup ? (
-        <Section title="بانتظار اعتماد المركز" subtitle="كشف الناجحين في اختبار البرنامج؛ اعتمده كاملاً أو ارفض طالباً بسبب فيعود إلى برنامجه ليعيد الاختبار">
+        <Section title="بانتظار اعتماد المركز" subtitle="كشف الناجحين في اختبار البرنامج؛ عاين الشهادة، واعتمده كاملاً أو ارفض طالباً بسبب فيعود إلى برنامجه ليعيد الاختبار">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
             <CenterApprovalBox pending={centerPending} />
+          </div>
+        </Section>
+      ) : null}
+
+      {(tab === 'center' || tab === 'pending') && rerequest.length ? (
+        <Section title={`رفضتها الإدارة (${rerequest.length})`} subtitle="تبقى نتيجة الطالب وإنهاء برنامجه؛ أعد طلب الشهادة (بعد تصحيح القالب مثلاً) فتذهب إلى الإدارة مباشرة">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <RerequestBox items={rerequest} />
           </div>
         </Section>
       ) : null}
@@ -100,7 +114,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       {tab === 'pending' && approval ? (
         <Section title="بانتظار الموافقة" subtitle="اختر التوقيعات وعاين الشهادة قبل الإصدار؛ فردياً أو جماعياً">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <ApprovalBox pending={approval.pending} signatories={approval.signatories} />
+            <ApprovalBox pending={approval.pending} signatories={approval.signatories} templates={(tpls ?? []) as { id: string; name: string; kind: string; title: string; body?: string }[]} />
           </div>
         </Section>
       ) : null}
@@ -108,7 +122,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       {tab === 'request' && canRequest ? (
         <Section title="طلب شهادة" subtitle="للطلاب المؤهَّلين باختبار معتمد ناجح، أو تكريم وإجازة بتبرير">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <RequestCertificate templates={(tpls ?? []) as { id: string; name: string; kind: string; title: string }[]} students={students} />
+            <RequestCertificate templates={(tpls ?? []) as { id: string; name: string; kind: string; title: string; body?: string }[]} students={students} />
           </div>
         </Section>
       ) : null}

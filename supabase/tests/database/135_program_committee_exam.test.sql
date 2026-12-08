@@ -1,6 +1,6 @@
 -- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة: قالب لكل برنامج، والإنشاء بلجنة من معلمي المركز، والرصد لأي عضو.
 begin;
-select plan(105);
+select plan(112);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -353,7 +353,22 @@ reset role;
 select is(pg_temp.prog('51000000-0000-0000-0000-000000000002') || ' ' || pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex3), '51000000-0000-0000-0000-000000000002'))
           || ' ' || pg_temp.fut('51000000-0000-0000-0000-000000000002')
           || ' ' || (select count(*)::int from public.enrollment_program_periods where enrollment_id = pg_temp.enr('51000000-0000-0000-0000-000000000002') and program = 'tajweed_improvement'),
-  'arabic_reading rejected 1 0', 'رفض الإدارة يعيده كذلك');
+  'tajweed_improvement rejected 1 1', 'رفض الإدارة يبقي النتيجة وإنهاء البرنامج (لا يعيد الاختبار)');
+select is(pg_temp.nt('a0000000-0000-0000-0000-000000000007', 'certificate_rejected'), 1, 'ويُخطر مشرف المركز بالرفض');
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+set local role authenticated;
+select is(jsonb_array_length(public.rerequestable_certificates()), 1, 'ويظهر الطالب للمشرف لإعادة الطلب');
+select is(public.rerequest_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex3), '51000000-0000-0000-0000-000000000002')]), 1, 'المشرف يعيد طلبها');
+select is(jsonb_array_length(public.rerequestable_certificates()), 0, 'ولا تبقى في القائمة');
+reset role;
+create temp table rr3 as select id from public.certificates where related_entity_id = (select (j ->> 'id')::uuid from ex3) and status <> 'rejected';
+grant select on rr3 to public;
+select is((select string_agg(status, ',') from public.certificates where id in (select id from rr3)), 'pending_signatures', 'الطلب الجديد عند الإدارة مباشرة');
+-- لتكمل الاختبارات التالية من برنامج القراءة: يرفضها المشرف (D253: يعود إلى برنامجه)
+update public.certificates set status = 'pending_center' where id = (select id from rr3);
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+select is(public.center_reject_certificates(array[(select id from rr3)], 'إعادة'), 1, 'رفض المشرف يعيده إلى برنامجه');
+reset role;
 
 -- فترة تبدأ يوم الاختبار نفسه: النجاح يستبدلها، والرفض يعيدها لا يحذفها
 reset role;
@@ -420,7 +435,8 @@ select is((select count(*)::int from private.certificate_committee((select id fr
 insert into public.certificate_templates (id, name, kind, title, body, signatory_ids, active) values
   ('7a000000-0000-0000-0000-000000000001', 'قالب بديل', (select template_snapshot ->> 'kind' from public.certificates where id = (select id from c108)), 'شهادة بديلة', 'نص بديل {student}', '{}', true),
   ('7a000000-0000-0000-0000-000000000002', 'تكريم', 'honor', 'شهادة تكريم', 'نص {student}', '{}', true);
-create temp table pend108 as select id from public.certificates where status = 'pending_signatures' and id <> (select id from c108) limit 1;
+create temp table pend108 as select id from rr3;
+update public.certificates set status = 'pending_signatures' where id = (select id from rr3);
 grant select on pend108 to public;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
@@ -438,8 +454,12 @@ select public.admin_finalize_certificate((select id from c108), '22222222-2222-2
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000008');
 set local role authenticated;
-select is(pg_temp.err($$select public.request_certificate_reissue((select id from c108), '7a000000-0000-0000-0000-000000000002', 'تصحيح')$$),
-  'invalid_state|template_kind_mismatch', 'قالب من نوع آخر مرفوض');
+select is(public.change_certificate_template(array[(select id from pend108)], '7a000000-0000-0000-0000-000000000002') ->> 'changed', '1', 'أي قالب نشط قبل الإصدار');
+reset role;
+select is((select (template_snapshot ->> 'kind') || ' ' || (template_snapshot ->> 'title') from public.certificates where id = (select id from pend108)),
+  'program_completion شهادة تكريم', 'وتبقى الشهادة على نوعها بنص القالب الجديد');
+select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+set local role authenticated;
 select is(pg_temp.err($$select public.request_certificate_reissue((select id from c108), '7a000000-0000-0000-0000-000000000001', '')$$),
   'validation_failed', 'السبب مطلوب');
 select is(public.request_certificate_reissue((select id from c108), '7a000000-0000-0000-0000-000000000001', 'تصحيح القالب') ->> 'reissue', 'true', 'طلب إعادة الإصدار');

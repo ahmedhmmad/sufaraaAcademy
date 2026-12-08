@@ -14,7 +14,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (!UUID_RE.test(id)) return NextResponse.json({ code: 'not_found' }, { status: 404 });
   const supabase = await createSupabaseServer();
   const { data } = await supabase.rpc('certificate_detail', { p_cert: id });
-  if (!(data as { can_approve?: boolean } | null)?.can_approve) return NextResponse.json({ code: 'forbidden', message_ar: 'المعاينة لمن يوافق على الشهادة' }, { status: 403 });
+  if (!(data as { can_preview?: boolean } | null)?.can_preview) return NextResponse.json({ code: 'forbidden', message_ar: 'المعاينة لمن يعتمد الشهادة أو يوافق عليها' }, { status: 403 });
   const q = new URL(request.url).searchParams;
   const signatories = (q.get('signatories') ?? '').split(',').filter((x) => UUID_RE.test(x));
   const { data: render, error } = await createAdminClient().rpc('admin_certificate_preview_data', {

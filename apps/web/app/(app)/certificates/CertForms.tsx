@@ -20,7 +20,19 @@ async function post(url: string, init?: RequestInit): Promise<string | null> {
   }
 }
 
-interface Template { id: string; name: string; kind: string; title: string }
+interface Template { id: string; name: string; kind: string; title: string; body?: string }
+
+/** معاينة نص القالب: المتغيرات بين قوسين تُملأ من بيانات الطالب عند الإصدار */
+function BodyPreview({ title, body }: { title: string; body?: string }) {
+  if (!body) return null;
+  return (
+    <div className="rounded-xl border border-line bg-gold-soft p-3 text-sm leading-7">
+      <p className="mb-1 font-bold text-navy">{title}</p>
+      <p className="text-ink">{body}</p>
+      <p className="mt-1 text-xs text-ink-muted">ما بين القوسين {'{ }'} يُملأ من بيانات الطالب عند الإصدار.</p>
+    </div>
+  );
+}
 interface Candidate { student_id: string; student: string; related_id: string; related: string; grade: string | null; score: number | null }
 
 /** طلب شهادة: اختيار القالب، ثم المؤهَّلون آلياً (دورة، ختم، جزء) أو طالب وتبرير (تكريم، إجازة) */
@@ -67,6 +79,7 @@ export function RequestCertificate({ templates, students }: { templates: Templat
           ))}
         </select>
       </Field>
+      {t ? <BodyPreview title={t.title} body={t.body} /> : null}
       {manual ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="الطالب" htmlFor="ct-st">
@@ -116,7 +129,8 @@ export interface Pending { id: string; serial: string; student: string; title: s
 export interface Signer { id: string; name: string; title: string; has_signature: boolean }
 
 /** موافقة الإدارة: فردياً أو جماعياً (مركز، حلقة، دورة)، واختيار التوقيعات والمعاينة قبل الإصدار (D93) */
-export function ApprovalBox({ pending, signatories }: { pending: Pending[]; signatories: Signer[] }) {
+export function ApprovalBox({ pending, signatories, templates = [] }: { pending: Pending[]; signatories: Signer[]; templates?: Template[] }) {
+  const [bulkTpl, setBulkTpl] = useState('');
   const router = useRouter();
   const { busy, error, done, ready, run, setError } = useAction();
   const [center, setCenter] = useState('');
@@ -205,6 +219,27 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
       </ul>
       </div>
       ))}
+      {templates.length ? (
+        <div className="space-y-2 rounded-xl border border-line p-3 text-sm">
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="تغيير قالب المحدد" htmlFor="ap-tpl">
+              <select id="ap-tpl" value={bulkTpl} className={inputCls} onChange={(e) => setBulkTpl(e.target.value)}>
+                <option value="">اختر القالب</option>
+                {templates.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.title}</option>)}
+              </select>
+            </Field>
+            <button
+              type="button"
+              className={btnGhost}
+              disabled={busy || !ready || !bulkTpl || !selected.length}
+              onClick={() => run(() => rpc('change_certificate_template', { p_certs: selected, p_template: bulkTpl }), { success: `تغيّر قالب ${selected.length} شهادة` })}
+            >
+              تطبيق على المحدد ({selected.length})
+            </button>
+          </div>
+          {bulkTpl ? <BodyPreview title={templates.find((t) => t.id === bulkTpl)?.title ?? ''} body={templates.find((t) => t.id === bulkTpl)?.body} /> : null}
+        </div>
+      ) : null}
       <fieldset className="rounded-xl border border-line p-3 text-sm">
         <legend className="px-1 font-bold text-navy">من يظهر توقيعه</legend>
         {members.length ? (
@@ -278,6 +313,7 @@ export function CenterApprovalBox({ pending }: { pending: CenterPending[] }) {
             {items.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <b className="flex-1 text-navy">{p.student}</b>
+                <a href={`/api/v1/certificates/${p.id}/preview`} target="_blank" rel="noreferrer" className="text-xs font-bold text-gold-700 hover:underline">معاينة</a>
                 <input
                   value={notes[p.id] ?? ''}
                   onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })}
@@ -362,7 +398,7 @@ export function RevokePanel({ certId, hidden }: { certId: string; hidden: boolea
 }
 
 /** تغيير قالب الشهادة (spec/108): قبل الإصدار يُستبدل القالب، وبعده تُعاد بسبب مكتوب بالرقم والرمز والتاريخ نفسها */
-export function TemplateChange({ certId, issued, templates }: { certId: string; issued: boolean; templates: { id: string; name: string; title: string; current: boolean }[] }) {
+export function TemplateChange({ certId, issued, templates }: { certId: string; issued: boolean; templates: { id: string; name: string; title: string; body?: string; current: boolean }[] }) {
   const router = useRouter();
   const { busy, error, done, ready, run, setError } = useAction();
   const [tpl, setTpl] = useState(templates.find((t) => t.current)?.id ?? templates[0]?.id ?? '');
@@ -376,6 +412,7 @@ export function TemplateChange({ certId, issued, templates }: { certId: string; 
           {templates.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.title}{t.current ? ' (الحالي)' : ''}</option>)}
         </select>
       </Field>
+      {templates.find((t) => t.id === tpl) ? <BodyPreview title={templates.find((t) => t.id === tpl)!.title} body={templates.find((t) => t.id === tpl)!.body} /> : null}
       {issued ? (
         <Field label="سبب إعادة الإصدار" htmlFor="tc-reason">
           <input id="tc-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className={`${inputCls} w-full`} />
@@ -398,6 +435,46 @@ export function TemplateChange({ certId, issued, templates }: { certId: string; 
       >
         {working ? 'جارٍ رسم الشهادة…' : issued ? 'إعادة الإصدار بهذا القالب' : 'تغيير القالب'}
       </button>
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+    </div>
+  );
+}
+
+export interface Rerequestable { id: string; serial: string; student: string; center: string; exam: string | null; program: string | null; grade: string | null; note: string | null }
+
+/** ما رفضته الإدارة: تبقى النتيجة، ويعيد مشرف المركز طلب الشهادة فتذهب إلى الإدارة مباشرة */
+export function RerequestBox({ items }: { items: Rerequestable[] }) {
+  const { busy, error, done, ready, run } = useAction();
+  const [picked, setPicked] = useState<string[]>([]);
+  if (!items.length) return <p className="text-sm text-ink-muted">لا شهادات مرفوضة من الإدارة بانتظار إعادة الطلب.</p>;
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  return (
+    <div className="space-y-3">
+      <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+        {items.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
+            <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} aria-label={p.student} />
+            <span className="flex-1">
+              <b className="text-navy">{p.student}</b> · {p.program ?? p.exam ?? ''} · {p.center}
+              {p.grade ? <span className="text-ink-muted"> · {p.grade}</span> : null}
+              {p.note ? <span className="text-bad-fg"> · سبب الرفض: {p.note}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btnGhost} onClick={() => setPicked(picked.length === items.length ? [] : items.map((i) => i.id))}>
+          {picked.length === items.length ? 'إلغاء التحديد' : `تحديد الكل (${items.length})`}
+        </button>
+        <button
+          type="button"
+          className={btnPrimary}
+          disabled={busy || !ready || !picked.length}
+          onClick={() => run(() => rpc('rerequest_certificates', { p_certs: picked }), { success: 'أُعيد طلب الشهادات وأُرسلت إلى الإدارة', onOk: () => setPicked([]) })}
+        >
+          إعادة طلب الشهادة ({picked.length})
+        </button>
+      </div>
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
