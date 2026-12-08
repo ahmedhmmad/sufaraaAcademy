@@ -10,6 +10,7 @@ import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
 import { EMPTY_POS, formatRange, isEmptyPos, nextAyahIdx, parsePos, positionOf, posAfterInDirection, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { PosFields } from './PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
+import { ofProgram, samePrograms } from '@/lib/program-filter';
 import { useAction } from '@/lib/use-action';
 import { MarkAllPresent } from '../circles/[id]/day/MarkAllPresent';
 import { CircleActivity, hasActivity, StudentActivity } from '../circles/[id]/day/Activity';
@@ -26,6 +27,8 @@ export interface HistoryItem {
   note: string | null;
   start: number | null;
   end: number | null;
+  /** برنامج العمل (spec/106)؛ null = تحفيظ */
+  program?: string | null;
 }
 interface Draft {
   newPages: string;
@@ -106,17 +109,20 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
   // الحفظ الجديد يبدأ افتراضياً من الآية التي تلي نهاية آخر حفظ للطالب (اليوم أو السابق)
   const lastEnd = (id: string): number | null => {
     const st = students.find((x) => x.student_id === id);
-    const today = (st?.work ?? []).filter((w) => w.kind === 'new_memorization' && w.end_idx != null).map((w) => w.end_idx as number);
+    // فصل التقدم بين البرامج (spec/106): أعمال برنامج الطالب الحالي فقط
+    const today = ofProgram(st?.work ?? [], st?.program).filter((w) => w.kind === 'new_memorization' && w.end_idx != null).map((w) => w.end_idx as number);
     if (today.length) return Math.max(...today);
-    return (history[id] ?? []).find((h) => h.kind === 'new_memorization' && h.end != null)?.end ?? null;
+    return ofProgram(history[id] ?? [], st?.program).find((h) => h.kind === 'new_memorization' && h.end != null)?.end ?? null;
   };
   // وإن لم يكن له حفظ مسجَّل بالآيات (أغلب الطلاب: سجلهم في ملاحظات التقارير الشهرية) فمن نهاية نطاقه في آخر تقرير سابق (D106)
   // وفي اتجاه الطالب (D161): بعد آخر آية في الجزء أول الجزء التالي في اتجاهه، وبلا سجل أول جزئه الحالي
   const startFor = (id: string): PosInput => {
-    const p = students.find((x) => x.student_id === id)?.progress;
+    const st = students.find((x) => x.student_id === id);
+    const p = st?.progress;
     const e = lastEnd(id);
     if (e != null) return posAfterInDirection(e, p?.direction);
-    const s = starts[id];
+    // بداية التقرير الشهري (D106) للتحفيظ فقط؛ وبرنامج آخر بلا أعمال يبدأ من جزء التحفيظ واتجاهه (spec/106)
+    const s = samePrograms(null, st?.program) ? starts[id] : undefined;
     if (s) return { surah: String(s.surah), from: String(s.ayah), to: '', endSurah: '' };
     return posAfterInDirection(null, p?.direction, p?.current_juz ?? p?.start_juz);
   };
@@ -270,7 +276,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
               disabled={disabled}
               student={current}
               draft={draftOf(current.student_id)}
-              history={history[current.student_id] ?? []}
+              history={ofProgram(history[current.student_id] ?? [], current.program)}
               startHint={lastEnd(current.student_id) == null ? starts[current.student_id] : undefined}
               onDraft={(p) => setDraft(current.student_id, p)}
               onFlash={flash}

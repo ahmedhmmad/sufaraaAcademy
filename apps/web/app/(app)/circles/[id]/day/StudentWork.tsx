@@ -13,6 +13,7 @@ import { hasActivity, StudentActivity } from './Activity';
 import { AttendanceBlockedNote, EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 import { attendanceBlocked } from '@/lib/enrollment-state';
 import { useWeek, type WeeklyRecord } from '@/components/WeeklyAttendance';
+import { ofProgram } from '@/lib/program-filter';
 
 export interface WorkRecord {
   id: string;
@@ -23,6 +24,8 @@ export interface WorkRecord {
   fulfills_id: string | null;
   start_idx: number | null;
   end_idx: number | null;
+  /** برنامج العمل (spec/106)؛ null = تحفيظ */
+  program?: string | null;
 }
 /** حضور الطالب حالتان (D185): المتأخر والمعذور القديمان حُوِّلا إلى حاضر */
 export type AttendanceStatus = 'present' | 'absent';
@@ -348,18 +351,19 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
   const sid = student.student_id;
   const direction = student.progress?.direction;
   // التثبيت يبدأ افتراضياً من الآية التي تلي نهاية آخر تثبيت للطالب (اليوم أو السابق)، كالحفظ (D230)
-  const todayEnd = student.work.filter((w) => w.kind === 'tathbeet' && w.end_idx != null).map((w) => w.end_idx as number);
+  const program = student.program ?? 'hifz';
+  const todayEnd = ofProgram(student.work, program).filter((w) => w.kind === 'tathbeet' && w.end_idx != null).map((w) => w.end_idx as number);
   const todayLast = todayEnd.length ? Math.max(...todayEnd) : null;
   useEffect(() => {
     if (reading) return;
     if (todayLast != null) { setPos((p) => (isEmptyPos(p) ? posAfterInDirection(todayLast, direction) : p)); return; }
     let live = true;
-    void rpc<{ items: { kind: string; end_idx: number | null }[] }>('list_student_work', { p_student: sid, p_limit: 30 }).then((r) => {
+    void rpc<{ items: { kind: string; end_idx: number | null }[] }>('list_student_work', { p_student: sid, p_limit: 30, p_program: program }).then((r) => {
       const end = r.ok ? r.data.items.find((w) => w.kind === 'tathbeet' && w.end_idx != null)?.end_idx ?? null : null;
       if (live && end != null) setPos((p) => (isEmptyPos(p) ? posAfterInDirection(end, direction) : p));
     });
     return () => { live = false; };
-  }, [reading, sid, todayLast, direction]);
+  }, [reading, sid, todayLast, direction, program]);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -383,7 +387,7 @@ export function AddProgramWork({ circleId, date, student }: { circleId: string; 
       const q = pagesToQuarters(pages);
       if (q === null) return setLocalError('المقدار رقم موجب، الكسور مقبولة (مثل 0.5 أو 1.3 أو 3)');
       // تداخل مع تثبيت سابق (البقرة 1–25 بعد 1–20): قد يكون مقصوداً، فيؤكده المعلم
-      const past = await rpc<{ items: { kind: string; start_idx: number | null; end_idx: number | null; work_date: string }[] }>('list_student_work', { p_student: sid, p_limit: 30 });
+      const past = await rpc<{ items: { kind: string; start_idx: number | null; end_idx: number | null; work_date: string }[] }>('list_student_work', { p_student: sid, p_limit: 30, p_program: program });
       const hit = past.ok ? findOverlap('tathbeet', start, end, past.data.items.map((w) => ({ kind: w.kind, start: w.start_idx, end: w.end_idx, date: w.work_date }))) : null;
       if (hit && !window.confirm(overlapWarning('التثبيت', start, end, hit))) return;
       const ok = await run(() => rpc('create_work', { p_student: sid, p_circle: circleId, p_kind: 'tathbeet', p_quarters: q, p_start_idx: start, p_end_idx: end, p_work_date: date, p_note: note, p_client_op_id: crypto.randomUUID() }), { success: 'تم تسجيل التثبيت ✓' });

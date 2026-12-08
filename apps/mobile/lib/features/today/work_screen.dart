@@ -13,6 +13,7 @@ import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
 import '../../core/quran.dart';
 import '../../core/sync.dart';
+import '../../core/program_filter.dart';
 import '../../core/work_overlap.dart';
 import '../../data/api.dart';
 import '../../theme/brand.dart';
@@ -183,7 +184,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   void _prefill(Map<String, dynamic> s, List<Map<String, dynamic>> past) {
     if (_new.touched || (_new.surah != null && !_new.prefilled)) return;
     final p = s['progress'] as Map<String, dynamic>?;
-    final today = ((s['work'] as List?) ?? const []).cast<Map<String, dynamic>>().where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null);
+    final today = _ofStudentProgram(s).where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null);
     final hist = past.where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null);
     final lastEnd = today.isNotEmpty
         ? today.map((w) => (w['end_idx'] as num).toInt()).reduce((a, b) => a > b ? a : b)
@@ -192,7 +193,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             : null;
     // ترتيب الويب (TeacherBoard.startFor): بعد آخر نطاق مسجَّل، ثم موضع الخادم إن كان له أساس، ثم نطاق آخر تقرير شهري (D106)،
     // ثم أول الجزء الحالي في اتجاه الطالب
-    final rs = _reportStart;
+    // نطاق التقرير الشهري (D106) للتحفيظ وحده
+    final rs = samePrograms(s['program'] as String?, 'hifz') ? _reportStart : null;
     final fromReport = lastEnd == null && _serverStart == null && rs != null;
     final start = lastEnd != null
         ? _q.startAfter(lastEnd, p?['direction'] as String?, null)
@@ -222,7 +224,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   /// بداية التثبيت بعد آخر تثبيت مسجَّل للطالب (اليوم أو السابق) في اتجاهه، كالحفظ (D230)
   void _prefillTath(Map<String, dynamic> s, List<Map<String, dynamic>> past) {
     if (_tath.touched || (_tath.surah != null && !_tath.prefilled)) return;
-    final today = ((s['work'] as List?) ?? const []).cast<Map<String, dynamic>>().where((w) => w['kind'] == 'tathbeet' && w['end_idx'] != null);
+    final today = _ofStudentProgram(s).where((w) => w['kind'] == 'tathbeet' && w['end_idx'] != null);
     final hist = past.where((w) => w['kind'] == 'tathbeet' && w['end_idx'] != null);
     final lastEnd = today.isNotEmpty
         ? today.map((w) => (w['end_idx'] as num).toInt()).reduce((a, b) => a > b ? a : b)
@@ -249,20 +251,27 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   Future<List<Map<String, dynamic>>> _loadPast() async {
     try {
-      final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30);
+      // برنامج الطالب في هذه الحلقة (spec/106): السجل والبداية من أعمال برنامجه فقط، مرشّحة في الخادم لا بعد جلب محدود
+      String? program;
+      try {
+        final day = await ref.read(circleDayProvider(widget.circleId).future);
+        program = ((day['students'] as List?) ?? const []).cast<Map>().where((x) => x['student_id'] == widget.studentId).firstOrNull?['program'] as String?;
+      } catch (_) {}
+      program ??= 'hifz';
+      final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30, program: program);
       final items = (page['items'] as List).cast<Map<String, dynamic>>().toList();
       // ما ألغاه المعلم ولم يصل إلغاؤه للخادم بعد (بلا اتصال) لا يُحسب منه شيء
       items.removeWhere((w) => _voided.containsKey(w['id']));
       int? server;
       try {
-        final r = await ref.read(apiProvider).nextWorkStart(widget.studentId);
+        final r = await ref.read(apiProvider).nextWorkStart(widget.studentId, program: program);
         // بلا أساس (لا موضع ولا رصد ولا نطاق مستورد) يعيد الخادم أول المصحف أو أول جزء البداية: لا يُقدَّم على نطاق التقرير
         final last = (r['last_end_idx'] as num?)?.toInt();
         if (last != null && !_voided.containsValue(last)) server = (r['start_idx'] as num?)?.toInt();
       } catch (_) {}
       ReportStart? report;
       try {
-        report = latestReportStart(_q, await ref.read(apiProvider).reportNotes(widget.circleId, widget.studentId));
+        if (program == 'hifz') report = latestReportStart(_q, await ref.read(apiProvider).reportNotes(widget.circleId, widget.studentId));
       } catch (_) {}
       if (mounted) {
         setState(() {
@@ -276,6 +285,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       return const [];
     }
   }
+
+  /// أعمال اليوم من برنامج الطالب في هذه الحلقة فقط (spec/106)؛ قد يحوي رصد اليوم عملاً من حلقة ببرنامج آخر
+  List<Map<String, dynamic>> _ofStudentProgram(Map s) =>
+      ofProgram(((s['work'] as List?) ?? const []).cast<Map<String, dynamic>>(), s['program'] as String?);
 
   String _measure(Map<String, dynamic> s) => (s['program_info'] as Map?)?['measure'] as String? ?? 'quran';
 
@@ -379,7 +392,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       }
       // تداخل مع عمل سابق من النوع نفسه (البقرة 1–25 بعد 1–20)، ومنه ما سُجّل اليوم في حلقة أخرى: قد يكون مقصوداً، فيؤكده المعلم
       final past = <PastRange>[
-        for (final w in [...((student['work'] as List?) ?? const []).cast<Map>(), ..._pastData])
+        for (final w in [..._ofStudentProgram(student), ..._pastData])
           (kind: '${w['kind']}', start: (w['start_idx'] as num?)?.toInt(), end: (w['end_idx'] as num?)?.toInt(), date: '${w['work_date'] ?? date}'),
       ];
       for (final w in works) {
@@ -636,7 +649,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       _activityLoaded = true;
     }
     return [
-      _LastRecord(past: _past, today: works, direction: (s['progress'] as Map?)?['direction'] as String?),
+      _LastRecord(past: _past, today: _ofStudentProgram(s), direction: (s['progress'] as Map?)?['direction'] as String?),
       if (progress?['juz_completion_pending'] == true) ...[
         const SizedBox(height: 12),
         CardBox(

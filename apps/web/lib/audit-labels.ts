@@ -99,6 +99,7 @@ export const AUDIT_TABLES: Record<string, string> = {
 };
 
 export const AUDIT_ACTIONS: Record<string, string> = {
+  program_separation_applied: 'تطبيق فصل تقدّم البرامج',
   'finance.payroll_document.view': 'عرض مستند رواتب',
   'finance.invoice.view': 'عرض فاتورة شراء',
   'finance.voucher_file.view': 'عرض مستند سند صرف',
