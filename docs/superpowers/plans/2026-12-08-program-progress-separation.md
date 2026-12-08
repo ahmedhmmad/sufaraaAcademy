@@ -64,4 +64,4 @@
 - [ ] Step 3: `flutter test && flutter analyze`; commit.
 
 ### Task 4: Docs (same branch)
-- [ ] Update `docs/spec/16-web-completion-plan.md`, `docs/spec/09-acceptance-criteria.md` (new criterion with its tests), `docs/decisions.md` (decision line «D-TBD» to number at merge, changelog, deferred items), `06-business-rules.md` (rule: only hifz counts; sequences per program), `05-api-contracts.md` (new optional params). Commit.
+- [ ] Update `docs/spec/16-web-completion-plan.md`, `docs/spec/09-acceptance-criteria.md` (new criterion with its tests), `docs/decisions.md` (decision line «D252» to number at merge, changelog, deferred items), `06-business-rules.md` (rule: only hifz counts; sequences per program), `05-api-contracts.md` (new optional params). Commit.
