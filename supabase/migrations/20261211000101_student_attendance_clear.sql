@@ -40,6 +40,9 @@ begin
      and not exists (select 1 from public.teacher_attendance ta where ta.user_id = v_actor and ta.work_date = v_date and ta.status in ('present', 'excused')) then
     perform private.raise_error('invalid_state', jsonb_build_object('reason', 'teacher_attendance_required'));
   end if;
+  -- عمداً بلا فحص الجدول والإلغاء (circle_not_scheduled، circle_cancelled): يُسمح بتنظيف يوم أُلغي بعد تسجيله.
+  -- وبلا فحص إصدار: المسح يحذف ما في الخادم ولو غيّره غيرك بعد قراءتك (الحذف مُدقَّق trg_audit).
+  -- p_client_op_id لا يُستعمل: المسح متكرر الأثر (إعادة الإرسال تحذف 0)، ويبقى في التوقيع لتوحيد عمليات المزامنة.
   if exists (select 1 from public.student_work w where w.circle_id = p_circle and w.work_date = v_date
              and w.student_id = any(p_students) and w.voided_at is null) then
     perform private.raise_error('invalid_state', jsonb_build_object('reason', 'student_has_work'));

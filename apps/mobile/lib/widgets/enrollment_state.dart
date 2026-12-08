@@ -25,9 +25,8 @@ String enrollmentStateKey(Map<String, dynamic> s) {
 
 bool isRegularEnrollment(Map<String, dynamic> s) => (s['attendance_state'] as String? ?? 'regular') == 'regular';
 
-/// D244: المتوقف إجازةً والمنقطع لا يُسجَّل لهما حضور ولا غياب (والخادم يتخطاهما)؛ والمتقطّع يُسجَّل
-bool isAttendanceBlocked(Map<String, dynamic> s) =>
-    s['attendance_state'] == 'lapsed' || (s['attendance_state'] == 'paused' && s['pause_reason'] == 'temporary');
+/// D244 بتعديل المالك 2026-12-08: كل متوقف (إجازةً أو متقطّعاً) والمنقطع لا يُسجَّل لهم حضور ولا غياب ولا رصد (والخادم يتخطاهم)
+bool isAttendanceBlocked(Map<String, dynamic> s) => s['attendance_state'] == 'lapsed' || s['attendance_state'] == 'paused';
 
 /// ترتيب الكشف: المسجّلون ثم المتوقفون ثم المنقطعون (والترتيب داخلهم كما هو)
 int enrollmentStateOrder(Map<String, dynamic> s) => switch (s['attendance_state']) { 'paused' => 1, 'lapsed' => 2, _ => 0 };

@@ -7,7 +7,7 @@ describe('حالة التسجيل', () => {
   it('المتوقف إجازةً والمنقطع محجوبان، والمتقطّع والمسجّل لا', () => {
     expect(attendanceBlocked({ attendance_state: 'lapsed' })).toBe(true);
     expect(attendanceBlocked({ attendance_state: 'paused', pause_reason: 'temporary' })).toBe(true);
-    expect(attendanceBlocked({ attendance_state: 'paused', pause_reason: 'intermittent' })).toBe(false);
+    expect(attendanceBlocked({ attendance_state: 'paused', pause_reason: 'intermittent' })).toBe(true);
     expect(attendanceBlocked({})).toBe(false);
     expect(enrollmentStateKey({ attendance_state: 'paused' })).toBe('paused/intermittent');
   });

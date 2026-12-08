@@ -21,8 +21,8 @@ export function enrollmentStateKey(s: EnrollmentStateInfo): string {
   return st === 'paused' ? `paused/${s.pause_reason ?? 'intermittent'}` : st;
 }
 
-/** D244: المتوقف إجازةً والمنقطع لا يُسجَّل لهما حضور ولا غياب (والقاعدة تتخطاه أيضاً)؛ والمتقطّع يُسجَّل حضوره */
+/** D244 بتعديل المالك 2026-12-08: كل متوقف (إجازةً أو متقطّعاً) والمنقطع لا يُسجَّل لهم حضور ولا غياب ولا رصد (والقاعدة تتخطاهم) */
 export function attendanceBlocked(s: EnrollmentStateInfo): boolean {
-  const key = enrollmentStateKey(s);
-  return key === 'lapsed' || key === 'paused/temporary';
+  const st = s.attendance_state ?? 'regular';
+  return st === 'lapsed' || st === 'paused';
 }
