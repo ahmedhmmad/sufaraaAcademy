@@ -7,20 +7,7 @@ import { CATEGORIES, topOf, type ProgramsOff } from '@/lib/leaderboard';
 import { ProgramsForm } from './ProgramsForm';
 import { WeightsForm } from './WeightsForm';
 
-interface Row {
-  student_id: string;
-  name: string;
-  center: string;
-  program: string | null;
-  new_pages: number;
-  review_pages: number;
-  reading_pages: number;
-  tathbeet_pages: number;
-  work_days: number;
-  sessions: number;
-  attendance_days: number;
-  score: number;
-}
+import { RankingTable, type Row } from './RankingTable';
 
 const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const num = (n: number) => String(Math.round(Number(n) * 100) / 100);
@@ -119,31 +106,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
           <div className="mt-4">
             <Card title="الترتيب الكامل">
               {rows.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[44rem] border border-navy text-sm">
-                    <thead>
-                      <tr className="bg-gold text-navy">
-                        {['#', 'الطالب', 'المركز', 'البرنامج', 'حفظ', 'مراجعة', 'قراءة', 'تثبيت', 'الحضور', 'النقاط'].map((h) => <th key={h} className="px-3 py-2 text-start font-bold">{h}</th>)}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r, i) => (
-                        <tr key={r.student_id} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
-                          <td className="px-3 py-2 tabular-nums">{i + 1}</td>
-                          <td className="px-3 py-2 font-bold text-navy">{r.name}</td>
-                          <td className="px-3 py-2">{r.center}</td>
-                          <td className="px-3 py-2">{r.program ? programNames.get(r.program) ?? r.program : '—'}</td>
-                          <td className="px-3 py-2 tabular-nums">{num(r.new_pages)}</td>
-                          <td className="px-3 py-2 tabular-nums">{num(r.review_pages)}</td>
-                          <td className="px-3 py-2 tabular-nums">{num(r.reading_pages)}</td>
-                          <td className="px-3 py-2 tabular-nums">{num(r.tathbeet_pages)}</td>
-                          <td className="px-3 py-2 tabular-nums">{r.attendance_days}</td>
-                          <td className="px-3 py-2 font-bold tabular-nums text-gold-700">{num(r.score)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <RankingTable rows={rows} programNames={Object.fromEntries(programNames)} />
               ) : (
                 <Empty>لا بيانات في هذه الفترة.</Empty>
               )}

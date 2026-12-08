@@ -20,13 +20,15 @@ interface Overview {
 export default async function CentersPage() {
   const { supabase, me } = await requireSession();
 
-  const [{ data: centers }, { data: circles }, { data: students }, { data: members }] = await checkedAll([
+  const [[{ data: centers }, { data: circles }, { data: students }, { data: members }], { data: ov }] = await Promise.all([
+    checkedAll([
     supabase.from('centers').select('id, name, code, country_code, currency, active, is_online').order('name'),
     supabase.from('circles').select('id, type, center_id').eq('active', true),
     supabase.from('students').select('home_center_id').eq('status', 'active'),
     supabase.from('center_memberships').select('center_id, role, amir_group_id, profiles(full_name)').eq('active', true),
+    ]),
+    supabase.rpc('center_overview'),
   ]);
-  const { data: ov } = await supabase.rpc('center_overview');
   const monthOf = new Map((((ov as { centers?: Overview[] } | null)?.centers) ?? []).map((r) => [r.id, r]));
 
   const count = <T,>(rows: T[] | null, key: (r: T) => string) => {

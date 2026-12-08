@@ -1,3 +1,5 @@
+'use client';
+
 // قسما التحفيظ والدورات بأسلوب قالب Figma (D60): نفس البيانات، والاختلاف في الشكل فقط.
 import Link from 'next/link';
 import { circleHref } from '@/lib/circle-href';
