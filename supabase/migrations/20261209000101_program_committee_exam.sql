@@ -449,6 +449,10 @@ alter table public.certificate_templates drop constraint certificate_templates_k
 alter table public.certificate_templates add constraint certificate_templates_kind_check
   check (kind in ('course_completion', 'khatm', 'juz_pass', 'honor', 'ijazah', 'program_completion'));
 alter table public.exam_results add column cert_rejected boolean not null default false;
+-- فترة كانت تبدأ يوم الاختبار فاستبدلها النجاح: تُستعاد عند الرفض بدل الحذف
+alter table public.exam_candidates
+  add column had_period boolean not null default false,
+  add column replaced_program text references public.hifz_programs (code);
 
 insert into public.certificate_templates (name, kind, title, body, active)
 values ('شهادة إنهاء برنامج', 'program_completion', 'شهادة إنهاء برنامج',
@@ -503,8 +507,13 @@ begin
   select * into e from public.exams where id = c.related_entity_id;
   select * into ca from public.exam_candidates where exam_id = e.id and student_id = c.student_id;
   if ca.enrollment_id is not null then
-    delete from public.enrollment_program_periods
-     where enrollment_id = ca.enrollment_id and valid_from = e.exam_date and program = ca.next_program;
+    if ca.had_period then
+      update public.enrollment_program_periods set program = ca.replaced_program, set_by = (select auth.uid()), set_at = now()
+       where enrollment_id = ca.enrollment_id and valid_from = e.exam_date and program = ca.next_program;
+    else
+      delete from public.enrollment_program_periods
+       where enrollment_id = ca.enrollment_id and valid_from = e.exam_date and program = ca.next_program;
+    end if;
     perform private.sync_enrollment_program(ca.enrollment_id);
   end if;
   update public.exam_results set cert_rejected = true where exam_id = e.id and student_id = c.student_id;
@@ -568,6 +577,10 @@ begin
     if not r.passed then v_failed := v_failed + 1; continue; end if;
     v_passed := v_passed + 1;
     if r.enrollment_id is not null then
+      update public.exam_candidates ca set had_period = true, replaced_program = pp.program
+        from public.enrollment_program_periods pp
+       where ca.exam_id = e.id and ca.student_id = r.student_id
+         and pp.enrollment_id = r.enrollment_id and pp.valid_from = e.exam_date;
       insert into public.enrollment_program_periods (enrollment_id, valid_from, program, course_program_id, student_id, set_by)
       select en.id, e.exam_date, r.next_program, en.course_program_id, en.student_id, v_actor from public.enrollments en where en.id = r.enrollment_id
       on conflict (enrollment_id, valid_from) do update set program = excluded.program, set_by = excluded.set_by, set_at = now();
@@ -587,6 +600,10 @@ begin
     on conflict do nothing;
   end loop;
 
+  -- لا ناجح: لا شيء يُعتمد، فيُعتمد الاختبار فوراً ويرى الراسبون درجاتهم
+  if v_passed = 0 then
+    update public.exams set status = 'approved', approved_by = v_actor, approved_at = now() where id = e.id returning * into e;
+  end if;
   if v_passed > 0 then
     perform private.notify(m.user_id, 'program_cert_center', 'كشف اختبار برنامج بانتظار اعتمادك', e.title,
                            '/certificates?level=center', 'exam', e.id)
@@ -698,6 +715,11 @@ begin
       perform private.notify(v_examiner, 'program_cert_issued', 'صدرت شهادة إنهاء برنامج',
         coalesce(c.data_snapshot ->> 'student', '') || ' · ' || coalesce(c.data_snapshot ->> 'program', ''),
         '/certificates/' || c.id, 'certificate', c.id);
+      -- الطالب وأولياء أمره (كإشعار نتيجة D93)
+      perform private.notify(u, 'program_cert_issued', 'صدرت شهادتك لإنهاء برنامج', coalesce(c.data_snapshot ->> 'program', ''),
+                             '/my-certificates', 'certificate', c.id)
+         from (select s.profile_id as u from public.students s where s.id = c.student_id and s.profile_id is not null
+               union select g.guardian_id from public.guardian_students g where g.student_id = c.student_id) q;
     end if;
     v_out := v_out || jsonb_build_array(jsonb_build_object('id', c.id, 'signers', jsonb_array_length(v_sigs)));
   end loop;

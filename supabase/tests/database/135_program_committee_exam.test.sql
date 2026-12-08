@@ -1,6 +1,6 @@
 -- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة: قالب لكل برنامج، والإنشاء بلجنة من معلمي المركز، والرصد لأي عضو.
 begin;
-select plan(71);
+select plan(80);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -284,6 +284,7 @@ select lives_ok($$select public.approve_certificates(array[pg_temp.cert((select 
 reset role;
 select is(pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')) || ' '
           || pg_temp.nt('a0000000-0000-0000-0000-000000000003', 'program_cert_issued'), 'rendering 1', 'مسار الإصدار، والمعلم يُخطر مرة');
+select is(pg_temp.nt('a0000000-0000-0000-0000-000000000011', 'program_cert_issued'), 1, 'والطالب يُخطر بالشهادة مرة');
 select pg_temp.login('a0000000-0000-0000-0000-000000000011');
 set local role authenticated;
 select is((select count(*)::int from public.exam_results), 1, 'الطالب يرى نتيجته بعد موافقة الإدارة');
@@ -325,6 +326,40 @@ select is(pg_temp.prog('51000000-0000-0000-0000-000000000002') || ' ' || pg_temp
           || ' ' || pg_temp.fut('51000000-0000-0000-0000-000000000002')
           || ' ' || (select count(*)::int from public.enrollment_program_periods where enrollment_id = pg_temp.enr('51000000-0000-0000-0000-000000000002') and program = 'tajweed_improvement'),
   'arabic_reading rejected 1 0', 'رفض الإدارة يعيده كذلك');
+
+-- فترة تبدأ يوم الاختبار نفسه: النجاح يستبدلها، والرفض يعيدها لا يحذفها
+reset role;
+insert into public.enrollment_program_periods (enrollment_id, valid_from, program, student_id)
+values (pg_temp.enr('51000000-0000-0000-0000-000000000002'), current_date, 'arabic_reading', '51000000-0000-0000-0000-000000000002')
+on conflict (enrollment_id, valid_from) do update set program = excluded.program;
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+create temp table ex5 as select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار خامس',
+  '[{"student_id":"51000000-0000-0000-0000-000000000002","next_program":"tajweed_improvement"}]',
+  array['a0000000-0000-0000-0000-000000000003']::uuid[]) j;
+select lives_ok($$select public.submit_exam_scores((select (j ->> 'id')::uuid from ex5), '[{"student_id":"51000000-0000-0000-0000-000000000002","scores":{"mark":80}}]')$$, 'رصد');
+select lives_ok($$select public.submit_program_exam((select (j ->> 'id')::uuid from ex5), pg_temp.ver((select (j ->> 'id')::uuid from ex5)))$$, 'إرسال');
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+select is(public.center_reject_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex5), '51000000-0000-0000-0000-000000000002')], 'مراجعة'), 1, 'رفض');
+reset role;
+select is((select string_agg(program, ',') from public.enrollment_program_periods
+            where enrollment_id = pg_temp.enr('51000000-0000-0000-0000-000000000002') and valid_from = current_date)
+          || ' ' || pg_temp.prog('51000000-0000-0000-0000-000000000002'),
+  'arabic_reading arabic_reading', 'الفترة المستبدلة تعود كما كانت');
+
+-- كل المختبَرين راسبون: يُعتمد الاختبار فوراً ويرى الطالب درجته
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+create temp table ex4 as select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار رابع',
+  '[{"student_id":"51000000-0000-0000-0000-000000000002","next_program":"tajweed_improvement"}]',
+  array['a0000000-0000-0000-0000-000000000003']::uuid[]) j;
+select lives_ok($$select public.submit_exam_scores((select (j ->> 'id')::uuid from ex4), '[{"student_id":"51000000-0000-0000-0000-000000000002","scores":{"mark":30}}]')$$, 'رصد راسب');
+select is((select x ->> 'passed' from (select public.submit_program_exam((select (j ->> 'id')::uuid from ex4), pg_temp.ver((select (j ->> 'id')::uuid from ex4))) x) q), '0', 'لا ناجح');
+reset role;
+select is((select status from public.exams where id = (select (j ->> 'id')::uuid from ex4)), 'approved', 'يُعتمد فوراً');
+select pg_temp.login('a0000000-0000-0000-0000-000000000012');
+set local role authenticated;
+select is((select count(*)::int from public.exam_results where exam_id = (select (j ->> 'id')::uuid from ex4)), 1, 'والراسب يرى درجته');
 
 select * from finish();
 rollback;
