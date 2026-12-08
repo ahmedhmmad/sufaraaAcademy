@@ -9,6 +9,7 @@ import '../data/outbox_op.dart';
 import 'config.dart';
 import 'local_store.dart';
 import 'providers.dart';
+import 'work_void.dart';
 
 /// حالة المزامنة للعرض (شريط الحالة وشاشة العمليات المعلّقة).
 class SyncState {
@@ -114,11 +115,27 @@ class SyncController extends Notifier<SyncState> {
 
       var allSent = true;
       while (true) {
-        final batch = await store.nextBatch(DateTime.now());
+        var batch = await store.nextBatch(DateTime.now());
         if (batch.isEmpty) {
-          allSent = (await store.ops(statuses: ['pending'])).isEmpty;
+          allSent = await _nothingBlocking(store);
           break;
         }
+        // إلغاء عمل أُنشئ على الجهاز: يُحلّ معرّفه من إنشائه المطبَّق، أو ينتظره، أو يسقط إن لم يُطبَّق
+        final creates = await _voidCreates(store, batch);
+        final plan = planBatch(batch, creates);
+        for (final o in plan.resolved) {
+          await store.updatePayload(o.opId, o.payload);
+        }
+        for (final o in plan.drop) {
+          await store.dismiss(o.opId);
+          changed = true;
+        }
+        if (plan.send.isEmpty) {
+          if (plan.drop.isNotEmpty) continue;
+          allSent = await _nothingBlocking(store); // ينتظر إنشاءً لم يُطبَّق، أو تخطى ما يحتاج انتباهاً
+          break;
+        }
+        batch = plan.send;
         await store.markSending(batch);
         changed = true;
         final sent = await _push(store, uid, deviceId, batch);
@@ -214,6 +231,25 @@ class SyncController extends Notifier<SyncState> {
     }
     if (retry.isNotEmpty) await store.markRetry(retry, 'retry_later', DateTime.now());
     return !stopped;
+  }
+
+  /// عمليات الإنشاء التي تشير إليها إلغاءات أو تعديلات لم يُحلّ معرّفها.
+  Future<Map<String, OutboxOp>> _voidCreates(LocalStore store, List<OutboxOp> ops) async {
+    final creates = <String, OutboxOp>{};
+    for (final o in ops) {
+      for (final wop in workRefOps(o)) {
+        if (creates.containsKey(wop)) continue;
+        final c = await store.op(wop);
+        if (c != null) creates[wop] = c;
+      }
+    }
+    return creates;
+  }
+
+  /// لا معلّق إلا إلغاءات متخطاة: تُنزَّل اللقطة.
+  Future<bool> _nothingBlocking(LocalStore store) async {
+    final pending = await store.ops(statuses: ['pending']);
+    return onlySkippedVoids(pending, await _voidCreates(store, pending));
   }
 
   Future<void> _wipeAndSignOut() async {

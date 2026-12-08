@@ -40,6 +40,8 @@ class OutboxOp {
   static const studentAttendance = 'student_attendance.record';
   static const workCreate = 'work.create';
   static const workVoid = 'work.void';
+  /// تعديل عمل مرصود (update_work): المقدار والموضع والملاحظة
+  static const workUpdate = 'work.update';
   static const examScores = 'exam_scores.submit';
   /// D243: حالة تسجيل الطالب (مسجّل، متوقف، منقطع) يغيّرها المعلم لحلقته
   static const enrollmentState = 'enrollment_state.set';
@@ -58,6 +60,23 @@ class OutboxOp {
   bool get needsReview => status == 'conflict' || status == 'rejected' || status == 'invalid' || status == 'needs_attention';
 
   Map<String, dynamic>? get error => (result?['error'] as Map?)?.cast<String, dynamic>();
+
+  /// نسخة بحمولة أخرى (إلغاء عمل حُلّ معرّفه قبل الإرسال).
+  OutboxOp withPayload(Map<String, dynamic> p) => OutboxOp(
+        seq: seq,
+        opId: opId,
+        opType: opType,
+        payload: p,
+        status: status,
+        createdAt: createdAt,
+        circleId: circleId,
+        workDate: workDate,
+        attempts: attempts,
+        nextAttemptAt: nextAttemptAt,
+        lastError: lastError,
+        result: result,
+        appliedAt: appliedAt,
+      );
 
   factory OutboxOp.fromRow(Map<String, Object?> r) => OutboxOp(
         seq: r['seq'] as int,

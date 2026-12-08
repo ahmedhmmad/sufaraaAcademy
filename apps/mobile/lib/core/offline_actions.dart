@@ -4,6 +4,7 @@ import '../data/local_views.dart';
 import '../data/outbox_op.dart';
 import 'local_store.dart';
 import 'providers.dart';
+import 'work_void.dart';
 import 'sync.dart';
 
 /// الحفظ دون اتصال (spec/53): كل حفظ يُكتب في الطابور أولاً فيظهر فوراً «بانتظار الإرسال»، ثم يُرسل عند الاتصال.
@@ -157,21 +158,77 @@ class OfflineActions {
   }
 
   /// إلغاء عمل: ما زال على الجهاز ولم يُرسل يُحذف من الطابور، وإلا يُرسل الإلغاء بالإصدار المقروء.
-  /// يعيد false إن كان العمل قيد الإرسال الآن (يُعاد المحاولة بعد لحظة).
+  /// العمل المُنشأ على الجهاز وقد أُرسل (مطبَّقاً أو قيد الإرسال) يُلغى بعملية تحمل p_work_op، ويُحلّ معرّفه قبل الإرسال.
+  /// يعيد false إن لم يبقَ ما يُلغى.
   Future<bool> voidWork(Map<String, dynamic> w, String reason, String circleId, String date) async {
     final store = await _store;
     final pendingOp = w['op_id'] as String?;
+    Map<String, dynamic> payload;
     if (pendingOp != null) {
-      final removed = await store.cancelUnsent(pendingOp);
-      if (removed) await _done();
-      return removed;
+      final create = await store.op(pendingOp);
+      if (create == null) return false;
+      final p = deviceWorkVoidPayload(create, reason);
+      if (p == null && await store.cancelUnsent(pendingOp)) {
+        await _done();
+        return true;
+      }
+      // أُرسل بين القراءة والحذف: يُلغى كالعمل قيد الإرسال
+      payload = p ?? {'p_reason': reason, 'p_work_op': pendingOp};
+    } else {
+      payload = {'p_work': w['id'], 'p_reason': reason, 'p_expected_version': (w['version'] as num?)?.toInt()};
     }
-    await store.enqueue(
-      OutboxOp.workVoid,
-      {'p_work': w['id'], 'p_reason': reason, 'p_expected_version': (w['version'] as num?)?.toInt()},
-      circleId: circleId,
-      workDate: date,
-    );
+    // تعديل في الطابور لم يُطبَّق: لم يُرسل فيُحذف، وإلا يُسلسَل الإلغاء بعده
+    final prev = await _queuedUpdate(store, pendingOp, w['id']);
+    final chain = chainWorkVoid(payload, prev);
+    if (chain.cancel == null || await store.cancelUnsent(chain.cancel!)) {
+      payload = chain.payload;
+    } else {
+      payload = {...payload, 'p_after_op': prev!.opId}; // أُرسل بين القراءة والحذف
+    }
+    await store.enqueue(OutboxOp.workVoid, payload, circleId: circleId, workDate: date);
+    await _done();
+    return true;
+  }
+
+  /// آخر تعديل للعمل نفسه ما زال في الطابور (لم يُطبَّق): بعملية إنشائه على الجهاز، أو بمعرّف الخادم.
+  Future<OutboxOp?> _queuedUpdate(LocalStore store, String? createOp, Object? workId) async {
+    OutboxOp? prev;
+    for (final o in await store.ops(statuses: ['pending', 'needs_attention'])) {
+      final same = o.opType == OutboxOp.workUpdate && (createOp != null ? o.payload['p_work_op'] == createOp : o.payload['p_work'] == workId);
+      if (same && (prev == null || o.seq > prev.seq)) prev = o;
+    }
+    return prev;
+  }
+
+  /// تعديل عمل مرصود (update_work): إنشاء لم يُرسل قط تُعاد كتابة حمولته، وإلا يُصفّ work.update
+  /// (بمعرّف الخادم وإصداره، أو بـ p_work_op ويُحلّ قبل الإرسال كالإلغاء). وتعديل سابق لم يُرسل للعمل نفسه يُستبدل.
+  /// يعيد false إن لم يبقَ ما يُعدَّل.
+  Future<bool> updateWork(Map<String, dynamic> w, WorkEdit edit, String circleId, String date) async {
+    final store = await _store;
+    final opId = w['op_id'] as String?;
+    var create = opId == null ? null : await store.op(opId);
+    if (opId != null && create == null) return false;
+    var plan = planWorkUpdate(w, create, edit);
+    if (plan is UpdateRewriteCreate) {
+      if (await store.rewriteUnsent(opId!, plan.payload)) {
+        await _done();
+        return true;
+      }
+      // أُرسل بين القراءة والكتابة: يُعدَّل كالعمل قيد الإرسال
+      create = await store.op(opId);
+      plan = create == null ? null : planWorkUpdate(w, create, edit);
+    }
+    if (plan is! UpdateEnqueue) return false;
+    // آخر تعديل للعمل نفسه ما زال في الطابور (لم يُطبَّق): يُدمج فيه إن لم يُرسل، وإلا يُسلسَل بعده
+    final prev = await _queuedUpdate(store, opId, plan.payload['p_work']);
+    final chain = chainWorkUpdate(plan.payload, prev);
+    if (chain.mergeInto != null && await store.rewriteUnsent(chain.mergeInto!, chain.payload)) {
+      await _done();
+      return true;
+    }
+    // أُرسل السابق بين القراءة والدمج: يُسلسَل بعده
+    final payload = chain.mergeInto != null ? ({...plan.payload, 'p_after_op': prev!.opId}) : chain.payload;
+    await store.enqueue(OutboxOp.workUpdate, payload, circleId: circleId, workDate: date);
     await _done();
     return true;
   }
@@ -223,8 +280,8 @@ class OfflineActions {
               'base_version': ?views.weeklyVersion(op.circleId!, op.workDate!, it['student_id'] as String),
             },
         ];
-      case OutboxOp.workVoid:
-        p['p_expected_version'] = views.workVersion(p['p_work'] as String);
+      case OutboxOp.workVoid || OutboxOp.workUpdate:
+        if (p['p_work'] is String) p['p_expected_version'] = views.workVersion(p['p_work'] as String);
       case OutboxOp.examScores:
         p['p_items'] = [
           for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>())
@@ -238,6 +295,15 @@ class OfflineActions {
     if (p.containsKey('p_client_op_id')) p['p_client_op_id'] = id;
     await store.enqueue(op.opType, p, circleId: op.circleId, workDate: op.workDate, opId: id);
     await store.dismiss(op.opId);
+    // إلغاء أو تعديل ينتظر الإنشاء (أو التعديل) القديم يُعاد صفّه بعد الإنشاء الجديد (FIFO)، فلا يعود عمل ألغاه المعلم
+    if (op.opType == OutboxOp.workCreate || op.opType == OutboxOp.workUpdate) {
+      for (final v in await store.ops(statuses: ['pending', 'needs_attention'])) {
+        if (dependsOn(v, op.opId)) {
+          await store.enqueue(v.opType, repoint(v.payload, op.opId, id), circleId: v.circleId, workDate: v.workDate);
+          await store.dismiss(v.opId);
+        }
+      }
+    }
     await _done();
   }
 
