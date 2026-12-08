@@ -20,21 +20,21 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
   const k = KINDS[kind as keyof typeof KINDS];
   if (!k) notFound();
   const { supabase } = await requireSession();
-  const RT = await getRoleTitles(supabase);
-
-  const [{ data: centers }, { data: circles }, { data: teachers }, { data: enrolled }] = await checkedAll([
-    supabase.from('centers').select('id, name').order('name'),
-    supabase.from('circles').select('id, name, capacity, active, center_id, sub_code, group_note').eq('type', k.type).is('archived_at', null).order('name'),
-    supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
-    supabase.from('enrollments').select('circle_id').eq('status', 'active'),
+  const [RT, template, { data: sup }, [{ data: centers }, { data: circles }, { data: teachers }]] = await Promise.all([
+    getRoleTitles(supabase),
+    getTemplate(),
+    supabase.from('user_global_roles').select('user_id, role, profiles(full_name)').eq('role', k.role),
+    checkedAll([
+      supabase.from('centers').select('id, name').order('name'),
+      supabase.from('circles').select('id, name, capacity, active, center_id, sub_code, group_note, enrollments(count)').eq('enrollments.status', 'active').eq('type', k.type).is('archived_at', null).order('name'),
+      supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
+    ]),
   ]);
-  // مشرفو القسم: قد لا تسمح الصلاحيات بقراءتهم فتُعرض القائمة فارغة
-  const { data: sup } = await supabase.from('user_global_roles').select('user_id, role, profiles(full_name)').eq('role', k.role);
 
   const teacherOf = new Map<string, string>();
   for (const t of teachers ?? []) teacherOf.set(t.circle_id, (t.profiles as unknown as { full_name: string } | null)?.full_name ?? '—');
   const count = new Map<string, number>();
-  for (const e of enrolled ?? []) count.set(e.circle_id, (count.get(e.circle_id) ?? 0) + 1);
+  for (const circle of circles ?? []) count.set(circle.id, circle.enrollments[0]?.count ?? 0);
 
   // كشف الحلقات أو الدورات القائمة (D112): Excel و PDF
   const listType = kind === 'hifz' ? 'hifz' : 'course';
@@ -53,7 +53,7 @@ export default async function SectionPage({ params }: { params: Promise<{ kind: 
   const students = (circles ?? []).reduce((n, c) => n + (count.get(c.id) ?? 0), 0);
 
   // قالب Figma: نفس البيانات بشكل آخر (D60)
-  if ((await getTemplate()) === 'figma') {
+  if (template === 'figma') {
     // مشرف المركز وأمير المراكز كلٌّ باسمه ولقبه: عضوية الأمير معلَّمة بـamir_group_id (D120) ولا تحل محل المشرف
     const [{ data: cs }, { data: groups }] = await checkedAll([
       supabase.from('center_memberships').select('center_id, amir_group_id, profiles(full_name)').eq('role', 'center_supervisor').eq('active', true),

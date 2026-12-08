@@ -142,6 +142,8 @@ async function StaffDashboard({ session }: { session: Session }) {
 
   // 10-1 (D97): لوحة المراكز للإدارة ومشرف المركز (النطاق من القاعدة)
   const manager = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor');
+  const showCircles = isTeacher || me.memberships.some((m) => m.role === 'center_supervisor');
+  const templatePromise = getTemplate();
   const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
   const [
     [students, attendedToday, workToday, attRows, pendingJuzCount, scoringCount, scoredCount, scheduledExams, { data: pendingJuz }, { data: liveExams }],
@@ -160,12 +162,12 @@ async function StaffDashboard({ session }: { session: Session }) {
       supabase.from('student_progress').select('student_id, current_juz, quarters_in_current_juz, juz_limit_quarters, students(id, profiles!students_profile_id_fkey(full_name))').eq('juz_completion_pending', true).limit(4),
       supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']).order('created_at', { ascending: false }).limit(3),
     ]),
-    loadCirclesToday(supabase, dow, dateIso),
+    templatePromise.then((template) => loadCirclesToday(supabase, dow, dateIso, template !== 'figma' || showCircles)),
     isTeacher ? supabase.rpc('list_teacher_day') : { data: null },
     isTeacher ? supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: from, p_to: dateIso }) : { data: null },
     getPendingActions(supabase),
     manager ? loadCenterOverview(supabase) : [],
-    getTemplate(),
+    templatePromise,
     getRoleTitles(supabase),
   ]);
   const day = dayData as TeacherDay | null;
@@ -250,7 +252,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         pending={pending.slice(0, 5)}
         pendingCount={pending.length}
         centers={centersCard}
-        showCircles={isTeacher || me.memberships.some((m) => m.role === 'center_supervisor')}
+        showCircles={showCircles}
       />
     );
   }
@@ -514,9 +516,9 @@ async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeDat
 }
 
 // حلقات اليوم (حسب الجداول) وأسماء معلميها وأعداد طلابها وما سُجّل اليوم
-async function loadCirclesToday(supabase: Supabase, dow: number, dateIso: string) {
+async function loadCirclesToday(supabase: Supabase, dow: number, dateIso: string, includeDetails: boolean) {
   const { data: slots, count: scheduled } = await supabase.from('circle_schedule_slots')
-    .select('circle_id', { count: 'exact' }).eq('weekday', dow).is('valid_to', null).throwOnError();
+    .select('circle_id', { count: 'exact', head: !includeDetails }).eq('weekday', dow).is('valid_to', null).throwOnError();
   const circleIds = [...new Set((slots ?? []).map((s) => s.circle_id as string))];
   let circles: CircleToday[] = [];
   const enrolled = new Map<string, number>();
