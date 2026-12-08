@@ -7,7 +7,7 @@ import { countryName } from '@/lib/countries';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
-import { CenterCreateForm } from './CenterCreateForm';
+import { CenterCreateDetails } from './CenterCreateDetails';
 
 interface Overview {
   id: string;
@@ -64,12 +64,7 @@ export default async function CentersPage() {
       </div>
 
       {can(me, 'centers.manage') ? (
-        <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
-          <summary className="cursor-pointer text-sm font-bold text-navy">إضافة مركز جديد</summary>
-          <div className="mt-3">
-            <CenterCreateForm />
-          </div>
-        </details>
+        <CenterCreateDetails />
       ) : null}
 
       {list.length ? (
@@ -80,7 +75,7 @@ export default async function CentersPage() {
             const sup = supervisorOf.get(c.id) ?? [];
             return (
               <li key={c.id}>
-                <Link href={`/centers/${c.id}`} className="group block h-full rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
+                <Link prefetch={false} href={`/centers/${c.id}`} className="group block h-full rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h2 className="truncate text-lg font-extrabold text-navy group-hover:underline">{c.name}</h2>

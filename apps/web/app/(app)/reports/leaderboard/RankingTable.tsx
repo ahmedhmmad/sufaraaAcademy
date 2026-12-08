@@ -19,8 +19,12 @@ const num = (n: number) => String(Math.round(Number(n) * 100) / 100);
 
 export function RankingTable({ rows, programNames }: { rows: Row[]; programNames: Record<string, string> }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[44rem] border border-navy text-sm">
+    <div className="overflow-x-auto" style={{ contentVisibility: 'auto', containIntrinsicBlockSize: `auto ${(rows.length + 1) * 36}px` }}>
+      <table className="w-full min-w-[44rem] table-fixed border border-navy text-sm">
+        <colgroup>
+          <col style={{ width: '5%' }} /><col style={{ width: '19%' }} /><col style={{ width: '18%' }} /><col style={{ width: '13%' }} />
+          <col span={6} />
+        </colgroup>
         <thead>
           <tr className="bg-gold text-navy">
             {['#', 'الطالب', 'المركز', 'البرنامج', 'حفظ', 'مراجعة', 'قراءة', 'تثبيت', 'الحضور', 'النقاط'].map((h) => <th key={h} className="px-3 py-2 text-start font-bold">{h}</th>)}
