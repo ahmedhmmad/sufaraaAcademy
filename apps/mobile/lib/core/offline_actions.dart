@@ -56,6 +56,15 @@ class OfflineActions {
     await _done();
   }
 
+  /// مسح حضور طلاب في اليوم (ضغطة ثانية على حالتهم، طلب المالك 2026-12-08): على الجهاز فوراً ويُرسل عند الاتصال.
+  Future<void> clearAttendance(String circleId, String date, List<String> studentIds) async {
+    final store = await _store;
+    final views = await _views;
+    final recorded = {for (final s in studentIds) if (views.attendanceVersion(circleId, date, s) != null) s};
+    await store.clearAttendance(circleId, date, studentIds, recorded: recorded);
+    await _done();
+  }
+
   /// spec/101 (D245): حضور الأسبوع في الحلقة الأسبوعية، الأسبوع المنتهي بـ[weekEnd]. معرّف العملية يمنع التكرار عند الرفع.
   Future<void> saveWeeklyAttendance(String circleId, String weekEnd, List<({String studentId, int present, int absent})> items) async {
     final store = await _store;

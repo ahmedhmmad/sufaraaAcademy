@@ -566,7 +566,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   /// تعديل عمل مرصود (كالويب TeacherBoard: الموضع والمقدار والملاحظة)، على الإنترنت ودونه
   Future<void> _edit(Map<String, dynamic> w, int? bookPages) async {
-    final edit = await showDialog<WorkEdit>(context: context, builder: (_) => _EditWorkDialog(w: w, bookPages: bookPages));
+    final edit = await showDialog<WorkEdit>(context: context, builder: (_) => EditWorkDialog(w: w, bookPages: bookPages));
     if (edit == null || !mounted) return;
     try {
       final done = await ref.read(offlineActionsProvider).updateWork(w, edit, widget.circleId, ref.read(selectedYmdProvider));
@@ -634,7 +634,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           ]);
         },
       ),
-      bottomNavigationBar: !canRecord || _history
+      bottomNavigationBar: !canRecord || _history || (!course && !_weekly && isAttendanceBlocked(s))
           ? null
           : SafeArea(
               child: Padding(
@@ -707,8 +707,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 padding: const EdgeInsetsDirectional.only(end: 6),
                 child: _AttBtn(
                   status: k,
-                  active: k == 'activity' ? _isAct(s) : !_isAct(s) && (status ?? 'present') == k,
-                  onTap: isAttendanceBlocked(s) ? () {} : () => setState(() => _att = k),
+                  // D244: لا حالة تظهر مختارة للمتوقف إجازةً والمنقطع (كان «حاضر» يظهر مختاراً افتراضياً)
+                  active: !isAttendanceBlocked(s) && (k == 'activity' ? _isAct(s) : !_isAct(s) && (status ?? 'present') == k),
+                  onTap: isAttendanceBlocked(s) ? null : () => setState(() => _att = k),
                 ),
               ),
             ),
@@ -716,8 +717,11 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         if ((s['attendance'] as Map?)?['pending'] == true) const PendingTag(),
         const SizedBox(height: 16),
       ],
+      // D244: المتوقف إجازةً والمنقطع: لا رصد (الرصد يشترط حضوراً، وحضورهما لا يُسجَّل)
+      if (!course && !_weekly && isAttendanceBlocked(s))
+        const SizedBox.shrink()
       // D246: يوم نشاط: نص النشاط بدل الحفظ والمراجعة
-      if (!course && _isAct(s))
+      else if (!course && _isAct(s))
         CardBox(
           color: Brand.goldSoft,
           child: TextField(
@@ -782,6 +786,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       else if (measure == 'pages')
         _section(_tath, 'التثبيت', Icons.verified_outlined, optionalPos: false),
       const SizedBox(height: 16),
+      if (!(!course && !_weekly && isAttendanceBlocked(s))) ...[
       const _Label('ملاحظة المعلم (اختيارية)'),
       TextField(
         controller: _note,
@@ -804,6 +809,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             onChanged: _guardianPhone == false ? null : (v) => setState(() => _sendGuardian = v),
           ),
         ]),
+      ],
       if (_error != null) ...[const SizedBox(height: 8), _ErrorBox(_error!)],
       if (works.isNotEmpty) ...[
         const SizedBox(height: 18),
@@ -1121,19 +1127,22 @@ class _AttBtn extends StatelessWidget {
   const _AttBtn({required this.status, required this.active, required this.onTap});
   final String status;
   final bool active;
-  final VoidCallback onTap;
+  /// null: معطَّل (D244)، فيظهر باهتاً
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = statusColor(status == 'activity' ? 'present' : status);
-    return InkWell(
+    return Opacity(
+      opacity: onTap == null ? 0.45 : 1,
+      child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? c.bg : Brand.white,
+          color: active ? c.bg : onTap == null ? Brand.paper : Brand.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: active ? c.bd : Brand.line, width: active ? 1.5 : 1),
         ),
@@ -1142,6 +1151,7 @@ class _AttBtn extends StatelessWidget {
           const SizedBox(width: 5),
           Text(status == 'activity' ? 'نشاط' : attendanceLabels[status]!, style: TextStyle(color: active ? c.fg : Brand.inkMuted, fontWeight: active ? FontWeight.w800 : FontWeight.w500)),
         ]),
+      ),
       ),
     );
   }
@@ -1255,16 +1265,16 @@ class _ErrorBox extends StatelessWidget {
 
 /// نموذج تعديل عمل مرصود (كالويب): المصحف بالسورة والآيات (فارغة تمسح الموضع، إلا الحفظ الجديد)،
 /// (كالويب)، والكتاب من صفحة إلى صفحة (المقدار منها)، ومعهما عدد الصفحات والملاحظة.
-class _EditWorkDialog extends StatefulWidget {
-  const _EditWorkDialog({required this.w, this.bookPages});
+class EditWorkDialog extends StatefulWidget {
+  const EditWorkDialog({super.key, required this.w, this.bookPages});
   final Map<String, dynamic> w;
   final int? bookPages;
 
   @override
-  State<_EditWorkDialog> createState() => _EditWorkDialogState();
+  State<EditWorkDialog> createState() => EditWorkDialogState();
 }
 
-class _EditWorkDialogState extends State<_EditWorkDialog> {
+class EditWorkDialogState extends State<EditWorkDialog> {
   final _q = Quran.instance;
   late final String _kind = widget.w['kind'] as String? ?? '';
   late final bool _book = _kind == 'reading';

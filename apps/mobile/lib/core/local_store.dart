@@ -148,11 +148,10 @@ class LocalStore {
   /// فلا تحتاج إصداراً لا يُعرف دون اتصال. ما أُرسل مرة لا يُمس (قد يكون الخادم طبّقه).
   Future<String> enqueueAttendance(String circleId, String date, List<Map<String, dynamic>> items) async {
     return _db.transaction((tx) async {
-      final rows = await tx.query('outbox',
-          where: "op_type = ? and circle_id = ? and work_date = ? and status = 'pending' and attempts = 0",
-          whereArgs: [OutboxOp.studentAttendance, circleId, date],
-          orderBy: 'seq desc',
-          limit: 1);
+      // آخر عملية حضور أو مسح للحلقة واليوم: يُدمج فيها إن كانت حضوراً لم يُرسل؛ وبعد مسح لم يُرسل تُضاف عملية جديدة
+      // (الدمج في حضور قبل المسح يقلب الترتيب، فيمسح المسحُ ما اختير بعده)
+      final last = await _lastAttendanceOp(tx, circleId, date);
+      final rows = [if (last != null && last['op_type'] == OutboxOp.studentAttendance && last['attempts'] == 0) last];
       if (rows.isNotEmpty) {
         final op = OutboxOp.fromRow(rows.first);
         final merged = {
@@ -181,6 +180,59 @@ class LocalStore {
         'status': 'pending',
       });
       return id;
+    });
+  }
+
+  static Future<Map<String, Object?>?> _lastAttendanceOp(Transaction tx, String circleId, String date) async {
+    final rows = await tx.query('outbox',
+        where: "op_type in (?, ?) and circle_id = ? and work_date = ? and status = 'pending'",
+        whereArgs: [OutboxOp.studentAttendance, OutboxOp.studentAttendanceClear, circleId, date],
+        orderBy: 'seq desc',
+        limit: 1);
+    return rows.isEmpty ? null : rows.first;
+  }
+
+  /// مسح حضور طلاب في يوم (ضغطة ثانية على الحالة، طلب المالك 2026-12-08)، دون اتصال كالحضور:
+  /// يُحذف اختيارهم من آخر عملية حضور لم تُرسل، ويُصفّ `student_attendance.clear` لمن له حضور في الخادم
+  /// ([recorded]: في اللقطة) أو في عملية أُرسلت أو طُبّقت ولم تصل لقطتها. يعيد عدد من صُفّ مسحهم للخادم.
+  Future<int> clearAttendance(String circleId, String date, List<String> studentIds, {required Set<String> recorded}) {
+    return _db.transaction((tx) async {
+      final ids = studentIds.toSet();
+      final last = await _lastAttendanceOp(tx, circleId, date);
+      if (last != null && last['op_type'] == OutboxOp.studentAttendance && last['attempts'] == 0) {
+        final op = OutboxOp.fromRow(last);
+        final items = ((op.payload['p_items'] as List?) ?? const []).cast<Map>().where((it) => !ids.contains(it['student_id'])).toList();
+        if (items.isEmpty) {
+          await tx.delete('outbox', where: 'seq = ?', whereArgs: [op.seq]);
+        } else {
+          await tx.update('outbox', {'payload': jsonEncode({...op.payload, 'p_items': items})}, where: 'seq = ?', whereArgs: [op.seq]);
+        }
+      }
+      final sent = <String>{};
+      final rows = await tx.query('outbox',
+          where: "op_type in (?, ?) and circle_id = ? and work_date = ? and (status in ('applied', 'needs_attention') or (status = 'pending' and attempts > 0))",
+          whereArgs: [OutboxOp.studentAttendance, OutboxOp.circleActivity, circleId, date]);
+      for (final o in rows.map(OutboxOp.fromRow)) {
+        final p = o.payload;
+        sent.addAll([
+          for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>()) '${it['student_id']}',
+          for (final s in ((p['p_students'] as List?) ?? const [])) '$s',
+          for (final s in ((p['p_absent'] as List?) ?? const [])) '$s',
+        ]);
+      }
+      final toServer = [for (final s in ids) if (recorded.contains(s) || sent.contains(s)) s];
+      if (toServer.isEmpty) return 0;
+      final id = _uuid.v4();
+      await tx.insert('outbox', {
+        'op_id': id,
+        'op_type': OutboxOp.studentAttendanceClear,
+        'payload': jsonEncode({'p_circle': circleId, 'p_work_date': date, 'p_students': toServer, 'p_client_op_id': id}),
+        'circle_id': circleId,
+        'work_date': date,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'status': 'pending',
+      });
+      return toServer.length;
     });
   }
 

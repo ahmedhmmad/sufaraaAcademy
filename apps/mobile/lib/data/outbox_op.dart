@@ -49,6 +49,8 @@ class OutboxOp {
   static const weeklyAttendance = 'weekly_attendance.record';
   /// D246: نشاط للحلقة: المختارون حاضرون بنشاط، والباقون غائبون
   static const circleActivity = 'circle_activity.record';
+  /// مسح حضور طلاب في يوم (ضغطة ثانية على الحالة الحالية، طلب المالك 2026-12-08)
+  static const studentAttendanceClear = 'student_attendance.clear';
 
   /// ما زال ينتظر الإرسال (يظهر في العرض بعلامة «بانتظار الإرسال»).
   bool get isQueued => status == 'pending' || status == 'needs_attention';

@@ -149,6 +149,23 @@ void main() {
     expect((s['attendance'] as Map)['note'], 'ممتاز', reason: 'الملاحظة من اللقطة تبقى');
   });
 
+  test('مسح حضور اليوم (ضغطة ثانية على الحالة): يُزال من اللقطة، وما يُسجَّل بعده يظهر', () {
+    final snap = snapshot(gen, teacherAttendance: [
+      {'work_date': '2026-11-20', 'status': 'present'},
+    ]);
+    final clear = op(OutboxOp.studentAttendanceClear, {'p_circle': circle, 'p_work_date': '2026-11-20', 'p_students': [s1]},
+        circleId: circle, date: '2026-11-20');
+    final s = (LocalViews(snap, [clear]).circleDay(circle, '2026-11-20', now)['students'] as List).cast<Map>().first;
+    expect(s['attendance'], isNull);
+    final again = op(OutboxOp.studentAttendance, {
+      'p_items': [
+        {'student_id': s1, 'status': 'absent'},
+      ],
+    }, circleId: circle, date: '2026-11-20');
+    final s2v = (LocalViews(snap, [clear, again]).circleDay(circle, '2026-11-20', now)['students'] as List).cast<Map>().first;
+    expect((s2v['attendance'] as Map)['status'], 'absent');
+  });
+
   test('إلغاء عمل أُنشئ على الجهاز وأُرسل يخفيه فوراً (مطبَّقاً أو قيد الإرسال)', () {
     final snap = snapshot(gen, teacherAttendance: [
       {'work_date': '2026-11-20', 'status': 'present'},
