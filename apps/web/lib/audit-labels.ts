@@ -13,6 +13,7 @@ export const AUDIT_TABLES: Record<string, string> = {
   centers: 'المراكز',
   certificate_templates: 'قوالب الشهادات',
   certificates: 'الشهادات',
+  certificate_versions: 'النسخ السابقة للشهادات',
   circle_activities: 'أنشطة الحلقات',
   circle_day_activities: 'نشاط الحلقة اليومي',
   circle_cancellations: 'إلغاء مواعيد الحلقات',

@@ -112,7 +112,7 @@ export function RequestCertificate({ templates, students }: { templates: Templat
   );
 }
 
-export interface Pending { id: string; serial: string; student: string; title: string; center: string; related: string | null; grade: string | null; score: string | null; requested_by: string | null; exam_id: string | null }
+export interface Pending { id: string; serial: string; student: string; title: string; center: string; related: string | null; grade: string | null; score: string | null; requested_by: string | null; exam_id: string | null; committee?: { user_id: string; name: string; has_signature: boolean }[] }
 export interface Signer { id: string; name: string; title: string; has_signature: boolean }
 
 /** موافقة الإدارة: فردياً أو جماعياً (مركز، حلقة، دورة)، واختيار التوقيعات والمعاينة قبل الإصدار (D93) */
@@ -125,6 +125,8 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
   const [sigs, setSigs] = useState<string[]>([]);
   const [sup, setSup] = useState(true);
   const [teacher, setTeacher] = useState(false);
+  // أعضاء اللجنة: كلهم مختارون افتراضياً، ويُستثنى من يُلغى تحديده (spec/108)
+  const [noCommittee, setNoCommittee] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [progress, setProgress] = useState('');
   const centers = [...new Set(pending.map((p) => p.center))];
@@ -132,10 +134,12 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
   const shown = pending.filter((p) => (!center || p.center === center) && (!related || p.related === related));
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const selected = picked.filter((id) => shown.some((p) => p.id === id));
-  const signQuery = `?signatories=${sigs.join(',')}&supervisor=${sup ? 1 : 0}&teacher=${teacher ? 1 : 0}`;
+  const members = [...new Map(shown.flatMap((p) => p.committee ?? []).map((m) => [m.user_id, m])).values()].sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  const committee = members.map((m) => m.user_id).filter((id) => !noCommittee.includes(id));
+  const signQuery = `?signatories=${sigs.join(',')}&supervisor=${sup ? 1 : 0}&teacher=${teacher ? 1 : 0}&committee=${committee.join(',')}`;
 
   const approve = () =>
-    run(() => rpc<{ id: string }[]>('approve_certificates', { p_certs: selected, p_signatories: sigs, p_supervisor: sup, p_teacher: teacher }), {
+    run(() => rpc<{ id: string }[]>('approve_certificates', { p_certs: selected, p_signatories: sigs, p_supervisor: sup, p_teacher: teacher, p_committee: committee }), {
       refresh: false,
       onOk: async (rows) => {
         let failed = 0;
@@ -203,6 +207,19 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
       ))}
       <fieldset className="rounded-xl border border-line p-3 text-sm">
         <legend className="px-1 font-bold text-navy">من يظهر توقيعه</legend>
+        {members.length ? (
+          <div className="mb-3">
+            <p className="mb-1 font-bold text-navy">أعضاء لجنة الاختبار (يمين الشهادة)</p>
+            <div className="flex flex-wrap gap-4">
+              {members.map((m) => (
+                <label key={m.user_id} className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={!noCommittee.includes(m.user_id)} onChange={() => setNoCommittee(toggle(noCommittee, m.user_id))} />
+                  {m.name}{m.has_signature ? '' : ' · بلا صورة توقيع'}
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-4">
           {signatories.map((s) => (
             <label key={s.id} className="flex items-center gap-1.5">
@@ -213,7 +230,7 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={sup} onChange={() => setSup(!sup)} /> مشرف المركز</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={teacher} onChange={() => setTeacher(!teacher)} /> المعلم</label>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">مشرف المركز والمعلم يظهران إن كانا مسجَّلين موقّعين في إعدادات الشهادات. تثبت التوقيعات بعد الإصدار.</p>
+        <p className="mt-2 text-xs text-ink-muted">مشرف المركز والمعلم يظهران إن كانا مسجَّلين موقّعين في إعدادات الشهادات. والشهادة ذات اللجنة: أعضاؤها ثم مشرف المركز ثم المختارون (بلا المعلم). تثبت التوقيعات بعد الإصدار.</p>
       </fieldset>
       <div className="flex flex-wrap items-end gap-2">
         <button type="button" className={btnPrimary} disabled={busy || !ready || !selected.length} onClick={approve}>
@@ -340,6 +357,48 @@ export function RevokePanel({ certId, hidden }: { certId: string; hidden: boolea
         </button>
       </div>
       {error ? <Notice kind="error">{error}</Notice> : null}
+    </div>
+  );
+}
+
+/** تغيير قالب الشهادة (spec/108): قبل الإصدار يُستبدل القالب، وبعده تُعاد بسبب مكتوب بالرقم والرمز والتاريخ نفسها */
+export function TemplateChange({ certId, issued, templates }: { certId: string; issued: boolean; templates: { id: string; name: string; title: string; current: boolean }[] }) {
+  const router = useRouter();
+  const { busy, error, done, ready, run, setError } = useAction();
+  const [tpl, setTpl] = useState(templates.find((t) => t.current)?.id ?? templates[0]?.id ?? '');
+  const [reason, setReason] = useState('');
+  const [working, setWorking] = useState(false);
+  if (!templates.length) return <p className="text-sm text-ink-muted">لا قوالب نشطة من هذا النوع.</p>;
+  return (
+    <div className="space-y-3">
+      <Field label="القالب" htmlFor="tc-tpl" hint={issued ? 'تُرسم الشهادة من جديد بالقالب المختار، ويبقى رقمها ورمز التحقق وتاريخها وموقّعوها؛ والملف السابق يبقى قابلاً للتحقق نسخةً سابقة' : 'يُطبَّق عند إصدارها؛ ويمكن اختيار القالب الحالي لتطبيق آخر تعديل عليه'}>
+        <select id="tc-tpl" value={tpl} className={inputCls} onChange={(e) => setTpl(e.target.value)}>
+          {templates.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.title}{t.current ? ' (الحالي)' : ''}</option>)}
+        </select>
+      </Field>
+      {issued ? (
+        <Field label="سبب إعادة الإصدار" htmlFor="tc-reason">
+          <input id="tc-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className={`${inputCls} w-full`} />
+        </Field>
+      ) : null}
+      <button
+        type="button"
+        className={btnPrimary}
+        disabled={busy || working || !ready || !tpl}
+        onClick={async () => {
+          if (!issued) return void run(() => rpc('change_certificate_template', { p_certs: [certId], p_template: tpl }), { success: 'تغيّر قالب الشهادة' });
+          if (reason.trim().length < 3) return setError('اكتب سبب إعادة الإصدار');
+          if (!confirm('إعادة إصدار الشهادة بالقالب المختار؟')) return;
+          setWorking(true);
+          const err = await post(`/api/v1/certificates/${certId}/reissue`, { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ template: tpl, reason }) });
+          setWorking(false);
+          if (err) setError(err);
+          router.refresh();
+        }}
+      >
+        {working ? 'جارٍ رسم الشهادة…' : issued ? 'إعادة الإصدار بهذا القالب' : 'تغيير القالب'}
+      </button>
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }

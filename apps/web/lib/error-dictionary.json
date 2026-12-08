@@ -303,6 +303,8 @@
     "certificate_exists": "للطالب هذه الشهادة من قبل",
     "certificate_not_rendering": "الشهادة ليست جاهزة للإصدار",
     "certificate_not_issued": "الشهادة ليست صادرة",
+    "certificate_not_pending": "تغيير القالب مباشرة للشهادة قبل إصدارها؛ وبعده بإعادة الإصدار",
+    "no_pending_reissue": "لا طلب إعادة إصدار معلّق لهذه الشهادة",
     "exam_not_pending_approval": "الاختبار ليس بانتظار الاعتماد",
     "exam_kind_no_certificate": "هذا النوع من الاختبارات لا تصدر عنه شهادة",
     "no_certificate_template": "لا يوجد قالب شهادة نشط لهذا النوع؛ أنشئه من إعدادات الشهادات",
