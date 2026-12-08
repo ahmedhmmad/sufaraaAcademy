@@ -5,6 +5,8 @@ import { useState, type FormEvent } from 'react';
 import { btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
+import { GradeBandsEditor } from '@/components/GradeBandsEditor';
+import { DEFAULT_BANDS, type GradeBand } from '@/lib/grade-bands';
 
 interface Item {
   key: string;
@@ -12,10 +14,7 @@ interface Item {
   weight: number;
   max: number;
 }
-interface Band {
-  min: number;
-  label: string;
-}
+type Band = GradeBand;
 export interface TemplateDraft {
   name: string;
   kind: string;
@@ -47,13 +46,7 @@ const DEFAULT: TemplateDraft = {
   mistake: 2,
   hesitation: 0.5,
   passMark: 60,
-  bands: [
-    { min: 90, label: 'ممتاز' },
-    { min: 80, label: 'جيد جداً' },
-    { min: 70, label: 'جيد' },
-    { min: 60, label: 'مقبول' },
-    { min: 0, label: 'راسب' },
-  ],
+  bands: DEFAULT_BANDS,
 };
 
 export function TemplateForm({ initial }: { initial?: TemplateDraft }) {
@@ -63,7 +56,6 @@ export function TemplateForm({ initial }: { initial?: TemplateDraft }) {
   const sum = d.items.reduce((s, i) => s + (Number(i.weight) || 0), 0);
 
   const setItem = (idx: number, patch: Partial<Item>) => setD({ ...d, items: d.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)) });
-  const setBand = (idx: number, patch: Partial<Band>) => setD({ ...d, bands: d.bands.map((b, i) => (i === idx ? { ...b, ...patch } : b)) });
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -135,21 +127,7 @@ export function TemplateForm({ initial }: { initial?: TemplateDraft }) {
         </Field>
       </div>
 
-      <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-medium text-ink">التقديرات (الحد الأدنى للدرجة؛ يجب أن يوجد تقدير يبدأ من 0)</legend>
-        {d.bands.map((b, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2">
-            <input aria-label="الحد الأدنى" inputMode="decimal" dir="ltr" value={b.min} onChange={(e) => setBand(i, { min: e.target.value as unknown as number })} className={`${inputCls} w-24 text-left`} />
-            <input aria-label="اسم التقدير" value={b.label} onChange={(e) => setBand(i, { label: e.target.value })} className={`${inputCls} w-48`} />
-            <button type="button" className={btnGhost} disabled={d.bands.length <= 1} onClick={() => setD({ ...d, bands: d.bands.filter((_, x) => x !== i) })}>
-              حذف
-            </button>
-          </div>
-        ))}
-        <button type="button" className={btnGhost} disabled={d.bands.length >= 10} onClick={() => setD({ ...d, bands: [...d.bands, { min: 0, label: '' }] })}>
-          إضافة تقدير
-        </button>
-      </fieldset>
+      <GradeBandsEditor bands={d.bands} onChange={(bands) => setD({ ...d, bands })} />
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className={btnPrimary} disabled={busy || !ready}>

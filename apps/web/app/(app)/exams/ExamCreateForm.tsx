@@ -99,7 +99,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
               }}
               className={inputCls}
             >
-              {Object.entries(EXAM_KIND_AR).map(([k, l]) => (
+              {Object.entries(EXAM_KIND_AR).filter(([k]) => k !== 'program_final').map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
                 </option>

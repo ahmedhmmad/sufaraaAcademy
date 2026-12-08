@@ -23,7 +23,7 @@ export interface RenderData {
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const KIND_AR: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن الكريم', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة' };
+const KIND_AR: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن الكريم', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة', program_completion: 'إنهاء برنامج' };
 
 /** سطر النوع تحت العنوان، ويُحذف إن كان العنوان يذكره («شهادة إتمام دورة» لا يُتبع بـ«إتمام دورة») */
 export function kindLine(title: string, kind: string): string {
@@ -32,7 +32,7 @@ export function kindLine(title: string, kind: string): string {
   return !label || norm(title).includes(norm(label)) ? '' : `<div class="kind">${esc(label)}</div>`;
 }
 
-/** يملأ متغيرات النص: {student} {course} {exam} {juz} {grade} {score} {center} {date} {reason} {birth_place}
+/** يملأ متغيرات النص: {student} {course} {exam} {program} {next_program} {juz} {grade} {score} {center} {date} {reason} {birth_place}
  *  وصيغ الجنس (spec/104): {student_word} الطالب/الطالبة، {born} المولود/المولودة، {completed} أتمّ/أتمّت، {passed} اجتاز/اجتازت، {got} حصل/حصلت.
  *  إن غاب مكان الميلاد يُحذف مقطع «و{born} في {birth_place}» كله */
 export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
@@ -42,6 +42,8 @@ export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
     student: d.student,
     course: String(d.data.course ?? ''),
     exam: String(d.data.exam ?? ''),
+    program: String(d.data.program ?? ''),
+    next_program: String(d.data.next_program ?? ''),
     juz: d.data.juz === null || d.data.juz === undefined ? '' : String(d.data.juz),
     grade: String(d.data.grade ?? ''),
     score: d.data.score === null || d.data.score === undefined ? '' : String(d.data.score),

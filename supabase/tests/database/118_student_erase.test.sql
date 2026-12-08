@@ -153,7 +153,9 @@ select is(
         -- D243: سجل حالة التسجيل يُحذف تتابعياً مع التسجيل والطالب
         'enrollment_state_log.enrollment_id', 'enrollment_state_log.student_id',
         -- D250: اختبارات البرامج تُحذف تتابعياً، و«التسجيل الذي أنهاه النجاح» يُحذف مع course_results قبل التسجيلات
-        'program_exam_results.enrollment_id', 'program_exam_results.student_id', 'course_results.passed_enrollment_id')),
+        'program_exam_results.enrollment_id', 'program_exam_results.student_id', 'course_results.passed_enrollment_id',
+        -- spec/107: يُفرَّغ (on delete set null)، وصفوف المختبَر نفسها تُمسح مع exam_candidates.student_id
+        'exam_candidates.enrollment_id')),
   '', 'كل مرجع إلى الطالب أو تسجيلاته أو أعماله مغطى في erase_student');
 -- مراجع ملفه (profiles) التي قد تخص طالباً: المغطاة في erase_student، وغيرها خاص بالموظفين (يُراجع عند الإضافة)
 select is(
@@ -176,7 +178,9 @@ select is(
         'guardian_wa_queue.requested_by', 'private.learning_slots.teacher_id', 'private.learning_teams_hosts.teacher_id',
         'private.learning_meeting_hosts.teacher_id', 'finance_voucher_reversals.reversed_by', 'finance_academy_transfers.entered_by',
         'finance_academy_transfer_reversals.reversed_by', 'finance_academy_receipt_reversals.reversed_by',
-        'private.rakeeza_settings.key_set_by', 'private.rakeeza_runs.started_by', 'private.rakeeza_conflicts.resolved_by')),
+        'private.rakeeza_settings.key_set_by', 'private.rakeeza_runs.started_by', 'private.rakeeza_conflicts.resolved_by',
+        -- spec/107: لجنة الاختبار واعتماد مشرف المركز
+        'exam_committee.user_id', 'certificates.center_approved_by')),
   '', 'كل مرجع إلى ملف المستخدم مصنَّف (يُمسح مع الطالب أو خاص بالموظفين)');
 
 select * from finish();

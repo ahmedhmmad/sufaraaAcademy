@@ -64,6 +64,16 @@
     }
   },
   "reasons": {
+    "program_exam_replaced_by_committee": "رصد اختبار البرنامج من صفحة الطالب متوقف: يُرصد الآن عبر اختبار اللجنة",
+    "program_has_no_exam": "لا قالب اختبار لهذا البرنامج: تضبطه الإدارة من الإعدادات",
+    "committee_required": "اختر عضواً واحداً على الأقل في لجنة الاختبار",
+    "committee_not_in_center": "عضو اللجنة ليس من معلمي هذا المركز",
+    "committee_not_teacher": "عضو اللجنة يجب أن يكون معلماً",
+    "program_certificate_pending": "للطالب نتيجة اختبار برنامج بانتظار الاعتماد",
+    "candidates_mixed_programs": "طلاب الاختبار الواحد يجب أن يكونوا في البرنامج نفسه",
+    "next_program_invalid": "البرنامج التالي غير صالح لهذه الحلقة",
+    "not_center_supervisor": "الاعتماد لمشرف المركز فقط",
+    "program_template_managed_in_settings": "قالب اختبار البرنامج يُدار من «برامج التحفيظ» في الإعدادات",
     "circle": "الحلقة غير موجودة أو غير مفعّلة",
     "student_not_in_center": "الطالب ليس من طلاب هذا المركز",
     "active_in_other_circle": "الطالب مسجَّل في حلقة أخرى فعّالة",

@@ -5,6 +5,7 @@ import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { checkedAll } from '@/lib/server/query';
 import { ExamCreateForm } from './ExamCreateForm';
+import { ProgramExamForm } from './ProgramExamForm';
 import { Kpi, TabBar } from '@/components/PageKit';
 import { cell, DataTable, ListHeader } from '@/components/ListKit';
 
@@ -14,6 +15,7 @@ interface ExamRow {
   kind: string;
   status: string;
   scheduled_at: string | null;
+  exam_date: string | null;
   circle_id: string | null;
   center_id: string;
 }
@@ -36,9 +38,9 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   const canCreate = direct || isTeacher;
 
   const [{ data: exams }, { data: centers }, { data: circles }] = await checkedAll([
-    supabase.from('exams').select('id, title, kind, status, scheduled_at, circle_id, center_id').order('created_at', { ascending: false }).limit(200),
+    supabase.from('exams').select('id, title, kind, status, scheduled_at, exam_date, circle_id, center_id').order('created_at', { ascending: false }).limit(200),
     supabase.from('centers').select('id, name').order('name'),
-    supabase.from('circles').select('id, name, type, center_id').eq('active', true).order('name'),
+    supabase.from('circles').select('id, name, type, center_id, programs, default_program').eq('active', true).order('name'),
   ]);
   const rows = (exams ?? []) as ExamRow[];
   const centerName = new Map((centers ?? []).map((c) => [c.id, c.name]));
@@ -57,26 +59,28 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
 
   // خيارات نموذج الإنشاء (للمخوَّلين فقط)
   let templates: { id: string; name: string; kind: string; version: number }[] = [];
-  let staff: { user_id: string; name: string; center_id: string }[] = [];
+  let staff: { user_id: string; name: string; center_id: string; role: string }[] = [];
   let students: { id: string; name: string; center_id: string }[] = [];
   if (canCreate) {
     const [{ data: t }, { data: s }, { data: st }] = await checkedAll([
-      supabase.from('evaluation_templates').select('id, name, kind, version').eq('active', true).order('name'),
-      supabase.from('center_memberships').select('user_id, center_id, profiles(full_name)').eq('active', true).limit(1000),
+      supabase.from('evaluation_templates').select('id, name, kind, version').eq('active', true).neq('kind', 'program_final').order('name'),
+      supabase.from('center_memberships').select('user_id, center_id, role, profiles(full_name)').eq('active', true).limit(1000),
       supabase.from('students').select('id, home_center_id, profiles!students_profile_id_fkey(full_name)').eq('status', 'active').order('created_at').limit(5000),
     ]);
     templates = (t ?? []) as typeof templates;
-    staff = (s ?? []).map((m) => ({ user_id: m.user_id, center_id: m.center_id, name: (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
+    staff = (s ?? []).map((m) => ({ user_id: m.user_id, center_id: m.center_id, role: m.role as string, name: (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
     students = (st ?? []).map((x) => ({ id: x.id, center_id: x.home_center_id, name: (x.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
   }
 
   // المعلم: حلقاته فقط، وهو المختبِر مبدئياً، ويعتمد المشرف الاختبار (D93)
-  let formCircles = (circles ?? []) as { id: string; name: string; type: string; center_id: string }[];
+  let formCircles = (circles ?? []) as { id: string; name: string; type: string; center_id: string; programs: string[]; default_program: string | null }[];
   if (!direct && isTeacher) {
     const { data: mine } = await supabase.from('circle_teachers').select('circle_id').eq('user_id', me.profile.id).is('valid_to', null);
     const ids = new Set((mine ?? []).map((m) => m.circle_id));
     formCircles = formCircles.filter((c) => ids.has(c.id));
   }
+
+  const hifzCircles = formCircles.filter((c) => c.type === 'hifz');
 
   if (!isStaff) {
     return (
@@ -170,6 +174,15 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
         </details>
       ) : null}
 
+      {canCreate && hifzCircles.length ? (
+        <ProgramExamForm
+          circles={hifzCircles}
+          teachers={staff.filter((s) => s.role === 'teacher')}
+          myId={me.profile.id}
+          today={new Date().toISOString().slice(0, 10)}
+        />
+      ) : null}
+
       <TabBar
         base="/exams"
         param="view"
@@ -195,7 +208,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
                 </td>
                 <td className={cell}>{EXAM_KIND_AR[e.kind] ?? e.kind}</td>
                 <td className={cell}>{e.circle_id ? circleName.get(e.circle_id) ?? '—' : `كل المركز: ${centerName.get(e.center_id) ?? ''}`}</td>
-                <td className={`${cell} tabular-nums`}>{fmt(e.scheduled_at)}</td>
+                <td className={`${cell} tabular-nums`}>{e.kind === 'program_final' ? (e.exam_date ? new Date(e.exam_date).toLocaleDateString('ar-EG', { dateStyle: 'medium' }) : '—') : fmt(e.scheduled_at)}</td>
                 <td className={`${cell} tabular-nums`}>
                   {s ? `${s.n} من ${c}` : c ? `0 من ${c}` : '—'}
                   {s && e.status === 'approved' ? <span className="ms-1 text-xs text-ok-fg">(ناجح {s.p})</span> : null}
