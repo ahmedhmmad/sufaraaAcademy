@@ -42,9 +42,10 @@ insert into public.teacher_attendance (user_id, center_id, work_date, status)
 
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
-select lives_ok($$ select public.record_student_attendance('c1000000-0000-0000-0000-00000000000a',
-  '[{"student_id": "51000000-0000-0000-0000-000000000001", "status": "present"}, {"student_id": "51000000-0000-0000-0000-000000000002", "status": "present"}]'::jsonb) $$,
-  'التسجيل الجماعي لا يفشل بسبب المتقطّع');
+-- والمتخطَّى يُعاد في skipped (مراجعة 3: فيعلّم التطبيق العملية للمراجعة بدل نجاحها بصمت)
+select is(public.record_student_attendance('c1000000-0000-0000-0000-00000000000a',
+  '[{"student_id": "51000000-0000-0000-0000-000000000001", "status": "present"}, {"student_id": "51000000-0000-0000-0000-000000000002", "status": "present"}]'::jsonb) -> 'skipped',
+  '["51000000-0000-0000-0000-000000000001"]'::jsonb, 'التسجيل الجماعي لا يفشل بسبب المتقطّع، ويُبلغ عنه');
 select isnt(pg_temp.err($$ select public.create_work('51000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', 'review', 4) $$),
   'no_error', 'ولا يُرصد له عمل');
 select lives_ok($$ select public.record_circle_activity('c1000000-0000-0000-0000-00000000000a', 'نشاط', array['51000000-0000-0000-0000-000000000002']::uuid[]) $$,

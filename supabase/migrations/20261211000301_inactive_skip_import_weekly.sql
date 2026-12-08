@@ -2,6 +2,10 @@
 -- 1) رفع تقرير الشهر (D225): عمل المتوقف يُتخطّى ويُبلَّغ عنه تحذيراً برقم السطر في skipped (كتحذير progress_needs_permission).
 -- 2) الحضور الأسبوعي (D245): المتوقف يُتخطّى ويُعاد في skipped بمعرّفه، بدل رفض الأسبوع للحلقة كلها.
 -- 3) منع الرصد بصلاحية المستدعي (لا حاجة لـ DEFINER: الدوال المستدعية DEFINER أصلاً).
+--    تنبيه: يعتمد على أن الكاتب يرى enrollments؛ كل كاتب اليوم دالة DEFINER. إن سُمح لدور بالإدراج مباشرة
+--    وأخفت RLS عنه التسجيل، يمر المنع بصمت: أعِده DEFINER حينها.
+-- 4) حضور الطالب اليومي: المتخطَّى بمُشغِّل D244 يُعاد في skipped (مراجعة 3)، فيعلّم التطبيق العملية للمراجعة
+--    إن رُفضت إعادة المتقطّع «مسجّلاً» قبلها، بدل أن تُعدّ مطبَّقة بصمت.
 
 create or replace function private.work_refuse_inactive_state() returns trigger
 language plpgsql security invoker set search_path = ''
@@ -58,6 +62,24 @@ begin
     || '      v_skip := v_skip || jsonb_build_array(jsonb_build_object(''student_id'', v_student, ''reason'', ''enrollment_not_regular''));' || E'\n'
     || '      continue;' || E'\n'
     || '    end if;');
+  v_def := replace(v_def, v_d, '''duplicate'', false, ''skipped'', v_skip);');
+  execute v_def;
+
+  -- 4) record_student_attendance: الإدراج المتخطَّى (لا صف) يُجمع في skipped ولا يدخل items
+  v_def := pg_get_functiondef('private.record_student_attendance(uuid, date, jsonb, uuid)'::regprocedure);
+  v_a := 'returning * into r;' || E'\n' || '    end if;' || E'\n' || '    v_out := v_out ||';
+  if (length(v_def) - length(replace(v_def, v_a, ''))) / length(v_a) <> 1
+     or (length(v_def) - length(replace(v_def, v_d, ''))) / length(v_d) <> 1
+     or (length(v_def) - length(replace(v_def, v_e, ''))) / length(v_e) <> 1 then
+    raise exception 'D244-م3: نص غير متوقع في record_student_attendance';
+  end if;
+  v_def := replace(v_def, v_e, v_e || E'\n' || '  v_skip jsonb := ''[]'';');
+  v_def := replace(v_def, v_a, 'returning * into r;' || E'\n'
+    || '      if not found then' || E'\n'
+    || '        v_skip := v_skip || jsonb_build_array(v_student);' || E'\n'
+    || '        continue;' || E'\n'
+    || '      end if;' || E'\n'
+    || '    end if;' || E'\n' || '    v_out := v_out ||');
   v_def := replace(v_def, v_d, '''duplicate'', false, ''skipped'', v_skip);');
   execute v_def;
 end

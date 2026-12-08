@@ -43,3 +43,15 @@ String? attendanceAfterTap({String? recorded, String? pending, required String t
   }
   return tapped == recorded ? null : tapped;
 }
+
+/// مراجعة 3 (تعديل D244): حضور طبّقه الخادم لكنه تخطّى بعض طلابه (متوقف أو منقطع، كأن رُفضت إعادة المتقطّع «مسجّلاً» قبله).
+/// يعيد خطأً تُعلَّم به العملية «مرفوضة» فتظهر للمعلم في المراجعة، وإلا null.
+Map<String, dynamic>? skippedAttendanceError(String opType, Map<String, dynamic> result) {
+  if (opType != OutboxOp.studentAttendance) return null;
+  final skipped = ((result['row'] as Map?)?['skipped'] as List?) ?? const [];
+  if (skipped.isEmpty) return null;
+  return {
+    'code': 'invalid_state',
+    'details': {'reason': 'enrollment_not_regular', 'student_ids': skipped},
+  };
+}

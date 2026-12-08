@@ -61,4 +61,19 @@ void main() {
     expect(attendanceAfterTap(recorded: 'absent', pending: clearAttendance, tapped: 'absent'), isNull);
     expect(attendanceAfterTap(recorded: 'absent', pending: 'present', tapped: 'absent'), isNull);
   });
+
+  // مراجعة 3: رُفضت إعادة المتقطّع «مسجّلاً» فتخطّى الخادم حضوره؛ لا يُعدّ مطبَّقاً بصمت بل يحتاج مراجعة
+  group('skippedAttendanceError', () {
+    test('حضور تخطّى الخادم بعض طلابه: خطأ للمراجعة', () {
+      final e = skippedAttendanceError(OutboxOp.studentAttendance, {'row': {'skipped': ['s2']}});
+      expect(e?['code'], 'invalid_state');
+      expect((e?['details'] as Map)['reason'], 'enrollment_not_regular');
+      expect((e?['details'] as Map)['student_ids'], ['s2']);
+    });
+    test('بلا تخطٍّ، أو عملية أخرى: لا خطأ', () {
+      expect(skippedAttendanceError(OutboxOp.studentAttendance, {'row': {'skipped': []}}), isNull);
+      expect(skippedAttendanceError(OutboxOp.studentAttendance, {'row': {'items': []}}), isNull);
+      expect(skippedAttendanceError(OutboxOp.workCreate, {'row': {'skipped': ['s2']}}), isNull);
+    });
+  });
 }
