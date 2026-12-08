@@ -34,6 +34,19 @@ describe('fillBody (spec/104)', () => {
   });
 });
 
+describe('fillBody {program} (committee exam)', () => {
+  const PBODY = 'قد {completed} برنامج {program} في {center} وحصل على {grade}.';
+  it('يملأ اسم البرنامج بخط عريض', () => {
+    const out = fillBody(PBODY, make({ gender: 'm', program: 'الإتقان', grade: 'ممتاز' }), new Date());
+    expect(out).toContain('<b>الإتقان</b>');
+    expect(strip(out)).toContain('برنامج الإتقان في مركز النور');
+  });
+  it('لا يترك المتغير خاماً إن غاب البرنامج', () => {
+    const out = strip(fillBody(PBODY, make({ gender: 'm', grade: 'ممتاز' }), new Date()));
+    expect(out).not.toContain('{program}');
+  });
+});
+
 describe('kindLine (D251)', () => {
   it('يُحذف إن كرّره العنوان', () => {
     expect(kindLine('شهادة إتمام دورة', 'course_completion')).toBe('');

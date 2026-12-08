@@ -73,8 +73,9 @@ export const DOC_AUDIENCE: Record<string, string> = {
 export const DOC_CATEGORY: Record<string, string> = { minutes: 'محضر اجتماع', circular: 'تعميم', plan: 'خطة' };
 
 /** أنواع الشهادات وحالاتها (المرحلة 8) */
-export const CERT_KIND: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة' };
+export const CERT_KIND: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة', program_completion: 'إنهاء برنامج' };
 export const CERT_STATUS: Record<string, { label: string; tone: 'gray' | 'gold' | 'green' | 'red' | 'navy' }> = {
+  pending_center: { label: 'بانتظار اعتماد المركز', tone: 'gold' },
   pending_signatures: { label: 'بانتظار موافقة الإدارة', tone: 'gold' },
   rendering: { label: 'جاهزة للإصدار', tone: 'navy' },
   issued: { label: 'صادرة', tone: 'green' },

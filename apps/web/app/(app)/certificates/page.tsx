@@ -6,14 +6,14 @@ import { cell, DataTable, ListHeader, primaryLink } from '@/components/ListKit';
 import { requireSession } from '@/lib/server/session';
 import { CERT_KIND as KIND_AR, CERT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
-import { ApprovalBox, RequestCertificate, type Pending, type Signer } from './CertForms';
+import { ApprovalBox, CenterApprovalBox, RequestCertificate, type Pending, type Signer } from './CertForms';
 
 interface Row { id: string; serial: string; status: string; kind: string; title: string; student: string; center: string; created_at: string; issued_at: string | null; related: string | null }
 const SORTS = { date: 'التاريخ', student: 'الطالب', title: 'الشهادة', center: 'المركز', status: 'الحالة' } as const;
 type Sort = keyof typeof SORTS;
 
 /** الشهادات (إعادة هيكلة بطلب المالك، spec/32: مؤشرات تصفّي، وتبويبات الموافقة والسجل والطلب). المرحلة 8: الطلب من المؤهَّلين، والسجل بالفرز */
-export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string; tab?: string; status?: string }> }) {
+export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string; tab?: string; status?: string; level?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   const [{ data: list }, { data: tpls }, { data: studs }] = await Promise.all([
@@ -42,12 +42,17 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const monthKey = new Date().toISOString().slice(0, 7);
   const issuedThisMonth = rows.filter((r) => r.status === 'issued' && (r.issued_at ?? r.created_at).startsWith(monthKey)).length;
 
+  // المستوى الأول (اختبار البرنامج): مشرف المركز؛ الخادم يفرض النطاق ويصفّي القائمة بما يقرؤه
+  const isCenterSup = me.memberships.some((m) => m.role === 'center_supervisor');
+  const centerPending = isCenterSup ? rows.filter((r) => r.status === 'pending_center') : [];
   const TABS = [
+    ...(isCenterSup ? [['center', `بانتظار اعتماد المركز (${centerPending.length})`]] : []),
     ...(approval ? [['pending', `بانتظار الموافقة (${approval.pending.length})`]] : []),
     ['log', `السجل (${rows.length})`],
     ...(canRequest ? [['request', 'طلب شهادة']] : []),
   ] as [string, string][];
-  const tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as string) : approval?.pending.length ? 'pending' : 'log';
+  const want = sp.level === 'center' ? 'center' : sp.tab;
+  const tab = TABS.some(([k]) => k === want) ? (want as string) : centerPending.length ? 'center' : approval?.pending.length ? 'pending' : 'log';
   const show = sp.status ?? '';
   const shown = show ? rows.filter((r) => r.status === show) : rows;
   const head = (s: Sort) => (
@@ -77,6 +82,14 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       </div>
 
       <TabBar base="/certificates" tabs={TABS} current={tab} label="أقسام الشهادات" />
+
+      {tab === 'center' && isCenterSup ? (
+        <Section title="بانتظار اعتماد المركز" subtitle="كشف الناجحين في اختبار البرنامج؛ اعتمده كاملاً أو ارفض طالباً بسبب فيعود إلى برنامجه ليعيد الاختبار">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <CenterApprovalBox pending={centerPending.map((r) => ({ id: r.id, serial: r.serial, student: r.student, center: r.center, related: r.related }))} />
+          </div>
+        </Section>
+      ) : null}
 
       {tab === 'pending' && approval ? (
         <Section title="بانتظار الموافقة" subtitle="اختر التوقيعات وعاين الشهادة قبل الإصدار؛ فردياً أو جماعياً">

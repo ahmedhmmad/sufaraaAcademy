@@ -216,6 +216,67 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
   );
 }
 
+export interface CenterPending { id: string; serial: string; student: string; center: string; related: string | null }
+
+/** المستوى الأول: مشرف المركز يعتمد كشف الناجحين (لكل اختبار)، أو يرفض طالباً بسبب فيعود إلى برنامجه ليعيد الاختبار */
+export function CenterApprovalBox({ pending }: { pending: CenterPending[] }) {
+  const { busy, error, done, ready, run, setError } = useAction();
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const groups = new Map<string, CenterPending[]>();
+  for (const p of pending) {
+    const k = `${p.center} · ${p.related ?? 'اختبار'}`;
+    groups.set(k, [...(groups.get(k) ?? []), p]);
+  }
+  if (!pending.length) return <p className="text-sm text-ink-muted">لا كشوف بانتظار اعتماد المركز.</p>;
+  return (
+    <div className="space-y-5">
+      {[...groups.entries()].map(([title, items]) => (
+        <div key={title} className="rounded-xl border border-line">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-navy-50 px-3 py-2">
+            <b className="text-navy">{title} ({items.length} ناجح)</b>
+            <button
+              type="button"
+              className={btnPrimary}
+              disabled={busy || !ready}
+              onClick={() => confirm(`اعتماد ${items.length} ناجح وإرسال الكشف إلى الإدارة؟`) && void run(() => rpc('center_approve_certificates', { p_certs: items.map((i) => i.id) }), { success: 'اعتُمد الكشف وأُرسل إلى الإدارة' })}
+            >
+              اعتماد الكل
+            </button>
+          </div>
+          <ul className="divide-y divide-line text-sm">
+            {items.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+                <b className="flex-1 text-navy">{p.student}</b>
+                <input
+                  value={notes[p.id] ?? ''}
+                  onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })}
+                  maxLength={500}
+                  placeholder="سبب الرفض"
+                  aria-label={`سبب رفض ${p.student}`}
+                  className={`${inputCls} w-56`}
+                />
+                <button
+                  type="button"
+                  className={btnDanger}
+                  disabled={busy || !ready}
+                  onClick={() =>
+                    (notes[p.id] ?? '').trim().length < 3
+                      ? setError('اكتب سبب الرفض')
+                      : void run(() => rpc('center_reject_certificates', { p_certs: [p.id], p_note: notes[p.id] }), { success: 'رُفض وعاد الطالب إلى برنامجه ليعيد الاختبار' })
+                  }
+                >
+                  رفض
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
+    </div>
+  );
+}
+
 export function IssueButton({ certId }: { certId: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
