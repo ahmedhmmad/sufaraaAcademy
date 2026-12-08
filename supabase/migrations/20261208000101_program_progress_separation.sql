@@ -158,6 +158,51 @@ language sql stable security invoker set search_path = '' as $$ select private.l
 revoke all on function private.list_student_work(uuid, int, text, text), public.list_student_work(uuid, int, text, text) from public, anon, authenticated;
 grant execute on function private.list_student_work(uuid, int, text, text), public.list_student_work(uuid, int, text, text) to authenticated;
 
+-- ---------------------------------------------------------------- سجل لوحة التسجيل بطلب واحد
+-- لكل طالب يقرأ المستدعي تسميعه: آخر p_limit عمل قبل p_before في برنامجه الحالي (برنامج تسجيله النشط الأحدث، null = تحفيظ)،
+-- ومعها آخر حفظ جديد بنهاية في البرنامج نفسه إن لم يكن بينها. الناتج {student_id: [items]} والأحدث أولاً.
+create function private.circle_work_history(p_students uuid[], p_limit int, p_before date) returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_limit int := least(greatest(coalesce(p_limit, 12), 1), 50);
+  v_out jsonb := '{}';
+  v_sid uuid;
+  v_prog text;
+  v_items jsonb;
+begin
+  foreach v_sid in array coalesce(p_students, '{}') loop
+    continue when v_out ? v_sid::text or not private.has_student_perm('recitation.read', v_sid);
+    select coalesce(e.program, 'hifz') into v_prog from public.enrollments e
+     where e.student_id = v_sid and (e.end_date is null or e.end_date >= current_date)
+     order by e.start_date desc limit 1;
+    v_prog := coalesce(v_prog, 'hifz');
+    with mine as (
+      select w.* from public.student_work w
+       where w.student_id = v_sid and w.voided_at is null
+         and (p_before is null or w.work_date < p_before)
+         and (case when v_prog = 'hifz' then private.work_counts_as_hifz(w.program) else w.program = v_prog end)),
+    recent as (select * from mine order by work_date desc, entered_at desc, id desc limit v_limit),
+    last_new as (
+      select * from mine where kind = 'new_memorization' and end_idx is not null
+         and not exists (select 1 from recent r where r.kind = 'new_memorization' and r.end_idx is not null)
+       order by work_date desc, entered_at desc, id desc limit 1),
+    x as (select * from recent union all select * from last_new)
+    select coalesce(jsonb_agg(jsonb_build_object('work_date', x.work_date, 'kind', x.kind, 'quarters', x.quarters, 'note', x.note,
+             'start_idx', x.start_idx, 'end_idx', x.end_idx, 'program', x.program)
+             order by x.work_date desc, x.entered_at desc, x.id desc), '[]')
+      into v_items from x;
+    v_out := v_out || jsonb_build_object(v_sid::text, v_items);
+  end loop;
+  return v_out;
+end
+$$;
+create function public.circle_work_history(p_students uuid[], p_limit int default 12, p_before date default null) returns jsonb
+language sql stable security invoker set search_path = '' as $$ select private.circle_work_history(p_students, p_limit, p_before) $$;
+revoke all on function private.circle_work_history(uuid[], int, date), public.circle_work_history(uuid[], int, date) from public, anon, authenticated;
+grant execute on function private.circle_work_history(uuid[], int, date), public.circle_work_history(uuid[], int, date) to authenticated;
+
+
 -- ---------------------------------------------------------------- أثر الفصل للمالك (spec/106 §أثر)
 -- لكل طالب له رصد قائم في برنامج غير التحفيظ: الأرباع قبل الفصل (كل البرامج) وبعده (التحفيظ وحده)، وعدد الأجزاء المتمَّة،
 -- والإتمامات التي لا يسندها التحفيظ: بموضع تحفيظ معروف = ما لا يُتمّه الموضع؛ وبلا موضع = ما سُجِّل عند أرباع تزيد على أرباع التحفيظ.
