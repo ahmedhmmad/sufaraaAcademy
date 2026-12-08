@@ -29,6 +29,7 @@ export const EXAM_KIND_AR: Record<string, string> = {
   khatm: 'ختمة',
   course_final: 'نهائي دورة',
   course_test: 'اختبار دورة',
+  program_final: 'اختبار برنامج',
 };
 
 export const EXAM_STATUS: Record<string, { label: string; tone: 'green' | 'gold' | 'gray' | 'navy' | 'red' }> = {

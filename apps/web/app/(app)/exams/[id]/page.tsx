@@ -10,7 +10,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { CandidatesEditor } from './CandidatesEditor';
 import { ExamActions } from './ExamActions';
 import { RequestExamCertificates } from './RequestExamCertificates';
-import { ScoringSheet, type SheetRow, type Snapshot } from './ScoringSheet';
+import { ProgramScoringSheet, ScoringSheet, type SheetRow, type Snapshot } from './ScoringSheet';
 
 interface Exam {
   id: string;
@@ -89,7 +89,23 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
       .map((s) => ({ id: s.id as string, name: (s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   }
-  const { data: importJobs } = await supabase.from('import_jobs').select('id, row_count, status, created_at').eq('target_id', id).order('created_at', { ascending: false });
+  // اختبار البرنامج بلجنة (spec/107): البرنامج التالي لكل طالب، وأعضاء اللجنة
+  const isProgram = e.kind === 'program_final';
+  const nextProgram: Record<string, string> = {};
+  let committee: string[] = [];
+  let programLabel = '';
+  if (isProgram) {
+    const [{ data: cands }, { data: comm }, { data: progs }] = await Promise.all([
+      supabase.from('exam_candidates').select('student_id, next_program').eq('exam_id', id),
+      supabase.from('exam_committee').select('profiles(full_name)').eq('exam_id', id),
+      supabase.from('hifz_programs').select('code, name'),
+    ]);
+    const pname = new Map((progs ?? []).map((p) => [p.code as string, p.name as string]));
+    for (const c of cands ?? []) nextProgram[c.student_id as string] = pname.get(c.next_program as string) ?? (c.next_program as string) ?? '—';
+    committee = (comm ?? []).map((m) => (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—');
+    programLabel = pname.get((exam as unknown as { program: string }).program) ?? '';
+  }
+  const { data: importJobs } =await supabase.from('import_jobs').select('id, row_count, status, created_at').eq('target_id', id).order('created_at', { ascending: false });
   const passed = rows.filter((r) => r.result?.passed).map((r) => ({ id: r.student_id, name: r.name }));
   const canRequest = e.status === 'approved' && ['juz_test', 'khatm', 'course_final'].includes(e.kind) && can(me, 'certificates.request', e.center_id) && passed.length > 0;
 
@@ -99,7 +115,13 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
   const { data: centerRow } = await supabase.from('centers').select('name').eq('id', e.center_id).maybeSingle();
 
   // المراحل بالترتيب، وما المطلوب في كل منها (BR-3.1، D93)
-  const STAGES: [string, string, string][] = [
+  const STAGES: [string, string, string][] = isProgram
+    ? [
+        ['scoring', 'الرصد', 'أي عضو في اللجنة يدخل الدرجات'],
+        ['scored', 'اعتماد المشرف', 'قائمة الناجحين عند مشرف المركز'],
+        ['approved', 'معتمد', 'النتائج ظاهرة للطلاب وأوليائهم'],
+      ]
+    : [
     ['draft', 'الإعداد', 'تحديد المختبَرين والموعد'],
     ['scheduled', 'مجدول', 'بانتظار موعد الاختبار'],
     ['scoring', 'الرصد', 'إدخال درجات كل مختبَر'],
@@ -126,7 +148,14 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
           <>
             <span>{EXAM_KIND_AR[e.kind] ?? e.kind}</span>
             {centerRow?.name ? <Link href={`/centers/${e.center_id}`} className="hover:underline">{centerRow.name}</Link> : null}
-            <span>الموعد: {fmt(e.scheduled_at)}</span>
+            {isProgram ? (
+              <>
+                <span>البرنامج: {programLabel || '—'}</span>
+                <span>اللجنة: {committee.join('، ') || '—'}</span>
+              </>
+            ) : (
+              <span>الموعد: {fmt(e.scheduled_at)}</span>
+            )}
             <span>القالب: {e.template_snapshot.name}</span>
           </>
         }
@@ -138,7 +167,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
         {e.status === 'cancelled' ? (
           <p className="text-sm font-bold text-bad-fg">الاختبار ملغى.</p>
         ) : (
-          <ol className="grid grid-cols-5 gap-2">
+          <ol className={`grid gap-2 ${isProgram ? 'grid-cols-3' : 'grid-cols-5'}`}>
             {STAGES.map(([k, label, hint], i) => {
               const done = i < stageIdx;
               const now = i === stageIdx;
@@ -156,7 +185,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
         )}
         {e.status === 'pending_approval' ? <p className="mt-3 text-sm font-bold text-gold-700">بانتظار اعتماد المشرف لإنشاء الاختبار.</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
-          <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} />
+          {isProgram ? null : <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} />}
         </div>
       </section>
 
@@ -176,9 +205,13 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
       {tab === 'scoring' ? (
         <div className="space-y-4">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <ScoringSheet key={`${e.status}:${rows.map((r) => r.result?.version ?? 0).join('-')}`} examId={e.id} status={e.status} snapshot={e.template_snapshot} rows={rows} />
+            {isProgram ? (
+              <ProgramScoringSheet key={`${e.status}:${e.version}:${rows.map((r) => r.result?.version ?? 0).join('-')}`} examId={e.id} status={e.status} version={e.version} snapshot={e.template_snapshot} rows={rows} nextProgram={nextProgram} />
+            ) : (
+              <ScoringSheet key={`${e.status}:${rows.map((r) => r.result?.version ?? 0).join('-')}`} examId={e.id} status={e.status} snapshot={e.template_snapshot} rows={rows} />
+            )}
           </div>
-          {e.status === 'scoring' || importJobs?.length ? (
+          {!isProgram && (e.status === 'scoring' || importJobs?.length) ? (
             <details className="rounded-2xl border border-line bg-white p-5 shadow-card" open={false}>
               <summary className="cursor-pointer text-sm font-bold text-navy">استيراد النتائج من Excel</summary>
               <div className="mt-4">
