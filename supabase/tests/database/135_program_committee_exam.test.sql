@@ -1,6 +1,6 @@
 -- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة: قالب لكل برنامج، والإنشاء بلجنة من معلمي المركز، والرصد لأي عضو.
 begin;
-select plan(38);
+select plan(71);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -189,6 +189,142 @@ select is((select public.create_program_exam('c1000000-0000-0000-0000-0000000000
 reset role;
 select is(pg_temp.err($$update public.exams set exam_date = exam_date - 1 where id = (select (j ->> 'id')::uuid from ex)$$),
   'invalid_state|exam_core_fields_are_immutable', 'تاريخ الاختبار ثابت');
+
+-- ================================================================ المهمة 2: الكشف والاعتماد على مستويين
+reset role;
+update public.center_memberships set active = true
+ where user_id = 'a0000000-0000-0000-0000-000000000004' and center_id = 'c0000000-0000-0000-0000-00000000000a';
+insert into public.profiles (id, full_name, username, account_kind) values
+  ('a0000000-0000-0000-0000-000000000008', 'مدير الأكاديمية', 'director.a', 'staff'),
+  ('a0000000-0000-0000-0000-000000000009', 'مشرف مركز آخر', 'super.b', 'staff');
+insert into public.user_global_roles (user_id, role) values ('a0000000-0000-0000-0000-000000000008', 'academy_director');
+insert into public.center_memberships (user_id, center_id, role) values
+  ('a0000000-0000-0000-0000-000000000009', 'c0000000-0000-0000-0000-00000000000b', 'center_supervisor');
+create function pg_temp.ver(p uuid) returns int language sql security definer as $$ select version from public.exams where id = p $$;
+create function pg_temp.exid(p text) returns uuid language sql security definer as $$ select id from public.exams where title = p $$;
+create function pg_temp.enr(p uuid) returns uuid language sql security definer as $$ select id from public.enrollments where student_id = p $$;
+create function pg_temp.prog(p uuid) returns text language sql security definer as $$ select program from public.enrollments where student_id = p $$;
+create function pg_temp.cert(p_exam uuid, p_student uuid) returns uuid language sql security definer as $$
+  select id from public.certificates where related_entity_id = p_exam and student_id = p_student order by created_at desc limit 1 $$;
+create function pg_temp.cst(p uuid) returns text language sql security definer as $$ select status from public.certificates where id = p $$;
+create function pg_temp.nt(p_user uuid, p_kind text) returns int language sql security definer as $$
+  select count(*)::int from public.notifications where user_id = p_user and kind = p_kind $$;
+create function pg_temp.fut(p uuid) returns int language sql security definer as $$
+  select count(*)::int from public.enrollment_program_periods where enrollment_id = pg_temp.enr(p) and valid_from = current_date + 30 $$;
+grant execute on all functions in schema pg_temp to authenticated;
+-- فترة مستقبلية مجدولة مسبقاً (D237) يجب أن تبقى
+insert into public.enrollment_program_periods (enrollment_id, valid_from, program, student_id)
+select id, current_date + 30, 'tathbeet', student_id from public.enrollments
+ where student_id in ('51000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000002');
+
+-- قواعد الإنشاء الإضافية
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+select is(pg_temp.err($$select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار القراءة', (select j from ok_cands)::jsonb,
+  array['a0000000-0000-0000-0000-000000000007']::uuid[])$$), 'invalid_state|committee_not_teacher', 'اللجنة من المعلمين');
+select is(pg_temp.err($$select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار القراءة', (select j from ok_cands)::jsonb,
+  array['a0000000-0000-0000-0000-000000000004']::uuid[], current_date + 1)$$), 'validation_failed|exam_date_future', 'لا تاريخ قادم');
+select is(pg_temp.err($$select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار القراءة', (select j from ok_cands)::jsonb,
+  array['a0000000-0000-0000-0000-000000000004']::uuid[], (date_trunc('month', current_date) - interval '1 day')::date)$$),
+  'forbidden|backdated_exam', 'ما قبل الشهر الجاري للإدارة');
+select pg_temp.login('a0000000-0000-0000-0000-000000000001');
+select is(pg_temp.err($$select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار القراءة', (select j from ok_cands)::jsonb,
+  array['a0000000-0000-0000-0000-000000000004']::uuid[], current_date - 100)$$), 'validation_failed|before_enrollment', 'لا قبل بدء التسجيل');
+
+-- إرسال الكشف
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+select is(pg_temp.err($$select public.submit_program_exam(pg_temp.exid('اختبار ثان'), pg_temp.ver(pg_temp.exid('اختبار ثان')))$$),
+  'invalid_state|results_incomplete', 'لا إرسال وفيه طالب غير مرصود');
+select pg_temp.login('a0000000-0000-0000-0000-000000000005');
+select is(pg_temp.err($$select public.submit_program_exam((select (j ->> 'id')::uuid from ex), pg_temp.ver((select (j ->> 'id')::uuid from ex)))$$),
+  'forbidden', 'غير العضو لا يرسل');
+select pg_temp.login('a0000000-0000-0000-0000-000000000004');
+select is((select (x ->> 'passed') || ' ' || (x ->> 'failed')
+             from (select public.submit_program_exam((select (j ->> 'id')::uuid from ex), pg_temp.ver((select (j ->> 'id')::uuid from ex))) x) q),
+  '1 1', 'العضو يرسل الكشف: ناجح وراسب');
+reset role;
+select is(pg_temp.prog('51000000-0000-0000-0000-000000000001') || ' ' || pg_temp.prog('51000000-0000-0000-0000-000000000002')
+          || ' ' || pg_temp.fut('51000000-0000-0000-0000-000000000001'),
+  'tajweed_improvement arabic_reading 1', 'الناجح ينتقل من تاريخ الاختبار، والراسب باقٍ، والفترة المجدولة باقية');
+select is(pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')) || ' '
+          || coalesce(pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000002')), 'none'),
+  'pending_center none', 'شهادة الناجح بانتظار المشرف، ولا شهادة للراسب');
+select is((select data_snapshot ->> 'program' || ' ' || (data_snapshot ->> 'grade') || ' ' || (data_snapshot ->> 'score')::numeric::int || ' ' || (data_snapshot ->> 'exam_date')
+             from public.certificates where id = pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')),
+  'قراءة عربية ممتاز 92 ' || current_date, 'لقطة الشهادة: البرنامج والتقدير والدرجة والتاريخ');
+select is(pg_temp.nt('a0000000-0000-0000-0000-000000000007', 'program_cert_center'), 1, 'المشرف يُخطر مرة');
+
+-- المستوى الأول
+select pg_temp.login('a0000000-0000-0000-0000-000000000009');
+set local role authenticated;
+select is(pg_temp.err($$select public.center_approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$),
+  'forbidden|not_center_supervisor', 'مشرف مركز آخر مرفوض');
+select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+select is(pg_temp.err($$select public.approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$),
+  'no_error', 'الإدارة قبل المشرف: لا أثر');
+select is(pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')), 'pending_center', 'ما زالت عند المشرف');
+select pg_temp.login('a0000000-0000-0000-0000-000000000011');
+select is((select count(*)::int from public.exam_results), 0, 'الطالب لا يرى النتيجة قبل الاعتماد');
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+select is(public.center_approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')]), 1, 'المشرف يعتمد');
+select is(public.center_approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')]), 0, 'الاعتماد المكرر بلا أثر');
+reset role;
+select is(pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')) || ' '
+          || (select status from public.exams where id = (select (j ->> 'id')::uuid from ex)) || ' '
+          || pg_temp.nt('a0000000-0000-0000-0000-000000000008', 'certificate_pending'),
+  'pending_signatures approved 1', 'تنتقل إلى الإدارة، ويُعتمد الاختبار، ويُخطر المدير مرة واحدة');
+select pg_temp.login('a0000000-0000-0000-0000-000000000011');
+set local role authenticated;
+select is((select count(*)::int from public.exam_results), 0, 'ولا يراها قبل موافقة الإدارة');
+
+-- المستوى الثاني
+select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+select lives_ok($$select public.approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$, 'المدير يوافق');
+select lives_ok($$select public.approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$, 'والموافقة المكررة');
+reset role;
+select is(pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')) || ' '
+          || pg_temp.nt('a0000000-0000-0000-0000-000000000003', 'program_cert_issued'), 'rendering 1', 'مسار الإصدار، والمعلم يُخطر مرة');
+select pg_temp.login('a0000000-0000-0000-0000-000000000011');
+set local role authenticated;
+select is((select count(*)::int from public.exam_results), 1, 'الطالب يرى نتيجته بعد موافقة الإدارة');
+
+-- الرفض في المستوى الأول يعيد البرنامج، ويجوز اختبار جديد
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+create temp table ex2 as select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار إعادة',
+  '[{"student_id":"51000000-0000-0000-0000-000000000002","next_program":"tajweed_improvement"}]',
+  array['a0000000-0000-0000-0000-000000000003']::uuid[]) j;
+select lives_ok($$select public.submit_exam_scores((select (j ->> 'id')::uuid from ex2), '[{"student_id":"51000000-0000-0000-0000-000000000002","scores":{"mark":80}}]')$$, 'رصد');
+select lives_ok($$select public.submit_program_exam((select (j ->> 'id')::uuid from ex2), pg_temp.ver((select (j ->> 'id')::uuid from ex2)))$$, 'إرسال');
+reset role;
+select is(pg_temp.prog('51000000-0000-0000-0000-000000000002'), 'tajweed_improvement', 'انتقل');
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+set local role authenticated;
+select is(public.center_reject_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex2), '51000000-0000-0000-0000-000000000002')], 'الدرجة تحتاج مراجعة'), 1, 'المشرف يرفض');
+reset role;
+select is(pg_temp.prog('51000000-0000-0000-0000-000000000002') || ' ' || pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex2), '51000000-0000-0000-0000-000000000002'))
+          || ' ' || (select cert_rejected::text from public.exam_results where exam_id = (select (j ->> 'id')::uuid from ex2))
+          || ' ' || pg_temp.fut('51000000-0000-0000-0000-000000000002')
+          || ' ' || (select count(*)::int from public.enrollment_program_periods where enrollment_id = pg_temp.enr('51000000-0000-0000-0000-000000000002') and program = 'tajweed_improvement')
+          || ' ' || pg_temp.nt('a0000000-0000-0000-0000-000000000003', 'program_cert_rejected'),
+  'arabic_reading rejected true 1 0 1', 'يعود إلى البرنامج، بلا فترة يتيمة، والمجدولة باقية، والمعلم يُخطر');
+
+-- اختبار جديد للطالب نفسه، ثم رفض الإدارة يعيده كذلك
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+create temp table ex3 as select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار ثالث',
+  '[{"student_id":"51000000-0000-0000-0000-000000000002","next_program":"tajweed_improvement"}]',
+  array['a0000000-0000-0000-0000-000000000003']::uuid[]) j;
+select lives_ok($$select public.submit_exam_scores((select (j ->> 'id')::uuid from ex3), '[{"student_id":"51000000-0000-0000-0000-000000000002","scores":{"mark":85}}]')$$, 'اختبار جديد بعد الرفض');
+select lives_ok($$select public.submit_program_exam((select (j ->> 'id')::uuid from ex3), pg_temp.ver((select (j ->> 'id')::uuid from ex3)))$$, 'وإرساله');
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+select is(public.center_approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex3), '51000000-0000-0000-0000-000000000002')]), 1, 'المشرف يعتمد');
+select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+select lives_ok($$select public.reject_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex3), '51000000-0000-0000-0000-000000000002')], 'بيانات ناقصة')$$, 'المدير يرفض');
+reset role;
+select is(pg_temp.prog('51000000-0000-0000-0000-000000000002') || ' ' || pg_temp.cst(pg_temp.cert((select (j ->> 'id')::uuid from ex3), '51000000-0000-0000-0000-000000000002'))
+          || ' ' || pg_temp.fut('51000000-0000-0000-0000-000000000002')
+          || ' ' || (select count(*)::int from public.enrollment_program_periods where enrollment_id = pg_temp.enr('51000000-0000-0000-0000-000000000002') and program = 'tajweed_improvement'),
+  'arabic_reading rejected 1 0', 'رفض الإدارة يعيده كذلك');
 
 select * from finish();
 rollback;
