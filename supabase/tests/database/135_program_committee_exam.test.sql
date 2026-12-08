@@ -1,6 +1,6 @@
 -- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة: قالب لكل برنامج، والإنشاء بلجنة من معلمي المركز، والرصد لأي عضو.
 begin;
-select plan(87);
+select plan(90);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -275,6 +275,10 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000009');
 set local role authenticated;
 select is(pg_temp.err($$select public.center_approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$),
   'forbidden|not_center_supervisor', 'مشرف مركز آخر مرفوض');
+select is(jsonb_array_length(public.center_pending_certificates()), 0, 'صندوق المشرف: مشرف مركز آخر لا يرى الكشف');
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+select is((select count(*)::int from jsonb_array_elements(public.center_pending_certificates()) e where (e ->> 'exam_id')::uuid = (select (j ->> 'id')::uuid from ex)), 1,
+  'صندوق المشرف: كشف مركزه بمعرّف الاختبار');
 select pg_temp.login('a0000000-0000-0000-0000-000000000008');
 select is(pg_temp.err($$select public.approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$),
   'no_error', 'الإدارة قبل المشرف: لا أثر');
@@ -295,6 +299,8 @@ select is((select count(*)::int from public.exam_results), 0, 'ولا يراها
 
 -- المستوى الثاني
 select pg_temp.login('a0000000-0000-0000-0000-000000000008');
+select is((select count(*)::int from jsonb_array_elements(public.certificate_approval_data() -> 'pending') e where (e ->> 'exam_id')::uuid = (select (j ->> 'id')::uuid from ex)), 1,
+  'صندوق الإدارة يعيد معرّف الاختبار للتجميع');
 select lives_ok($$select public.approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$, 'المدير يوافق');
 select lives_ok($$select public.approve_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex), '51000000-0000-0000-0000-000000000001')])$$, 'والموافقة المكررة');
 reset role;

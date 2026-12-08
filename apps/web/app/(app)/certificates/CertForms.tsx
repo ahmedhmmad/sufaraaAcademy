@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { btnDanger, btnGhost, btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
+import { groupCertificates } from '@/lib/cert-groups';
 
 import { CERT_KIND as KIND_AR } from '@/lib/labels';
 
@@ -111,7 +112,7 @@ export function RequestCertificate({ templates, students }: { templates: Templat
   );
 }
 
-export interface Pending { id: string; serial: string; student: string; title: string; center: string; related: string | null; grade: string | null; score: string | null; requested_by: string | null }
+export interface Pending { id: string; serial: string; student: string; title: string; center: string; related: string | null; grade: string | null; score: string | null; requested_by: string | null; exam_id: string | null }
 export interface Signer { id: string; name: string; title: string; has_signature: boolean }
 
 /** موافقة الإدارة: فردياً أو جماعياً (مركز، حلقة، دورة)، واختيار التوقيعات والمعاينة قبل الإصدار (D93) */
@@ -169,8 +170,23 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
           {selected.length === shown.length ? 'إلغاء التحديد' : `تحديد الكل (${shown.length})`}
         </button>
       </div>
-      <ul className="divide-y divide-line rounded-xl border border-line text-sm">
-        {shown.map((p) => (
+      {groupCertificates(shown).map((g) => (
+      <div key={g.key} className="rounded-xl border border-line">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-navy-50 px-3 py-2 text-sm">
+          <b className="text-navy">{g.title} ({g.items.length})</b>
+          <button
+            type="button"
+            className={btnGhost}
+            onClick={() => {
+              const ids = g.items.map((p) => p.id);
+              setPicked(ids.every((id) => picked.includes(id)) ? picked.filter((id) => !ids.includes(id)) : [...new Set([...picked, ...ids])]);
+            }}
+          >
+            تحديد المجموعة
+          </button>
+        </div>
+      <ul className="divide-y divide-line text-sm">
+        {g.items.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
             <input type="checkbox" checked={picked.includes(p.id)} onChange={() => setPicked(toggle(picked, p.id))} aria-label={p.student} />
             <span className="flex-1">
@@ -183,6 +199,8 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
           </li>
         ))}
       </ul>
+      </div>
+      ))}
       <fieldset className="rounded-xl border border-line p-3 text-sm">
         <legend className="px-1 font-bold text-navy">من يظهر توقيعه</legend>
         <div className="flex flex-wrap gap-4">
@@ -216,22 +234,18 @@ export function ApprovalBox({ pending, signatories }: { pending: Pending[]; sign
   );
 }
 
-export interface CenterPending { id: string; serial: string; student: string; center: string; related: string | null }
+export interface CenterPending { id: string; serial: string; student: string; center: string; exam_id: string; exam: string | null; program: string | null }
 
 /** المستوى الأول: مشرف المركز يعتمد كشف الناجحين (لكل اختبار)، أو يرفض طالباً بسبب فيعود إلى برنامجه ليعيد الاختبار */
 export function CenterApprovalBox({ pending }: { pending: CenterPending[] }) {
   const { busy, error, done, ready, run, setError } = useAction();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const groups = new Map<string, CenterPending[]>();
-  for (const p of pending) {
-    const k = `${p.center} · ${p.related ?? 'اختبار'}`;
-    groups.set(k, [...(groups.get(k) ?? []), p]);
-  }
+  const groups = groupCertificates(pending.map((p) => ({ ...p, related: p.exam })));
   if (!pending.length) return <p className="text-sm text-ink-muted">لا كشوف بانتظار اعتماد المركز.</p>;
   return (
     <div className="space-y-5">
-      {[...groups.entries()].map(([title, items]) => (
-        <div key={title} className="rounded-xl border border-line">
+      {groups.map(({ key, title, items }) => (
+        <div key={key} className="rounded-xl border border-line">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-navy-50 px-3 py-2">
             <b className="text-navy">{title} ({items.length} ناجح)</b>
             <button
@@ -262,7 +276,10 @@ export function CenterApprovalBox({ pending }: { pending: CenterPending[] }) {
                   onClick={() =>
                     (notes[p.id] ?? '').trim().length < 3
                       ? setError('اكتب سبب الرفض')
-                      : void run(() => rpc('center_reject_certificates', { p_certs: [p.id], p_note: notes[p.id] }), { success: 'رُفض وعاد الطالب إلى برنامجه ليعيد الاختبار' })
+                      : void run(() => rpc('center_reject_certificates', { p_certs: [p.id], p_note: notes[p.id] }), {
+                          success: 'رُفض وعاد الطالب إلى برنامجه ليعيد الاختبار',
+                          onOk: () => setNotes(({ [p.id]: _drop, ...rest }) => rest),
+                        })
                   }
                 >
                   رفض

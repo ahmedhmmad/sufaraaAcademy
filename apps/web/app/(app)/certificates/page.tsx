@@ -6,7 +6,7 @@ import { cell, DataTable, ListHeader, primaryLink } from '@/components/ListKit';
 import { requireSession } from '@/lib/server/session';
 import { CERT_KIND as KIND_AR, CERT_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
-import { ApprovalBox, CenterApprovalBox, RequestCertificate, type Pending, type Signer } from './CertForms';
+import { ApprovalBox, CenterApprovalBox, RequestCertificate, type CenterPending, type Pending, type Signer } from './CertForms';
 
 interface Row { id: string; serial: string; status: string; kind: string; title: string; student: string; center: string; created_at: string; issued_at: string | null; related: string | null }
 const SORTS = { date: 'التاريخ', student: 'الطالب', title: 'الشهادة', center: 'المركز', status: 'الحالة' } as const;
@@ -44,7 +44,13 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
 
   // المستوى الأول (اختبار البرنامج): مشرف المركز؛ الخادم يفرض النطاق ويصفّي القائمة بما يقرؤه
   const isCenterSup = me.memberships.some((m) => m.role === 'center_supervisor');
-  const centerPending = isCenterSup ? rows.filter((r) => r.status === 'pending_center') : [];
+  // صندوق المشرف من RPC مخصص يصفّي بالحالة والمركز قبل أي حد (لا من list_certificates المقصوص عالمياً)
+  let centerPending: CenterPending[] = [];
+  if (isCenterSup) {
+    const { data, error } = await supabase.rpc('center_pending_certificates');
+    if (error) throw new Error(error.message);
+    centerPending = (data ?? []) as CenterPending[];
+  }
   const TABS = [
     ...(isCenterSup ? [['center', `بانتظار اعتماد المركز (${centerPending.length})`]] : []),
     ...(approval ? [['pending', `بانتظار الموافقة (${approval.pending.length})`]] : []),
@@ -86,7 +92,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       {tab === 'center' && isCenterSup ? (
         <Section title="بانتظار اعتماد المركز" subtitle="كشف الناجحين في اختبار البرنامج؛ اعتمده كاملاً أو ارفض طالباً بسبب فيعود إلى برنامجه ليعيد الاختبار">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <CenterApprovalBox pending={centerPending.map((r) => ({ id: r.id, serial: r.serial, student: r.student, center: r.center, related: r.related }))} />
+            <CenterApprovalBox pending={centerPending} />
           </div>
         </Section>
       ) : null}
