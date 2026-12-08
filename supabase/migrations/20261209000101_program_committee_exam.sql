@@ -64,7 +64,7 @@ begin
      or new.center_id <> old.center_id or new.circle_id is distinct from old.circle_id
      or (new.examiner_id <> old.examiner_id and old.status <> 'pending_approval')
      or new.scope_start_idx is distinct from old.scope_start_idx or new.scope_end_idx is distinct from old.scope_end_idx
-     or new.program is distinct from old.program then
+     or new.program is distinct from old.program or new.exam_date is distinct from old.exam_date then
     perform private.raise_error('invalid_state', jsonb_build_object('reason', 'exam_core_fields_are_immutable'));
   end if;
   return new;
@@ -72,6 +72,14 @@ end
 $$;
 
 -- ---------------------------------------------------------------- الوصول
+-- عضو اللجنة ما دام عضواً نشطاً في مركز الاختبار (من خرج من المركز يفقد الرصد والقراءة)
+create function private.is_exam_committee(p_exam uuid, p_center uuid, p_user uuid) returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (select 1 from public.exam_committee c where c.exam_id = p_exam and c.user_id = p_user)
+     and exists (select 1 from public.center_memberships m where m.user_id = p_user and m.center_id = p_center and m.active)
+$$;
+
 -- من يرصد: صلاحية exams.score، أو المختبِر المعيَّن، أو عضو في لجنة الاختبار
 create function private.can_score_exam(p_exam uuid, p_actor uuid) returns boolean
 language sql stable security definer set search_path = ''
@@ -81,7 +89,7 @@ as $$
     where e.id = p_exam and (
       (p_actor = (select auth.uid()) and private.has_permission('exams.score', e.center_id, private.exam_qualifier(e.kind)))
       or e.examiner_id = p_actor
-      or exists (select 1 from public.exam_committee c where c.exam_id = e.id and c.user_id = p_actor)))
+      or private.is_exam_committee(e.id, e.center_id, p_actor)))
 $$;
 
 create or replace function private.exam_staff_access(p_exam uuid) returns boolean
@@ -93,7 +101,7 @@ as $$
       private.has_permission('exams.read', e.center_id)
       or e.examiner_id = (select auth.uid())
       or (e.circle_id is not null and private.teaches_circle_for((select auth.uid()), e.circle_id))
-      or exists (select 1 from public.exam_committee c where c.exam_id = e.id and c.user_id = (select auth.uid()))))
+      or private.is_exam_committee(e.id, e.center_id, (select auth.uid()))))
 $$;
 
 create policy exam_committee_select on public.exam_committee for select to authenticated using (private.exam_staff_access(exam_id));
@@ -366,6 +374,16 @@ begin
 end
 $$;
 
+-- تعليم «له اختبار نهائي» (D250) متوقف: قالب البرنامج (set_program_exam_template) هو المصدر
+create or replace function private.set_program_exam(p_code text, p_has_exam boolean, p_pass_mark numeric) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform private.raise_error('invalid_state', jsonb_build_object('reason', 'program_exam_replaced_by_committee'));
+  return null;
+end
+$$;
+
 -- ---------------------------------------------------------------- الأغلفة والامتيازات
 create function public.set_program_exam_template(p_code text, p_pass_mark numeric, p_grade_bands jsonb) returns uuid
 language sql security invoker set search_path = '' as $$ select private.set_program_exam_template(p_code, p_pass_mark, p_grade_bands) $$;
@@ -374,11 +392,13 @@ create function public.create_program_exam(p_circle uuid, p_title text, p_candid
 language sql security invoker set search_path = ''
 as $$ select private.create_program_exam(p_circle, p_title, p_candidates, p_committee, p_exam_date, p_client_op_id) $$;
 
-revoke all on function private.can_score_exam(uuid, uuid), private.set_program_exam_template(text, numeric, jsonb),
+-- أداتا الصلاحية تُستدعيان من دوال security definer وحدها
+revoke all on function private.can_score_exam(uuid, uuid), private.is_exam_committee(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function private.set_program_exam_template(text, numeric, jsonb),
   private.create_program_exam(uuid, text, jsonb, uuid[], date, uuid),
   public.set_program_exam_template(text, numeric, jsonb), public.create_program_exam(uuid, text, jsonb, uuid[], date, uuid)
   from public, anon;
-grant execute on function private.can_score_exam(uuid, uuid), private.set_program_exam_template(text, numeric, jsonb),
+grant execute on function private.set_program_exam_template(text, numeric, jsonb),
   private.create_program_exam(uuid, text, jsonb, uuid[], date, uuid),
   public.set_program_exam_template(text, numeric, jsonb), public.create_program_exam(uuid, text, jsonb, uuid[], date, uuid)
   to authenticated;

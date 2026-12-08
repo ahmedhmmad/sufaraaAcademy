@@ -91,9 +91,9 @@ set local role authenticated;
 
 -- ---------------------------------------------------------------- (ب) التحفيظ: رصد D250 حلّت محله لجنة spec/107 (الاختبار 135)
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
-select is(pg_temp.err($$select public.set_program_exam('arabic_reading', true, 70)$$), 'forbidden', 'تعليم البرنامج للإدارة');
+select is(pg_temp.err($$select public.set_program_exam('arabic_reading', true, 70)$$), 'invalid_state|program_exam_replaced_by_committee', 'تعليم D250 متوقف للمعلم');
 select pg_temp.login('a0000000-0000-0000-0000-000000000001');
-select lives_ok($$select public.set_program_exam('arabic_reading', true, 70)$$, 'الإدارة تعلّم القراءة العربية بنجاح 70');
+select is(pg_temp.err($$select public.set_program_exam('arabic_reading', true, 70)$$), 'invalid_state|program_exam_replaced_by_committee', 'وللإدارة: القالب هو المصدر');
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 select is(pg_temp.err($$select public.record_program_exam(pg_temp.hz(), 85, null, 'tajweed_improvement')$$),
   'invalid_state|program_exam_replaced_by_committee', 'رصد المعلم المنفرد متوقف (spec/107)');
