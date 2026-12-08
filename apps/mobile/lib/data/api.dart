@@ -142,6 +142,56 @@ class TeacherApi {
   Future<List<dynamic>> submitExamScores(String examId, List<Map<String, dynamic>> items) async =>
       (await _rpc<Object?>('submit_exam_scores', {'p_exam': examId, 'p_items': items}) as List?) ?? const [];
 
+  // اختبار البرنامج بلجنة (spec/107): يحتاج اتصالاً
+  /// الحلقة (بالبرامج) وطلابها المسجَّلون الآن ومعلمو مركزها لاختيار اللجنة.
+  Future<Map<String, dynamic>> programExamOptions(String circleId) async {
+    try {
+      final circle = await _db.from('circles').select('id, name, center_id, programs, default_program').eq('id', circleId).single();
+      final rows = await _db
+          .from('enrollments')
+          .select('student_id, program, students(profiles!students_profile_id_fkey(full_name))')
+          .eq('circle_id', circleId)
+          .eq('status', 'active')
+          .limit(500);
+      final teachers = await _rpc<Map<String, dynamic>>('exam_committee_teachers', {'p_circle': circleId});
+      return {
+        'circle': circle,
+        'students': [
+          for (final x in (rows as List).cast<Map<String, dynamic>>())
+            {
+              'student_id': x['student_id'],
+              'program': x['program'] ?? '',
+              'name': ((x['students'] as Map?)?['profiles'] as Map?)?['full_name'] ?? '—',
+            },
+        ],
+        'teachers': teachers['teachers'] ?? const [],
+      };
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> createProgramExam({
+    required String circleId,
+    required String title,
+    required List<Map<String, String>> candidates,
+    required List<String> committee,
+    required String examDate,
+    required String opId,
+  }) =>
+      _rpc<Map<String, dynamic>>('create_program_exam', {
+        'p_circle': circleId,
+        'p_title': title,
+        'p_candidates': candidates,
+        'p_committee': committee,
+        'p_exam_date': examDate,
+        'p_client_op_id': opId,
+      });
+
+  /// إرسال كشف اختبار البرنامج إلى مشرف المركز (بعد رصد كل المختبَرين).
+  Future<Map<String, dynamic>> submitProgramExam(String examId, int expectedVersion) =>
+      _rpc<Map<String, dynamic>>('submit_program_exam', {'p_exam': examId, 'p_expected_version': expectedVersion});
+
   // التقرير الشهري
   /// ينشئ مسودة تقرير الشهر للحلقة أو يحدّث أرقامها من الأعمال والحضور، ويعيد التقرير.
   Future<Map<String, dynamic>> buildMonthlyReport(String circleId, DateTime period) =>

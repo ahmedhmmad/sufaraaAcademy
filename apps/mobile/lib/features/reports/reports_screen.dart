@@ -59,6 +59,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             },
             child: ListView(padding: const EdgeInsets.all(16), children: [
               // الاختبارات
+              if (circles.any((c) => c['type'] == 'hifz'))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: PrimaryButton(label: 'اختبار برنامج بلجنة', icon: Icons.add, onPressed: () => context.push('/exam/new')),
+                ),
               ...exams.when(
                 loading: () => const [SizedBox.shrink()],
                 error: (e, _) => [AsyncBody.error(e, onRetry: () => ref.invalidate(examsToScoreProvider))],
