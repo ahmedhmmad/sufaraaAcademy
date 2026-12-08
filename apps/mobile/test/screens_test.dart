@@ -9,11 +9,11 @@ import 'package:sufaraa_app/features/students/students_screen.dart';
 import 'package:sufaraa_app/theme/brand.dart';
 
 final _me = {'profile': {'full_name': 'إسلام جهاد عيسى عمر', 'gender': 'm'}, 'memberships': []};
-Map<String, dynamic> _day(bool ack) => {
+Map<String, dynamic> _day(bool ack, {bool noCircleToday = false}) => {
       'date': '2026-11-23', 'today': '2026-11-23', 'locked': false,
       'attendance': ack ? {'status': 'present', 'entered_at': '2026-11-23T06:03:00Z'} : null,
       'work_enabled': ack,
-      'circles': [{'id': 'c1', 'name': 'حلقة أم الدرداء', 'type': 'hifz'}],
+      'circles': noCircleToday ? [] : [{'id': 'c1', 'name': 'حلقة أم الدرداء', 'type': 'hifz'}],
     };
 final _home = {
   'home': {'date': '2026-11-23', 'enrolled': 22, 'active_today': 9, 'new_quarters': 43, 'review_quarters': 3,
@@ -34,10 +34,10 @@ final _students = [
    'guardian': {'enabled': true, 'has_phone': true, 'last': {'status': 'pending'}}},
 ];
 
-Widget _app(Widget child, {bool ack = false}) => ProviderScope(
+Widget _app(Widget child, {bool ack = false, bool noCircleToday = false}) => ProviderScope(
       overrides: [
         meProvider.overrideWith((ref) async => _me),
-        teacherDayProvider.overrideWith((ref) async => _day(ack)),
+        teacherDayProvider.overrideWith((ref) async => _day(ack, noCircleToday: noCircleToday)),
         appHomeProvider.overrideWith((ref) async => _home),
         appStudentsProvider.overrideWith((ref) async => _students),
         unreadNotificationsProvider.overrideWith((ref) async => 2),
@@ -74,6 +74,20 @@ void main() {
     expect(find.text('سُجّل حضورك الساعة 08:03'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'بدء الحلقة الآن'), findsOneWidget);
   });
+
+  // معلم الحلقة الواحدة: إن لم تنعقد حلقته اليوم (أو لم يُقرّ بعد) كان زر «بدء الحلقة» مقفلاً، وهو الطريق الوحيد
+  // إلى شاشة اليوم حيث اختيار التاريخ، فلا يستطيع رصد يوم سابق. «اختيار يوم آخر» متاح دائماً
+  for (final (ack, none) in [(false, false), (true, true), (false, true)]) {
+    testWidgets('«اختيار يوم آخر» متاح (إقرار: $ack، بلا حلقة اليوم: $none)', (t) async {
+      t.view.physicalSize = const Size(860, 4800);
+      t.view.devicePixelRatio = 2;
+      await t.pumpWidget(_app(const HomeScreen(), ack: ack, noCircleToday: none));
+      await t.pumpAndSettle();
+      final btn = find.ancestor(of: find.text('اختيار يوم آخر'), matching: find.byWidgetPredicate((w) => w is TextButton));
+      expect(btn, findsOneWidget);
+      expect(t.widget<TextButton>(btn).onPressed, isNotNull);
+    });
+  }
 
   testWidgets('الطلاب: المرشحات وحالة زر ولي الأمر', (t) async {
     t.view.physicalSize = const Size(860, 2600);

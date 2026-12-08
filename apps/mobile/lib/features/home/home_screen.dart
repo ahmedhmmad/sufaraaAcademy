@@ -332,6 +332,18 @@ class _NextStep extends StatelessWidget {
             padding: EdgeInsets.only(top: 8),
             child: Text('سجّل حضورك أولاً ليُفعَّل', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
           ),
+        // شاشة اليوم (فيها اختيار التاريخ) متاحة دائماً: كان طريقها الوحيد «بدء الحلقة» المقفل إن لم تنعقد الحلقة اليوم
+        // أو لم يُقرّ المعلم، فلا يرصد معلم الحلقة الواحدة يوماً سابقاً (من له حلقات كثيرة تنعقد إحداها غالباً)
+        if (day['locked'] != true)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: start,
+              style: TextButton.styleFrom(foregroundColor: Brand.goldText),
+              icon: const Icon(Icons.event_outlined, size: 18),
+              label: const Text('اختيار يوم آخر', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
       ]),
     );
   }
