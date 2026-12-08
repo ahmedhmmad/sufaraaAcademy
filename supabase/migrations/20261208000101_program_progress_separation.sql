@@ -1,14 +1,16 @@
 -- spec/106: فصل التقدّم بين البرامج. رصد برنامج غير التحفيظ (تحسين تلاوة وغيره) لا يدخل إنجاز التحفيظ (الأرباع والأجزاء
 -- والموضع والخريطة)، ولكل برنامج بدايته (آخر حفظ جديد فيه) وسجله. والعمل بلا برنامج (الصفوف القديمة) تحفيظ: نتائجهم كما هي.
 --
--- أثر النشر (spec/106 §أثر): يُشغَّل قبل النشر ويُعرض على المالك، داخل معاملة تُلغى فلا يتغير شيء:
---   begin;
---   \i supabase/migrations/20261208000101_program_progress_separation.sql
---   select student, center, old_new_quarters, new_new_quarters, old_review_quarters, new_review_quarters,
---          completed_juz, uncovered_completions from private.program_separation_impact();
---   rollback;
--- لكل طالب له رصد في برنامج غير التحفيظ: الأرباع قبل الفصل وبعده، وعدد الأجزاء المتمَّة، والإتمامات التي لا يسندها التحفيظ
--- (الجزء، ومن أكّده، ومتى). هذه الإتمامات لا يحذفها الترحيل؛ حذفها قرار المالك.
+-- الترحيل يبدّل الدوال وحدها، ولا يعيد حساب أي طالب (محرك الموضع D174 يحذف الإتمامات ويعيد إدراجها، فتضيع تأكيدات المعلمين).
+-- الترتيب بعد النشر (spec/106 §أثر):
+--   1) النشر.
+--   2) الأثر، قراءةً فقط (لا يغيّر شيئاً): select * from private.program_separation_impact();
+--      لكل طالب له رصد في برنامج غير التحفيظ: الأرباع المخزَّنة الآن وبعد الفصل، وعدد الأجزاء قبل وبعد، والإتمامات التي ستُحذف،
+--      والتي ستبقى بلا تأكيدها الأصلي (من أكّدها ومتى)، والتي ستُعلَّم «غير متسقة».
+--   3) المالك يقرّر: الإبقاء على الإتمامات القائمة بتأكيدها، أو حذف ما لا يسنده التحفيظ.
+--   4) التطبيق: select private.apply_program_separation(true);  -- إبقاء الإتمامات بتأكيدها
+--               select private.apply_program_separation(false); -- إعادة الحساب كما هي (يحذف ما لا يسنده التحفيظ)
+-- تنبيه: أي رصد جديد لطالب منهم قبل التطبيق يشغّل المحرك عليه (المشغِّل على student_work)، فيُتّخذ القرار فور النشر.
 
 -- ---------------------------------------------------------------- العمل يحسب في التحفيظ؟
 create function private.work_counts_as_hifz(p_program text) returns boolean
@@ -204,49 +206,93 @@ revoke all on function private.circle_work_history(uuid, uuid[], int, date), pub
 grant execute on function private.circle_work_history(uuid, uuid[], int, date), public.circle_work_history(uuid, uuid[], int, date) to authenticated;
 
 
--- ---------------------------------------------------------------- أثر الفصل للمالك (spec/106 §أثر)
--- لكل طالب له رصد قائم في برنامج غير التحفيظ: الأرباع قبل الفصل (كل البرامج) وبعده (التحفيظ وحده)، وعدد الأجزاء المتمَّة،
--- والإتمامات التي لا يسندها التحفيظ: بموضع تحفيظ معروف = ما لا يُتمّه الموضع؛ وبلا موضع = ما سُجِّل عند أرباع تزيد على أرباع التحفيظ.
--- لا تُحذف هذه الإتمامات في الترحيل (قد يكون المعلم أكّدها): القرار للمالك. لا يُمنح لأحد (يُشغَّل من psql).
+-- ---------------------------------------------------------------- أثر الفصل للمالك (قراءة فقط)
+-- الطلاب الذين لهم رصد قائم في برنامج غير التحفيظ
+create function private.program_separation_students() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select distinct w.student_id from public.student_work w where w.voided_at is null and not private.work_counts_as_hifz(w.program)
+$$;
+
+-- يشغّل المحرك لكل طالب داخل كتلة فرعية تُلغى بخطأ مقصود: النتائج تُلتقط، ولا يبقى شيء في البيانات
 create function private.program_separation_impact()
 returns table (student_id uuid, student text, center text, old_new_quarters numeric, new_new_quarters numeric,
-               old_review_quarters numeric, new_review_quarters numeric, completed_juz int, uncovered_completions jsonb)
-language sql stable security definer set search_path = '' as $$
-  with st as (
-    select s.id, p.full_name, c.name as center, private.student_last_idx(s.id) as pos,
-           coalesce(sp.direction, 'asc') as dir, coalesce(sp.start_juz, case when sp.direction = 'desc' then 30 else 1 end) as start_juz,
-           coalesce(sum(w.quarters) filter (where w.kind = 'new_memorization'), 0) as old_new,
-           coalesce(sum(w.quarters) filter (where w.kind = 'new_memorization' and private.work_counts_as_hifz(w.program)), 0) as new_new,
-           coalesce(sum(w.quarters) filter (where w.kind = 'review'), 0) as old_rev,
-           coalesce(sum(w.quarters) filter (where w.kind = 'review' and private.work_counts_as_hifz(w.program)), 0) as new_rev
-      from public.students s
-      join public.profiles p on p.id = s.profile_id
-      join public.centers c on c.id = s.home_center_id
-      left join public.student_progress sp on sp.student_id = s.id
-      join public.student_work w on w.student_id = s.id and w.voided_at is null
-     where exists (select 1 from public.student_work x where x.student_id = s.id and x.voided_at is null
-                     and not private.work_counts_as_hifz(x.program))
-     group by s.id, p.full_name, c.name, sp.direction, sp.start_juz)
-  select st.id, st.full_name, st.center, st.old_new, st.new_new, st.old_rev, st.new_rev,
-         (select count(distinct j.juz)::int from public.student_juz_completions j where j.student_id = st.id),
-         (select coalesce(jsonb_agg(jsonb_build_object('juz', j.juz, 'confirmed_by', j.confirmed_by, 'confirmed_at', j.confirmed_at) order by j.juz), '[]')
-            from public.student_juz_completions j
-           where j.student_id = st.id
-             and case when st.pos is not null
-                      then not coalesce((private.position_progress(st.dir, st.start_juz, st.pos) -> 'completed') @> to_jsonb(j.juz::int), false)
-                      else j.at_total_quarters > st.new_new end)
-    from st
-   order by st.center, st.full_name
-$$;
-revoke all on function private.program_separation_impact() from public, anon, authenticated;
-
--- ---------------------------------------------------------------- إعادة الحساب لمن له رصد في برنامج غير التحفيظ
-do $recompute$
+               old_review_quarters numeric, new_review_quarters numeric, old_completed_juz int, new_completed_juz int,
+               removed_completions jsonb, unconfirmed_completions jsonb, inconsistent_completions jsonb)
+language plpgsql volatile security definer set search_path = '' as $$
 declare
-  r record;
+  v_id uuid;
+  v_before jsonb;
+  v_after jsonb;
 begin
-  for r in select distinct w.student_id from public.student_work w where coalesce(w.program, 'hifz') <> 'hifz' and w.voided_at is null loop
-    perform private.recompute_student_progress(r.student_id);
+  for v_id in select x from private.program_separation_students() x loop
+    v_before := jsonb_build_object(
+      'sp', (select to_jsonb(sp) from public.student_progress sp where sp.student_id = v_id),
+      'c', (select coalesce(jsonb_agg(to_jsonb(j) order by j.juz), '[]') from public.student_juz_completions j where j.student_id = v_id));
+    begin
+      perform private.recompute_student_progress(v_id);
+      v_after := jsonb_build_object(
+        'sp', (select to_jsonb(sp) from public.student_progress sp where sp.student_id = v_id),
+        'c', (select coalesce(jsonb_agg(to_jsonb(j) order by j.juz), '[]') from public.student_juz_completions j where j.student_id = v_id));
+      raise exception using errcode = 'P0001', message = 'program_separation_rollback';
+    exception when sqlstate 'P0001' then
+      if sqlerrm <> 'program_separation_rollback' then raise; end if;
+    end;
+    student_id := v_id;
+    select p.full_name, c.name into student, center
+      from public.students s left join public.profiles p on p.id = s.profile_id left join public.centers c on c.id = s.home_center_id
+     where s.id = v_id;
+    old_new_quarters := (v_before -> 'sp' ->> 'total_new_quarters')::numeric;
+    new_new_quarters := (v_after -> 'sp' ->> 'total_new_quarters')::numeric;
+    old_review_quarters := (v_before -> 'sp' ->> 'total_review_quarters')::numeric;
+    new_review_quarters := (v_after -> 'sp' ->> 'total_review_quarters')::numeric;
+    old_completed_juz := jsonb_array_length(v_before -> 'c');
+    new_completed_juz := jsonb_array_length(v_after -> 'c');
+    select coalesce(jsonb_agg(jsonb_build_object('juz', b ->> 'juz', 'confirmed_by', b ->> 'confirmed_by', 'confirmed_at', b ->> 'confirmed_at')
+                              order by (b ->> 'juz')::int), '[]')
+      into removed_completions from jsonb_array_elements(v_before -> 'c') b
+     where not exists (select 1 from jsonb_array_elements(v_after -> 'c') a where a ->> 'juz' = b ->> 'juz');
+    select coalesce(jsonb_agg(jsonb_build_object('juz', b ->> 'juz', 'confirmed_by', b ->> 'confirmed_by', 'confirmed_at', b ->> 'confirmed_at')
+                              order by (b ->> 'juz')::int), '[]')
+      into unconfirmed_completions from jsonb_array_elements(v_before -> 'c') b
+     where exists (select 1 from jsonb_array_elements(v_after -> 'c') a where a ->> 'juz' = b ->> 'juz' and a ->> 'id' <> b ->> 'id');
+    select coalesce(jsonb_agg((a ->> 'juz')::int order by (a ->> 'juz')::int), '[]')
+      into inconsistent_completions from jsonb_array_elements(v_after -> 'c') a
+     where (a ->> 'inconsistent')::boolean
+       and not exists (select 1 from jsonb_array_elements(v_before -> 'c') b where b ->> 'juz' = a ->> 'juz' and (b ->> 'inconsistent')::boolean);
+    return next;
   end loop;
 end
-$recompute$;
+$$;
+
+-- التطبيق بعد قرار المالك: يعيد حساب الطلاب المتأثرين. p_keep_completions = true: الإتمامات القائمة قبل التشغيل تبقى بتأكيدها
+-- (تُعاد كما كانت بعد المحرك)، وعدد الأجزاء من الإتمامات
+create function private.apply_program_separation(p_keep_completions boolean) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_id uuid;
+  v_keep jsonb;
+  v_n int := 0;
+begin
+  if p_keep_completions is null then raise exception 'apply_program_separation: p_keep_completions مطلوب'; end if;
+  for v_id in select x from private.program_separation_students() x loop
+    select coalesce(jsonb_agg(to_jsonb(j)), '[]') into v_keep from public.student_juz_completions j where j.student_id = v_id;
+    perform private.recompute_student_progress(v_id);
+    if p_keep_completions then
+      delete from public.student_juz_completions j
+       where j.student_id = v_id and exists (select 1 from jsonb_array_elements(v_keep) k where (k ->> 'juz')::int = j.juz);
+      insert into public.student_juz_completions
+      select * from jsonb_populate_recordset(null::public.student_juz_completions, v_keep);
+      update public.student_progress sp set
+        juz_completed_count = (select count(distinct j.juz) from public.student_juz_completions j where j.student_id = v_id),
+        completed_quran = private.student_completed_quran(v_id)
+       where sp.student_id = v_id;
+    end if;
+    v_n := v_n + 1;
+  end loop;
+  perform audit.log('program_separation_applied', 'students', 'all', null, array['student_progress', 'student_juz_completions'],
+                    jsonb_build_object('students', v_n, 'keep_completions', p_keep_completions));
+  return jsonb_build_object('students', v_n, 'keep_completions', p_keep_completions);
+end
+$$;
+revoke all on function private.program_separation_students(), private.program_separation_impact(), private.apply_program_separation(boolean)
+  from public, anon, authenticated;

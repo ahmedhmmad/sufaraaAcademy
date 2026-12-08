@@ -1,7 +1,7 @@
 -- spec/106: فصل التقدّم بين البرامج. رصد «تحسين التلاوة» لا يدخل إنجاز التحفيظ ولا بدايته، ولكل برنامج بدايته وسجله؛
 -- والعمل بلا برنامج (الصفوف القديمة) تحفيظ.
 begin;
-select plan(30);
+select plan(34);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -151,11 +151,46 @@ select is((select count(*)::int from public.student_juz_completions where studen
   'إعادة الحساب لا تحذف الإتمام القائم');
 select is((select last_work_date from public.student_progress where student_id = '51000000-0000-0000-0000-000000000002'), current_date - 2,
   'آخر تاريخ عمل من كل البرامج (آخر نشاط)');
-select is((select uncovered_completions -> 0 ->> 'juz' from private.program_separation_impact() where student_id = '51000000-0000-0000-0000-000000000002'), '1',
-  'تقرير الأثر: الإتمام الذي لا يسنده التحفيظ');
-select is((select array[old_new_quarters, new_new_quarters, completed_juz::numeric, jsonb_array_length(uncovered_completions)::numeric]
-             from private.program_separation_impact() where student_id = '51000000-0000-0000-0000-000000000001'), array[13, 3, 0, 0]::numeric[],
-  'تقرير الأثر: الأرباع قبل الفصل وبعده، ولا إتمامات للطالب الأول');
+-- محرك الموضع: تحفيظ إلى آخر الجزء الثاني، وتحسين تلاوة للجزء الثالث؛ وإتمامات قائمة من قبل النشر (1 و2 و3) أكّدها المعلم
+insert into public.profiles (id, full_name, username, account_kind, gender, phone) values
+  ('a0000000-0000-0000-0000-000000000013', 'طالب 3', 'student.three', 'student', 'm', null);
+insert into public.students (id, profile_id, home_center_id, joined_at) values
+  ('51000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000013', 'c0000000-0000-0000-0000-00000000000a', current_date - 90);
+insert into public.enrollments (student_id, circle_id, start_date) values
+  ('51000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-00000000000a', current_date - 60);
+insert into public.student_work (student_id, circle_id, center_id, entered_by, work_date, kind, quarters, start_idx, end_idx, program) values
+  ('51000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a',
+   'a0000000-0000-0000-0000-000000000003', current_date - 3, 'new_memorization', 16, pg_temp.idx(1, 1), pg_temp.idx(2, 252), 'hifz'),
+  ('51000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a',
+   'a0000000-0000-0000-0000-000000000003', current_date - 2, 'new_memorization', 8, pg_temp.idx(3, 1), pg_temp.idx(3, 92), 'tajweed_improvement');
+create function pg_temp.seed3() returns void language sql as $$
+  delete from public.student_juz_completions where student_id = '51000000-0000-0000-0000-000000000003';
+  insert into public.student_juz_completions (student_id, center_id, juz, at_total_quarters, carry_quarters, confirmed_by, confirmed_at)
+  select '51000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-00000000000a', j, 8 * j, 0, 'a0000000-0000-0000-0000-000000000003', '2026-01-01'
+    from generate_series(1, 3) j;
+$$;
+select pg_temp.seed3();
+create function pg_temp.c3() returns text language sql as $$
+  select string_agg(juz || '@' || to_char(confirmed_at, 'YYYY-MM-DD'), ',' order by juz)
+    from public.student_juz_completions where student_id = '51000000-0000-0000-0000-000000000003'
+$$;
+
+select is((select removed_completions -> 0 ->> 'juz' || '/' || jsonb_array_length(removed_completions)
+             from private.program_separation_impact() where student_id = '51000000-0000-0000-0000-000000000003'), '3/1',
+  'تقرير الأثر: الإتمام الذي يسنده تحسين التلاوة وحده سيُحذف');
+select is((select string_agg(x ->> 'juz', ',') || '|' || min(x ->> 'confirmed_by')
+             from private.program_separation_impact() i, jsonb_array_elements(i.unconfirmed_completions) x
+            where i.student_id = '51000000-0000-0000-0000-000000000003'),
+  '1,2|a0000000-0000-0000-0000-000000000003', 'وما أكّده المعلم ويبقى سيفقد تأكيده');
+select is((select new_completed_juz from private.program_separation_impact() where student_id = '51000000-0000-0000-0000-000000000003'), 2,
+  'وعدد الأجزاء بعد الفصل');
+select is(pg_temp.c3(), '1@2026-01-01,2@2026-01-01,3@2026-01-01', 'تقرير الأثر لا يغيّر البيانات');
+
+select private.apply_program_separation(true);
+select is(pg_temp.c3(), '1@2026-01-01,2@2026-01-01,3@2026-01-01', 'التطبيق بالإبقاء: الإتمامات القائمة باقية بتأكيدها');
+select pg_temp.seed3();
+select private.apply_program_separation(false);
+select is(pg_temp.c3() like '1@%,2@%' and pg_temp.c3() not like '%3@%', true, 'التطبيق بلا إبقاء: يُحذف ما لا يسنده التحفيظ');
 
 select * from finish();
 rollback;
