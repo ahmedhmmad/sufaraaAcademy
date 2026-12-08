@@ -233,6 +233,11 @@ begin
     if v_start > v_date then
       perform private.raise_error('validation_failed', jsonb_build_object('fields', jsonb_build_array('exam_date'), 'reason', 'before_enrollment'));
     end if;
+    -- شهادة «إنهاء برنامج» معلّقة: لا اختبار جديد حتى تُحسم، فلا يصطدم رفضها بنجاح لاحق
+    if exists (select 1 from public.certificates ce where ce.student_id = v_student
+               and ce.template_snapshot ->> 'kind' = 'program_completion' and ce.status in ('pending_center', 'pending_signatures')) then
+      perform private.raise_error('invalid_state', jsonb_build_object('reason', 'program_certificate_pending'));
+    end if;
     if v_program is null then
       v_program := v_prog;
     elsif v_prog is distinct from v_program then
@@ -603,6 +608,13 @@ begin
   -- لا ناجح: لا شيء يُعتمد، فيُعتمد الاختبار فوراً ويرى الراسبون درجاتهم
   if v_passed = 0 then
     update public.exams set status = 'approved', approved_by = v_actor, approved_at = now() where id = e.id returning * into e;
+    -- إشعار exam_result (D93) مكبوت لاختبار البرنامج، فيُخطر الراسبون وأولياء أمورهم هنا مرة واحدة
+    perform private.notify(u.user_id, 'exam_result', 'اعتُمدت نتيجة اختبار', e.title, '/my-results', 'exam', e.id)
+       from (select s.profile_id as user_id from public.exam_results x join public.students s on s.id = x.student_id
+              where x.exam_id = e.id and s.profile_id is not null
+             union
+             select g.guardian_id from public.exam_results x join public.guardian_students g on g.student_id = x.student_id
+              where x.exam_id = e.id) u;
   end if;
   if v_passed > 0 then
     perform private.notify(m.user_id, 'program_cert_center', 'كشف اختبار برنامج بانتظار اعتمادك', e.title,

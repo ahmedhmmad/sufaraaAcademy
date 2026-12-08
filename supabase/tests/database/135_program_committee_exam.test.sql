@@ -1,6 +1,6 @@
 -- spec/107 (D-TBD): اختبار البرنامج الفرعي بلجنة: قالب لكل برنامج، والإنشاء بلجنة من معلمي المركز، والرصد لأي عضو.
 begin;
-select plan(80);
+select plan(83);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -32,7 +32,8 @@ insert into public.profiles (id, full_name, username, account_kind) values
   ('a0000000-0000-0000-0000-000000000014', 'طالب غير مسجّل', 'student.d', 'student'),
   ('a0000000-0000-0000-0000-000000000011', 'طالب أول', 'student.a', 'student'),
   ('a0000000-0000-0000-0000-000000000012', 'طالب ثان', 'student.b', 'student'),
-  ('a0000000-0000-0000-0000-000000000013', 'طالب تثبيت', 'student.c', 'student');
+  ('a0000000-0000-0000-0000-000000000013', 'طالب تثبيت', 'student.c', 'student'),
+  ('a0000000-0000-0000-0000-000000000015', 'ولي أمر', 'guardian.b', 'guardian');
 insert into public.user_global_roles (user_id, role) values ('a0000000-0000-0000-0000-000000000001', 'admin');
 insert into public.center_memberships (user_id, center_id, role) values
   ('a0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-00000000000a', 'teacher'),
@@ -45,6 +46,8 @@ insert into public.students (id, profile_id, home_center_id) values
   ('51000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000012', 'c0000000-0000-0000-0000-00000000000a'),
   ('51000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000013', 'c0000000-0000-0000-0000-00000000000a'),
   ('51000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000014', 'c0000000-0000-0000-0000-00000000000a');
+insert into public.guardian_students (guardian_id, student_id, is_primary) values
+  ('a0000000-0000-0000-0000-000000000015', '51000000-0000-0000-0000-000000000002', true);
 insert into public.circles (id, center_id, name, type, programs) values
   ('c1000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-00000000000a', 'حلقة تحفيظ', 'hifz',
    array['arabic_reading', 'tathbeet', 'tajweed_improvement']);
@@ -298,6 +301,12 @@ select lives_ok($$select public.submit_exam_scores((select (j ->> 'id')::uuid fr
 select lives_ok($$select public.submit_program_exam((select (j ->> 'id')::uuid from ex2), pg_temp.ver((select (j ->> 'id')::uuid from ex2)))$$, 'إرسال');
 reset role;
 select is(pg_temp.prog('51000000-0000-0000-0000-000000000002'), 'tajweed_improvement', 'انتقل');
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+set local role authenticated;
+select is(pg_temp.err($$select public.create_program_exam('c1000000-0000-0000-0000-000000000002', 'اختبار مبكر',
+  '[{"student_id":"51000000-0000-0000-0000-000000000002","next_program":"arabic_reading"}]',
+  array['a0000000-0000-0000-0000-000000000003']::uuid[])$$), 'invalid_state|program_certificate_pending', 'لا اختبار جديد وشهادة البرنامج معلّقة');
+reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000007');
 set local role authenticated;
 select is(public.center_reject_certificates(array[pg_temp.cert((select (j ->> 'id')::uuid from ex2), '51000000-0000-0000-0000-000000000002')], 'الدرجة تحتاج مراجعة'), 1, 'المشرف يرفض');
@@ -357,6 +366,12 @@ select lives_ok($$select public.submit_exam_scores((select (j ->> 'id')::uuid fr
 select is((select x ->> 'passed' from (select public.submit_program_exam((select (j ->> 'id')::uuid from ex4), pg_temp.ver((select (j ->> 'id')::uuid from ex4))) x) q), '0', 'لا ناجح');
 reset role;
 select is((select status from public.exams where id = (select (j ->> 'id')::uuid from ex4)), 'approved', 'يُعتمد فوراً');
+select is((select count(*)::int || ' ' || min(link) from public.notifications
+             where user_id = 'a0000000-0000-0000-0000-000000000012' and kind = 'exam_result' and entity_id = (select (j ->> 'id')::uuid from ex4)),
+  '1 /my-results', 'الراسب يُخطر بالنتيجة مرة');
+select is((select count(*)::int from public.notifications
+             where user_id = 'a0000000-0000-0000-0000-000000000015' and kind = 'exam_result' and entity_id = (select (j ->> 'id')::uuid from ex4)),
+  1, 'وولي أمره مرة');
 select pg_temp.login('a0000000-0000-0000-0000-000000000012');
 set local role authenticated;
 select is((select count(*)::int from public.exam_results where exam_id = (select (j ->> 'id')::uuid from ex4)), 1, 'والراسب يرى درجته');
