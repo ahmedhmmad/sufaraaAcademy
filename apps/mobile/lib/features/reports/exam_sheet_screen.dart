@@ -9,6 +9,7 @@ import '../../core/offline_actions.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import 'program_exam.dart';
 
 /// معاينة المجموع في الشاشة بنفس صيغة compute_exam_result في الخادم (للعرض فقط؛ المعتمد ما يحسبه الخادم).
 ({double total, String? grade}) previewExamTotal(
@@ -81,11 +82,93 @@ class ExamSheetScreen extends ConsumerWidget {
                               )
                           : null,
                     ),
+                  if (exam['kind'] == 'program_final' && scoring)
+                    _SubmitProgramExam(
+                      examId: id,
+                      version: (exam['version'] as num?)?.toInt() ?? 1,
+                      rows: rows,
+                      offline: ref.watch(syncProvider.select((s) => s.offline)),
+                    ),
                 ]),
               );
             },
           ),
         ),
+      ]),
+    );
+  }
+}
+
+/// «إرسال الكشف» لاختبار البرنامج (spec/107): بعد رصد الجميع وإرسال درجاتهم من الجهاز؛ يحتاج اتصالاً.
+class _SubmitProgramExam extends ConsumerStatefulWidget {
+  const _SubmitProgramExam({required this.examId, required this.version, required this.rows, required this.offline});
+  final String examId;
+  final int version;
+  final List<Map<String, dynamic>> rows;
+  final bool offline;
+
+  @override
+  ConsumerState<_SubmitProgramExam> createState() => _SubmitProgramExamState();
+}
+
+class _SubmitProgramExamState extends ConsumerState<_SubmitProgramExam> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _send() async {
+    final summary = submissionSummary([
+      for (final r in widget.rows) (name: r['name'] as String? ?? '', result: r['result'] as Map<String, dynamic>?),
+    ]);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('إرسال الكشف إلى مشرف المركز'),
+        content: Text('ناجحون: ${summary.passed.length}\nراسبون: ${summary.failed.length}\nلا يُعدَّل الرصد بعد الإرسال.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('إرسال')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(apiProvider).submitProgramExam(widget.examId, widget.version);
+      ref.invalidate(examsToScoreProvider);
+      await ref.read(syncProvider.notifier).syncNow(force: true);
+      if (mounted) {
+        showToast(context, 'أُرسل الكشف إلى مشرف المركز');
+        context.pop();
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = ApiError.from(e).message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = submissionSummary([
+      for (final r in widget.rows) (name: r['name'] as String? ?? '', result: r['result'] as Map<String, dynamic>?),
+    ]);
+    final pending = widget.rows.any((r) => (r['result'] as Map?)?['pending'] == true);
+    final String? hint = widget.offline
+        ? 'يحتاج اتصالاً: إرسال الكشف عبر الإنترنت'
+        : pending
+            ? 'درجات بانتظار الإرسال من الجهاز، انتظر اكتمال المزامنة'
+            : summary.missing.isNotEmpty
+                ? ErrorDictionary.instance.messageFor('invalid_state', reason: 'results_incomplete')
+                : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hint, style: const TextStyle(color: Brand.inkMuted))),
+        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: TextStyle(color: StatusColors.bad.fg))),
+        PrimaryButton(label: 'إرسال الكشف', icon: Icons.send, busy: _busy, onPressed: hint == null ? _send : null),
       ]),
     );
   }
@@ -152,6 +235,9 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
 
   Map<String, dynamic> get _snapshot => widget.exam['template_snapshot'] as Map<String, dynamic>? ?? const {};
 
+  /// اختبار البرنامج بلجنة: درجة واحدة من 100 والتقدير من حدود القالب (بلا أخطاء ولا تنبيهات).
+  bool get _isProgram => widget.exam['kind'] == 'program_final';
+
   @override
   void initState() {
     super.initState();
@@ -213,6 +299,9 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
   @override
   Widget build(BuildContext context) {
     final preview = previewExamTotal(_snapshot, _values, _mistakes, _hesitations);
+    final passMark = ((_snapshot['criteria'] as Map?)?['pass_mark'] as num?) ?? 60;
+    final bands = (_snapshot['grade_bands'] as List? ?? const []).cast<Map<String, dynamic>>();
+    final programResult = _isProgram ? gradeFromBands(preview.total, bands, passMark) : null;
     final pen = (_snapshot['criteria'] as Map?)?['penalties'] as Map?;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
@@ -239,8 +328,8 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
                 ),
               ]),
             ),
-          if (pen?['mistake'] != null) _Counter(label: 'الأخطاء', value: _mistakes, onChanged: (v) => setState(() => _mistakes = v)),
-          if (pen?['hesitation'] != null)
+          if (!_isProgram && pen?['mistake'] != null) _Counter(label: 'الأخطاء', value: _mistakes, onChanged: (v) => setState(() => _mistakes = v)),
+          if (!_isProgram && pen?['hesitation'] != null)
             _Counter(label: 'التنبيهات', value: _hesitations, onChanged: (v) => setState(() => _hesitations = v)),
           const SizedBox(height: 6),
           TextField(controller: _notes, maxLength: 1000, decoration: const InputDecoration(labelText: 'ملاحظة (اختياري)')),
@@ -249,7 +338,10 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
             decoration: BoxDecoration(color: Brand.navyLight, borderRadius: BorderRadius.circular(12)),
             child: Row(children: [
               Expanded(
-                child: Text('المجموع ${preview.total}${preview.grade == null ? '' : ' · ${preview.grade}'}',
+                child: Text(
+                    programResult != null
+                        ? 'الدرجة ${programResult.total} · ${programResult.grade} · ${programResult.passed ? 'ناجح' : 'راسب'}'
+                        : 'المجموع ${preview.total}${preview.grade == null ? '' : ' · ${preview.grade}'}',
                     style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700, fontSize: 17)),
               ),
               const Text('يحسبه النظام عند الحفظ', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
