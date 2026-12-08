@@ -23,6 +23,9 @@ export interface RenderData {
 const esc = (s: unknown) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/** اللقب الافتراضي قبل اسم الموقّع في الشهادة (طلب المالك 2026-12-08)؛ ومن ضبط لقبه بنفسه (D127) يُطبع لقبه */
+export const DEFAULT_HONORIFIC = 'أ.';
+
 const KIND_AR: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن الكريم', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة', program_completion: 'إنهاء برنامج' };
 
 /** سطر النوع تحت العنوان، ويُحذف إن كان العنوان يذكره («شهادة إتمام دورة» لا يُتبع بـ«إتمام دورة») */
@@ -117,13 +120,13 @@ ${bg ? `<img class="bg" src="${bg}">` : '<div class="frame"></div><div class="co
   <div class="body">${fillBody(d.template.body, d, issuedAt)}</div>
   <div class="sigs">${sigs
     .map(
-      (s) => `<div class="sig"><div class="t">${esc(s.title)}</div><div class="line">${esc(signerDisplay(s.name, s.honorific))}</div><div class="slot">${s.img ? `<img src="${s.img}">` : ''}</div></div>`,
+      (s) => `<div class="sig"><div class="t">${esc(s.title)}</div><div class="line">${esc(signerDisplay(s.name, s.honorific?.trim() || DEFAULT_HONORIFIC))}</div><div class="slot">${s.img ? `<img src="${s.img}">` : ''}</div></div>`,
     )
     .join('')}</div>
 </div>
 <div class="foot">
   <div>الرقم: <span class="serial">${esc(d.serial)}</span><br>تاريخ الإصدار: ${esc(issuedAt.toLocaleDateString('ar-EG'))} · ${esc(d.center)}</div>
-  <div style="text-align:center"><div class="qr">${qr}</div>للتحقق من الشهادة</div>
+  <div class="qr">${qr}</div>
 </div>
 </div></body></html>`;
 }

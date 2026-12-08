@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillBody, kindLine, type RenderData } from './cert-render';
+import { certificateHtml, fillBody, kindLine, type RenderData } from './cert-render';
 
 const BODY =
   'تشهد أكاديمية سفراء القرآن بأن {student_word} {student} و{born} في {birth_place} قد {completed} دورة {course} في {center} وقد {passed} اختبار لجنة مختصة ثم {got} على تقدير {grade}.';
@@ -54,5 +54,20 @@ describe('kindLine (D251)', () => {
   });
   it('ويبقى إن لم يذكره العنوان', () => {
     expect(kindLine('شهادة تقدير', 'course_completion')).toContain('إتمام دورة');
+  });
+});
+
+describe('كتلة التوقيع في الشهادة (2026-12-08)', () => {
+  const html = (honorific: string | null) =>
+    certificateHtml(
+      { ...make({ gender: 'm', birth_place: null, course: 'ت', grade: 'ج' }), signatures: [{ title: 'المعلم', name: 'محمد علي حسن', honorific, signature_key: null, signed_at: null }] },
+      new Date(),
+      'https://x/verify/T',
+    );
+  it('«أ.» افتراضياً، ولقب صاحبه إن ضبطه، وبلا عبارة تحت رمز التحقق', async () => {
+    const plain = await html(null);
+    expect(plain).toContain('أ. محمد علي حسن');
+    expect(plain).not.toContain('للتحقق من الشهادة');
+    expect(await html('د.')).toContain('د. محمد علي حسن');
   });
 });
