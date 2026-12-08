@@ -28,6 +28,47 @@ bool isRegularEnrollment(Map<String, dynamic> s) => (s['attendance_state'] as St
 /// D244 بتعديل المالك 2026-12-08: كل متوقف (إجازةً أو متقطّعاً) والمنقطع لا يُسجَّل لهم حضور ولا غياب ولا رصد (والخادم يتخطاهم)
 bool isAttendanceBlocked(Map<String, dynamic> s) => s['attendance_state'] == 'lapsed' || s['attendance_state'] == 'paused';
 
+/// قرار المالك 2026-12-08 (تعديل D244): المتوقف متقطّعاً يُعاد «مسجّلاً» بتأكيد عند الضغط على «حاضر»
+bool isIntermittent(Map<String, dynamic> s) =>
+    s['attendance_state'] == 'paused' && (s['pause_reason'] ?? 'intermittent') == 'intermittent';
+
+/// يسأل «إعادته إلى مسجّل؟»، وعند التأكيد يضع تغيير الحالة في الطابور (قبل عملية الحضور، فيحفظ FIFO الترتيب)
+Future<bool> confirmReturnToRegular(BuildContext context, WidgetRef ref, String circleId, Map<String, dynamic> student) async {
+  final enrollmentId = student['enrollment_id'] as String?;
+  if (enrollmentId == null) return false;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('إعادته إلى «مسجّل»؟'),
+      content: Text('${student['name'] ?? 'الطالب'} متوقف (متقطّع). يُعاد «مسجّلاً» ثم يُسجَّل حضوره.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم، أعده مسجّلاً')),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  try {
+    await ref.read(offlineActionsProvider).setEnrollmentState(
+        circleId: circleId, enrollmentId: enrollmentId, state: 'regular', reason: 'عاد إلى الحضور');
+    return true;
+  } catch (_) {
+    if (context.mounted) showToast(context, 'تعذّر الحفظ', error: true);
+    return false;
+  }
+}
+
+/// تنبيه المتوقف والمنقطع في الرصد الأسبوعي (تعديل D244، مراجعة 2)
+class BlockedHint extends StatelessWidget {
+  const BlockedHint({super.key});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text('غيّر الحالة إلى «مسجّل» لتسجيل حضوره ورصده',
+            style: TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+      );
+}
+
 /// ترتيب الكشف: المسجّلون ثم المتوقفون ثم المنقطعون (والترتيب داخلهم كما هو)
 int enrollmentStateOrder(Map<String, dynamic> s) => switch (s['attendance_state']) { 'paused' => 1, 'lapsed' => 2, _ => 0 };
 

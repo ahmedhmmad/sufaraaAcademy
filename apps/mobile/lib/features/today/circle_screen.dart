@@ -122,8 +122,14 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
 
   /// ضغطة على حالة: تُختار، والضغط على الحالة الحالية مرة ثانية يلغي حضور اليوم (طلب المالك 2026-12-08).
   /// من رُصد له عمل اليوم لا يُلغى حضوره قبل إلغاء العمل (الرصد يشترط الحضور).
-  void _tapStatus(Map<String, dynamic> s, String tapped) {
+  Future<void> _tapStatus(Map<String, dynamic> s, String tapped) async {
     final id = s['student_id'] as String;
+    if (isAttendanceBlocked(s)) {
+      if (tapped != 'present' || !isIntermittent(s)) return;
+      if (!await confirmReturnToRegular(context, ref, widget.circleId, s)) return;
+      if (mounted) setState(() => _pending[id] = 'present');
+      return;
+    }
     final att = s['attendance'] as Map?;
     // D246: الحاضر بنشاط حالته «نشاط»، فالضغط على «حاضر» يختار الحضور بلا نشاط لا الإلغاء
     final recorded = att?['activity'] != null ? 'activity' : att?['status'] as String?;
@@ -566,7 +572,8 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
               alt: i.isOdd,
               week: _weekOf(students[i]),
               unsaved: _pendingWeek.containsKey(students[i]['student_id']),
-              enabled: !closed,
+              // تعديل D244 (مراجعة 2): المتوقف والمنقطع لا يُسجَّل لهم أسبوع ولا رصد
+              enabled: !closed && !isAttendanceBlocked(students[i]),
               isCourse: isCourse,
               onEdit: () => _editWeek(students[i], days),
               onState: () => showEnrollmentStateSheet(context, ref, circleId: widget.circleId, student: students[i]),
@@ -664,6 +671,7 @@ class _WeekRow extends StatelessWidget {
             ]),
           ),
         ),
+        if (isAttendanceBlocked(student)) const BlockedHint(),
         if (enabled && onRecord != null) ...[
           const SizedBox(height: 8),
           Align(
@@ -767,9 +775,9 @@ class _StudentRow extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         if (blocked)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 6),
-            child: Text('غيّر الحالة إلى «مسجّل» لتسجيل حضوره', style: TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(isIntermittent(student) ? 'اضغط «حاضر» لإعادته «مسجّلاً»' : 'غيّر الحالة إلى «مسجّل» لتسجيل حضوره', style: TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
           ),
         Row(children: [
           for (final e in attendanceLabels.entries)
@@ -780,7 +788,8 @@ class _StudentRow extends StatelessWidget {
                   label: e.value,
                   color: statusColor(e.key),
                   selected: status == e.key && !activitySelected && !blocked,
-                  onTap: enabled && !blocked ? () => onStatus(e.key) : null,
+                  // المتقطّع: «حاضر» وحده متاح، ويسأل عن إعادته «مسجّلاً» (قرار المالك 2026-12-08)
+                  onTap: enabled && (!blocked || (e.key == 'present' && isIntermittent(student))) ? () => onStatus(e.key) : null,
                 ),
               ),
             ),

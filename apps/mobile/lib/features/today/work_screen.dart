@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/daily_report.dart' show missedLabels;
-import '../../widgets/enrollment_state.dart' show isAttendanceBlocked;
+import '../../widgets/enrollment_state.dart' show isAttendanceBlocked, isIntermittent, confirmReturnToRegular, BlockedHint;
 import '../../core/errors.dart';
 import '../../core/next_start.dart';
 import '../../core/offline_actions.dart';
@@ -634,7 +634,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           ]);
         },
       ),
-      bottomNavigationBar: !canRecord || _history || (!course && !_weekly && isAttendanceBlocked(s))
+      bottomNavigationBar: !canRecord || _history || (!course && isAttendanceBlocked(s))
           ? null
           : SafeArea(
               child: Padding(
@@ -698,7 +698,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         if (isAttendanceBlocked(s))
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text('غيّر الحالة إلى «مسجّل» لتسجيل حضوره', style: TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+            child: Text(isIntermittent(s) ? 'اضغط «حاضر» لإعادته «مسجّلاً»' : 'غيّر الحالة إلى «مسجّل» لتسجيل حضوره', style: TextStyle(color: Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
           ),
         Row(children: [
           for (final k in [...attendanceLabels.keys, 'activity'])
@@ -709,7 +709,14 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   status: k,
                   // D244: لا حالة تظهر مختارة للمتوقف إجازةً والمنقطع (كان «حاضر» يظهر مختاراً افتراضياً)
                   active: !isAttendanceBlocked(s) && (k == 'activity' ? _isAct(s) : !_isAct(s) && (status ?? 'present') == k),
-                  onTap: isAttendanceBlocked(s) ? null : () => setState(() => _att = k),
+                  onTap: !isAttendanceBlocked(s)
+                      ? () => setState(() => _att = k)
+                      // المتقطّع: «حاضر» يعيده «مسجّلاً» بتأكيد، ثم يُسجَّل حضوره (قرار المالك 2026-12-08)
+                      : k == 'present' && isIntermittent(s)
+                          ? () async {
+                              if (await confirmReturnToRegular(context, ref, widget.circleId, s) && mounted) setState(() => _att = k);
+                            }
+                          : null,
                 ),
               ),
             ),
@@ -718,8 +725,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         const SizedBox(height: 16),
       ],
       // D244: المتوقف إجازةً والمنقطع: لا رصد (الرصد يشترط حضوراً، وحضورهما لا يُسجَّل)
-      if (!course && !_weekly && isAttendanceBlocked(s))
-        const SizedBox.shrink()
+      // (والأسبوعي كذلك، تعديل D244 مراجعة 2: لا حضور يوم فيه، فالتنبيه هنا)
+      if (!course && isAttendanceBlocked(s))
+        _weekly ? const BlockedHint() : const SizedBox.shrink()
       // D246: يوم نشاط: نص النشاط بدل الحفظ والمراجعة
       else if (!course && _isAct(s))
         CardBox(
@@ -786,7 +794,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       else if (measure == 'pages')
         _section(_tath, 'التثبيت', Icons.verified_outlined, optionalPos: false),
       const SizedBox(height: 16),
-      if (!(!course && !_weekly && isAttendanceBlocked(s))) ...[
+      if (!(!course && isAttendanceBlocked(s))) ...[
       const _Label('ملاحظة المعلم (اختيارية)'),
       TextField(
         controller: _note,

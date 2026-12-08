@@ -1,6 +1,6 @@
 -- قرار المالك 2026-12-08 (يعدّل D244): «متوقف (متقطّع)» لا يُسجَّل له حضور ولا عمل، كالمتوقف إجازةً والمنقطع.
 begin;
-select plan(5);
+select plan(7);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true),
@@ -53,6 +53,18 @@ reset role;
 select is((select count(*)::int from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000001'), 0,
   'لا حضور للمتقطّع (يُتخطّى بصمت)');
 select is((select count(*)::int from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000002'), 1, 'والمسجّل يُسجَّل');
+
+-- قرار المالك 2026-12-08: «حاضر» للمتقطّع يعيده «مسجّلاً» بتأكيد؛ التطبيق يضع تغيير الحالة قبل الحضور في الطابور (FIFO)
+select pg_temp.login('a0000000-0000-0000-0000-000000000003');
+select is(private.sync_dispatch('enrollment_state.set', jsonb_build_object(
+  'p_enrollment', (select id from public.enrollments where student_id = '51000000-0000-0000-0000-000000000001'),
+  'p_state', 'regular', 'p_reason', 'عاد إلى الحضور')) ->> 'changed', 'true', 'العملية الأولى: إعادته مسجّلاً');
+set local role authenticated;
+select public.record_student_attendance('c1000000-0000-0000-0000-00000000000a',
+  '[{"student_id": "51000000-0000-0000-0000-000000000001", "status": "present"}]'::jsonb);
+reset role;
+select is((select count(*)::int from public.student_attendance where student_id = '51000000-0000-0000-0000-000000000001'), 1,
+  'ثم يُسجَّل حضوره');
 
 select * from finish();
 rollback;
