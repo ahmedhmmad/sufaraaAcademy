@@ -12,6 +12,8 @@ export interface CourseSheetStudent {
   passed: boolean | null;
   /** ما زال مسجّلاً في الدورة (النجاح ينهي التسجيل) */
   enrolled: boolean;
+  /** الدرجة من اختبار «نهائي دورة» معتمد (spec/109): النجاح بحكم اللجنة */
+  source_exam_id?: string | null;
   committee_grade: string | null;
   notes: string | null;
 }
