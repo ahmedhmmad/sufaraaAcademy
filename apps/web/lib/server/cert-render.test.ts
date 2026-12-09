@@ -106,16 +106,16 @@ describe('عنوان الشهادة الطويل', () => {
   });
 });
 
-describe('عنوان إتمام الدورة المخطوط وسطره الفرعي', () => {
+describe('عنوان إتمام الدورة المخطوط', () => {
   const html = (title: string) => certificateHtml({ ...make({ gender: 'm' }), template: { kind: 'course_completion', title, body: 'x {student}', background_key: null } }, new Date(), 'https://x/v/T');
-  it('اسم الدورة سطر فرعي والعنوان مدمج في الخلفية', async () => {
-    const h = await html('شهادة إتمام دورة القراءة العربية');
-    expect(h).toContain('class="t sub"');
-    expect(h).toContain('القراءة العربية');
-    expect(h).not.toContain('class="t title"');
+  it('«شهادة إتمام دورة …» مدمج بالخط المخطوط في الخلفية فلا يُرسم نصاً ولا سطر فرعي', async () => {
+    for (const t of ['شهادة إتمام دورة', 'شهادة إتمام دورة القراءة العربية']) {
+      const h = await html(t);
+      expect(h).not.toContain('class="t title"');
+      expect(h).not.toContain('class="t sub"');
+    }
   });
-  it('بلا سطر فرعي إن لم تُذكر دورة، وغيره من العناوين نص', async () => {
-    expect(await html('شهادة إتمام دورة')).not.toContain('class="t sub"');
+  it('وغيره من العناوين يُرسم نصاً', async () => {
     expect(await html('شهادة اجتياز جزء')).toContain('class="t title"');
   });
 });
