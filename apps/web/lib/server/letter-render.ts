@@ -11,7 +11,7 @@ import { CONTACT_ICON_D } from '@/lib/contact-icons';
 import { hijriLine } from '@/lib/date-line';
 import { readCertFile } from './cert-files';
 import { readArchiveFile } from './archive-files';
-import { LETTER_CONTENT_WIDTH_PX, LETTER_SIG_FIT_JS, LETTER_SIGS_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, usedLetterFonts, type LetterBlock, type LetterImageSrc } from '@/lib/letters';
+import { LETTER_CONTENT_WIDTH_PX, LETTER_SIG_FIT_JS, LETTER_SIGS_WIDTH_PX, LETTER_TABLE_FIT_JS, letterBodyCss, letterBodyHtml, usedLetterFonts, isNoticeKind, viaLine, type LetterBlock, type LetterImageSrc, type NoticeKind, type NoticeMeta } from '@/lib/letters';
 import { letterFontFaceCss, letterFontFiles } from '@/lib/letter-fonts';
 
 export interface MinutesMeta {
@@ -28,9 +28,9 @@ export interface MinutesMeta {
 export type { LetterBlock };
 export interface LetterRenderData {
   id: string;
-  kind: 'circular' | 'letter' | 'minutes';
-  /** حقول المحضر (spec/43) */
-  meta?: MinutesMeta | null;
+  kind: 'circular' | 'letter' | 'minutes' | NoticeKind;
+  /** حقول المحضر (spec/43)، أو الموظف المعني في التنبيه ولفت النظر (D266) */
+  meta?: (MinutesMeta & NoticeMeta) | null;
   title: string;
   subject: string | null;
   addressee: string | null;
@@ -127,6 +127,9 @@ export async function letterHtml(d: LetterRenderData, verifyUrl: string, contact
   );
   // خطوط النص المختارة (D218): ملفات الخطوط المستعملة وحدها مضمَّنة في الورقة، فلا تعتمد الطباعة على الشبكة
   const usedFonts = usedLetterFonts(d.body);
+  // D266: اسم الموظف المعني (أو المخاطَب المكتوب) وتحته «بواسطة مدير مركزه»، وخانة توقيعه بعد الموقّعين بالشكل نفسه
+  const notice = isNoticeKind(d.kind) ? d.meta : null;
+  const addressee = d.addressee || (notice?.target_name ? `الأخ/ ${notice.target_name}` : null);
   const fontFiles = new Map<string, string>();
   for (const k of usedFonts)
     for (const f of letterFontFiles(k)) fontFiles.set(f.file, `data:font/woff2;base64,${(await readFile(path.join(process.cwd(), 'public', 'fonts', 'letter', f.file))).toString('base64')}`);
@@ -188,7 +191,8 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
   <div class="meta"><span><b>الرقم : </b><bdi dir="ltr">${esc(d.ref_number)}</bdi></span><span><b>التاريخ : </b>${esc(gregorianLine(d.issued_on))} الموافق ${esc(hijriLine(d.issued_on))}</span></div>
   <h1>${esc(d.title)}</h1>
   ${d.subject ? `<div class="subject">${esc(d.subject)}</div>` : ''}
-  ${d.addressee ? `<p class="to">${esc(d.addressee)}</p>` : ''}
+  ${addressee ? `<p class="to">${esc(addressee)}</p>` : ''}
+  ${notice?.via_center_name ? `<p class="to">${esc(viaLine(notice.via_center_name))}</p>` : ''}
   ${d.greeting ? `<p class="greet">${esc(d.greeting)}</p>` : ''}
   ${d.kind === 'minutes' && d.meta ? minutesTopHtml(d.meta) : ''}
   ${d.kind === 'minutes' && d.body.length ? '<h3>المناقشات</h3>' : ''}${letterBodyHtml(d.body, await bodyImages(d))}
@@ -197,7 +201,7 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
     <table class="sigs"><tr>${signers
       .map((s) => `<td><div class="t">${esc(s.title)}</div><div class="n">${esc(signerDisplay(s.name, s.honorific))}</div>${s.img ? `<img src="${s.img}" alt="">` : '<div class="gap"></div>'}</td>`)
-      .join('')}</tr></table></td></tr></table>
+      .join('')}${notice?.target_name ? `<td><div class="t">للعلم والاستلام</div><div class="n">${esc(notice.target_name)}</div><div class="gap"></div></td>` : ''}</tr></table></td></tr></table>
   </div>
 </td></tr></tbody>
 </table>
@@ -225,7 +229,7 @@ export async function ackSheetHtml(d: AckSheetData, contacts: AcademyContacts | 
   const rows = await Promise.all(
     d.rows.map(async (r) => ({ ...r, img: r.acknowledged_at && r.signature_key ? dataUri(await readCertFile('sig', r.signature_key).catch(() => Buffer.alloc(0)), r.signature_key.split('.').pop()!) : null })),
   );
-  const kind = d.kind === 'minutes' ? 'محضر الاجتماع' : d.kind === 'letter' ? 'الكتاب' : 'التعميم';
+  const kind = ({ minutes: 'محضر الاجتماع', letter: 'الكتاب', warning: 'التنبيه', attention: 'لفت النظر' } as Record<string, string>)[d.kind] ?? 'التعميم';
   const day = (iso: string | null) => (iso ? gregorianLine(iso.slice(0, 10)) : '');
   const faces = [font?.regular ? fontFace(font.regular, 400) : '', font?.bold ? fontFace(font.bold, 700) : ''].join('\n');
   const done = rows.filter((r) => r.acknowledged_at).length;

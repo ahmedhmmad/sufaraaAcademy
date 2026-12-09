@@ -11,7 +11,7 @@ export default async function VerifyLetterPage({ params }: { params: Promise<{ c
   const { code } = await params;
   const r = await verifyLetter(code);
   const ok = r && r.status === 'issued' && r.seal_valid;
-  const kind = r?.kind === 'circular' ? 'التعميم' : 'الكتاب';
+  const kind = ({ circular: 'التعميم', warning: 'التنبيه', attention: 'لفت النظر' } as Record<string, string>)[r?.kind ?? ''] ?? 'الكتاب';
   return (
     <main dir="rtl" className="min-h-screen bg-paper px-4 py-10 text-ink">
       <div className="mx-auto max-w-xl space-y-5">

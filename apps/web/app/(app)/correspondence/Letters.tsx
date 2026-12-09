@@ -7,14 +7,15 @@ import { useEffect, useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, Empty, Field, inputCls, Notice } from '@/components/ui';
 import { letterWhatsapp, rpc, type Result } from '@/lib/client-api';
 import dynamic from 'next/dynamic';
-import { LETTER_DEFAULTS, LETTER_LIMITS, type LetterBlock } from '@/lib/letters';
+import { isNoticeKind, LETTER_DEFAULTS, LETTER_LIMITS, NOTICE_KINDS, NOTICE_TITLE, type LetterBlock, type NoticeKind, type NoticeMeta } from '@/lib/letters';
+import { WarningTarget, type TargetOption } from './WarningTarget';
 import { useAction } from '@/lib/use-action';
 import { withHonorific } from '@/lib/honorific';
 import { arabicIncludes } from '@/lib/arabic';
 
 export type LetterGroup = 'letters' | 'minutes';
 export type LetterTab = 'inbox' | 'outbox' | 'issued' | 'drafts' | 'cancelled';
-type Kind = 'circular' | 'letter' | 'minutes';
+type Kind = 'circular' | 'letter' | 'minutes' | NoticeKind;
 type Status = 'draft' | 'issuing' | 'issued' | 'cancelled';
 
 interface SignerLite { user_id: string; name: string; title: string; signed_at: string | null; honorific?: string | null }
@@ -22,7 +23,7 @@ interface SignerLite { user_id: string; name: string; title: string; signed_at: 
 export interface LetterLite {
   id: string; kind: Kind; title: string; subject: string | null; status: Status; ref_number: string | null; issued_on: string | null;
   verify_code: string | null; cancel_reason: string | null; created_at: string; meeting_date: string | null; access: 'manage' | 'view' | null;
-  creator: string | null; signing_requested_at?: string | null; signers: SignerLite[]; my_signature_pending: boolean; recipients_total: number; recipients_read: number; to_me: boolean; my_read_at: string | null;
+  creator: string | null; target_name?: string | null; signing_requested_at?: string | null; signers: SignerLite[]; my_signature_pending: boolean; recipients_total: number; recipients_read: number; to_me: boolean; my_read_at: string | null;
 }
 export interface MinutesMeta {
   meeting_date?: string | null; start_time?: string | null; end_time?: string | null; place?: string | null;
@@ -32,7 +33,7 @@ export interface MinutesMeta {
 /** الكتاب كاملاً (get_letter) */
 interface LetterFull extends Omit<LetterLite, 'recipients_total' | 'recipients_read' | 'meeting_date' | 'to_me'> {
   addressee: string | null; greeting: string | null; body: LetterBlock[]; closing: string | null; issuer_line: string | null;
-  meta: MinutesMeta | null; recipients: { name: string; read_at: string | null }[] | null;
+  meta: (MinutesMeta & NoticeMeta) | null; recipients: { name: string; read_at: string | null }[] | null;
 }
 export interface SignerOption { id: string; name: string; title: string; has_signature: boolean; honorific?: string | null }
 export interface CenterOpt { id: string; name: string }
@@ -42,7 +43,7 @@ export interface PageData { items: LetterLite[]; has_more: boolean }
 const STATUS: Record<Status, { label: string; tone: 'gold' | 'navy' | 'green' | 'red' }> = {
   draft: { label: 'مسودة', tone: 'gold' }, issuing: { label: 'قيد الإصدار', tone: 'navy' }, issued: { label: 'صادر', tone: 'green' }, cancelled: { label: 'ملغى', tone: 'red' },
 };
-const KIND: Record<Kind, string> = { circular: 'تعميم', letter: 'كتاب', minutes: 'محضر' };
+const KIND: Record<Kind, string> = { circular: 'تعميم', letter: 'كتاب', minutes: 'محضر', ...NOTICE_TITLE };
 const PAGE = 20;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Gaza' });
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -137,7 +138,7 @@ const BodyEditor = dynamic(() => import('./BodyEditor').then((m) => m.BodyEditor
 });
 
 // D161 ب-6، ب-7: من يكتب بالتسلسل هو المُصدِر (بلا «جهة إصدار»)، والتعميم لمن يملك circulars.send
-function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCircular = true }: { letter: LetterFull | null; group: LetterGroup; options: SignerOption[]; onDone: () => void; hierarchyOnly?: boolean; canCircular?: boolean }) {
+function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCircular = true, canWarn = false, targets }: { letter: LetterFull | null; group: LetterGroup; options: SignerOption[]; onDone: () => void; hierarchyOnly?: boolean; canCircular?: boolean; canWarn?: boolean; targets: TargetOption[] }) {
   const { busy, error, ready, run } = useAction();
   const minutes = group === 'minutes';
   const [kind, setKind] = useState<Kind>(letter?.kind ?? (minutes ? 'minutes' : canCircular ? 'circular' : 'letter'));
@@ -153,17 +154,30 @@ function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCirc
     letter?.signers.map((s) => ({ user_id: s.user_id, title: s.title, honorific: s.honorific ?? '' })) ??
       (minutes ? [{ user_id: '', title: 'رئيس الاجتماع', honorific: '' }, { user_id: '', title: 'مقرّر الاجتماع', honorific: '' }] : [{ user_id: '', title: '', honorific: '' }]),
   );
+  // D266: التنبيه ولفت النظر لموظف يُختار من قائمة من دون الكاتب
+  const noticeKind = isNoticeKind(kind) ? kind : null;
+  const [target, setTarget] = useState<{ user_id: string; center_id: string }>({ user_id: letter?.meta?.target_user_id ?? '', center_id: letter?.meta?.center_id ?? '' });
+  // العنوان الافتراضي يتبع النوع ما لم يكتب المستخدم عنواناً غيره
+  const changeKind = (k: Kind) => {
+    const auto = [LETTER_DEFAULTS.title, ...Object.values(NOTICE_TITLE)];
+    if (auto.includes(title)) setTitle(isNoticeKind(k) ? NOTICE_TITLE[k] : LETTER_DEFAULTS.title);
+    setKind(k);
+  };
   const setSigner = (i: number, p: Partial<{ user_id: string; title: string; honorific: string }>) => setSigners(signers.map((s, k) => (k === i ? { ...s, ...p } : s)));
   const ready2 =
-    title.trim().length >= 2 && blocks.length > 0 && blocks.length <= LETTER_LIMITS.blocks && signers.some((s) => s.user_id) && signers.every((s) => !s.user_id || s.title.trim().length >= 2) && (!minutes || !!meta.meeting_date);
+    title.trim().length >= 2 && blocks.length > 0 && blocks.length <= LETTER_LIMITS.blocks && signers.some((s) => s.user_id) && signers.every((s) => !s.user_id || s.title.trim().length >= 2) && (!minutes || !!meta.meeting_date) && (!noticeKind || !!target.user_id);
   const noun = minutes ? 'المحضر' : 'الكتاب';
   return (
     <div className="space-y-3 rounded-2xl border border-gold bg-gold-soft p-4">
-      <p className="font-extrabold text-navy">{letter ? `تعديل ${noun}` : minutes ? 'محضر اجتماع جديد' : 'كتاب جديد'}</p>
+      <p className="font-extrabold text-navy">{letter ? `تعديل ${noun}` : minutes ? 'محضر اجتماع جديد' : noticeKind ? `${NOTICE_TITLE[noticeKind]} جديد` : 'كتاب جديد'}</p>
       <div className="grid gap-3 sm:grid-cols-3">
         {minutes ? null : (
           <Field label="النوع" htmlFor="lt-k">
-            <select id="lt-k" value={kind} onChange={(e) => setKind(e.target.value as Kind)} className={inputCls}>{canCircular || kind === 'circular' ? <option value="circular">تعميم</option> : null}<option value="letter">كتاب</option></select>
+            <select id="lt-k" value={kind} onChange={(e) => changeKind(e.target.value as Kind)} className={inputCls}>
+              {/* مسودة التنبيه لا تتحول كتاباً (القاعدة ترفض) */}
+              {letter && isNoticeKind(letter.kind) ? null : <>{canCircular || kind === 'circular' ? <option value="circular">تعميم</option> : null}<option value="letter">كتاب</option></>}
+              {canWarn || noticeKind ? NOTICE_KINDS.map((k) => <option key={k} value={k}>{NOTICE_TITLE[k]}</option>) : null}
+            </select>
           </Field>
         )}
         <Field label="العنوان" htmlFor="lt-t"><input id="lt-t" value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} /></Field>
@@ -172,13 +186,14 @@ function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCirc
         </Field>
         {minutes ? null : (
           <>
-            <Field label="المخاطَب" htmlFor="lt-a" hint="مثل: الإخوة والأخوات/ إدارات مراكز الدرداء"><input id="lt-a" value={addressee} onChange={(e) => setAddressee(e.target.value)} className={inputCls} /></Field>
+            <Field label="المخاطَب" htmlFor="lt-a" hint={noticeKind ? 'اتركه فارغاً ليُكتب «الأخ/ اسم الموظف»' : 'مثل: الإخوة والأخوات/ إدارات مراكز الدرداء'}><input id="lt-a" value={addressee} onChange={(e) => setAddressee(e.target.value)} className={inputCls} /></Field>
             <Field label="التحية" htmlFor="lt-g"><input id="lt-g" value={greeting} onChange={(e) => setGreeting(e.target.value)} className={inputCls} /></Field>
             {hierarchyOnly ? null : <Field label="جهة الإصدار" htmlFor="lt-i"><input id="lt-i" value={issuer} onChange={(e) => setIssuer(e.target.value)} className={inputCls} /></Field>}
           </>
         )}
       </div>
       {minutes ? <MinutesFields meta={meta} setMeta={setMeta} options={options} /> : null}
+      {noticeKind ? <WarningTarget label={NOTICE_TITLE[noticeKind]} targets={targets} value={target} onChange={setTarget} savedName={letter?.meta?.target_name ?? null} /> : null}
       <BodyEditor
         value={blocks}
         onChange={setBlocks}
@@ -212,7 +227,8 @@ function Editor({ letter, group, options, onDone, hierarchyOnly = false, canCirc
           onClick={() => run(() => rpc('save_letter', {
             p_id: letter?.id ?? null, p_kind: minutes ? 'minutes' : kind, p_title: title, p_subject: subject,
             p_addressee: minutes ? null : addressee, p_greeting: minutes ? null : greeting, p_body: blocks, p_closing: closing,
-            p_issuer_line: minutes || hierarchyOnly ? null : issuer, p_signers: signers.filter((x) => x.user_id), p_meta: minutes ? cleanMeta(meta) : {},
+            p_issuer_line: minutes || hierarchyOnly ? null : issuer, p_signers: signers.filter((x) => x.user_id),
+            p_meta: minutes ? cleanMeta(meta) : noticeKind ? { target_user_id: target.user_id, center_id: target.center_id || null } : {},
           }), { success: 'حُفظت المسودة وأُبلغ الموقّعون', onOk: onDone })}>
           حفظ المسودة
         </button>
@@ -243,13 +259,15 @@ function SendBox({ letter, centers, groups, amirCenters, isManager, waAuto }: { 
   const [people, setPeople] = useState<{ id: string; name: string; honorific: string | null; title: string | null; centers: string | null }[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [pq, setPq] = useState('');
-  useEffect(() => { void rpc<typeof people>('letter_recipient_options').then((r) => setPeople(r.ok ? r.data ?? [] : [])); }, []);
+  const notice = isNoticeKind(letter.kind);
+  useEffect(() => { if (!notice) void rpc<typeof people>('letter_recipient_options').then((r) => setPeople(r.ok ? r.data ?? [] : [])); }, [notice]);
   const users = [...new Set([...(toAtt ? (attendees ?? []).map((a) => a.id) : []), ...picked])];
   const shownPeople = (people ?? []).filter((p) => !picked.includes(p.id) && pq.trim() && (arabicIncludes(p.name, pq) || arabicIncludes(p.centers, pq) || arabicIncludes(p.title, pq))).slice(0, 12);
   const toggle = (id: string) => setSel(sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
   return (
     <div className="space-y-2 rounded-xl border border-line bg-navy-50 p-3 text-sm">
       <p className="font-bold text-navy">إرسال إلى:</p>
+      {notice ? <p className="text-navy"><b>{letter.target_name}</b>، ومدير مركزه إن ورد في الورقة سطر «بواسطة».</p> : (<>
       {letter.kind === 'minutes' ? (
         <label className="flex items-center gap-2 font-bold text-navy">
           <input type="checkbox" checked={toAtt} onChange={(e) => setToAtt(e.target.checked)} />
@@ -297,13 +315,14 @@ function SendBox({ letter, centers, groups, amirCenters, isManager, waAuto }: { 
           </ul>
         ) : null}
       </div>
+      </>)}
       {waAuto ? (
         <label className="flex items-center gap-2 font-bold text-navy">
           <input type="checkbox" checked={wa} onChange={(e) => setWa(e.target.checked)} /> وإرسال رسالة واتساب للمستلمين
           <span className="font-normal text-ink-muted">(من رقم الأكاديمية، برابط صفحة الاطلاع)</span>
         </label>
       ) : null}
-      <button type="button" className={btnPrimary} disabled={busy || !ready || (!sel.length && !mgmt && !users.length)}
+      <button type="button" className={btnPrimary} disabled={busy || !ready || (!notice && !sel.length && !mgmt && !users.length)}
         onClick={() => run(async (): Promise<Result<{ sent: number; note?: string }>> => {
           const r = await rpc<{ sent: number }>('send_letter', { p_id: letter.id, p_centers: sel, p_management: mgmt, p_users: users });
           if (!r.ok || !(waAuto && wa)) return r;
@@ -380,6 +399,7 @@ function LetterCard({ l, ctx }: { l: LetterLite; ctx: Ctx }) {
         {l.kind !== 'minutes' ? <span className="text-xs text-ink-muted">{KIND[l.kind]}</span> : null}
         {unread ? <Badge tone="gold">جديد</Badge> : null}
         <b className="text-navy">{l.title}</b>
+        {l.target_name ? <span className="text-sm font-bold text-gold-700">إلى: {l.target_name}</span> : null}
         {l.subject ? <span className="text-sm text-ink-muted">— {l.subject}</span> : null}
         {l.ref_number && l.status !== 'issuing' ? <span className="ms-auto text-xs font-bold text-gold-700" dir="ltr">{l.ref_number}</span> : null}
       </div>
@@ -451,7 +471,7 @@ const EMPTY: Record<LetterTab, string> = {
 
 /** قائمة التبويب: الصفحة الأولى من الخادم، و«المزيد» يجلب التالية؛ والمحرّر في تبويب المسودات */
 export function LettersList(props: {
-  group: LetterGroup; tab: LetterTab; q: string; initial: PageData; openNew: boolean; canWrite: boolean; isManager: boolean; amirCenters: string[]; hierarchyOnly?: boolean; canCircular?: boolean;
+  group: LetterGroup; tab: LetterTab; q: string; initial: PageData; openNew: boolean; canWrite: boolean; isManager: boolean; amirCenters: string[]; hierarchyOnly?: boolean; canCircular?: boolean; canWarn?: boolean; targets?: TargetOption[];
   options: SignerOption[]; centers: CenterOpt[]; groups: GroupOpt[]; newHref: string; waAuto?: boolean;
 }) {
   const router = useRouter();
@@ -481,7 +501,7 @@ export function LettersList(props: {
   const rest = props.tab === 'drafts' ? items.filter((l) => !l.my_signature_pending) : items;
   return (
     <div className="space-y-3">
-      {editing ? <Editor key={editing === 'new' ? 'new' : editing.id} letter={editing === 'new' ? null : editing} group={props.group} options={props.options} onDone={done} hierarchyOnly={!!props.hierarchyOnly} canCircular={props.canCircular !== false} /> : null}
+      {editing ? <Editor key={editing === 'new' ? 'new' : editing.id} letter={editing === 'new' ? null : editing} group={props.group} options={props.options} onDone={done} hierarchyOnly={!!props.hierarchyOnly} canCircular={props.canCircular !== false} canWarn={!!props.canWarn} targets={props.targets ?? []} /> : null}
       {editErr ? <Notice kind="error">{editErr}</Notice> : null}
       {toSign.length ? (
         <div className="space-y-2">

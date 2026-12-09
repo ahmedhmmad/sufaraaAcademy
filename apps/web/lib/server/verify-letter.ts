@@ -5,7 +5,7 @@ import { verifySeal } from './seal';
 
 export interface LetterVerify {
   ref_number: string;
-  kind: 'circular' | 'letter';
+  kind: 'circular' | 'letter' | 'warning' | 'attention';
   title: string;
   subject: string | null;
   status: 'issued' | 'cancelled';
