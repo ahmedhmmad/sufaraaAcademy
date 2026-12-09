@@ -12,7 +12,7 @@ export function SheetEditor({ sheet }: { sheet: CourseSheet }) {
   const { busy, error, done, ready, run } = useAction();
   const editable = sheet.can.grade;
   const [rows, setRows] = useState(
-    sheet.students.map((s) => ({ id: s.id, mark: s.theory_mark === null ? '' : String(s.theory_mark), date: s.exam_date ?? '', grade: s.committee_grade ?? '', notes: s.notes ?? '', place: s.birth_place ?? '' })),
+    sheet.students.map((s) => ({ id: s.id, mark: s.theory_mark === null ? '' : String(s.theory_mark), date: s.exam_date ?? '', grade: s.committee_grade ?? '', notes: s.notes ?? '', place: s.birth_place ?? '', country: s.country ?? 'غزة' })),
   );
   const [members, setMembers] = useState(sheet.committee.length ? sheet.committee : [{ title: '', name: '' }]);
   const [notes, setNotes] = useState(sheet.course.committee_notes ?? '');
@@ -36,7 +36,7 @@ export function SheetEditor({ sheet }: { sheet: CourseSheet }) {
       () =>
         rpc('save_course_sheet', {
           p_course: sheet.course.id,
-          p_rows: rows.map((r) => ({ student_id: r.id, theory_mark: r.mark.trim() === '' ? null : Number(r.mark), exam_date: r.date || null, committee_grade: r.grade, notes: r.notes, birth_place: r.place })),
+          p_rows: rows.map((r) => ({ student_id: r.id, theory_mark: r.mark.trim() === '' ? null : Number(r.mark), exam_date: r.date || null, committee_grade: r.grade, notes: r.notes, birth_place: r.place, country: r.country })),
           p_members: members.filter((m) => m.title.trim() && m.name.trim()),
           p_notes: notes,
         }),
@@ -66,7 +66,7 @@ export function SheetEditor({ sheet }: { sheet: CourseSheet }) {
         <table className="w-full min-w-[68rem] border-collapse text-sm">
           <thead className="bg-gold text-navy">
             <tr>
-              {[...SHEET_HEADERS.slice(0, 6), 'تاريخ الاختبار', ...SHEET_HEADERS.slice(6)].map((h) => (
+              {[...SHEET_HEADERS.slice(0, 4), 'الدولة', ...SHEET_HEADERS.slice(4, 6), 'تاريخ الاختبار', ...SHEET_HEADERS.slice(6)].map((h) => (
                 <th key={h} className="whitespace-nowrap px-3 py-2.5 text-center text-xs font-extrabold">
                   {h}
                 </th>
@@ -81,6 +81,9 @@ export function SheetEditor({ sheet }: { sheet: CourseSheet }) {
                 <td className={`${cell} text-center tabular-nums`}>{dmy(s.birth_date) || '—'}</td>
                 <td className={cell}>
                   {editable ? <input value={rows[i]!.place} onChange={(e) => setRow(i, { place: e.target.value })} aria-label={`مكان ميلاد ${s.name}`} className={`${inputCls} min-w-[7rem]`} /> : rows[i]!.place || '—'}
+                </td>
+                <td className={cell}>
+                  {editable ? <input value={rows[i]!.country} onChange={(e) => setRow(i, { country: e.target.value })} aria-label={`دولة ${s.name}`} className={`${inputCls} min-w-[6rem]`} /> : rows[i]!.country || '—'}
                 </td>
                 <td className={`${cell} text-center tabular-nums`} dir="ltr">
                   {phone00(s.phone) || '—'}

@@ -71,3 +71,26 @@ describe('كتلة التوقيع في الشهادة (2026-12-08)', () => {
     expect(await html('د.')).toContain('د. محمد علي حسن');
   });
 });
+
+describe('تخطيط الشهادة (ترويسة بالتاريخين واسم الطالب في شريط)', () => {
+  it('يطبع التاريخين الهجري والميلادي واسم الطالب بصنف stu، والتوقيعات في أعمدة', async () => {
+    const html = await certificateHtml(
+      { ...make({ gender: 'm', birth_place: null, course: 'ت', grade: 'ج' }), signatures: [{ title: 'المحفظ', name: 'محمد علي حسن', signature_key: null, signed_at: null }] },
+      new Date('2026-12-09T09:00:00Z'),
+      'https://x/verify/T',
+    );
+    expect(html).toContain('التاريخ الهجري');
+    expect(html).toContain('جمادى الآخرة 1448هـ');
+    expect(html).toContain('التاريخ الميلادي');
+    expect(html).toContain('2026م');
+    expect(html).toContain('<div>أحمد</div>');
+  });
+});
+
+describe('بلد الطالب (D260)', () => {
+  it('غزة افتراضياً وتُعدَّل إن ضُبطت', () => {
+    const b = 'المولود في {country}';
+    expect(strip(fillBody(b, make({ gender: 'm' }), new Date()))).toBe('المولود في غزة');
+    expect(strip(fillBody(b, make({ gender: 'm', country: 'الأردن' }), new Date()))).toBe('المولود في الأردن');
+  });
+});

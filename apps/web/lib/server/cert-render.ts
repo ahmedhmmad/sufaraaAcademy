@@ -1,10 +1,11 @@
-// رسم الشهادة PDF على الخادم (D91-1، D91-2): HTML بهوية الأكاديمية (أفقي A4، إطار ذهبي، كحلي، الشعار، Tajawal)
+// رسم الشهادة PDF على الخادم (D91-1، D91-2): HTML بهوية الأكاديمية (أفقي A4، ترويسة بالشعار والتاريخين الهجري والميلادي، اسم الطالب في شريط ذهبي ناعم، توقيعات في أعمدة متساوية، حافة زخرفية، Tajawal)
 // يُطبع بـ Chromium خفي (playwright-core). صور التوقيعات تُقرأ من مجلدها على الخادم وتُضمَّن في الملف وحده (AC-8.6).
 import { readFile } from 'node:fs/promises';
 import { signerDisplay } from '@/lib/honorific';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import { BRAND } from '@/lib/brand';
+import { gregorianDayLine, hijriLine } from '@/lib/date-line';
 import { readCertFile } from './cert-files';
 
 export interface RenderData {
@@ -29,13 +30,15 @@ export const DEFAULT_HONORIFIC = 'أ.';
 const KIND_AR: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن الكريم', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة', program_completion: 'إنهاء برنامج' };
 
 /** سطر النوع تحت العنوان، ويُحذف إن كان العنوان يذكره («شهادة إتمام دورة» لا يُتبع بـ«إتمام دورة») */
+const normAr = (s: string) => s.replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/\s+/g, ' ').trim();
+
 export function kindLine(title: string, kind: string): string {
   const label = KIND_AR[kind] ?? '';
   const norm = (s: string) => s.replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا');
   return !label || norm(title).includes(norm(label)) ? '' : `<div class="kind">${esc(label)}</div>`;
 }
 
-/** يملأ متغيرات النص: {student} {course} {exam} {program} {next_program} {juz} {grade} {score} {center} {date} {reason} {birth_place}
+/** يملأ متغيرات النص: {student} {course} {exam} {program} {next_program} {juz} {grade} {score} {center} {date} {reason} {birth_place} {country} (الافتراضي غزة)
  *  وصيغ الجنس (spec/104): {student_word} الطالب/الطالبة، {born} المولود/المولودة، {completed} أتمّ/أتمّت، {passed} اجتاز/اجتازت، {got} حصل/حصلت.
  *  إن غاب مكان الميلاد يُحذف مقطع «و{born} في {birth_place}» كله */
 export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
@@ -53,6 +56,7 @@ export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
     center: d.center,
     reason: String(d.data.reason ?? ''),
     birth_place: birthPlace,
+    country: String(d.data.country ?? '').trim() || 'غزة',
     date: issuedAt.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }),
   };
   const words: Record<string, string> = {
@@ -81,53 +85,64 @@ export async function certificateHtml(d: RenderData, issuedAt: Date, verifyUrl: 
       img: s.signature_key ? await dataUri(await readCertFile('sig', s.signature_key), s.signature_key.split('.').pop()!) : null,
     })),
   );
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Gaza' }).format(issuedAt);
+  // اسم الطالب في وسط الشهادة بسطر وحده: ما قبله مقدمة وما بعده نص الشهادة
+  const filled = fillBody(d.template.body, d, issuedAt);
+  const mark = `<b>${esc(d.student)}</b>`;
+  const at = filled.indexOf(mark);
+  // الخلفية المعتمدة (صورة المالك بلا نصوصها المتغيرة): نسخة تحتفظ بعنوان «شهادة إتمام دورة» المخطوط، وأخرى بلا عنوان لباقي الأنواع
+  const isCourseTitle = normAr(d.template.title) === normAr('شهادة إتمام دورة');
+  // اسم المركز بسطر واحد يصغَّر ليتسع بجانب الشعار (الأطول من 18 حرفاً)
+  const centerPt = Math.max(14, Math.min(25, Math.floor((25 * 18) / Math.max(18, d.center.length))));
+  const defaultBg = bg ? null : await dataUri(await readFile(path.join(process.cwd(), 'public', isCourseTitle ? 'cert-bg-course.jpg' : 'cert-bg.jpg')), 'jpeg');
+  const showTitle = Boolean(bg) || !isCourseTitle;
+  // المواضع بنسبة من صورة التصميم المعتمد (2296×1624 معروضة) لتطابقه تماماً
+  const X = (px: number) => `${((px / 2296) * 100).toFixed(2)}%`;
+  const Y = (px: number) => `${((px / 1624) * 100).toFixed(2)}%`;
+  const box = (x0: number, y0: number, x1: number, y1: number) => `left:${X(x0)};top:${Y(y0)};width:${X(x1 - x0)};height:${Y(y1 - y0)}`;
+  const rest = at < 0 ? '' : filled.slice(at + mark.length).replace(/^[\s،,]+/, '');
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=block" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Aref+Ruqaa:wght@400;700&display=block" rel="stylesheet">
 <style>
 @page { size: A4 landscape; margin: 0; }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: ${BRAND.ink}; }
-.page { width: 297mm; height: 210mm; position: relative; background: ${BRAND.white}; overflow: hidden; }
-.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.frame { position: absolute; inset: 9mm; border: 2.5mm solid ${BRAND.gold}; outline: 0.6mm solid ${BRAND.navy}; outline-offset: -4.5mm; }
-.corner { position: absolute; width: 22mm; height: 22mm; border: 1mm solid ${BRAND.goldDark}; }
-.c1 { top: 15mm; right: 15mm; border-left: 0; border-bottom: 0; } .c2 { top: 15mm; left: 15mm; border-right: 0; border-bottom: 0; }
-.c3 { bottom: 15mm; right: 15mm; border-left: 0; border-top: 0; } .c4 { bottom: 15mm; left: 15mm; border-right: 0; border-top: 0; }
-.content { position: absolute; inset: 22mm 28mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.logo { height: 28mm; }
-.academy { font-size: 15pt; font-weight: 800; color: ${BRAND.navy}; margin-top: 2mm; }
-.title { font-size: 32pt; font-weight: 800; color: ${BRAND.navy}; margin: 5mm 0 1mm; }
-.kind { font-size: 12pt; font-weight: 700; color: ${BRAND.goldText}; letter-spacing: .5mm; }
-.rule { width: 70mm; height: 1mm; background: linear-gradient(90deg, ${BRAND.goldLight}, ${BRAND.gold}, ${BRAND.goldDark}); margin: 4mm 0 6mm; border-radius: 1mm; }
-.body { font-size: 17pt; line-height: 1.9; max-width: 210mm; }
-.body b { color: ${BRAND.navy}; }
-.sigs { margin-top: auto; margin-bottom: 20mm; display: flex; gap: 10mm; justify-content: center; align-items: flex-end; width: 100%; }
-.sig { min-width: 48mm; font-size: 11pt; } .sig img { height: 16mm; display: block; margin: 0 auto; }
-.sig .line { font-weight: 700; color: ${BRAND.navy}; margin-top: 0.5mm; }
-.sig .slot { height: 16mm; margin-top: 1mm; }
-.sig .t { color: ${BRAND.goldText}; font-weight: 700; }
-.foot { position: absolute; bottom: 15mm; left: 22mm; right: 22mm; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; color: ${BRAND.inkMuted}; }
-.qr { width: 22mm; height: 22mm; } .qr svg { width: 100%; height: 100%; }
-.serial { font-weight: 700; color: ${BRAND.navy}; direction: ltr; }
+.page { width: 297mm; height: 210mm; position: relative; overflow: hidden; background: ${BRAND.paper}; }
+.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.t { position: absolute; display: flex; flex-direction: column; justify-content: center; }
+.hr { align-items: flex-start; text-align: right; font-family: 'Aref Ruqaa', serif; font-size: 25pt; font-weight: 700; line-height: 1.4; color: ${BRAND.navy}; }
+.hl { align-items: flex-start; text-align: right; font-size: 13pt; font-weight: 500; line-height: 2.1; white-space: nowrap; color: ${BRAND.ink}; }
+.title { align-items: center; text-align: center; font-family: 'Aref Ruqaa', serif; font-size: 50pt; font-weight: 700; color: ${BRAND.goldDark}; line-height: 1.3; }
+.mid { align-items: center; text-align: center; color: ${BRAND.navy}; font-weight: 500; }
+.intro { font-size: 16pt; }
+.body { font-size: 16pt; line-height: 2.05; }
+.body b { color: ${BRAND.goldText}; font-weight: 800; }
+.name { align-items: center; text-align: center; font-size: 28pt; font-weight: 800; color: ${BRAND.goldLight}; white-space: nowrap; }
+.sigs { position: absolute; display: flex; justify-content: space-around; align-items: flex-start; text-align: center; }
+.sig { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; }
+.sig .st { color: ${BRAND.navy}; font-weight: 800; font-size: 12.5pt; line-height: 1.5; }
+.sig .slot { height: 8.6mm; width: 100%; display: flex; align-items: center; justify-content: center; }
+.sig .sn { color: ${BRAND.goldDark}; font-weight: 700; font-size: 11.5pt; line-height: 1.5; }
+.sig img { max-height: 9.5mm; max-width: 80%; mix-blend-mode: multiply; }
+.serial { align-items: flex-end; text-align: right; font-size: 9.5pt; font-weight: 700; color: ${BRAND.ink}; } .serial b { direction: ltr; unicode-bidi: embed; }
+.qrf { position: absolute; background: ${BRAND.white}; border: 0.35mm solid ${BRAND.goldLight}; border-radius: 2.2mm; padding: 1.4mm; } .qr { width: 100%; height: 100%; } .qr svg { width: 100%; height: 100%; display: block; }
 </style></head><body><div class="page">
-${bg ? `<img class="bg" src="${bg}">` : '<div class="frame"></div><div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>'}
-<div class="content">
-  <img class="logo" src="${logo}">
-  <div class="academy">أكاديمية سفراء القرآن</div>
-  <div class="title">${esc(d.template.title)}</div>
-  ${kindLine(d.template.title, d.template.kind)}
-  <div class="rule"></div>
-  <div class="body">${fillBody(d.template.body, d, issuedAt)}</div>
-  <div class="sigs">${sigs
+<img class="bg" src="${bg ?? defaultBg}">
+<div class="t hr" style="${box(1290, bg ? 170 : 255, 2100, bg ? 320 : 325)}">${bg ? '<div>أكاديمية سفراء القرآن</div>' : ''}<div style="font-size:${centerPt}pt;white-space:nowrap">${esc(d.center)}</div></div>
+<div class="t hl" style="${box(140, 165, 830, 305)}"><div>التاريخ الهجري : ${esc(hijriLine(day))}</div><div>التاريخ الميلادي : ${esc(gregorianDayLine(day))}</div></div>
+${showTitle ? `<div class="t title" style="${box(600, 385, 1700, 545)}"><div>${esc(d.template.title)}</div></div>` : ''}
+${
+  at < 0
+    ? `<div class="t mid body" style="${box(270, 610, 2020, 1005)}"><div>${filled}</div></div>`
+    : `<div class="t mid intro" style="${box(580, 600, 1716, 670)}"><div>${filled.slice(0, at)}</div></div><div class="t name" style="${box(620, 700, 1680, 790)}"><div>${esc(d.student)}</div></div><div class="t mid body" style="${box(270, 850, 2020, 1005)}"><div>${rest}</div></div>`
+}
+<div class="sigs" style="${box(160, 1152, 2136, 1322)}">${sigs
     .map(
-      (s) => `<div class="sig"><div class="t">${esc(s.title)}</div><div class="line">${esc(signerDisplay(s.name, s.honorific?.trim() || DEFAULT_HONORIFIC))}</div><div class="slot">${s.img ? `<img src="${s.img}">` : ''}</div></div>`,
+      (s) => `<div class="sig"><div class="st">${esc(s.title)}</div><div class="sn">${esc(signerDisplay(s.name, s.honorific?.trim() || DEFAULT_HONORIFIC))}</div><div class="slot">${s.img ? `<img src="${s.img}">` : ''}</div></div>`,
     )
     .join('')}</div>
-</div>
-<div class="foot">
-  <div>الرقم: <span class="serial">${esc(d.serial)}</span><br>تاريخ الإصدار: ${esc(issuedAt.toLocaleDateString('ar-EG'))} · ${esc(d.center)}</div>
-  <div class="qr">${qr}</div>
-</div>
+<div class="qrf" style="${box(134, 1322, 317, 1505)}"><div class="qr">${qr}</div></div>
+<div class="t serial" style="${box(1700, 1452, 2112, 1498)}"><div>الرقم: <b>${esc(d.serial)}</b></div></div>
 </div></body></html>`;
 }
 
