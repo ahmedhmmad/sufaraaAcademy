@@ -353,6 +353,7 @@ export function AppShell({
                   <Link
                     key={t.href}
                     href={t.href}
+                    scroll={warmExport && t.href === '/reports/export' ? false : undefined}
                     prefetch={
                       (!active && (t.href === '/centers' || t.href === '/reports/export')) ||
                       (t.href === '/sections/hifz' && pathname === '/centers') || (prioritizeTabs ? false : undefined)
