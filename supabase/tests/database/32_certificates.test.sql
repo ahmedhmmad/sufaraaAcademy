@@ -138,7 +138,7 @@ reset role;
 set local role service_role;
 select is((select array_agg(x ->> 'title' order by o) from jsonb_array_elements(private.certificate_signers((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id,
   array[(select id from sg), (select courses from sg2)], true, false)) with ordinality t(x, o)),
-  array['مشرف قسم الدورات', 'مدير المركز', 'مدير الأكاديمية'], 'spec/104: شهادة الدورة من اليمين: قسم الدورات ثم المركز ثم الأكاديمية');
+  array['مشرف قسم الدورات', 'مدير المركز', 'المشرف العام', 'مدير الأكاديمية'], 'spec/104: شهادة الدورة من اليمين: قسم الدورات ثم المركز ثم الأكاديمية');
 select ok((private.certificate_render_data((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id) ->> 'department') in ('hifz', 'course'), 'D263: قسم الشهادة نوع حلقة دورتها');
 select is((select array_agg(x ->> 'title' order by o) from jsonb_array_elements(private.certificate_signers((pg_temp.cert('51000000-0000-0000-0000-000000000002')).id,
   array[(select id from sg), (select courses from sg2)], true, false)) with ordinality t(x, o))[3],
@@ -147,7 +147,7 @@ reset role;
 
 -- ======================= الإصدار (service_role بعد الرسم والختم) =======================
 set local role service_role;
-select is(public.admin_certificate_render_data((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id) -> 'signatures' -> 0 ->> 'signature_key',
+select is((select x ->> 'signature_key' from jsonb_array_elements(public.admin_certificate_render_data((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id) -> 'signatures') x where x ->> 'title' = 'مدير الأكاديمية'),
   '11111111-1111-1111-1111-111111111111.png', 'مولّد PDF يقرأ مفتاح صورة التوقيع');
 select public.admin_finalize_certificate((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id, '22222222-2222-2222-2222-222222222222.pdf',
   repeat('a', 64), 'c2VhbA', 'k1', now());
