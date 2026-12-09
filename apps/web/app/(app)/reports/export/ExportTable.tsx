@@ -2,7 +2,7 @@
 
 import type { MouseEvent } from 'react';
 import { downloadPdf } from '@/components/PdfDownload';
-import { TableExport } from '@/components/TableExport';
+import { TableExportActions } from '@/components/TableExport';
 import { KindTag } from '@/components/CircleKind';
 import { td } from '@/components/ui';
 
@@ -56,15 +56,12 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
       {list.map((c) => (
         <tr role="row" key={c.id}>
           <td role="cell" className={td}>
-            <b className="text-primary-container">{c.name}</b>
-            <div className="mt-1">
-              {tags[c.type]}
-            </div>
+            <b className="mb-1 block text-primary-container">{c.name}</b>
+            {tags[c.type]}
           </td>
           <td role="cell" className={td}>{c.center}</td>
           <td role="cell" className={td}>{c.teacher ?? '—'}</td>
-          <td role="cell" className={td}>
-            <div className="flex flex-wrap gap-2">
+          <td role="cell" className={`${td} flex flex-wrap gap-2 print:table-cell`}>
               <a href={`/reports/export/${c.id}/excel?m=${m}`} className={`${link} bg-[#1d6f42] text-white`}>
                 Excel
               </a>
@@ -72,10 +69,9 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
                 PDF
               </a>
               <button type="button" data-pdf-path={`/report-print/${c.id}?m=${m}`} className={`${link} bg-navy text-white disabled:opacity-60`}>تنزيل PDF</button>
-            </div>
           </td>
-          <td role="cell" className={`${td} [&>div]:gap-1 [&_a]:px-2 [&_button]:px-2`}>
-            <TableExport delegatedPdf report="students-roster" params={{ circle: c.id }} />
+          <td role="cell" className={`${td} flex flex-wrap items-center gap-1 print:table-cell [&_a]:px-2 [&_button]:px-2`}>
+            <TableExportActions delegatedPdf report="students-roster" params={{ circle: c.id }} />
           </td>
         </tr>
       ))}
