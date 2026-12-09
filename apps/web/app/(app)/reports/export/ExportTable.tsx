@@ -1,6 +1,7 @@
 'use client';
 
-import { PdfDownload } from '@/components/PdfDownload';
+import type { MouseEvent } from 'react';
+import { downloadPdf } from '@/components/PdfDownload';
 import { TableExport } from '@/components/TableExport';
 import { KindTag } from '@/components/CircleKind';
 import { td } from '@/components/ui';
@@ -11,6 +12,31 @@ export interface ExportCircle {
   type: 'hifz' | 'course';
   center: string;
   teacher: string | null;
+}
+
+const tags = { hifz: <KindTag type="hifz" />, course: <KindTag type="course" /> };
+
+async function handlePdfClick(event: MouseEvent<HTMLTableSectionElement>) {
+  const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>('button[data-pdf-path]');
+  if (!button || button.disabled || !button.dataset.pdfPath) return;
+  const label = button.textContent;
+  const error = button.nextElementSibling;
+  if (error?.hasAttribute('data-pdf-error')) error.remove();
+  button.disabled = true;
+  button.textContent = 'جارٍ إنشاء الملف…';
+  try {
+    await downloadPdf(button.dataset.pdfPath);
+  } catch (e) {
+    const alert = document.createElement('span');
+    alert.setAttribute('role', 'alert');
+    alert.setAttribute('data-pdf-error', '');
+    alert.className = 'text-xs font-bold text-bad-fg';
+    alert.textContent = (e as Error).message;
+    button.after(alert);
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
 }
 
 export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
@@ -26,13 +52,13 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
             <th key={label} className="px-4 py-3 text-right text-xs font-bold">{label}</th>
           )}</tr>
         </thead>
-        <tbody className="divide-y divide-line-soft [&>tr:hover]:bg-[#faf8f3]">
+        <tbody onClick={handlePdfClick} className="divide-y divide-line-soft [&>tr:hover]:bg-[#faf8f3]">
       {list.map((c) => (
         <tr key={c.id}>
           <td className={td}>
             <b className="text-primary-container">{c.name}</b>
             <div className="mt-1">
-              <KindTag type={c.type} />
+              {tags[c.type]}
             </div>
           </td>
           <td className={td}>{c.center}</td>
@@ -45,11 +71,11 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
               <a href={`/report-print/${c.id}?m=${m}&auto=1`} target="_blank" rel="noopener" className={`${link} bg-[#b3261e] text-white`}>
                 PDF
               </a>
-              <PdfDownload path={`/report-print/${c.id}?m=${m}`} label="تنزيل PDF" className={`${link} bg-navy text-white disabled:opacity-60`} />
+              <button type="button" data-pdf-path={`/report-print/${c.id}?m=${m}`} className={`${link} bg-navy text-white disabled:opacity-60`}>تنزيل PDF</button>
             </div>
           </td>
           <td className={`${td} [&>div]:gap-1 [&_a]:px-2 [&_button]:px-2`}>
-            <TableExport report="students-roster" params={{ circle: c.id }} />
+            <TableExport delegatedPdf report="students-roster" params={{ circle: c.id }} />
           </td>
         </tr>
       ))}
