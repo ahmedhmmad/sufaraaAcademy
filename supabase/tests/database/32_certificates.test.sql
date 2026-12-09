@@ -1,6 +1,6 @@
 -- المرحلة 8 (spec/24، D91): الشهادات: المنحة، وSoD-6، والأهلية، وعدم التكرار، والتوقيع بالترتيب، والإصدار، والإلغاء، والتحقق، وسرية التوقيع
 begin;
-select plan(35);
+select plan(36);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal2') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -139,6 +139,7 @@ set local role service_role;
 select is((select array_agg(x ->> 'title' order by o) from jsonb_array_elements(private.certificate_signers((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id,
   array[(select id from sg), (select courses from sg2)], true, false)) with ordinality t(x, o)),
   array['مشرف قسم الدورات', 'مدير المركز', 'مدير الأكاديمية'], 'spec/104: شهادة الدورة من اليمين: قسم الدورات ثم المركز ثم الأكاديمية');
+select ok((private.certificate_render_data((pg_temp.cert('51000000-0000-0000-0000-000000000001')).id) ->> 'department') in ('hifz', 'course'), 'D263: قسم الشهادة نوع حلقة دورتها');
 select is((select array_agg(x ->> 'title' order by o) from jsonb_array_elements(private.certificate_signers((pg_temp.cert('51000000-0000-0000-0000-000000000002')).id,
   array[(select id from sg), (select courses from sg2)], true, false)) with ordinality t(x, o))[3],
   'مدير المركز', 'وغيرها على ترتيب D93 (المختارون ثم مشرف المركز)');

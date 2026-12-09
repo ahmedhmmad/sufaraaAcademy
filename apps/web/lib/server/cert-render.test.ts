@@ -120,15 +120,15 @@ describe('عنوان إتمام الدورة المخطوط', () => {
   });
 });
 
-describe('سطر الترويسة تحت اسم الأكاديمية (D262)', () => {
-  const head = (kind: string, title: string) =>
-    certificateHtml({ ...make({ gender: 'm' }), template: { kind, title, body: 'x {student}', background_key: null } }, new Date(), 'https://x/v/T');
-  it('الدورة «قسم الدورات» لا اسم المركز، وغيرها اسم المركز', async () => {
-    const c = await head('course_completion', 'شهادة إتمام دورة القراءة العربية');
-    expect(c).toContain('>قسم الدورات<');
-    expect(c).not.toContain('>مركز النور<');
-    const o = await head('program_completion', 'شهادة إنهاء برنامج');
-    expect(o).toContain('>مركز النور<');
-    expect(o).not.toContain('>قسم الدورات<');
+describe('سطر الترويسة تحت اسم الأكاديمية (D262، D263)', () => {
+  const head = (kind: string, title: string, department?: 'hifz' | 'course' | null) =>
+    certificateHtml({ ...make({ gender: 'm' }), department, template: { kind, title, body: 'x {student}', background_key: null } }, new Date(), 'https://x/v/T');
+  it('القسم من نوع الحلقة إن وُجد، وإلا من نوع القالب', async () => {
+    expect(await head('course_completion', 'شهادة إتمام دورة القراءة العربية')).toContain('>قسم الدورات<');
+    expect(await head('program_completion', 'شهادة إنهاء برنامج')).toContain('>قسم التحفيظ<');
+    // القراءة العربية في حلقة تحفيظ تتبع التحفيظ، وفي حلقة دورة تتبع الدورات
+    expect(await head('course_completion', 'شهادة إتمام دورة القراءة العربية', 'hifz')).toContain('>قسم التحفيظ<');
+    expect(await head('program_completion', 'شهادة', 'course')).toContain('>قسم الدورات<');
+    expect(await head('course_completion', 'شهادة إتمام دورة', 'course')).not.toContain('>مركز النور<');
   });
 });

@@ -15,6 +15,8 @@ export interface RenderData {
   student: string;
   center: string;
   center_code: string;
+  /** قسم الشهادة: نوع حلقة اختبارها/دورتها (hifz | course)؛ وإن غاب فبحسب نوع القالب */
+  department?: 'hifz' | 'course' | null;
   created_at: string;
   template: { kind: string; title: string; body: string; background_key: string | null };
   data: Record<string, string | number | null>;
@@ -92,7 +94,7 @@ export async function certificateHtml(d: RenderData, issuedAt: Date, verifyUrl: 
   const at = filled.indexOf(mark);
   // اسم المركز بسطر واحد يصغَّر ليتسع بجانب الشعار (الأطول من 18 حرفاً)
   const isCourseCert = d.template.kind === 'course_completion' || normAr(d.template.title).startsWith(normAr('شهادة إتمام دورة'));
-  const headLine = isCourseCert ? 'قسم الدورات' : d.center;
+  const headLine = (d.department ?? (isCourseCert ? 'course' : 'hifz')) === 'course' ? 'قسم الدورات' : 'قسم التحفيظ';
   const centerPt = Math.max(12, Math.min(19, Math.floor((19 * 18) / Math.max(18, headLine.length))));
   // عنوان «شهادة إتمام دورة» مخطوط في الخلفية بنفس خط ترويسة الأكاديمية؛ وما بعده (اسم الدورة) سطر فرعي، وغيره من العناوين يُرسم نصاً
   const words = d.template.title.trim().split(/\s+/);
