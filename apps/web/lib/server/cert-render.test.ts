@@ -102,6 +102,20 @@ describe('عنوان الشهادة الطويل', () => {
       return Number(/class="t title"[^>]*><div style="font-size:(\d+)pt/.exec(html)![1]);
     };
     expect(await pt('شهادة اجتياز جزء')).toBe(50);
-    expect(await pt('شهادة إتمام دورة القراءة العربية')).toBeLessThan(35);
+    expect(await pt('شهادة اجتياز الجزء الثلاثين من القرآن الكريم بتقدير ممتاز')).toBeLessThan(35);
+  });
+});
+
+describe('عنوان إتمام الدورة المخطوط وسطره الفرعي', () => {
+  const html = (title: string) => certificateHtml({ ...make({ gender: 'm' }), template: { kind: 'course_completion', title, body: 'x {student}', background_key: null } }, new Date(), 'https://x/v/T');
+  it('اسم الدورة سطر فرعي والعنوان مدمج في الخلفية', async () => {
+    const h = await html('شهادة إتمام دورة القراءة العربية');
+    expect(h).toContain('class="t sub"');
+    expect(h).toContain('القراءة العربية');
+    expect(h).not.toContain('class="t title"');
+  });
+  it('بلا سطر فرعي إن لم تُذكر دورة، وغيره من العناوين نص', async () => {
+    expect(await html('شهادة إتمام دورة')).not.toContain('class="t sub"');
+    expect(await html('شهادة اجتياز جزء')).toContain('class="t title"');
   });
 });
