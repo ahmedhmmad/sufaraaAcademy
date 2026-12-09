@@ -243,6 +243,10 @@ body:has(.export-report-table) .ui-topbar {
 
 /* Keep export columns aligned while the browser skips layout of offscreen rows. */
 @media screen {
+  .export-report-table {
+    contain: layout paint;
+    overflow-anchor: none;
+  }
   .export-report-table table,
   .export-report-table thead,
   .export-report-table tbody {
