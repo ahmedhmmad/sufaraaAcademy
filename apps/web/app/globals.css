@@ -136,7 +136,8 @@ h3 {
 }
 /* القائمة الجانبية */
 /* The sticky bar can be composited without sampling the changing roster underneath. */
-body:has([elementtiming="first-roster-name"]) .ui-topbar {
+body:has([elementtiming="first-roster-name"]) .ui-topbar,
+body:has(.export-report-table) .ui-topbar {
   backdrop-filter: none;
   background: white;
 }

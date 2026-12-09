@@ -42,7 +42,7 @@ async function handlePdfClick(event: MouseEvent<HTMLTableSectionElement>) {
 export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
   const link = 'inline-flex h-9 items-center rounded-lg px-3 text-xs font-bold';
   return (
-    <div className="ui-table overflow-x-auto rounded-xl border border-line">
+    <div className="export-report-table ui-table overflow-x-auto rounded-xl border border-line">
       <table className="w-full min-w-[68rem] table-fixed border-collapse text-sm">
         <colgroup>
           {['20%', '14%', '15%', '23%', '28%'].map(width => <col key={width} style={{ width }} />)}
