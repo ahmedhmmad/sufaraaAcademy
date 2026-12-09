@@ -91,15 +91,13 @@ export async function certificateHtml(d: RenderData, issuedAt: Date, verifyUrl: 
   const mark = `<b>${esc(d.student)}</b>`;
   const at = filled.indexOf(mark);
   // اسم المركز بسطر واحد يصغَّر ليتسع بجانب الشعار (الأطول من 18 حرفاً)
-  const centerPt = Math.max(14, Math.min(25, Math.floor((25 * 18) / Math.max(18, d.center.length))));
+  const centerPt = Math.max(12, Math.min(19, Math.floor((19 * 18) / Math.max(18, d.center.length))));
   // عنوان «شهادة إتمام دورة» مخطوط في الخلفية بنفس خط ترويسة الأكاديمية؛ وما بعده (اسم الدورة) سطر فرعي، وغيره من العناوين يُرسم نصاً
   const words = d.template.title.trim().split(/\s+/);
   const isCourse = normAr(words.slice(0, 3).join(' ')) === normAr('شهادة إتمام دورة');
-  const subtitle = isCourse ? words.slice(3).join(' ') : '';
   const defaultBg = bg ? null : await dataUri(await readFile(path.join(process.cwd(), 'public', isCourse ? 'cert-bg-course.jpg' : 'cert-bg.jpg')), 'jpeg');
   // العنوان بسطر واحد: يصغَّر الخط للعناوين الطويلة (مثل «شهادة إتمام دورة القراءة العربية») فلا ينزل لسطر ثانٍ ويتداخل مع المقدمة
   const titlePt = Math.max(28, Math.min(50, Math.floor((50 * 20) / Math.max(20, d.template.title.length))));
-  const subPt = Math.max(16, Math.min(25, Math.floor((25 * 22) / Math.max(22, subtitle.length))));
   // المواضع بنسبة من صورة التصميم المعتمد (2296×1624 معروضة) لتطابقه تماماً
   const X = (px: number) => `${((px / 2296) * 100).toFixed(2)}%`;
   const Y = (px: number) => `${((px / 1624) * 100).toFixed(2)}%`;
@@ -114,7 +112,6 @@ body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: 
 .page { width: 297mm; height: 210mm; position: relative; overflow: hidden; background: ${BRAND.paper}; }
 .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
 .t { position: absolute; display: flex; flex-direction: column; justify-content: center; }
-.sub { align-items: center; text-align: center; font-family: 'Amiri', serif; font-size: 25pt; font-weight: 700; color: ${BRAND.goldDark}; line-height: 1.3; white-space: nowrap; }
 .hr { align-items: flex-start; text-align: right; font-family: 'Amiri', serif; font-size: 25pt; font-weight: 700; line-height: 1.4; color: ${BRAND.navy}; }
 .hl { align-items: flex-start; text-align: right; font-size: 13pt; font-weight: 500; line-height: 2.1; white-space: nowrap; color: ${BRAND.ink}; }
 .title { align-items: center; text-align: center; font-family: 'Amiri', serif; font-size: 50pt; font-weight: 700; color: ${BRAND.goldDark}; line-height: 1.3; }
@@ -133,9 +130,9 @@ body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: 
 .qrf { position: absolute; background: ${BRAND.white}; border: 0.35mm solid ${BRAND.goldLight}; border-radius: 2.2mm; padding: 1.4mm; } .qr { width: 100%; height: 100%; } .qr svg { width: 100%; height: 100%; display: block; }
 </style></head><body><div class="page">
 <img class="bg" src="${bg ?? defaultBg}">
-<div class="t hr" style="${box(1290, 262, 2100, 322)}"><div style="font-size:${centerPt}pt;white-space:nowrap">${esc(d.center)}</div></div>
+<div class="t hr" style="${box(1290, 256, 2100, 312)}"><div style="font-size:${centerPt}pt;white-space:nowrap">${esc(d.center)}</div></div>
 <div class="t hl" style="${box(140, 165, 830, 305)}"><div>التاريخ الهجري : ${esc(hijriLine(day))}</div><div>التاريخ الميلادي : ${esc(gregorianDayLine(day))}</div></div>
-${isCourse ? (subtitle ? `<div class="t sub" style="${box(560, 548, 1736, 600)}"><div style="font-size:${subPt}pt">${esc(subtitle)}</div></div>` : '') : `<div class="t title" style="${box(560, 385, 1736, 545)}"><div style="font-size:${titlePt}pt;white-space:nowrap">${esc(d.template.title)}</div></div>`}
+${isCourse ? '' : `<div class="t title" style="${box(560, 385, 1736, 545)}"><div style="font-size:${titlePt}pt;white-space:nowrap">${esc(d.template.title)}</div></div>`}
 ${
   at < 0
     ? `<div class="t mid body" style="${box(270, 610, 2020, 1005)}"><div>${filled}</div></div>`
