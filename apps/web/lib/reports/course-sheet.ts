@@ -4,6 +4,7 @@ export interface CourseSheetStudent {
   name: string;
   birth_date: string | null;
   birth_place: string | null;
+  country?: string | null;
   phone: string | null;
   /** درجة الاختبار من 100 (spec/105) */
   theory_mark: number | null;
