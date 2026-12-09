@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { LinkPending } from './LinkPending';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { BackButton } from '@/components/BackButton';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
@@ -64,8 +64,8 @@ function activeHref(groups: NavGroup[], pathname: string): string | null {
   return best?.href ?? null;
 }
 
-function NavList({ groups, pathname, onNavigate, prefetch }: { groups: NavGroup[]; pathname: string; prefetch?: boolean; onNavigate?: () => void }) {
-  const current = activeHref(groups, pathname);
+const NavList = memo(function NavList({ groups, current, home, onNavigate, prefetch }: { groups: NavGroup[]; current: string | null; home: boolean; prefetch?: boolean; onNavigate?: () => void }) {
+
   return (
     <nav aria-label="التنقل الرئيسي" className="space-y-6">
       {groups.map((g, gi) => (
@@ -87,7 +87,7 @@ function NavList({ groups, pathname, onNavigate, prefetch }: { groups: NavGroup[
                   >
                     <span className={active ? 'text-navy-900' : 'text-gold-300 group-hover:text-gold-200'}>{Icon[it.icon]()}</span>
                     {it.label}
-                    {it.href === '/students' && pathname === '/' ? <LinkPending /> : null}
+                    {it.href === '/students' && home ? <LinkPending /> : null}
                   </Link>
                 </li>
               );
@@ -97,7 +97,7 @@ function NavList({ groups, pathname, onNavigate, prefetch }: { groups: NavGroup[
       ))}
     </nav>
   );
-}
+});
 
 function UserCard({ name, roles }: { name: string; roles: string }) {
   return (
@@ -117,7 +117,7 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
 }
 
 /** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
-function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher, prefetch }: { prefetch?: boolean; roleSwitcher: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
+const TopBar = memo(function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher, prefetch }: { prefetch?: boolean; roleSwitcher: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -209,7 +209,7 @@ function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notificatio
       <AvatarMenu name={name} />
     </header>
   );
-}
+});
 
 /** الأفاتار بجانب الجرس: قائمة بأمان الحساب (ومعه «توقيعي») وتسجيل الخروج */
 function AvatarMenu({ name }: { name: string }) {
@@ -284,11 +284,13 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   // The teacher dashboard already prepares the roster; leave other destinations on demand.
-  const prioritizeTabs = pathname === '/programs' || pathname === '/reports/monthly';
+  const prioritizeTabs = pathname === '/programs' || pathname === '/reports/monthly' || pathname === '/reports/export';
   const prefetch = prioritizeTabs || teacherOnly && (pathname === '/' || pathname === '/students') ? false : undefined;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
 
+  const current = activeHref(groups, pathname);
+  const openMenu = useCallback(() => setOpen(true), []);
   const section = sections.find((s) => isActive(pathname, s.match));
   const crumb = groups.flatMap((g) => g.items).find((it) => isActive(pathname, it.match))?.label ?? '';
   const tabs = section && section.tabs.length > 1 ? section.tabs : null;
@@ -316,7 +318,7 @@ export function AppShell({
           <Brand />
           <GoldDivider />
           <div className="flex-1">
-            <NavList prefetch={prefetch} groups={groups} pathname={pathname} />
+            <NavList prefetch={prefetch} groups={groups} current={current} home={pathname === '/'} />
           </div>
           <UserCard name={name} roles={roles} />
         </div>
@@ -324,7 +326,7 @@ export function AppShell({
 
       <div className="relative min-w-0 flex-1">
         <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
-        <TopBar prefetch={prefetch} centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={() => setOpen(true)} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} roleSwitcher={roleSwitcher} />
+        <TopBar prefetch={prefetch} centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={openMenu} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} roleSwitcher={roleSwitcher} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
@@ -337,7 +339,7 @@ export function AppShell({
                 </button>
               </div>
               <div className="flex-1">
-                <NavList prefetch={prefetch} groups={groups} pathname={pathname} onNavigate={() => setOpen(false)} />
+                <NavList prefetch={prefetch} groups={groups} current={current} home={pathname === '/'} onNavigate={() => setOpen(false)} />
               </div>
               <UserCard name={name} roles={roles} />
             </div>
