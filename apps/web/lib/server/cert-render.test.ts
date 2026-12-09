@@ -94,3 +94,14 @@ describe('بلد الطالب (D260)', () => {
     expect(strip(fillBody(b, make({ gender: 'm', country: 'الأردن' }), new Date()))).toBe('المولود في الأردن');
   });
 });
+
+describe('عنوان الشهادة الطويل', () => {
+  it('بسطر واحد وبخط أصغر من القصير', async () => {
+    const pt = async (title: string) => {
+      const html = await certificateHtml({ ...make({ gender: 'm' }), template: { kind: 'course_completion', title, body: 'x {student}', background_key: null } }, new Date(), 'https://x/v/T');
+      return Number(/class="t title"[^>]*><div style="font-size:(\d+)pt/.exec(html)![1]);
+    };
+    expect(await pt('شهادة اجتياز جزء')).toBe(50);
+    expect(await pt('شهادة إتمام دورة القراءة العربية')).toBeLessThan(35);
+  });
+});

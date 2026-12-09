@@ -95,6 +95,8 @@ export async function certificateHtml(d: RenderData, issuedAt: Date, verifyUrl: 
   // اسم المركز بسطر واحد يصغَّر ليتسع بجانب الشعار (الأطول من 18 حرفاً)
   const centerPt = Math.max(14, Math.min(25, Math.floor((25 * 18) / Math.max(18, d.center.length))));
   const defaultBg = bg ? null : await dataUri(await readFile(path.join(process.cwd(), 'public', isCourseTitle ? 'cert-bg-course.jpg' : 'cert-bg.jpg')), 'jpeg');
+  // العنوان بسطر واحد: يصغَّر الخط للعناوين الطويلة (مثل «شهادة إتمام دورة القراءة العربية») فلا ينزل لسطر ثانٍ ويتداخل مع المقدمة
+  const titlePt = Math.max(28, Math.min(50, Math.floor((50 * 20) / Math.max(20, d.template.title.length))));
   const showTitle = Boolean(bg) || !isCourseTitle;
   // المواضع بنسبة من صورة التصميم المعتمد (2296×1624 معروضة) لتطابقه تماماً
   const X = (px: number) => `${((px / 2296) * 100).toFixed(2)}%`;
@@ -130,7 +132,7 @@ body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: 
 <img class="bg" src="${bg ?? defaultBg}">
 <div class="t hr" style="${box(1290, bg ? 170 : 255, 2100, bg ? 320 : 325)}">${bg ? '<div>أكاديمية سفراء القرآن</div>' : ''}<div style="font-size:${centerPt}pt;white-space:nowrap">${esc(d.center)}</div></div>
 <div class="t hl" style="${box(140, 165, 830, 305)}"><div>التاريخ الهجري : ${esc(hijriLine(day))}</div><div>التاريخ الميلادي : ${esc(gregorianDayLine(day))}</div></div>
-${showTitle ? `<div class="t title" style="${box(600, 385, 1700, 545)}"><div>${esc(d.template.title)}</div></div>` : ''}
+${showTitle ? `<div class="t title" style="${box(560, 385, 1736, 545)}"><div style="font-size:${titlePt}pt;white-space:nowrap">${esc(d.template.title)}</div></div>` : ''}
 ${
   at < 0
     ? `<div class="t mid body" style="${box(270, 610, 2020, 1005)}"><div>${filled}</div></div>`
