@@ -241,10 +241,23 @@ body:has(.export-report-table) .ui-topbar {
   border-color: rgba(15, 35, 82, 0.07);
 }
 
-/* Defer the larger roster controls while laying out compact report links normally. */
+/* Keep export columns aligned while the browser skips layout of offscreen rows. */
 @media screen {
-  .export-report-table tbody td:last-child > div {
+  .export-report-table table,
+  .export-report-table thead,
+  .export-report-table tbody {
+    display: block;
+  }
+  .export-report-table colgroup {
+    display: none;
+  }
+  .export-report-table tr {
+    display: grid;
+    grid-template-columns: 20% 14% 15% 23% 28%;
+    align-items: center;
+  }
+  .export-report-table tbody tr {
     content-visibility: auto;
-    contain-intrinsic-block-size: auto 2.75rem;
+    contain-intrinsic-block-size: auto 5.5rem;
   }
 }
