@@ -48,7 +48,7 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
               <PdfDownload path={`/report-print/${c.id}?m=${m}`} label="تنزيل PDF" className={`${link} bg-navy text-white disabled:opacity-60`} />
             </div>
           </td>
-          <td className={td}>
+          <td className={`${td} [&>div]:gap-1 [&_a]:px-2 [&_button]:px-2`}>
             <TableExport report="students-roster" params={{ circle: c.id }} />
           </td>
         </tr>
