@@ -119,3 +119,16 @@ describe('عنوان إتمام الدورة المخطوط', () => {
     expect(await html('شهادة اجتياز جزء')).toContain('class="t title"');
   });
 });
+
+describe('سطر الترويسة تحت اسم الأكاديمية (D262)', () => {
+  const head = (kind: string, title: string) =>
+    certificateHtml({ ...make({ gender: 'm' }), template: { kind, title, body: 'x {student}', background_key: null } }, new Date(), 'https://x/v/T');
+  it('الدورة «قسم الدورات» لا اسم المركز، وغيرها اسم المركز', async () => {
+    const c = await head('course_completion', 'شهادة إتمام دورة القراءة العربية');
+    expect(c).toContain('>قسم الدورات<');
+    expect(c).not.toContain('>مركز النور<');
+    const o = await head('program_completion', 'شهادة إنهاء برنامج');
+    expect(o).toContain('>مركز النور<');
+    expect(o).not.toContain('>قسم الدورات<');
+  });
+});
