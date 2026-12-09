@@ -110,7 +110,7 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
                 return (
                   <tr key={r.id} className="hover:bg-paper">
                     <td className={cell}>
-                      <Link href={`/reports/monthly/${r.id}`} className="font-bold text-navy hover:underline">{r.circle}</Link>
+                      <Link prefetch={false} href={`/reports/monthly/${r.id}`} className="font-bold text-navy hover:underline">{r.circle}</Link>
                       <div className="text-xs text-ink-muted">{r.circle_type === 'hifz' ? 'حلقة تحفيظ' : 'دورة'}</div>
                     </td>
                     <td className={`${cell} tabular-nums`}>{r.students}</td>
@@ -118,7 +118,7 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
                     <td className={`${cell} font-bold tabular-nums text-ok-fg`}>{formatQuarters(s?.r ?? 0)}</td>
                     <td className={cell}><Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{r.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge></td>
                     <td className={cell}>
-                      <Link href={`/reports/monthly/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">{r.status === 'approved' ? 'عرض' : 'مراجعة واعتماد'}</Link>
+                      <Link prefetch={false} href={`/reports/monthly/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">{r.status === 'approved' ? 'عرض' : 'مراجعة واعتماد'}</Link>
                     </td>
                   </tr>
                 );
