@@ -259,7 +259,7 @@ export function ProgramCard({ p, centers, allowed, circles, teachersByCenter }: 
               <li className="rounded-xl border border-line bg-navy-50/40 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <Link href={circleHref(c)} className="block truncate text-sm font-extrabold text-primary-container hover:underline">
+                    <Link prefetch={false} href={circleHref(c)} className="block truncate text-sm font-extrabold text-primary-container hover:underline">
                       {c.name}
                     </Link>
                     <span className="text-xs text-ink-muted">{c.center}</span>
