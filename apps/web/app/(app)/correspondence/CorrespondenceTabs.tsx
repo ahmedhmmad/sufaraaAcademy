@@ -8,9 +8,10 @@ import { requireSession } from '@/lib/server/session';
 import { DocumentsView } from './Documents';
 import { LettersList, type GroupOpt, type LetterGroup, type LetterTab, type PageData, type SignerOption } from './Letters';
 import { sendWhatsConfig } from '@/lib/server/sendwhats';
+import type { TargetOption } from './WarningTarget';
 
 type Tab = LetterTab | 'archive';
-interface Counts { inbox_unread: number; to_sign: number; can_write: boolean; is_manager: boolean; amir_centers: string[] | null; hierarchy_only?: boolean; can_circular?: boolean }
+interface Counts { inbox_unread: number; to_sign: number; can_write: boolean; is_manager: boolean; amir_centers: string[] | null; hierarchy_only?: boolean; can_circular?: boolean; can_warn?: boolean }
 export interface CorrSp { tab?: string; q?: string; new?: string; s?: string; y?: string; t?: string; p?: string }
 
 export async function CorrespondenceTabs({ group, basePath, title, subtitle, archive, sp }: {
@@ -50,9 +51,11 @@ export async function CorrespondenceTabs({ group, basePath, title, subtitle, arc
     // الطلبات الإضافية حسب التبويب فقط: الموقّعون للمحرّر (المسودات)، والمراكز والمجموعات للإرسال (الصادرة)
     const needEditor = tab === 'drafts' && c.can_write;
     const needSend = (tab === 'outbox' || tab === 'issued') && c.can_write;
-    const [{ data: page, error: pageErr }, { data: options }, [{ data: centers }, { data: groups }, { data: members }]] = await Promise.all([
+    const needTargets = needEditor && !minutes && !!c.can_warn;
+    const [{ data: page, error: pageErr }, { data: options }, { data: targets }, [{ data: centers }, { data: groups }, { data: members }]] = await Promise.all([
       supabase.rpc('letters_page', { p_group: group, p_tab: tab, p_q: q || null, p_limit: 20, p_offset: 0 }),
       needEditor ? supabase.rpc('letter_signer_options') : Promise.resolve({ data: [] }),
+      needTargets ? supabase.rpc('letter_warning_targets') : Promise.resolve({ data: [] }),
       needSend
         ? checkedAll([
             supabase.from('centers').select('id, name').eq('active', true).order('name'),
@@ -84,6 +87,8 @@ export async function CorrespondenceTabs({ group, basePath, title, subtitle, arc
           amirCenters={c.amir_centers ?? []}
           hierarchyOnly={!!c.hierarchy_only}
           canCircular={c.can_circular !== false}
+          canWarn={!!c.can_warn}
+          targets={(targets as TargetOption[] | null) ?? []}
           options={(options as SignerOption[] | null) ?? []}
           centers={(centers ?? []).map((x) => ({ id: x.id as string, name: x.name as string }))}
           groups={groupOpts}

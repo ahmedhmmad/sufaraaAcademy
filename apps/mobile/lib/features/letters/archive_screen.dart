@@ -14,7 +14,7 @@ final lettersCountsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((
 final lettersPageProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, tab) => ref.watch(apiProvider).lettersPage(tab));
 
 const letterStatus = {'draft': 'مسودة', 'issuing': 'قيد الإصدار', 'issued': 'صادر', 'cancelled': 'ملغى'};
-const letterKind = {'circular': 'تعميم', 'letter': 'كتاب', 'minutes': 'محضر'};
+const letterKind = {'circular': 'تعميم', 'letter': 'كتاب', 'minutes': 'محضر', 'warning': 'تنبيه', 'attention': 'لفت نظر'};
 
 class ArchiveScreen extends ConsumerStatefulWidget {
   const ArchiveScreen({super.key, this.embedded = false});

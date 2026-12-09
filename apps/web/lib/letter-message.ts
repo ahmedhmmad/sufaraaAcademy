@@ -1,6 +1,6 @@
 // رسالة الحث على الاطلاع (D131/D133): نصها واحد في زر واتساب اليدوي والإرسال الآلي عبر SendWhats.
 
-export const LETTER_KIND_AR: Record<string, string> = { circular: 'تعميم', letter: 'كتاب', minutes: 'محضر اجتماع' };
+export const LETTER_KIND_AR: Record<string, string> = { circular: 'تعميم', letter: 'كتاب', minutes: 'محضر اجتماع', warning: 'تنبيه', attention: 'لفت نظر' };
 
 export interface LetterMessageInput {
   id: string;

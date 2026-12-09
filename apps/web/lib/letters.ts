@@ -386,6 +386,15 @@ export function letterRichCss(): string {
   return rules.join('\n');
 }
 
+/** D266 (spec/111): «تنبيه» و«لفت نظر» لموظف؛ بياناته في meta تبنيها القاعدة */
+export const NOTICE_KINDS = ['warning', 'attention'] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+export const NOTICE_TITLE: Record<NoticeKind, string> = { warning: 'تنبيه', attention: 'لفت نظر' };
+export const isNoticeKind = (k: string): k is NoticeKind => (NOTICE_KINDS as readonly string[]).includes(k);
+export interface NoticeMeta { target_user_id?: string | null; target_name?: string | null; center_id?: string | null; via_center_name?: string | null }
+/** السطر تحت اسم الموظف؛ اسم المركز قد يبدأ بكلمة «مركز» فلا تُكرَّر */
+export const viaLine = (center: string) => `بواسطة مدير ${/^(مركز|مراكز)\s/.test(center.trim()) ? '' : 'مركز '}${center.trim()}`;
+
 export const LETTER_DEFAULTS = {
   title: 'تعميم إداري',
   greeting: 'السلام عليكم ورحمة الله وبركاته، وبعد:',
