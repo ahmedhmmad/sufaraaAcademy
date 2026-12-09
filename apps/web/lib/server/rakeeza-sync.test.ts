@@ -143,3 +143,33 @@ describe('محرّك مزامنة الركيزة', () => {
     expect(calls.map((c) => c.fn)).toEqual(['admin_rakeeza_begin']);
   });
 });
+
+describe('أجزاء المزامنة (spec/110)', () => {
+  it('«الحضور فقط»: لا محفّظين ولا شعب ولا طلاب، ولا يتقدم مؤشر الطلاب، ويُمرَّر الاختيار للبدء', async () => {
+    const parts = { structure: false, students_new: false, enrollments: false, profile: false, attendance: true };
+    const { admin, calls, created } = fakeAdmin({ begin: { parts } });
+    const rk = fakeRakeeza();
+    const r = await runRakeezaSync(admin, { trigger: 'manual', by: 'u1', parts, now: new Date('2026-11-30T12:00:00Z'), deps: { fetch: rk.fetch }, rawKey: RAW });
+
+    expect(calls.find((c) => c.fn === 'admin_rakeeza_begin')!.args.p_parts).toEqual(parts);
+    expect(rk.names).toEqual(['export_ping', 'export_attendance_daily', 'export_student_changes']);
+    expect(calls.map((c) => c.fn)).toEqual(['admin_rakeeza_begin', 'admin_rakeeza_runtime', 'admin_rakeeza_attendance', 'admin_rakeeza_finish']);
+    expect(created).toHaveLength(0);
+    const finish = calls.find((c) => c.fn === 'admin_rakeeza_finish')!.args;
+    expect(finish.p_cursors).toEqual({ attendance: '2026-11-29T07:00:00Z' });
+    expect(r.ok).toBe(true);
+  });
+
+  it('الطلاب بلا «الجدد»: يُحدَّثون ولا يُنشأ حساب، ولا يتقدم المؤشر', async () => {
+    const parts = { structure: true, students_new: false, enrollments: true, profile: true, attendance: false };
+    const { admin, calls, created } = fakeAdmin({ begin: { parts } });
+    const rk = fakeRakeeza();
+    await runRakeezaSync(admin, { trigger: 'manual', by: 'u1', parts, now: new Date('2026-11-30T12:00:00Z'), deps: { fetch: rk.fetch }, rawKey: RAW });
+
+    expect(calls.map((c) => c.fn)).toContain('admin_rakeeza_students');
+    expect(calls.map((c) => c.fn)).not.toContain('admin_rakeeza_create_student');
+    expect(calls.map((c) => c.fn)).not.toContain('admin_rakeeza_attendance');
+    expect(created).toHaveLength(0);
+    expect(calls.find((c) => c.fn === 'admin_rakeeza_finish')!.args.p_cursors).toEqual({});
+  });
+});

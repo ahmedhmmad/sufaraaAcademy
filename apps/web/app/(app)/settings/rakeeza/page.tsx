@@ -8,6 +8,7 @@ import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { DOW_LABELS } from './labels';
 import { RakeezaConflicts, type Conflict } from './RakeezaConflicts';
+import { RakeezaSyncOptions, type SyncOptions } from './RakeezaSyncOptions';
 import { RakeezaLinks, type LinkList, type SectionPrograms } from './RakeezaLinks';
 import { RakeezaRuns, type Run } from './RakeezaRuns';
 import { RakeezaSettingsForm, type RakeezaSettings } from './RakeezaSettingsForm';
@@ -72,7 +73,7 @@ export default async function RakeezaPage() {
     );
   }
 
-  const [settings, conflicts, sections, teachers, students, centers, sectionPrograms] = await Promise.all([
+  const [settings, conflicts, sections, teachers, students, centers, sectionPrograms, syncOptions] = await Promise.all([
     supabase.rpc('get_rakeeza_settings'),
     supabase.rpc('rakeeza_conflicts_list'),
     supabase.rpc('rakeeza_links_list', { p_kind: 'section' }),
@@ -80,6 +81,7 @@ export default async function RakeezaPage() {
     supabase.rpc('rakeeza_links_list', { p_kind: 'student' }),
     supabase.from('centers').select('id, name').order('name'),
     supabase.rpc('rakeeza_section_programs'),
+    supabase.rpc('rakeeza_sync_options'),
   ]);
   if (settings.error) throw new Error(settings.error.message);
   const s = settings.data as RakeezaSettings;
@@ -97,6 +99,12 @@ export default async function RakeezaPage() {
         subtitle="حقل عُدِّل في سفراء ثم تغيّر في الركيزة: قيمة سفراء باقية حتى تختار. وأول مزامنة لطالب قائم تعرض هنا كل ما يختلف عن الركيزة"
       >
         <RakeezaConflicts items={conflictItems} />
+      </Section>
+
+      <Section title="خيارات المزامنة" subtitle="أجزاء المزامنة المجدولة، وكيف يُحدَّث كل حقل شخصي من ملف الطالب في الركيزة">
+        <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+          <RakeezaSyncOptions initial={(syncOptions.data ?? null) as SyncOptions | null} />
+        </div>
       </Section>
 
       <Section title="الاتصال والجدولة" subtitle="المفتاح يُحفظ مشفّراً ولا يُعرض؛ والمزامنة المجدولة يومية أو أسبوعية أو شهرية، و«مزامنة الآن» في أي وقت">
