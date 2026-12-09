@@ -132,3 +132,24 @@ describe('سطر الترويسة تحت اسم الأكاديمية (D262، D26
     expect(await head('course_completion', 'شهادة إتمام دورة', 'course')).not.toContain('>مركز النور<');
   });
 });
+
+describe('تاريخ الميلاد وصيغة الأنثى وعنوان «شهادة» (D264)', () => {
+  const body = 'تشهد بأن {student_word} {student} و{born} بتاريخ {birth_date} في {country} قد {completed} دورة {course}.';
+  it('يملأ {birth_date} بتاريخ لاتيني الأرقام، وللأنثى الطالبة والمولودة وأتمّت', () => {
+    const out = fillBody(body, make({ gender: 'f', birth_place: 'غزة', birth_date: '2012-05-14', course: 'ت' }), new Date());
+    expect(out).toContain('الطالبة');
+    expect(out).toContain('المولودة');
+    expect(out).toContain('أتمّت');
+    expect(out).toMatch(/<b>14[^<]*2012<\/b>/);
+  });
+  it('بلا تاريخ ميلاد يُحذف «بتاريخ …» وحده', () => {
+    const out = fillBody(body, make({ gender: 'm', birth_place: 'غزة', course: 'ت' }), new Date());
+    expect(out).not.toContain('بتاريخ');
+    expect(out).not.toContain('{birth_date}');
+    expect(out).toContain('والمولود في');
+  });
+  it('عنوان «شهادة» وحده مخطوط في خلفيته فلا يُرسم نصاً', async () => {
+    const html = await certificateHtml({ ...make({ gender: 'm' }), template: { kind: 'program_completion', title: 'شهادة', body: 'x {student}', background_key: null } }, new Date(), 'https://x/v/T');
+    expect(html).not.toContain('class="t title"');
+  });
+});

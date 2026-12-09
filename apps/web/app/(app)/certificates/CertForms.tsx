@@ -136,7 +136,7 @@ export function ApprovalBox({ pending, signatories, templates = [] }: { pending:
   const [center, setCenter] = useState('');
   const [related, setRelated] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const [sigs, setSigs] = useState<string[]>(() => signatories.map((s) => s.id));
+  const [sigs, setSigs] = useState<string[]>([]);
   const [sup, setSup] = useState(true);
   const [teacher, setTeacher] = useState(true);
   // أعضاء اللجنة: كلهم مختارون افتراضياً، ويُستثنى من يُلغى تحديده (spec/108)

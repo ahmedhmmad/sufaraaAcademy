@@ -40,12 +40,14 @@ export function kindLine(title: string, kind: string): string {
   return !label || norm(title).includes(norm(label)) ? '' : `<div class="kind">${esc(label)}</div>`;
 }
 
-/** يملأ متغيرات النص: {student} {course} {exam} {program} {next_program} {juz} {grade} {score} {center} {date} {reason} {birth_place} {country} (الافتراضي غزة)
+/** يملأ متغيرات النص: {student} {course} {exam} {program} {next_program} {juz} {grade} {score} {center} {date} {reason} {birth_place} {birth_date} {country} (الافتراضي غزة)
  *  وصيغ الجنس (spec/104): {student_word} الطالب/الطالبة، {born} المولود/المولودة، {completed} أتمّ/أتمّت، {passed} اجتاز/اجتازت، {got} حصل/حصلت.
  *  إن غاب مكان الميلاد يُحذف مقطع «و{born} في {birth_place}» كله */
 export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
   const female = d.data.gender === 'f';
   const birthPlace = String(d.data.birth_place ?? '').trim();
+  const bd = String(d.data.birth_date ?? '').slice(0, 10);
+  const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(bd) ? new Date(`${bd}T12:00:00Z`).toLocaleDateString('ar-u-nu-latn', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const vars: Record<string, string> = {
     student: d.student,
     course: String(d.data.course ?? ''),
@@ -59,6 +61,7 @@ export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
     reason: String(d.data.reason ?? ''),
     birth_place: birthPlace,
     country: String(d.data.country ?? '').trim() || 'غزة',
+    birth_date: birthDate,
     date: issuedAt.toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' }),
   };
   const words: Record<string, string> = {
@@ -68,7 +71,8 @@ export function fillBody(body: string, d: RenderData, issuedAt: Date): string {
     passed: female ? 'اجتازت' : 'اجتاز',
     got: female ? 'حصلت' : 'حصل',
   };
-  const text = birthPlace ? body : body.replace(/[\s،,]*و?\{born\}\s+في\s+\{birth_place\}/g, '').replace(/[\s،,]*\{birth_place\}/g, '');
+  const withDate = birthDate ? body : body.replace(/\s*بتاريخ\s+\{birth_date\}/g, '').replace(/[ \s،,]*\{birth_date\}/g, '');
+  const text = birthPlace ? withDate : withDate.replace(/[\s،,]*و?\{born\}\s+في\s+\{birth_place\}/g, '').replace(/[\s،,]*\{birth_place\}/g, '');
   return esc(text).replace(/\{(\w+)\}/g, (m, k: string) => (k in words ? words[k]! : k in vars ? `<b>${esc(vars[k])}</b>` : m));
 }
 
@@ -99,7 +103,10 @@ export async function certificateHtml(d: RenderData, issuedAt: Date, verifyUrl: 
   // عنوان «شهادة إتمام دورة» مخطوط في الخلفية بنفس خط ترويسة الأكاديمية؛ وما بعده (اسم الدورة) سطر فرعي، وغيره من العناوين يُرسم نصاً
   const words = d.template.title.trim().split(/\s+/);
   const isCourse = normAr(words.slice(0, 3).join(' ')) === normAr('شهادة إتمام دورة');
-  const defaultBg = bg ? null : await dataUri(await readFile(path.join(process.cwd(), 'public', isCourse ? 'cert-bg-course.jpg' : 'cert-bg.jpg')), 'jpeg');
+  // «شهادة» وحدها مخطوطة أيضاً في خلفية خاصة بها (cert-bg-shahada.jpg)
+  const isShahada = normAr(d.template.title) === normAr('شهادة');
+  const baked = isCourse || isShahada;
+  const defaultBg = bg ? null : await dataUri(await readFile(path.join(process.cwd(), 'public', isCourse ? 'cert-bg-course.jpg' : isShahada ? 'cert-bg-shahada.jpg' : 'cert-bg.jpg')), 'jpeg');
   // العنوان بسطر واحد: يصغَّر الخط للعناوين الطويلة (مثل «شهادة إتمام دورة القراءة العربية») فلا ينزل لسطر ثانٍ ويتداخل مع المقدمة
   const titlePt = Math.max(28, Math.min(50, Math.floor((50 * 20) / Math.max(20, d.template.title.length))));
   // المواضع بنسبة من صورة التصميم المعتمد (2296×1624 معروضة) لتطابقه تماماً
@@ -136,7 +143,7 @@ body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: 
 <img class="bg" src="${bg ?? defaultBg}">
 <div class="t hr" style="${box(1290, 256, 2100, 312)}"><div style="font-size:${centerPt}pt;white-space:nowrap">${esc(headLine)}</div></div>
 <div class="t hl" style="${box(140, 165, 830, 305)}"><div>التاريخ الهجري : ${esc(hijriLine(day))}</div><div>التاريخ الميلادي : ${esc(gregorianDayLine(day))}</div></div>
-${isCourse ? '' : `<div class="t title" style="${box(560, 385, 1736, 545)}"><div style="font-size:${titlePt}pt;white-space:nowrap">${esc(d.template.title)}</div></div>`}
+${baked ? '' : `<div class="t title" style="${box(560, 385, 1736, 545)}"><div style="font-size:${titlePt}pt;white-space:nowrap">${esc(d.template.title)}</div></div>`}
 ${
   at < 0
     ? `<div class="t mid body" style="${box(270, 610, 2020, 1005)}"><div>${filled}</div></div>`
