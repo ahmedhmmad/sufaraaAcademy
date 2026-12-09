@@ -43,6 +43,11 @@ const config: NextConfig = {
   async headers() {
     return [
       {
+        source: '/reports/export',
+        has: [{ type: 'header', key: 'rsc', value: '1' }],
+        headers: [{ key: 'X-Accel-Buffering', value: 'no' }],
+      },
+      {
         source: '/(.*)',
         headers: [
           { key: 'X-Content-Type-Options', value: 'nosniff' },
