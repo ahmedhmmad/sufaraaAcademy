@@ -91,7 +91,9 @@ export async function certificateHtml(d: RenderData, issuedAt: Date, verifyUrl: 
   const mark = `<b>${esc(d.student)}</b>`;
   const at = filled.indexOf(mark);
   // اسم المركز بسطر واحد يصغَّر ليتسع بجانب الشعار (الأطول من 18 حرفاً)
-  const centerPt = Math.max(12, Math.min(19, Math.floor((19 * 18) / Math.max(18, d.center.length))));
+  const isCourseCert = d.template.kind === 'course_completion' || normAr(d.template.title).startsWith(normAr('شهادة إتمام دورة'));
+  const headLine = isCourseCert ? 'قسم الدورات' : d.center;
+  const centerPt = Math.max(12, Math.min(19, Math.floor((19 * 18) / Math.max(18, headLine.length))));
   // عنوان «شهادة إتمام دورة» مخطوط في الخلفية بنفس خط ترويسة الأكاديمية؛ وما بعده (اسم الدورة) سطر فرعي، وغيره من العناوين يُرسم نصاً
   const words = d.template.title.trim().split(/\s+/);
   const isCourse = normAr(words.slice(0, 3).join(' ')) === normAr('شهادة إتمام دورة');
@@ -122,15 +124,15 @@ body { margin: 0; font-family: Tajawal, 'Noto Naskh Arabic', sans-serif; color: 
 .name { align-items: center; text-align: center; font-size: 28pt; font-weight: 800; color: ${BRAND.goldLight}; white-space: nowrap; }
 .sigs { position: absolute; display: flex; justify-content: space-around; align-items: flex-start; text-align: center; }
 .sig { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; }
-.sig .st { color: ${BRAND.navy}; font-weight: 800; font-size: 12.5pt; line-height: 1.5; }
+.sig .st { color: ${BRAND.navy}; font-weight: 800; font-size: calc(12.5pt * var(--k, 1)); line-height: 1.5; }
 .sig .slot { height: 8.6mm; width: 100%; display: flex; align-items: center; justify-content: center; }
-.sig .sn { color: ${BRAND.goldDark}; font-weight: 700; font-size: 11.5pt; line-height: 1.5; }
+.sig .sn { color: ${BRAND.goldDark}; font-weight: 700; font-size: calc(11.5pt * var(--k, 1)); line-height: 1.5; }
 .sig img { max-height: 9.5mm; max-width: 80%; mix-blend-mode: multiply; }
 .serial { align-items: flex-end; text-align: right; font-size: 9.5pt; font-weight: 700; color: ${BRAND.ink}; } .serial b { direction: ltr; unicode-bidi: embed; }
 .qrf { position: absolute; background: ${BRAND.white}; border: 0.35mm solid ${BRAND.goldLight}; border-radius: 2.2mm; padding: 1.4mm; } .qr { width: 100%; height: 100%; } .qr svg { width: 100%; height: 100%; display: block; }
 </style></head><body><div class="page">
 <img class="bg" src="${bg ?? defaultBg}">
-<div class="t hr" style="${box(1290, 256, 2100, 312)}"><div style="font-size:${centerPt}pt;white-space:nowrap">${esc(d.center)}</div></div>
+<div class="t hr" style="${box(1290, 256, 2100, 312)}"><div style="font-size:${centerPt}pt;white-space:nowrap">${esc(headLine)}</div></div>
 <div class="t hl" style="${box(140, 165, 830, 305)}"><div>التاريخ الهجري : ${esc(hijriLine(day))}</div><div>التاريخ الميلادي : ${esc(gregorianDayLine(day))}</div></div>
 ${isCourse ? '' : `<div class="t title" style="${box(560, 385, 1736, 545)}"><div style="font-size:${titlePt}pt;white-space:nowrap">${esc(d.template.title)}</div></div>`}
 ${
@@ -138,7 +140,7 @@ ${
     ? `<div class="t mid body" style="${box(270, 610, 2020, 1005)}"><div>${filled}</div></div>`
     : `<div class="t mid intro" style="${box(580, 600, 1716, 670)}"><div>${filled.slice(0, at)}</div></div><div class="t name" style="${box(620, 726, 1680, 816)}"><div>${esc(d.student)}</div></div><div class="t mid body" style="${box(270, 850, 2020, 1005)}"><div>${rest}</div></div>`
 }
-<div class="sigs" style="${box(160, 1152, 2136, 1322)}">${sigs
+<div class="sigs" style="${box(160, 1152, 2136, 1322)};--k:${Math.max(0.6, Math.min(1, 4.4 / Math.max(1, sigs.length))).toFixed(2)}">${sigs
     .map(
       (s) => `<div class="sig"><div class="st">${esc(s.title)}</div><div class="sn">${esc(signerDisplay(s.name, s.honorific?.trim() || DEFAULT_HONORIFIC))}</div><div class="slot">${s.img ? `<img src="${s.img}">` : ''}</div></div>`,
     )

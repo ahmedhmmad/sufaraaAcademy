@@ -136,9 +136,9 @@ export function ApprovalBox({ pending, signatories, templates = [] }: { pending:
   const [center, setCenter] = useState('');
   const [related, setRelated] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
-  const [sigs, setSigs] = useState<string[]>([]);
+  const [sigs, setSigs] = useState<string[]>(() => signatories.map((s) => s.id));
   const [sup, setSup] = useState(true);
-  const [teacher, setTeacher] = useState(false);
+  const [teacher, setTeacher] = useState(true);
   // أعضاء اللجنة: كلهم مختارون افتراضياً، ويُستثنى من يُلغى تحديده (spec/108)
   const [noCommittee, setNoCommittee] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -244,7 +244,7 @@ export function ApprovalBox({ pending, signatories, templates = [] }: { pending:
         <legend className="px-1 font-bold text-navy">من يظهر توقيعه</legend>
         {members.length ? (
           <div className="mb-3">
-            <p className="mb-1 font-bold text-navy">أعضاء لجنة الاختبار (يمين الشهادة)</p>
+            <p className="mb-1 font-bold text-navy">أعضاء لجنة الاختبار (بعد المعلم)</p>
             <div className="flex flex-wrap gap-4">
               {members.map((m) => (
                 <label key={m.user_id} className="flex items-center gap-1.5">
@@ -265,7 +265,7 @@ export function ApprovalBox({ pending, signatories, templates = [] }: { pending:
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={sup} onChange={() => setSup(!sup)} /> مشرف المركز</label>
           <label className="flex items-center gap-1.5"><input type="checkbox" checked={teacher} onChange={() => setTeacher(!teacher)} /> المعلم</label>
         </div>
-        <p className="mt-2 text-xs text-ink-muted">مشرف المركز والمعلم يظهران إن كانا مسجَّلين موقّعين في إعدادات الشهادات. والشهادة ذات اللجنة: أعضاؤها ثم مشرف المركز ثم المختارون (بلا المعلم). تثبت التوقيعات بعد الإصدار.</p>
+        <p className="mt-2 text-xs text-ink-muted">مشرف المركز والمعلم يظهران إن كانا مسجَّلين موقّعين في إعدادات الشهادات. وترتيب شهادة الدورة: المعلم، ثم أعضاء اللجنة، ثم مشرف الدورات، ثم مشرف المركز، ثم مدير الأكاديمية، ثم المشرف العام. تثبت التوقيعات بعد الإصدار.</p>
       </fieldset>
       <div className="flex flex-wrap items-end gap-2">
         <button type="button" className={btnPrimary} disabled={busy || !ready || !selected.length} onClick={approve}>
