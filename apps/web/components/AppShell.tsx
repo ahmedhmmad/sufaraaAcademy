@@ -301,7 +301,9 @@ export function AppShell({
 
   }, [warmCenters]);
   useLayoutEffect(() => {
-    if (warmExport) router.prefetch('/reports/export');
+    if (!warmExport) return;
+    router.prefetch('/reports/export');
+    void import('@/app/(app)/reports/export/ExportTable').catch(() => {});
   }, [router, warmExport]);
 
   if (pathname === '/finance' && !hidden) return <>{children}</>;
