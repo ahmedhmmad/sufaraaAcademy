@@ -1,3 +1,5 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import Link from 'next/link';
 import { MonthSelect } from '@/components/MonthSelect';
 import { Fragment, type ReactNode } from 'react';
@@ -8,6 +10,14 @@ import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { MonthlyBuild } from './MonthlyBuild';
+
+const exportChunkDir = 'static/chunks/app/(app)/reports/export';
+async function exportScript() {
+  if (process.env.NODE_ENV !== 'production') return null;
+  const files = await readdir(join(process.cwd(), '.next', exportChunkDir)).catch(() => []);
+  const entry = files.find(file => /^page-[a-f0-9]+\.js$/.test(file));
+  return entry ? `/_next/${exportChunkDir}/${entry}` : null;
+}
 
 interface ReportRow {
   id: string;
@@ -25,7 +35,7 @@ interface ReportRow {
  * وجدول بحفظ ومراجعة كل حلقة مجمَّعاً بالمركز، وإعداد التقارير الناقصة.
  */
 export default async function MonthlyReportsPage({ searchParams }: { searchParams: Promise<{ m?: string; status?: string; c?: string; t?: string }> }) {
-  const sp = await searchParams;
+  const [sp, script] = await Promise.all([searchParams, exportScript()]);
   const { supabase } = await requireSession();
   const month = sp.m && /^\d{4}-\d{2}$/.test(sp.m) ? `${sp.m}-01` : `${new Date().toISOString().slice(0, 7)}-01`;
   const [{ data: reports }, { data: circles }] = await checkedAll([
@@ -57,13 +67,14 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
   for (const r of list) byCenter.set(r.center, [...(byCenter.get(r.center) ?? []), r]);
 
   const pick = (status: string, kpi: ReactNode) => (
-    <Link href={`/reports/monthly?m=${m}${status ? `&status=${status}` : ''}`} className={`block h-full rounded-2xl ${(sp.status ?? '') === status ? 'ring-2 ring-gold' : ''}`}>
+    <Link prefetch={false} href={`/reports/monthly?m=${m}${status ? `&status=${status}` : ''}`} className={`block h-full rounded-2xl ${(sp.status ?? '') === status ? 'ring-2 ring-gold' : ''}`}>
       {kpi}
     </Link>
   );
 
   return (
     <div className="space-y-6">
+      {script && <link rel="preload" as="script" href={script} />}
       <ListHeader title={`التقارير الشهرية · ${label}`} subtitle="تُبنى من أعمال الطلاب وحضورهم، ثم يضيف المعلم ملاحظاته وتعتمدها الإدارة" />
 
       <FilterBar action="/reports/monthly" clearHref="/reports/monthly">

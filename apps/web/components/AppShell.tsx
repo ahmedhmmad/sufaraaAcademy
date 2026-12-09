@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { LinkPending } from './LinkPending';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { BackButton } from '@/components/BackButton';
 import { CornerOrnament, GoldDivider } from '@/components/Ornament';
@@ -293,12 +293,16 @@ export function AppShell({
   const crumb = groups.flatMap((g) => g.items).find((it) => isActive(pathname, it.match))?.label ?? '';
   const tabs = section && section.tabs.length > 1 ? section.tabs : null;
   const hidden = hiddenScreens.includes(screenOfPath(pathname) ?? '');
+  const router = useRouter();
   const warmCenters = pathname === '/programs' && tabs?.some(tab => tab.href === '/centers');
   const warmExport = pathname === '/reports/monthly' && tabs?.some(tab => tab.href === '/reports/export');
   useEffect(() => {
     if (warmCenters) void import('@/app/(app)/centers/CenterCreateDetails').catch(() => {});
-    if (warmExport) void import('@/app/(app)/reports/export/ExportTable').catch(() => {});
-  }, [warmCenters, warmExport]);
+
+  }, [warmCenters]);
+  useLayoutEffect(() => {
+    if (warmExport) router.prefetch('/reports/export');
+  }, [router, warmExport]);
 
   if (pathname === '/finance' && !hidden) return <>{children}</>;
 
