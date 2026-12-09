@@ -7,11 +7,16 @@ import { gateFor } from '@/lib/gate';
 import type { MeFull } from '@/lib/me';
 import { createSupabaseServer } from '@/lib/supabase/server';
 
-const load = cache(async () => {
+export const authenticatedClient = cache(async () => {
   const supabase = await createSupabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  return { supabase, user };
+});
+
+const load = cache(async () => {
+  const { supabase, user } = await authenticatedClient();
   if (!user) return { supabase, user: null, me: null as MeFull | null };
   const { data } = await supabase.rpc('me');
   const me = (data ?? null) as MeFull | null;

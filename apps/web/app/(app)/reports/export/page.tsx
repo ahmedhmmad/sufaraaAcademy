@@ -1,6 +1,6 @@
 import { MonthSelect } from '@/components/MonthSelect';
 import { Card, Empty, PageHeader } from '@/components/ui';
-import { requireSession } from '@/lib/server/session';
+import { authenticatedClient, requireSession } from '@/lib/server/session';
 
 import { ExportTable, type ExportCircle } from './ExportTable';
 
@@ -9,12 +9,16 @@ import { ExportTable, type ExportCircle } from './ExportTable';
  * القائمة من القاعدة بحسب reports.export: المدير والسكرتير للجميع، مشرف المركز لمركزه، المعلم لحلقاته.
  */
 export default async function ReportExportPage({ searchParams }: { searchParams: Promise<{ m?: string; t?: string }> }) {
-  const sp = await searchParams;
-  const { supabase } = await requireSession();
+  const verified = await authenticatedClient();
+  const [, sp, result] = await Promise.all([
+    requireSession(),
+    searchParams,
+    verified.user ? verified.supabase.rpc('list_exportable_circles') : null,
+  ]);
   const thisMonth = new Date().toISOString().slice(0, 7);
   const m = sp.m && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.m) ? sp.m : thisMonth;
   const type = sp.t === 'hifz' || sp.t === 'course' ? sp.t : '';
-  const { data, error } = await supabase.rpc('list_exportable_circles');
+  const { data, error } = result ?? { data: null, error: null };
   if (error) throw new Error(error.message);
   const all = (data ?? []) as ExportCircle[];
   const list = type ? all.filter((c) => c.type === type) : all;
