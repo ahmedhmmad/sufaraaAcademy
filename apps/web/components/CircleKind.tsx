@@ -24,11 +24,11 @@ const KIND = {
 const kindOf = (type: string): CircleKind => (type === 'course' ? 'course' : 'hifz');
 
 /** شارة النوع: لون وأيقونة واسم. `short` للأماكن الضيقة («تحفيظ» بدل «حلقة تحفيظ») */
-export function KindTag({ type, short = false }: { type: string; short?: boolean }) {
+export function KindTag({ type, short = false, cssIcon = false }: { type: string; short?: boolean; cssIcon?: boolean }) {
   const k = KIND[kindOf(type)];
   return (
-    <span className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-bold ${k.tag}`}>
-      {Icon[k.icon]('h-3.5 w-3.5')}
+    <span className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-bold ${k.tag} ${cssIcon ? `kind-icon-${k.icon}` : ''}`}>
+      {!cssIcon && Icon[k.icon]('h-3.5 w-3.5')}
       {short ? k.short : k.label}
     </span>
   );

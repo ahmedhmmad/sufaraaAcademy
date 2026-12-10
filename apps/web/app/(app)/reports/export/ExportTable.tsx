@@ -14,7 +14,7 @@ export interface ExportCircle {
   teacher: string | null;
 }
 
-const tags = { hifz: <KindTag type="hifz" />, course: <KindTag type="course" /> };
+const tags = { hifz: <KindTag cssIcon type="hifz" />, course: <KindTag cssIcon type="course" /> };
 
 async function handlePdfClick(event: MouseEvent<HTMLTableSectionElement>) {
   const button = event.target instanceof Element && event.target.closest<HTMLButtonElement>('button[data-pdf-path]');
