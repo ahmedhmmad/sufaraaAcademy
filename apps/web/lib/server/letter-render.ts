@@ -199,9 +199,9 @@ table.sigs img { height: 16mm; max-width: 45mm; object-fit: contain; display: bl
   ${d.kind === 'minutes' && d.meta ? decisionsHtml(d.meta) : ''}
   <div>
     <table class="sigwrap"><tr><td>${d.closing ? `<div class="closing">${esc(d.closing)}</div>` : ''}${d.issuer_line ? `<div class="issuer">${esc(d.issuer_line)}</div>` : ''}
-    <table class="sigs"><tr>${signers
+    <table class="sigs"><tr>${notice?.target_name ? `<td><div class="t">للعلم والاستلام</div><div class="n">${esc(notice.target_name)}</div><div class="gap"></div></td>` : ''}${signers
       .map((s) => `<td><div class="t">${esc(s.title)}</div><div class="n">${esc(signerDisplay(s.name, s.honorific))}</div>${s.img ? `<img src="${s.img}" alt="">` : '<div class="gap"></div>'}</td>`)
-      .join('')}${notice?.target_name ? `<td><div class="t">للعلم والاستلام</div><div class="n">${esc(notice.target_name)}</div><div class="gap"></div></td>` : ''}</tr></table></td></tr></table>
+      .join('')}</tr></table></td></tr></table>
   </div>
 </td></tr></tbody>
 </table>
