@@ -29,10 +29,11 @@ describe('تنبيه ولفت نظر', () => {
     expect(h).not.toContain('الأخ/ محمد أحمد');
   });
 
-  it('خانة توقيعه بعد الموقّعين بالشكل نفسه', async () => {
+  it('خانة توقيعه أول خانة (أقصى اليمين) قبل الموقّعين بالشكل نفسه', async () => {
     const h = await html({ kind: 'attention' });
     const cell = '<td><div class="t">للعلم والاستلام</div><div class="n">محمد أحمد</div><div class="gap"></div></td>';
-    expect(h.indexOf(cell)).toBeGreaterThan(h.indexOf('مدير الأكاديمية'));
+    expect(h.indexOf(cell)).toBeGreaterThan(-1);
+    expect(h.indexOf(cell)).toBeLessThan(h.indexOf('مدير الأكاديمية'));
   });
 
   it('بلا مركز: لا سطر «بواسطة»', async () => {
