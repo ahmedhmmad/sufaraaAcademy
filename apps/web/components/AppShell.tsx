@@ -358,8 +358,13 @@ export function AppShell({
                     key={t.href}
                     href={t.href}
                     scroll={t.href === '/reports/export' ? false : undefined}
+                    onNavigate={warmExport && t.href === '/reports/export' ? (event) => {
+                      // This destination is already prefetched and has no pending-link indicator.
+                      event.preventDefault();
+                      router.push(t.href, { scroll: false });
+                    } : undefined}
                     prefetch={
-                      (!active && (t.href === '/centers' || t.href === '/reports/export')) ||
+                      (!active && (t.href === '/centers' || (!warmExport && t.href === '/reports/export'))) ||
                       (t.href === '/sections/hifz' && pathname === '/centers') || (prioritizeTabs ? false : undefined)
                     }
                     role="tab"
