@@ -298,3 +298,16 @@ body:has([elementtiming="first-roster-name"]) .ui-topbar,
     @apply flex flex-wrap items-center gap-1;
   }
 }
+
+.export-report-table td:nth-child(4) > :is(a, button) {
+  @apply inline-flex h-9 items-center rounded-lg px-3 text-xs font-bold text-white;
+}
+.export-report-table td:nth-child(4) > a {
+  background-color: #1d6f42;
+}
+.export-report-table td:nth-child(4) > a[target="_blank"] {
+  background-color: #b3261e;
+}
+.export-report-table td:nth-child(4) > button {
+  @apply bg-navy disabled:opacity-60;
+}

@@ -39,7 +39,7 @@ async function handlePdfClick(event: MouseEvent<HTMLTableSectionElement>) {
 }
 
 export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
-  const link = 'inline-flex h-9 items-center rounded-lg px-3 text-xs font-bold';
+  const rowsPerGroup = 4;
   const rows = list.map((c) => (
         <tr role="row" key={c.id}>
           <td role="cell">
@@ -49,13 +49,13 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
           <td role="cell">{c.center}</td>
           <td role="cell">{c.teacher ?? '—'}</td>
           <td role="cell">
-              <a href={`/reports/export/${c.id}/excel?m=${m}`} className={`${link} bg-[#1d6f42] text-white`}>
+              <a href={`/reports/export/${c.id}/excel?m=${m}`}>
                 Excel
               </a>
-              <a href={`/report-print/${c.id}?m=${m}&auto=1`} target="_blank" rel="noopener" className={`${link} bg-[#b3261e] text-white`}>
+              <a href={`/report-print/${c.id}?m=${m}&auto=1`} target="_blank" rel="noopener">
                 PDF
               </a>
-              <button type="button" data-pdf-path={`/report-print/${c.id}?m=${m}`} className={`${link} bg-navy text-white disabled:opacity-60`}>تنزيل PDF</button>
+              <button type="button" data-pdf-path={`/report-print/${c.id}?m=${m}`}>تنزيل PDF</button>
           </td>
           <td role="cell">
             {renderTableExportActions('students-roster', new URLSearchParams({ circle: c.id }).toString(), true)}
@@ -63,7 +63,7 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
         </tr>
       ));
   const groups = [];
-  for (let i = 0; i < rows.length; i += 8) groups.push(rows.slice(i, i + 8));
+  for (let i = 0; i < rows.length; i += rowsPerGroup) groups.push(rows.slice(i, i + rowsPerGroup));
   return (
     <div className="export-report-table ui-table overflow-x-auto rounded-xl border border-line">
       <table role="table" className="w-full min-w-[68rem] table-fixed border-collapse text-sm">
