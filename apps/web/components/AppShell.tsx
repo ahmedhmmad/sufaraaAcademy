@@ -116,6 +116,28 @@ function UserCard({ name, roles }: { name: string; roles: string }) {
   );
 }
 
+const DesktopSidebar = memo(function DesktopSidebar({ groups, current, home, prefetch, name, roles }: {
+  groups: NavGroup[];
+  current: string | null;
+  home: boolean;
+  prefetch?: boolean;
+  name: string;
+  roles: string;
+}) {
+  return (
+  <aside className="hidden w-[280px] shrink-0 bg-side shadow-lift lg:block" aria-label="القائمة">
+    <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-5">
+      <Brand />
+      <GoldDivider />
+      <div className="flex-1">
+        <NavList prefetch={prefetch} groups={groups} current={current} home={home} />
+      </div>
+      <UserCard name={name} roles={roles} />
+    </div>
+  </aside>
+  );
+});
+
 /** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
 const TopBar = memo(function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher, prefetch }: { prefetch?: boolean; roleSwitcher: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
   const router = useRouter();
@@ -294,6 +316,7 @@ export function AppShell({
   const section = sections.find((s) => isActive(pathname, s.match));
   const crumb = groups.flatMap((g) => g.items).find((it) => isActive(pathname, it.match))?.label ?? '';
   const tabs = section && section.tabs.length > 1 ? section.tabs : null;
+  const activeTab = tabs?.filter(t => isActive(pathname, [t.href])).sort((a, b) => b.href.length - a.href.length)[0];
   const hidden = hiddenScreens.includes(screenOfPath(pathname) ?? '');
   const router = useRouter();
   const warmCenters = pathname === '/programs' && tabs?.some(tab => tab.href === '/centers');
@@ -313,16 +336,7 @@ export function AppShell({
   return (
     <div className="min-h-screen lg:flex" data-report-table-view={pathname === '/reports/monthly' || pathname === '/reports/export' ? true : undefined}>
       {/* الشريط الجانبي (280px) */}
-      <aside className="hidden w-[280px] shrink-0 bg-side shadow-lift lg:block" aria-label="القائمة">
-        <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-5">
-          <Brand />
-          <GoldDivider />
-          <div className="flex-1">
-            <NavList prefetch={prefetch} groups={groups} current={current} home={pathname === '/'} />
-          </div>
-          <UserCard name={name} roles={roles} />
-        </div>
-      </aside>
+      <DesktopSidebar groups={groups} current={current} home={pathname === '/'} prefetch={prefetch} name={name} roles={roles} />
 
       <div className="relative min-w-0 flex-1">
         <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
@@ -350,9 +364,8 @@ export function AppShell({
           {tabs ? (
             <div className="ui-tabs mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5 shadow-card" role="tablist" aria-label="أقسام">
               {tabs.map((t) => {
-                // أطول تبويب يطابق المسار يغلب (حضور الطلاب تحت /attendance)
-                const best = tabs.filter((x) => isActive(pathname, [x.href])).sort((a, b) => b.href.length - a.href.length)[0];
-                const active = best?.href === t.href;
+
+                const active = activeTab?.href === t.href;
                 return (
                   <Link
                     key={t.href}
