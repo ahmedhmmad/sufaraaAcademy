@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { KindTag, kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
 import { Icon } from '@/components/icons';
@@ -536,20 +537,8 @@ async function loadCirclesToday(supabase: Supabase, dow: number, dateIso: string
   return { scheduled: scheduled ?? 0, circles, enrolled, worked };
 }
 
-async function FamilyDashboard({ session }: { session: Session }) {
+function FamilyDashboard({ session }: { session: Session }) {
   const { supabase, me } = session;
-  const [{ data: kids }, { data: results }] = await checkedAll([
-    supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').limit(10),
-    supabase.from('exam_results').select('exam_id, total, grade, passed, exams(title), students(profiles!students_profile_id_fkey(full_name))').order('created_at', { ascending: false }).limit(5),
-  ]);
-
-  const progress = await Promise.all(
-    (kids ?? []).map(async (k) => {
-      const { data } = await supabase.rpc('get_student_progress', { p_student: k.id });
-      return { id: k.id, name: (k.profiles as unknown as { full_name: string } | null)?.full_name ?? '—', p: (data ?? null) as Progress | null };
-    }),
-  );
-
   return (
     <div className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl border border-line bg-white p-6 shadow-card sm:p-8">
@@ -562,6 +551,29 @@ async function FamilyDashboard({ session }: { session: Session }) {
           </Link>
         </div>
       </section>
+      <Suspense fallback={<p role="status">جارٍ تحميل تقدم الطالب…</p>}>
+        <FamilyProgress supabase={supabase} />
+      </Suspense>
+      <Suspense fallback={<p role="status">جارٍ تحميل النتائج…</p>}>
+        <FamilyResults supabase={supabase} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function FamilyProgress({ supabase }: { supabase: Supabase }) {
+  const [{ data: kids }] = await checkedAll([
+    supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').limit(10),
+  ]);
+  const progress = await Promise.all(
+    (kids ?? []).map(async (k) => {
+      const { data } = await supabase.rpc('get_student_progress', { p_student: k.id });
+      return { id: k.id, name: (k.profiles as unknown as { full_name: string } | null)?.full_name ?? '—', p: (data ?? null) as Progress | null };
+    }),
+  );
+
+  return (
+    <>
       {progress.length ? (
         <div className="grid gap-4 md:grid-cols-2">
           {progress.map((k) => {
@@ -602,6 +614,15 @@ async function FamilyDashboard({ session }: { session: Session }) {
           })}
         </div>
       ) : null}
+    </>
+  );
+}
+
+async function FamilyResults({ supabase }: { supabase: Supabase }) {
+  const [{ data: results }] = await checkedAll([
+    supabase.from('exam_results').select('exam_id, total, grade, passed, exams(title), students(profiles!students_profile_id_fkey(full_name))').order('created_at', { ascending: false }).limit(5),
+  ]);
+  return (
       <Card title="آخر النتائج المعتمدة">
         {results?.length ? (
           <ul className="divide-y divide-line-soft">
@@ -622,6 +643,5 @@ async function FamilyDashboard({ session }: { session: Session }) {
           <Empty>لا نتائج معتمدة بعد.</Empty>
         )}
       </Card>
-    </div>
   );
 }
