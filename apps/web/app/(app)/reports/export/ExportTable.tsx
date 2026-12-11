@@ -41,19 +41,7 @@ async function handlePdfClick(event: MouseEvent<HTMLTableSectionElement>) {
 
 export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
   const link = 'inline-flex h-9 items-center rounded-lg px-3 text-xs font-bold';
-  return (
-    <div className="export-report-table ui-table overflow-x-auto rounded-xl border border-line">
-      <table role="table" className="w-full min-w-[68rem] table-fixed border-collapse text-sm">
-        <colgroup>
-          {['20%', '14%', '15%', '23%', '28%'].map(width => <col key={width} style={{ width }} />)}
-        </colgroup>
-        <thead role="rowgroup" className="bg-navy-50 text-primary-container">
-          <tr role="row">{['الحلقة أو الدورة', 'المركز', 'المحفظ / المعلم', 'تصدير', 'كشف بيانات الطلاب'].map(label =>
-            <th scope="col" role="columnheader" key={label} className="px-4 py-3 text-right text-xs font-bold">{label}</th>
-          )}</tr>
-        </thead>
-        <tbody role="rowgroup" onClick={handlePdfClick} className="divide-y divide-line-soft [&>tr:hover]:bg-[#faf8f3]">
-      {list.map((c) => (
+  const rows = list.map((c) => (
         <tr role="row" key={c.id}>
           <td role="cell" className={td}>
             <b className="mb-1 block text-primary-container">{c.name}</b>
@@ -74,8 +62,27 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
             <TableExportActions delegatedPdf report="students-roster" params={{ circle: c.id }} />
           </td>
         </tr>
-      ))}
-        </tbody>
+      ));
+  const groups = [];
+  for (let i = 0; i < rows.length; i += 8) groups.push(rows.slice(i, i + 8));
+  return (
+    <div className="export-report-table ui-table overflow-x-auto rounded-xl border border-line">
+      <table role="table" className="w-full min-w-[68rem] table-fixed border-collapse text-sm">
+        <colgroup>
+          {['20%', '14%', '15%', '23%', '28%'].map(width => <col key={width} style={{ width }} />)}
+        </colgroup>
+        <thead role="rowgroup" className="bg-navy-50 text-primary-container">
+          <tr role="row">{['الحلقة أو الدورة', 'المركز', 'المحفظ / المعلم', 'تصدير', 'كشف بيانات الطلاب'].map(label =>
+            <th scope="col" role="columnheader" key={label} className="px-4 py-3 text-right text-xs font-bold">{label}</th>
+          )}</tr>
+        </thead>
+        {groups.map(group => (
+          <tbody key={group[0]?.key} role="rowgroup" onClick={handlePdfClick}
+            className="divide-y divide-line-soft [&>tr:hover]:bg-[#faf8f3] [&+tbody]:border-t [&+tbody]:border-line-soft"
+            style={{ containIntrinsicBlockSize: `auto ${group.length * 5.5}rem` }}>
+            {group}
+          </tbody>
+        ))}
       </table>
     </div>
   );

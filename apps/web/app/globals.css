@@ -260,9 +260,8 @@ body:has([elementtiming="first-roster-name"]) .ui-topbar,
     grid-template-columns: 20% 14% 15% 23% 28%;
     align-items: center;
   }
-  .export-report-table tbody tr {
+  .export-report-table tbody {
     content-visibility: auto;
-    contain-intrinsic-block-size: auto 5.5rem;
   }
 }
 
