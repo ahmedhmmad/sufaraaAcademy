@@ -311,7 +311,7 @@ export function AppShell({
   if (pathname === '/finance' && !hidden) return <>{children}</>;
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="min-h-screen lg:flex" data-report-table-view={pathname === '/reports/monthly' || pathname === '/reports/export' ? true : undefined}>
       {/* الشريط الجانبي (280px) */}
       <aside className="hidden w-[280px] shrink-0 bg-side shadow-lift lg:block" aria-label="القائمة">
         <div className="sticky top-0 flex h-screen flex-col gap-6 overflow-y-auto p-5">
