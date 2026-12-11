@@ -2,9 +2,8 @@
 
 import type { MouseEvent } from 'react';
 import { downloadPdf } from '@/components/PdfDownload';
-import { TableExportActions } from '@/components/TableExport';
+import { renderTableExportActions } from '@/components/TableExport';
 import { KindTag } from '@/components/CircleKind';
-import { td } from '@/components/ui';
 
 export interface ExportCircle {
   id: string;
@@ -43,13 +42,13 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
   const link = 'inline-flex h-9 items-center rounded-lg px-3 text-xs font-bold';
   const rows = list.map((c) => (
         <tr role="row" key={c.id}>
-          <td role="cell" className={td}>
+          <td role="cell">
             <b className="mb-1 block text-primary-container">{c.name}</b>
             {tags[c.type]}
           </td>
-          <td role="cell" className={td}>{c.center}</td>
-          <td role="cell" className={td}>{c.teacher ?? '—'}</td>
-          <td role="cell" className={`${td} flex flex-wrap gap-2 print:table-cell`}>
+          <td role="cell">{c.center}</td>
+          <td role="cell">{c.teacher ?? '—'}</td>
+          <td role="cell">
               <a href={`/reports/export/${c.id}/excel?m=${m}`} className={`${link} bg-[#1d6f42] text-white`}>
                 Excel
               </a>
@@ -58,8 +57,8 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
               </a>
               <button type="button" data-pdf-path={`/report-print/${c.id}?m=${m}`} className={`${link} bg-navy text-white disabled:opacity-60`}>تنزيل PDF</button>
           </td>
-          <td role="cell" className={`${td} flex flex-wrap items-center gap-1 print:table-cell [&_a]:px-2 [&_button]:px-2`}>
-            <TableExportActions delegatedPdf report="students-roster" params={{ circle: c.id }} />
+          <td role="cell">
+            {renderTableExportActions('students-roster', new URLSearchParams({ circle: c.id }).toString(), true)}
           </td>
         </tr>
       ));

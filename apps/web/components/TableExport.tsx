@@ -8,6 +8,10 @@ export function TableExport(props: ExportProps) {
 
 export function TableExportActions({ report, params, delegatedPdf = false }: ExportProps) {
   const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1])).toString();
+  return renderTableExportActions(report, q, delegatedPdf);
+}
+
+export function renderTableExportActions(report: string, q: string, delegatedPdf: boolean) {
   return (
     <>
       <a href={`/table-print/${report}?${q ? `${q}&` : ''}auto=1`} target="_blank" rel="noopener" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-primary-container bg-white px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
