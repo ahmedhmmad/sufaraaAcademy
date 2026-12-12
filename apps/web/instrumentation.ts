@@ -1,9 +1,13 @@
-import * as Sentry from '@sentry/nextjs';
+import type { captureRequestError } from '@sentry/nextjs';
 
 export async function register() {
+  if (!process.env.SENTRY_DSN) return;
   if (process.env.NEXT_RUNTIME === 'nodejs') await import('./sentry.server.config');
   if (process.env.NEXT_RUNTIME === 'edge') await import('./sentry.edge.config');
 }
 
-// أخطاء الطلبات الخادمية (تُنقّى في beforeSend)
-export const onRequestError = Sentry.captureRequestError;
+export const onRequestError: typeof captureRequestError = async (...args) => {
+  if (!process.env.SENTRY_DSN) return;
+  const Sentry = await import('@sentry/nextjs');
+  return Sentry.captureRequestError(...args);
+};
