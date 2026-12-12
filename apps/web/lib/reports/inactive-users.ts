@@ -30,7 +30,7 @@ export interface TitleSummary {
   never: number;
 }
 
-export const STATUS_LABEL: Record<UsageStatus, string> = { worked: 'عمل', entered: 'دخل ولم يعمل', never: 'لم يدخل' };
+export const STATUS_LABEL: Record<UsageStatus, string> = { worked: 'عمل', entered: 'دخل ولم يعمل', never: 'لم يدخل في الفترة' };
 
 /** فلتر الاستخدام: الكل، أو من لم يستخدم (دخل ولم يعمل أو لم يدخل)، أو حالة بعينها */
 export const USAGE_FILTERS = [
@@ -43,6 +43,8 @@ export const USAGE_FILTERS = [
 export type UsageFilter = (typeof USAGE_FILTERS)[number]['key'];
 
 export const parseUsage = (s?: string): UsageFilter => (USAGE_FILTERS.some((f) => f.key === s) ? (s as UsageFilter) : 'all');
+/** الترتيب داخل كل مسمّى: بالمركز ثم الاسم (والدور العام بلا مركز أولاً) */
+export const byCenter = (a: InactiveUser, b: InactiveUser) => a.centers.localeCompare(b.centers, 'ar') || a.name.localeCompare(b.name, 'ar');
 export const matchesUsage = (u: InactiveUser, f: UsageFilter) => (f === 'all' ? true : f === 'unused' ? u.status !== 'worked' : u.status === f);
 
 /** ملخص لكل مسمّى من كل الطاقم (قبل فلتر الاستخدام) بترتيب الأدوار */
@@ -75,7 +77,7 @@ export function buildInactiveReport(res: InactiveResult, usage: UsageFilter): Ta
     },
   ];
   for (const s of sum) {
-    const list = res.users.filter((u) => u.role === s.role && matchesUsage(u, usage));
+    const list = res.users.filter((u) => u.role === s.role && matchesUsage(u, usage)).sort(byCenter);
     if (!list.length) continue;
     sections.push({
       heading: `${s.title} (${list.length} من ${s.total})`,
@@ -89,7 +91,7 @@ export function buildInactiveReport(res: InactiveResult, usage: UsageFilter): Ta
     title: 'استخدام الموقع حسب المسمى الوظيفي',
     file: `استخدام-الموقع-${res.from}-${res.to}`,
     meta: [['الفترة', `من ${slashDate(res.from)} إلى ${slashDate(res.to)}`], ['الاستخدام', shown]],
-    note: 'العدد كما في صفحة الطاقم (صف لكل منصب ومركز). عمل: نفّذ عملية (تسجيل أو تعديل) في الفترة. التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل».',
+    note: 'العدد كما في صفحة الطاقم (صف لكل منصب ومركز). عمل: نفّذ عملية (تسجيل أو تعديل) في الفترة. وآخر دخول وآخر عملية قد يكونان قبل الفترة. التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل».',
     sections,
   };
 }

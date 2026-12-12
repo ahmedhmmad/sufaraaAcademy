@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { TableExport } from '@/components/TableExport';
 import { can } from '@/lib/me';
-import { matchesUsage, parseUsage, STATUS_LABEL, summarize, USAGE_FILTERS, type InactiveResult } from '@/lib/reports/inactive-users';
+import { byCenter, matchesUsage, parseUsage, STATUS_LABEL, summarize, USAGE_FILTERS, type InactiveResult } from '@/lib/reports/inactive-users';
 import { rate, slashDate } from '@/lib/reports/table-report';
 import { UUID_RE } from '@/lib/uuid';
 import { requireSession } from '@/lib/server/session';
@@ -102,7 +102,7 @@ export default async function InactiveUsersPage({ searchParams }: { searchParams
               </table>
             </div>
             {summary.map((s) => {
-              const list = res.users.filter((u) => u.role === s.role && matchesUsage(u, usage));
+              const list = res.users.filter((u) => u.role === s.role && matchesUsage(u, usage)).sort(byCenter);
               if (!list.length) return null;
               return (
                 <div key={s.role} className="mt-5 overflow-x-auto">
@@ -132,7 +132,7 @@ export default async function InactiveUsersPage({ searchParams }: { searchParams
           </>
         )}
         <p className="mt-3 text-xs text-ink-muted">
-          «عمل»: نفّذ عملية (تسجيل أو تعديل) في الفترة؛ التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل». العدد كما في صفحة الطاقم: صف لكل منصب ومركز، فمن يعمل في مركزين أو يشغل منصبين يظهر بعددها وحالة استخدامه واحدة. سجل الدخول التفصيلي منذ 2026/11/28.
+          «عمل»: نفّذ عملية (تسجيل أو تعديل) في الفترة؛ التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل». العدد كما في صفحة الطاقم: صف لكل منصب ومركز، فمن يعمل في مركزين أو يشغل منصبين يظهر بعددها وحالة استخدامه واحدة. «آخر دخول» و«آخر عملية» قد يسبقان الفترة المختارة، فمن يظهر «لم يدخل في الفترة» ولو بتاريخ دخول قديم لم يدخل فيها. سجل الدخول التفصيلي منذ 2026/11/28.
         </p>
       </Card>
     </>
