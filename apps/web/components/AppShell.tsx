@@ -307,7 +307,16 @@ export function AppShell({
   const pathname = usePathname();
   // The teacher dashboard already prepares the roster; leave other destinations on demand.
   const prioritizeTabs = pathname === '/programs' || pathname === '/reports/monthly' || pathname === '/reports/export';
-  const prefetch = prioritizeTabs || teacherOnly && (pathname === '/' || pathname === '/students') ? false : undefined;
+  // Let the initial dashboard frame render before the sidebar starts fetching routes.
+  const [initialHomeFramePending, setInitialHomeFramePending] = useState(pathname === '/');
+  useEffect(() => {
+    if (!initialHomeFramePending) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setInitialHomeFramePending(false));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initialHomeFramePending]);
+  const prefetch = (initialHomeFramePending && pathname === '/') || prioritizeTabs || teacherOnly && (pathname === '/' || pathname === '/students') ? false : undefined;
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
 
