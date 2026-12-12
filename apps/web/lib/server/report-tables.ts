@@ -6,7 +6,7 @@ import { monthOf } from '@/app/(app)/attendance/parts';
 import { CATEGORIES, topOf, type ProgramsOff } from '@/lib/leaderboard';
 import { can, isAttendanceManager, type MeFull } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
-import { buildInactiveReport, type InactiveResult } from '@/lib/reports/inactive-users';
+import { buildInactiveReport, parseUsage, type InactiveResult } from '@/lib/reports/inactive-users';
 import { rate, slashDate, type ReportSection, type TableReport } from '@/lib/reports/table-report';
 import { UUID_RE } from '@/lib/uuid';
 import { formatAyah, formatMemorized, formatPhone } from '@/lib/reports/circle-export';
@@ -296,7 +296,7 @@ const inactiveUsers: Loader = async (supabase, me, sp) => {
     p_role: sp.role || null,
   });
   if (error) throw new Error(error.message);
-  return buildInactiveReport(data as InactiveResult, '');
+  return buildInactiveReport(data as InactiveResult, parseUsage(sp.usage));
 };
 
 export const REPORT_TABLES: Record<string, Loader> = {
