@@ -147,7 +147,7 @@ async function StaffDashboard({ session }: { session: Session }) {
   const templatePromise = getTemplate();
   const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
   const [
-    [students, attendedToday, workToday, attRows, pendingJuzCount, scoringCount, scoredCount, scheduledExams, { data: pendingJuz }, { data: liveExams }],
+    [students, attendedToday, workToday, attRows, { data: examCounts }, { data: pendingJuz, count: totalPendingJuz }, { data: liveExams }],
     { scheduled, circles, enrolled, worked },
     { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT,
   ] = await Promise.all([
@@ -156,11 +156,8 @@ async function StaffDashboard({ session }: { session: Session }) {
       count(supabase, 'teacher_attendance', (q) => q.eq('work_date', dateIso).in('status', ['present', 'excused'])),
       count(supabase, 'student_work', (q) => q.eq('work_date', dateIso).is('voided_at', null)),
       supabase.from('student_attendance').select('status').eq('work_date', dateIso).limit(10000),
-      count(supabase, 'student_progress', (q) => q.eq('juz_completion_pending', true)),
-      count(supabase, 'exams', (q) => q.eq('status', 'scoring')),
-      count(supabase, 'exams', (q) => q.eq('status', 'scored')),
-      count(supabase, 'exams', (q) => q.eq('status', 'scheduled')),
-      supabase.from('student_progress').select('student_id, current_juz, quarters_in_current_juz, juz_limit_quarters, students(id, profiles!students_profile_id_fkey(full_name))').eq('juz_completion_pending', true).limit(4),
+      supabase.rpc('dashboard_exam_counts').single(),
+      supabase.from('student_progress').select('student_id, current_juz, quarters_in_current_juz, juz_limit_quarters, students(id, profiles!students_profile_id_fkey(full_name))', { count: 'exact' }).eq('juz_completion_pending', true).limit(4),
       supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']).order('created_at', { ascending: false }).limit(3),
     ]),
     templatePromise.then((template) => loadCirclesToday(supabase, dow, dateIso, template !== 'figma' || showCircles)),
@@ -171,6 +168,8 @@ async function StaffDashboard({ session }: { session: Session }) {
     templatePromise,
     getRoleTitles(supabase),
   ]);
+  const { scoring: scoringCount, scored: scoredCount, scheduled: scheduledExams } = examCounts as { scoring: number; scored: number; scheduled: number };
+  const pendingJuzCount = totalPendingJuz ?? 0;
   const day = dayData as TeacherDay | null;
   const week = (weekData ?? []) as WeekRow[];
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r);
