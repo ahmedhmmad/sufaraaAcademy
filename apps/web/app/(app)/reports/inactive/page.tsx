@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { TableExport } from '@/components/TableExport';
 import { can } from '@/lib/me';
-import { byCenter, matchesUsage, parseUsage, STATUS_LABEL, summarize, USAGE_FILTERS, type InactiveResult } from '@/lib/reports/inactive-users';
+import { byCenter, matchesUsage, parseUsage, STATUS_LABEL, summarize, unifyPeople, USAGE_FILTERS, type InactiveResult } from '@/lib/reports/inactive-users';
 import { rate, slashDate } from '@/lib/reports/table-report';
 import { UUID_RE } from '@/lib/uuid';
 import { requireSession } from '@/lib/server/session';
@@ -27,7 +27,7 @@ export default async function InactiveUsersPage({ searchParams }: { searchParams
     supabase.from('role_titles').select('role,title'),
     supabase.from('centers').select('id,name').eq('active', true).order('name'),
   ]);
-  const res = data as InactiveResult | null;
+  const res = data ? unifyPeople(data as InactiveResult) : null;
   const summary = res ? summarize(res) : [];
   const sum = (k: 'total' | 'worked' | 'entered' | 'never') => summary.reduce((n, s) => n + s[k], 0);
 
@@ -110,13 +110,14 @@ export default async function InactiveUsersPage({ searchParams }: { searchParams
                   <table className="w-full min-w-[40rem] border border-navy text-sm">
                     <thead>
                       <tr className="bg-gold text-navy">
-                        {['الاسم', 'المراكز', 'الحالة', 'آخر دخول', 'آخر عملية'].map((h) => <th key={h} className="px-3 py-2 text-start font-bold">{h}</th>)}
+                        {['الاسم', 'المسمّيات', 'المراكز', 'الحالة', 'آخر دخول', 'آخر عملية'].map((h) => <th key={h} className="px-3 py-2 text-start font-bold">{h}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {list.map((u, i) => (
-                        <tr key={`${u.user_id}-${u.role}-${u.centers}`} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
+                        <tr key={u.user_id} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
                           <td className="px-3 py-2 font-bold text-navy">{u.name}{u.active ? '' : <span className="ms-1 text-xs font-normal text-ink-muted">(معطَّل)</span>}</td>
+                          <td className="px-3 py-2">{u.titles ?? u.title}</td>
                           <td className="px-3 py-2">{u.centers || '—'}</td>
                           <td className={`px-3 py-2 font-bold ${TONE[u.status]}`}>{STATUS_LABEL[u.status]}</td>
                           <td className="px-3 py-2 tabular-nums">{slashDate(u.last_login)}</td>

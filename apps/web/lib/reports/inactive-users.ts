@@ -9,6 +9,8 @@ export interface InactiveUser {
   active: boolean;
   role: string;
   title: string;
+  /** كل مسمّيات الشخص بعد التوحيد (D272)، وإلا فمسمّاه */
+  titles?: string;
   centers: string;
   logins: number;
   actions: number;
@@ -28,6 +30,26 @@ export interface TitleSummary {
   worked: number;
   entered: number;
   never: number;
+}
+
+/**
+ * صف واحد للشخص (D272، يلغي «صف لكل منصب ومركز» في D269): يقع تحت أعلى مسمّى له (الصفوف واردة مرتبة من الأعلى)،
+ * وتُجمع مسمّياته ومراكزه في خانتين مفصولتين بفاصلة. حالة الاستخدام واحدة للشخص أصلاً.
+ */
+export function unifyPeople(res: InactiveResult): InactiveResult {
+  const acc = new Map<string, { first: InactiveUser; titles: string[]; centers: string[] }>();
+  for (const u of res.users) {
+    const a = acc.get(u.user_id) ?? { first: u, titles: [], centers: [] };
+    if (!a.titles.includes(u.title)) a.titles.push(u.title);
+    for (const c of u.centers.split('، ')) if (c && !a.centers.includes(c)) a.centers.push(c);
+    acc.set(u.user_id, a);
+  }
+  const users = [...acc.values()].map((a) => ({
+    ...a.first,
+    titles: a.titles.join('، '),
+    centers: a.centers.sort((x, y) => x.localeCompare(y, 'ar')).join('، '),
+  }));
+  return { ...res, users };
 }
 
 export const STATUS_LABEL: Record<UsageStatus, string> = { worked: 'عمل', entered: 'دخل ولم يعمل', never: 'لم يدخل في الفترة' };
@@ -60,9 +82,10 @@ export function summarize(res: InactiveResult): TitleSummary[] {
 }
 
 const SUMMARY_HEADERS = ['المسمى الوظيفي', 'العدد', 'عملوا', 'دخلوا ولم يعملوا', 'لم يدخلوا', 'نسبة العمل'];
-const USER_HEADERS = ['م', 'الاسم', 'المراكز', 'الحالة', 'آخر دخول', 'آخر عملية'];
+const USER_HEADERS = ['م', 'الاسم', 'المسمّيات', 'المراكز', 'الحالة', 'آخر دخول', 'آخر عملية'];
 
-export function buildInactiveReport(res: InactiveResult, usage: UsageFilter): TableReport {
+export function buildInactiveReport(raw: InactiveResult, usage: UsageFilter): TableReport {
+  const res = unifyPeople(raw);
   const sum = summarize(res);
   const all = sum.reduce((n, s) => n + s.total, 0);
   const t = (k: 'worked' | 'entered' | 'never') => sum.reduce((n, s) => n + s[k], 0);
@@ -82,8 +105,8 @@ export function buildInactiveReport(res: InactiveResult, usage: UsageFilter): Ta
     sections.push({
       heading: `${s.title} (${list.length} من ${s.total})`,
       headers: USER_HEADERS,
-      textCols: [1, 2],
-      rows: list.map((u, i) => [i + 1, u.active ? u.name : `${u.name} (معطَّل)`, u.centers || '—', STATUS_LABEL[u.status], slashDate(u.last_login), slashDate(u.last_action)]),
+      textCols: [1, 2, 3],
+      rows: list.map((u, i) => [i + 1, u.active ? u.name : `${u.name} (معطَّل)`, u.titles ?? u.title, u.centers || '—', STATUS_LABEL[u.status], slashDate(u.last_login), slashDate(u.last_action)]),
     });
   }
   const shown = USAGE_FILTERS.find((f) => f.key === usage)?.label ?? 'الكل';
@@ -91,7 +114,7 @@ export function buildInactiveReport(res: InactiveResult, usage: UsageFilter): Ta
     title: 'استخدام الموقع حسب المسمى الوظيفي',
     file: `استخدام-الموقع-${res.from}-${res.to}`,
     meta: [['الفترة', `من ${slashDate(res.from)} إلى ${slashDate(res.to)}`], ['الاستخدام', shown]],
-    note: 'العدد كما في صفحة الطاقم (صف لكل منصب ومركز). عمل: نفّذ عملية (تسجيل أو تعديل) في الفترة. وآخر دخول وآخر عملية قد يكونان قبل الفترة. التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل».',
+    note: 'العدد بالأشخاص كما في صفحة الطاقم: صف واحد للشخص تحت أعلى مسمّى له، بكل مسمّياته ومراكزه. عمل: نفّذ عملية (تسجيل أو تعديل) في الفترة. وآخر دخول وآخر عملية قد يكونان قبل الفترة. التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل».',
     sections,
   };
 }
