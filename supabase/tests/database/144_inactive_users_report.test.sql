@@ -1,6 +1,6 @@
 -- D267 / spec/112: تقرير من لم يستخدم الموقع بالمسمّى الوظيفي.
 begin;
-select plan(9);
+select plan(10);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -13,7 +13,7 @@ create function pg_temp.u(n int) returns uuid language sql immutable as $$
 $$;
 create function pg_temp.row(n int) returns jsonb language sql as $$
   select x from jsonb_array_elements(private.inactive_users_report(current_date - 6, current_date, null, null) -> 'users') x
-   where x ->> 'user_id' = pg_temp.u(n)::text
+   where x ->> 'user_id' = pg_temp.u(n)::text and x ->> 'role' <> 'center_supervisor'
 $$;
 
 insert into public.centers (id, name, code, country_code, currency, timezone) values
@@ -28,6 +28,7 @@ insert into public.profiles (id, full_name, username, account_kind, active) valu
 insert into public.user_global_roles (user_id, role) values (pg_temp.u(1), 'admin');
 insert into public.center_memberships (user_id, center_id, role)
   select pg_temp.u(n), 'c0000000-0000-0000-0000-0000000002aa', 'teacher' from generate_series(2, 6) n;
+insert into public.center_memberships (user_id, center_id, role) values (pg_temp.u(2), 'c0000000-0000-0000-0000-0000000002aa', 'center_supervisor');
 -- دخول وعمل داخل الفترة للمعلم 2؛ دخول فقط للمعلم 3؛ دخول قبل الفترة للمعلم 5
 select audit.log_as(pg_temp.u(2), 'auth_login', 'auth', pg_temp.u(2)::text, null, null, '{}'::jsonb, null, null);
 select audit.log_as(pg_temp.u(2), 'insert', 'student_work', 'x', null, null, '{}'::jsonb, null, null);
@@ -47,6 +48,8 @@ select ok(pg_temp.row(5) ->> 'last_login' is not null, 'آخر دخول يظهر
 select is((pg_temp.row(6) ->> 'active')::boolean, false, 'غير النشط يظهر بعلامة معطَّل');
 select is(pg_temp.row(1) ->> 'title', 'مدير النظام', 'المسمّى من role_titles');
 select is((select count(*)::int from jsonb_array_elements(private.inactive_users_report(current_date - 6, current_date, null, 'teacher') -> 'users') x where (x ->> 'user_id')::uuid in (select pg_temp.u(n) from generate_series(2, 6) n)), 5, 'كل المعلمين يظهرون حتى من عمل ومن عُطِّل');
+
+select is((select count(*)::int from jsonb_array_elements(private.inactive_users_report(current_date - 6, current_date, null, null) -> 'users') x where x ->> 'user_id' = pg_temp.u(2)::text), 2, 'من له منصبان يظهر تحت كل مسمى كصفحة الطاقم');
 
 select * from finish();
 rollback;

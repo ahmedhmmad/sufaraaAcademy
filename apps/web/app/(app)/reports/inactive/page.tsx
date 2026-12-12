@@ -115,7 +115,7 @@ export default async function InactiveUsersPage({ searchParams }: { searchParams
                     </thead>
                     <tbody>
                       {list.map((u, i) => (
-                        <tr key={u.user_id} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
+                        <tr key={`${u.user_id}-${u.role}-${u.centers}`} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
                           <td className="px-3 py-2 font-bold text-navy">{u.name}{u.active ? '' : <span className="ms-1 text-xs font-normal text-ink-muted">(معطَّل)</span>}</td>
                           <td className="px-3 py-2">{u.centers || '—'}</td>
                           <td className={`px-3 py-2 font-bold ${TONE[u.status]}`}>{STATUS_LABEL[u.status]}</td>
@@ -132,7 +132,7 @@ export default async function InactiveUsersPage({ searchParams }: { searchParams
           </>
         )}
         <p className="mt-3 text-xs text-ink-muted">
-          «عمل»: نفّذ عملية (تسجيل أو تعديل) في الفترة؛ التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل». يُحصى كل شخص مرة واحدة بمسمّاه الأعلى، فقد يقل العدد عن صفحة الطاقم إن كان لشخص عضوية في أكثر من مركز. سجل الدخول التفصيلي منذ 2026/11/28.
+          «عمل»: نفّذ عملية (تسجيل أو تعديل) في الفترة؛ التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل». العدد كما في صفحة الطاقم: صف لكل منصب ومركز، فمن يعمل في مركزين أو يشغل منصبين يظهر بعددها وحالة استخدامه واحدة. سجل الدخول التفصيلي منذ 2026/11/28.
         </p>
       </Card>
     </>
