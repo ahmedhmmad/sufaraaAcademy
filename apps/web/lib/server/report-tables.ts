@@ -6,6 +6,7 @@ import { monthOf } from '@/app/(app)/attendance/parts';
 import { CATEGORIES, topOf, type ProgramsOff } from '@/lib/leaderboard';
 import { can, isAttendanceManager, type MeFull } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
+import { buildInactiveReport, type InactiveResult } from '@/lib/reports/inactive-users';
 import { rate, slashDate, type ReportSection, type TableReport } from '@/lib/reports/table-report';
 import { UUID_RE } from '@/lib/uuid';
 import { formatAyah, formatMemorized, formatPhone } from '@/lib/reports/circle-export';
@@ -285,7 +286,21 @@ const studentsRoster: Loader = async (supabase, me, sp) => {
   };
 };
 
+// ---- من لم يستخدم الموقع (D267، spec/112): صلاحية audit.read تفرضها الدالة؛ ومن لا يملكها يرجع null ----
+const inactiveUsers: Loader = async (supabase, me, sp) => {
+  if (!can(me, 'audit.read')) return null;
+  const { data, error } = await supabase.rpc('inactive_users_report', {
+    p_from: isDate(sp.from) ? sp.from : null,
+    p_to: isDate(sp.to) ? sp.to : null,
+    p_center: sp.center && UUID_RE.test(sp.center) ? sp.center : null,
+    p_role: sp.role || null,
+  });
+  if (error) throw new Error(error.message);
+  return buildInactiveReport(data as InactiveResult, '');
+};
+
 export const REPORT_TABLES: Record<string, Loader> = {
+  'inactive-users': inactiveUsers,
   'teacher-attendance': teacherAttendance,
   'student-attendance': studentAttendance,
   leaderboard,
