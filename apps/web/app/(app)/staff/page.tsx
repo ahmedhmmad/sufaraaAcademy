@@ -12,6 +12,7 @@ import { getTemplate } from '@/lib/server/template';
 import { Kpi } from '@/components/PageKit';
 import { cell, DataTable, field, FilterBar, ListHeader, primaryLink } from '@/components/ListKit';
 import { ResetPasswordButton } from '@/components/ResetPasswordButton';
+import { distinctPeople, groupByPerson } from '@/lib/staff-people';
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string; status?: string; idle?: string }> }) {
   const sp = await searchParams;
@@ -52,7 +53,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     const c = m.centers as unknown as { id: string } | null;
     return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!sp.status || (sp.status === 'active') === (p?.active ?? false)) && (!q || arabicIncludes(p?.full_name, q) || (p?.username ?? '').includes(q));
   });
-  const countOf = (role: string) => (members ?? []).filter((m) => m.role === role).length;
+  // العدّ بالأشخاص لا بالعضويات: من له أكثر من مركز يُعدّ مرة واحدة (D272)
+  const countOf = (role: string) => distinctPeople((members ?? []).filter((m) => m.role === role));
+  const centerOf = (m: { centers: unknown }) => m.centers as unknown as { id: string; name: string } | null;
 
   // المراكز التي يجوز الإنشاء فيها والأدوار المسموحة (للعرض: الفرض في القاعدة)
   const staffScope = centersWith(me, 'users.create_staff');
@@ -78,8 +81,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     for (const t of teaching ?? []) circlesOf.set(t.user_id, [...(circlesOf.get(t.user_id) ?? []), { id: t.circle_id, name: circleName(t.circles) }]);
     const teachers = (members ?? []).filter((m) => m.role === 'teacher');
     const idle = teachers.filter((m) => !circlesOf.get(m.user_id)?.length);
-    const disabled = (members ?? []).filter((m) => !(m.profiles as unknown as { active: boolean } | null)?.active);
-    const list = sp.idle === '1' ? shown.filter((m) => m.role === 'teacher' && !circlesOf.get(m.user_id)?.length) : shown;
+    const idleCount = distinctPeople(idle);
+    const disabledCount = distinctPeople((members ?? []).filter((m) => !(m.profiles as unknown as { active: boolean } | null)?.active));
+    const list = groupByPerson(sp.idle === '1' ? shown.filter((m) => m.role === 'teacher' && !circlesOf.get(m.user_id)?.length) : shown, centerOf);
     const canReset = can(me, 'staff.reset_password');
 
     return (
@@ -92,12 +96,12 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         <StaffTabs current="list" showTitles={showTitles} showArchive={me.global_roles.includes('admin')} />
         {unassignedBox}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label="المعلمون" value={teachers.length} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} من المراكز`} icon="staff" accent="navy" />
+          <Kpi label="المعلمون" value={distinctPeople(teachers)} unit="معلم" hint={`في ${new Set(teachers.map((m) => (m.centers as unknown as { id: string } | null)?.id)).size} من المراكز`} icon="staff" accent="navy" />
           <Link href={`/staff?idle=1${sp.center ? `&center=${sp.center}` : ''}`} className="block h-full">
-            <Kpi label="معلمون بلا حلقة" value={idle.length} hint={idle.length ? 'اضغط لعرضهم وإسنادهم' : 'كل المعلمين لهم حلقات'} icon="alert" accent="gold" />
+            <Kpi label="معلمون بلا حلقة" value={idleCount} hint={idleCount ? 'اضغط لعرضهم وإسنادهم' : 'كل المعلمين لهم حلقات'} icon="alert" accent="gold" />
           </Link>
           <Kpi label="مشرفو المراكز" value={countOf('center_supervisor')} hint={`والموظفون ${countOf('staff')}`} icon="structure" accent="green" />
-          <Kpi label="حسابات معطَّلة" value={disabled.length} hint="لا تستطيع الدخول حتى تُفعَّل" icon="shield" accent="info" />
+          <Kpi label="حسابات معطَّلة" value={disabledCount} hint="لا تستطيع الدخول حتى تُفعَّل" icon="shield" accent="info" />
         </div>
         <FilterBar action="/staff" clearHref="/staff">
           <input name="q" defaultValue={q} placeholder="بحث بالاسم أو اسم الدخول" className={`${field} min-w-52`} />
@@ -122,20 +126,28 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         ) : null}
         {list.length ? (
           <DataTable head={['م', 'الاسم', 'الدور', 'المركز', 'الحلقات', 'الطلاب', 'الجوال', 'الإجراءات']} minWidth="56rem">
-            {list.map((m, i) => {
+            {list.map((person, i) => {
+              const m = person.items[0]!;
               const p = (m.profiles as unknown as { full_name: string; username: string | null; email: string | null; phone: string | null; active: boolean } | null) ?? { full_name: '—', username: null, email: null, phone: null, active: true };
-              const c = m.centers as unknown as { id: string; name: string } | null;
               const mine = circlesOf.get(m.user_id) ?? [];
               const login = p.username ?? p.email ?? '';
               return (
-                <tr key={m.id} className="hover:bg-paper">
+                <tr key={m.user_id} className="hover:bg-paper">
                   <td className={`${cell} w-12 tabular-nums text-ink-muted`}>{i + 1}</td>
                   <td className={cell}>
                     <Link href={`/staff/${m.user_id}`} className="font-bold text-navy hover:underline">{p.full_name}</Link>
                     {!p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}
                   </td>
-                  <td className={cell}><Badge tone={m.role === 'center_supervisor' ? 'gold' : m.role === 'teacher' ? 'navy' : 'gray'}>{RT[m.role] ?? m.role}</Badge></td>
-                  <td className={cell}>{c ? <Link href={`/centers/${c.id}`} className="hover:underline">{c.name}</Link> : '—'}</td>
+                  <td className={cell}>
+                    <div className="flex flex-wrap gap-1">
+                      {person.roles.map((r) => <Badge key={r} tone={r === 'center_supervisor' ? 'gold' : r === 'teacher' ? 'navy' : 'gray'}>{RT[r] ?? r}</Badge>)}
+                    </div>
+                  </td>
+                  <td className={cell}>
+                    {person.centers.length ? person.centers.map((c, k) => (
+                      <span key={c.id}>{k ? '، ' : ''}<Link href={`/centers/${c.id}`} className="hover:underline">{c.name}</Link></span>
+                    )) : '—'}
+                  </td>
                   <td className={cell}>
                     {mine.length ? (
                       mine.map((x, i) => (
@@ -144,7 +156,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                           <Link href={`/circles/${x.id}`} className="hover:underline">{x.name}</Link>
                         </span>
                       ))
-                    ) : m.role === 'teacher' ? (
+                    ) : person.roles.includes('teacher') ? (
                       <span className="font-bold text-gold-700">بلا حلقة</span>
                     ) : (
                       '—'
@@ -155,7 +167,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   <td className={cell}>
                     <div className="flex flex-wrap items-center gap-2">
                       {canReset && login && m.user_id !== me.profile.id ? <ResetPasswordButton userId={m.user_id} login={login} /> : null}
-                      {m.role === 'teacher' && !mine.length ? <Link href={`/staff/${m.user_id}?tab=circles`} className="text-xs font-bold text-gold-700 hover:underline">إسناد حلقة</Link> : null}
+                      {person.roles.includes('teacher') && !mine.length ? <Link href={`/staff/${m.user_id}?tab=circles`} className="text-xs font-bold text-gold-700 hover:underline">إسناد حلقة</Link> : null}
                     </div>
                   </td>
                 </tr>
@@ -268,11 +280,11 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           </form>
           {shown.length ? (
             <Table head={['الاسم', 'الدخول', 'الدور', 'المركز']}>
-              {shown.map((m) => {
+              {groupByPerson(shown, centerOf).map((person) => {
+                const m = person.items[0]!;
                 const p = m.profiles as unknown as { full_name: string; username: string | null; email: string | null; active: boolean } | null;
-                const c = m.centers as unknown as { id: string; name: string } | null;
                 return (
-                  <tr key={m.id}>
+                  <tr key={m.user_id}>
                     <td className={td}>
                       <Link href={`/staff/${m.user_id}`} className="font-bold text-primary-container hover:underline">
                         {p?.full_name ?? '—'}
@@ -280,15 +292,15 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                       {p && !p.active ? <span className="ms-2"><Badge tone="red">معطَّل</Badge></span> : null}
                     </td>
                     <td className={td} dir="ltr"><span className="font-mono text-xs">{p?.username ?? p?.email ?? '—'}</span></td>
-                    <td className={td}><Badge tone={m.role === 'center_supervisor' ? 'gold' : 'gray'}>{RT[m.role] ?? m.role}</Badge></td>
                     <td className={td}>
-                      {c ? (
-                        <Link href={`/centers/${c.id}`} className="text-navy hover:underline">
-                          {c.name}
-                        </Link>
-                      ) : (
-                        '—'
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {person.roles.map((r) => <Badge key={r} tone={r === 'center_supervisor' ? 'gold' : 'gray'}>{RT[r] ?? r}</Badge>)}
+                      </div>
+                    </td>
+                    <td className={td}>
+                      {person.centers.length ? person.centers.map((c, k) => (
+                        <span key={c.id}>{k ? '، ' : ''}<Link href={`/centers/${c.id}`} className="text-navy hover:underline">{c.name}</Link></span>
+                      )) : '—'}
                     </td>
                   </tr>
                 );

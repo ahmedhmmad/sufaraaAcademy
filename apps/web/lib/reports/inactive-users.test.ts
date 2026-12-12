@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildInactiveReport, byCenter, matchesUsage, STATUS_LABEL, parseUsage, summarize, type InactiveResult, type UsageStatus } from './inactive-users';
+import { buildInactiveReport, byCenter, matchesUsage, STATUS_LABEL, parseUsage, summarize, unifyPeople, type InactiveResult, type UsageStatus } from './inactive-users';
 
 const u = (id: string, role: string, title: string, status: UsageStatus, active = true) => ({
   user_id: id, name: `م${id}`, active, role, title, centers: 'النور', logins: status === 'never' ? 0 : 1, actions: status === 'worked' ? 3 : 0,
@@ -27,9 +27,28 @@ describe('تقرير استخدام الموقع', () => {
     expect(r.sections).toHaveLength(2);
     expect(r.sections[0]!.rows[0]).toEqual(['معلم', 3, 1, 1, 1, '33%']);
     expect(r.sections[0]!.total?.values).toEqual([4, 2, 1, 1, '50%']);
-    expect(r.sections[1]!.rows[1]).toEqual([2, 'م2', 'النور', 'دخل ولم يعمل', '2026/12/10', '—']);
+    expect(r.sections[1]!.rows[1]).toEqual([2, 'م2', 'معلم', 'النور', 'دخل ولم يعمل', '2026/12/10', '—']);
     const full = buildInactiveReport(res, 'all');
     expect(full.sections[2]!.rows[0]![1]).toBe('م3 (معطَّل)');
+  });
+});
+
+describe('صف واحد للشخص (D272)', () => {
+  const mk = (id: string, role: string, title: string, centers: string) => ({ ...u(id, role, title, 'worked'), centers });
+  const multi: InactiveResult = {
+    from: '2026-12-01', to: '2026-12-10',
+    users: [mk('1', 'center_supervisor', 'مشرف مركز', 'مركز ب'), mk('1', 'center_supervisor', 'مشرف مركز', 'مركز أ'), mk('1', 'teacher', 'معلم', 'مركز ج'), mk('2', 'teacher', 'معلم', 'مركز ب')],
+  };
+  it('الشخص بعدة مراكز ومسمّيات صف واحد تحت أعلى مسمّى', () => {
+    const r = unifyPeople(multi);
+    expect(r.users).toHaveLength(2);
+    expect(r.users[0]).toMatchObject({ user_id: '1', role: 'center_supervisor', titles: 'مشرف مركز، معلم', centers: 'مركز أ، مركز ب، مركز ج' });
+  });
+  it('الملخص والتقرير يعدّان الأشخاص لا العضويات', () => {
+    expect(summarize(unifyPeople(multi)).map((s) => [s.role, s.total])).toEqual([['center_supervisor', 1], ['teacher', 1]]);
+    const rep = buildInactiveReport(multi, 'all');
+    expect(rep.sections[0]!.total?.values[0]).toBe(2);
+    expect(rep.sections[1]!.rows).toEqual([[1, 'م1', 'مشرف مركز، معلم', 'مركز أ، مركز ب، مركز ج', 'عمل', '2026/12/10', '—']]);
   });
 });
 
