@@ -39,14 +39,14 @@ insert into audit.audit_log (id, at, actor_id, action, entity_type, prev_hash, r
 select pg_temp.login(pg_temp.u(2));
 select is(pg_temp.err($$select private.inactive_users_report(null, null, null, null)$$), 'forbidden', 'المعلم لا يرى التقرير');
 select pg_temp.login(pg_temp.u(1));
-select is(pg_temp.row(2), null, 'من عمل في الفترة لا يظهر');
+select is(pg_temp.row(2) ->> 'status', 'worked', 'من عمل في الفترة يظهر بحالة عمل (التقرير شامل)');
 select is(pg_temp.row(3) ->> 'status', 'entered', 'دخل ولم يعمل (الخروج لا يُعدّ عملاً)');
 select is(pg_temp.row(4) ->> 'status', 'never', 'لم يدخل');
 select is(pg_temp.row(5) ->> 'status', 'never', 'دخوله قبل الفترة لا يُحسب فيها');
 select ok(pg_temp.row(5) ->> 'last_login' is not null, 'آخر دخول يظهر ولو خارج الفترة');
-select is(pg_temp.row(6), null, 'غير النشط مستبعد');
+select is((pg_temp.row(6) ->> 'active')::boolean, false, 'غير النشط يظهر بعلامة معطَّل');
 select is(pg_temp.row(1) ->> 'title', 'مدير النظام', 'المسمّى من role_titles');
-select is((private.inactive_users_report(current_date - 6, current_date, null, 'teacher') -> 'totals' ->> 'teacher')::int, 4, 'مجموع المعلمين النشطين');
+select is((select count(*)::int from jsonb_array_elements(private.inactive_users_report(current_date - 6, current_date, null, 'teacher') -> 'users') x where (x ->> 'user_id')::uuid in (select pg_temp.u(n) from generate_series(2, 6) n)), 5, 'كل المعلمين يظهرون حتى من عمل ومن عُطِّل');
 
 select * from finish();
 rollback;
