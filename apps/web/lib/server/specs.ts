@@ -10,6 +10,7 @@ import {
   executeEnableUser,
   executeEraseStudent,
   executeResetMfa,
+  executeRestoreUser,
   executeResetPassword,
   executeRevokeDevice,
 } from './operations';
@@ -156,4 +157,12 @@ export const revokeDeviceSpec: RouteSpec<z.infer<typeof revokeDeviceBody>> = {
   centerId: () => null,
   payload: (b, p) => ({ device_id: p.id ?? '', reason: b.reason, wipe: b.wipe, ...(b.note ? { note: b.note } : {}) }),
   execute: executeRevokeDevice,
+};
+
+export const restoreUserSpec: RouteSpec<z.infer<typeof reasonBody>> = {
+  operation: 'users.restore',
+  bodySchema: reasonBody,
+  centerId: () => null,
+  payload: (b, p) => ({ user_id: p.id ?? '', reason: b.reason }),
+  execute: executeRestoreUser,
 };

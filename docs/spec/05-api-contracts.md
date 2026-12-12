@@ -263,6 +263,7 @@
 | `POST /api/v1/users` | `users.create` | حسب نوع الحساب (staff أو student أو guardian) |
 | `POST /api/v1/users/{id}/disable` | `users.disable` | `users.disable` |
 | `POST /api/v1/users/{id}/enable` | `users.disable` | `users.enable` (D61) |
+| `POST /api/v1/users/{id}/restore` | `users.restore` (مدير النظام فقط، D271) | يعيد حساباً محذوفاً حذفاً ناعماً بمعرّفه وقيمه الأصلية وأدواره وعضوياته؛ الاستجابة `{user_id, restored, temporary_password, must_change_password}`؛ `validation:identity_taken` إن أخذ حساب آخر اسم الدخول/الجوال/البريد/الهوية، `forbidden:not_deleted`، `forbidden:erased`. وبعد `users.delete` تُحرَّر هذه المعرّفات (`profiles.released_identity`). |
 | `POST /api/v1/users/{id}/reset-password` | `users.reset_password` | حسب نوع المستهدف |
 | `POST /api/v1/users/{id}/reset-mfa` | `users.reset_mfa` | `users.reset_mfa` (مع dual control لمدير) |
 | `POST /api/v1/users/{id}/username` | `users.change_username` | `students.manage` (طالب) أو `staff.manage` (طاقم، في مراكز عضوياته الفعلية فقط). يُفحص توفر الاسم قبل Auth، ويُعاد بريد الدخول إن فشل الإكمال؛ الاسم المحجوز `409 conflict` |

@@ -240,3 +240,46 @@ export async function executeRevokeDevice(_s: Services, ctx: OperationContext): 
   await ctx.finish({ device_id: deviceId });
   return { response: { device_id: deviceId, revoked: true } };
 }
+
+/** استعادة حساب محذوف حذفاً ناعماً (D271): يُعاد حساب الدخول في Auth بالمعرّف نفسه، ثم يُعاد الملف والأدوار في القاعدة. */
+export async function executeRestoreUser(s: Services, ctx: OperationContext): Promise<OperationOutcome> {
+  const userId = targetUserId(ctx);
+  const { data, error } = await s.admin.from('profiles').select('account_kind, released_identity').eq('id', userId).maybeSingle();
+  if (error) throw new AppError('internal', { stage: 'restore_read' });
+  if (!data) throw new AppError('not_found');
+  const kind = (data as { account_kind: string }).account_kind;
+  const ident = ((data as { released_identity: Record<string, unknown> | null }).released_identity ?? {}) as {
+    username?: string;
+    email?: string;
+    phone?: string;
+    global_roles?: unknown[];
+  };
+  const loginEmail =
+    kind === 'guardian'
+      ? phoneToLoginEmail(ident.phone ?? '', s.academyDomain)
+      : kind === 'student'
+        ? usernameToLoginEmail(ident.username ?? '', s.academyDomain)
+        : (ident.email ?? usernameToLoginEmail(ident.username ?? '', s.academyDomain));
+  const password = startingPassword(Array.isArray(ident.global_roles) && ident.global_roles.length > 0);
+  const created = await s.admin.auth.admin.createUser({
+    id: userId,
+    email: loginEmail,
+    password,
+    email_confirm: true,
+    app_metadata: { idempotency_key: ctx.idempotencyKey, intent_id: ctx.intentId },
+  });
+  if (created.error) {
+    if (isAlreadyRegistered(created.error)) throw new AppError('conflict', { field: 'username_or_email' });
+    throw new AppError('internal', { stage: 'auth_restore' });
+  }
+  try {
+    await ctx.finish({ user_id: userId });
+  } catch (err) {
+    // تعويض: لا نترك حساب Auth لملف ما زال مؤرشفاً
+    await s.admin.auth.admin.deleteUser(userId).catch(() => {
+      /* المصالحة تلتقط اليتيم */
+    });
+    throw err;
+  }
+  return { response: { user_id: userId, restored: true, temporary_password: password, must_change_password: true } };
+}
