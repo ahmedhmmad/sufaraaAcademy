@@ -1,10 +1,12 @@
-// تقرير «من لم يستخدم الموقع» (D267، spec/112): تحويل ناتج inactive_users_report إلى ملخص بالمسمّى الوظيفي
-// وجداول لكل مسمّى، لتُبنى منه الشاشة وExcel وPDF بأرقام واحدة.
+// تقرير استخدام الموقع بالمسمّى الوظيفي (D267 ثم D268، spec/112): كل الطاقم بحالة استخدام في الفترة، والفلترة بالحالة.
+// يُبنى منه الشاشة وExcel وPDF بأرقام واحدة.
 import { rate, slashDate, type ReportSection, type TableReport } from './table-report';
 
+export type UsageStatus = 'worked' | 'entered' | 'never';
 export interface InactiveUser {
   user_id: string;
   name: string;
+  active: boolean;
   role: string;
   title: string;
   centers: string;
@@ -12,75 +14,82 @@ export interface InactiveUser {
   actions: number;
   last_login: string | null;
   last_action: string | null;
-  status: 'never' | 'entered';
+  status: UsageStatus;
 }
 export interface InactiveResult {
   from: string;
   to: string;
   users: InactiveUser[];
-  /** عدد النشطين لكل دور (المقام) */
-  totals: Record<string, number>;
 }
 export interface TitleSummary {
   role: string;
   title: string;
   total: number;
-  never: number;
+  worked: number;
   entered: number;
+  never: number;
 }
 
-export const STATUS_LABEL: Record<InactiveUser['status'], string> = { never: 'لم يدخل', entered: 'دخل ولم يعمل' };
+export const STATUS_LABEL: Record<UsageStatus, string> = { worked: 'عمل', entered: 'دخل ولم يعمل', never: 'لم يدخل' };
 
-/** ملخص لكل مسمّى بترتيب الواجهة (من يظهر فيه من لم يستخدم فقط، والمقام كل نشطي المسمّى) */
+/** فلتر الاستخدام: الكل، أو من لم يستخدم (دخل ولم يعمل أو لم يدخل)، أو حالة بعينها */
+export const USAGE_FILTERS = [
+  { key: 'all', label: 'الكل' },
+  { key: 'unused', label: 'لم يستخدم (لم يدخل أو لم يعمل)' },
+  { key: 'never', label: 'لم يدخل' },
+  { key: 'entered', label: 'دخل ولم يعمل' },
+  { key: 'worked', label: 'عمل' },
+] as const;
+export type UsageFilter = (typeof USAGE_FILTERS)[number]['key'];
+
+export const parseUsage = (s?: string): UsageFilter => (USAGE_FILTERS.some((f) => f.key === s) ? (s as UsageFilter) : 'all');
+export const matchesUsage = (u: InactiveUser, f: UsageFilter) => (f === 'all' ? true : f === 'unused' ? u.status !== 'worked' : u.status === f);
+
+/** ملخص لكل مسمّى من كل الطاقم (قبل فلتر الاستخدام) بترتيب الأدوار */
 export function summarize(res: InactiveResult): TitleSummary[] {
   const byRole = new Map<string, TitleSummary>();
   for (const u of res.users) {
-    const s = byRole.get(u.role) ?? { role: u.role, title: u.title, total: res.totals[u.role] ?? 0, never: 0, entered: 0 };
-    if (u.status === 'never') s.never += 1;
-    else s.entered += 1;
+    const s = byRole.get(u.role) ?? { role: u.role, title: u.title, total: 0, worked: 0, entered: 0, never: 0 };
+    s.total += 1;
+    s[u.status] += 1;
     byRole.set(u.role, s);
   }
   return [...byRole.values()];
 }
 
-const SUMMARY_HEADERS = ['المسمى الوظيفي', 'عدد النشطين', 'لم يدخلوا', 'دخلوا ولم يعملوا', 'نسبة عدم الاستخدام'];
+const SUMMARY_HEADERS = ['المسمى الوظيفي', 'العدد', 'عملوا', 'دخلوا ولم يعملوا', 'لم يدخلوا', 'نسبة العمل'];
 const USER_HEADERS = ['م', 'الاسم', 'المراكز', 'الحالة', 'آخر دخول', 'آخر عملية'];
 
-export function buildInactiveReport(res: InactiveResult, scopeLabel: string): TableReport {
+export function buildInactiveReport(res: InactiveResult, usage: UsageFilter): TableReport {
   const sum = summarize(res);
+  const all = sum.reduce((n, s) => n + s.total, 0);
+  const t = (k: 'worked' | 'entered' | 'never') => sum.reduce((n, s) => n + s[k], 0);
   const sections: ReportSection[] = [
     {
       heading: 'الملخص حسب المسمى الوظيفي',
       headers: SUMMARY_HEADERS,
       textCols: [0],
-      rows: sum.map((s) => [s.title, s.total, s.never, s.entered, rate(s.never + s.entered, s.total)]),
-      total: {
-        label: 'المجموع',
-        span: 1,
-        values: [
-          sum.reduce((n, s) => n + s.total, 0),
-          sum.reduce((n, s) => n + s.never, 0),
-          sum.reduce((n, s) => n + s.entered, 0),
-          rate(res.users.length, sum.reduce((n, s) => n + s.total, 0)),
-        ],
-      },
-      empty: 'كل النشطين استخدموا الموقع في هذه الفترة.',
+      rows: sum.map((s) => [s.title, s.total, s.worked, s.entered, s.never, rate(s.worked, s.total)]),
+      total: { label: 'المجموع', span: 1, values: [all, t('worked'), t('entered'), t('never'), rate(t('worked'), all)] },
+      empty: 'لا عاملين في هذا النطاق.',
     },
   ];
   for (const s of sum) {
-    const list = res.users.filter((u) => u.role === s.role);
+    const list = res.users.filter((u) => u.role === s.role && matchesUsage(u, usage));
+    if (!list.length) continue;
     sections.push({
       heading: `${s.title} (${list.length} من ${s.total})`,
       headers: USER_HEADERS,
       textCols: [1, 2],
-      rows: list.map((u, i) => [i + 1, u.name, u.centers || '—', STATUS_LABEL[u.status], slashDate(u.last_login), slashDate(u.last_action)]),
+      rows: list.map((u, i) => [i + 1, u.active ? u.name : `${u.name} (معطَّل)`, u.centers || '—', STATUS_LABEL[u.status], slashDate(u.last_login), slashDate(u.last_action)]),
     });
   }
+  const shown = USAGE_FILTERS.find((f) => f.key === usage)?.label ?? 'الكل';
   return {
-    title: 'من لم يستخدم الموقع',
-    file: `من-لم-يستخدم-الموقع-${res.from}-${res.to}`,
-    meta: [['الفترة', `من ${slashDate(res.from)} إلى ${slashDate(res.to)}`], ...(scopeLabel ? [['النطاق', scopeLabel] as [string, string]] : [])],
-    note: 'المستخدم من دخل أو نفّذ عملية (تسجيل أو تعديل) في الفترة. التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل».',
+    title: 'استخدام الموقع حسب المسمى الوظيفي',
+    file: `استخدام-الموقع-${res.from}-${res.to}`,
+    meta: [['الفترة', `من ${slashDate(res.from)} إلى ${slashDate(res.to)}`], ['الاستخدام', shown]],
+    note: 'عمل: نفّذ عملية (تسجيل أو تعديل) في الفترة. التصفح وحده لا يُسجَّل، فمن تصفّح بلا عملية يظهر «دخل ولم يعمل».',
     sections,
   };
 }
