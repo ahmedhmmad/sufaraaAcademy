@@ -62,6 +62,7 @@ export default async function Home() {
   return isStaff ? <StaffDashboard session={session} /> : <FamilyDashboard session={session} />;
 }
 
+type DashboardIndicators = Record<'students' | 'teachers' | 'work' | 'att_present' | 'att_total' | 'scoring' | 'scored' | 'scheduled', number>;
 interface CircleToday {
   id: string;
   name: string;
@@ -145,21 +146,30 @@ async function StaffDashboard({ session }: { session: Session }) {
   const manager = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor');
   const showCircles = isTeacher || me.memberships.some((m) => m.role === 'center_supervisor');
   const centerIds = me.active_role === 'center_supervisor' ? me.memberships.filter(m => m.role === 'center_supervisor').map(m => m.center_id) : null;
+  const examList = supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']);
   const templatePromise = getTemplate();
   const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
   const [
-    [students, attendedToday, workToday, attRows, { data: examCounts }, { data: pendingJuz, count: totalPendingJuz }, { data: liveExams }],
+    indicators, [{ data: pendingJuz, count: totalPendingJuz }, { data: liveExams }],
     { scheduled, circles, enrolled, worked },
     { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT,
   ] = await Promise.all([
-    checkedAll([
+    centerIds !== null
+      ? supabase.rpc('center_dashboard_indicators', { p_centers: centerIds, p_day: dateIso }).single().throwOnError().then(({ data }) => data as DashboardIndicators)
+      : checkedAll([
       count(supabase, 'students', (q) => q.eq('status', 'active')),
       count(supabase, 'teacher_attendance', (q) => q.eq('work_date', dateIso).in('status', ['present', 'excused'])),
       count(supabase, 'student_work', (q) => q.eq('work_date', dateIso).is('voided_at', null)),
       supabase.from('student_attendance').select('status').eq('work_date', dateIso).limit(10000),
       supabase.rpc('dashboard_exam_counts').single(),
+    ]).then(([students, teachers, work, attendance, exams]): DashboardIndicators => ({
+      students, teachers, work, att_total: attendance.data?.length ?? 0,
+      att_present: attendance.data?.filter(row => ['present', 'late'].includes(row.status)).length ?? 0,
+      ...(exams.data as Pick<DashboardIndicators, 'scoring' | 'scored' | 'scheduled'>),
+    })),
+    checkedAll([
       supabase.from('student_progress').select('student_id, current_juz, quarters_in_current_juz, juz_limit_quarters, students(id, profiles!students_profile_id_fkey(full_name))', { count: 'exact' }).eq('juz_completion_pending', true).limit(4),
-      supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']).order('created_at', { ascending: false }).limit(3),
+      (centerIds === null ? examList : examList.in('center_id', centerIds)).order('created_at', { ascending: false }).limit(3),
     ]),
     templatePromise.then((template) => loadCirclesToday(supabase, dow, dateIso, template !== 'figma' || showCircles, centerIds)),
     isTeacher ? supabase.rpc('list_teacher_day') : { data: null },
@@ -169,13 +179,12 @@ async function StaffDashboard({ session }: { session: Session }) {
     templatePromise,
     getRoleTitles(supabase),
   ]);
-  const { scoring: scoringCount, scored: scoredCount, scheduled: scheduledExams } = examCounts as { scoring: number; scored: number; scheduled: number };
+  const { students, teachers: attendedToday, work: workToday, scoring: scoringCount, scored: scoredCount, scheduled: scheduledExams } = indicators;
   const pendingJuzCount = totalPendingJuz ?? 0;
   const day = dayData as TeacherDay | null;
   const week = (weekData ?? []) as WeekRow[];
   const roles = [...new Set([...me.global_roles, ...me.memberships.map((m) => m.role)])].map((r) => RT[r] ?? r);
-  const att = (attRows.data ?? []) as { status: string }[];
-  const attPct = pctOf(att.filter((a) => a.status === 'present' || a.status === 'late').length, att.length);
+  const attPct = pctOf(indicators.att_present, indicators.att_total);
   const tasks = pendingJuz?.length || liveExams?.length;
   // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
   const pending = (pendingRaw ?? []) as { kind: string; title: string; detail: string; link: string }[];
@@ -226,7 +235,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         isTeacher={isTeacher}
         canStudents={can(me, 'students.read') && !screenHidden(me, 'students')}
         dateLine={`${now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · ${now.toLocaleDateString('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' })}`}
-        stats={{ circlesToday: scheduled, teachersAttended: attendedToday, students, attPct, hasAtt: att.length > 0, workToday, examsLive: scoringCount + scoredCount + scheduledExams, scoring: scoringCount, scored: scoredCount }}
+        stats={{ circlesToday: scheduled, teachersAttended: attendedToday, students, attPct, hasAtt: indicators.att_total > 0, workToday, examsLive: scoringCount + scoredCount + scheduledExams, scoring: scoringCount, scored: scoredCount }}
         circles={circles.map((c) => ({
           id: c.id,
           name: c.name,
@@ -301,7 +310,7 @@ async function StaffDashboard({ session }: { session: Session }) {
       {/* مؤشرات اليوم */}
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Kpi label="حلقات اليوم" value={scheduled} unit="حلقة" hint={`${attendedToday} معلم أقرّ حضوره`} icon="book" tone="navy" href="/circles" />
-        <Kpi label="الطلاب النشطون" value={students} unit="طالب" hint={att.length ? `نسبة الحضور اليوم ${attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="gold" pct={att.length ? attPct : 100} href={screenHidden(me, 'students') ? '/centers' : '/students'} />
+        <Kpi label="الطلاب النشطون" value={students} unit="طالب" hint={indicators.att_total ? `نسبة الحضور اليوم ${attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="gold" pct={indicators.att_total ? attPct : 100} href={screenHidden(me, 'students') ? '/centers' : '/students'} />
         <Kpi label="أعمال سُجّلت اليوم" value={workToday} unit="سجل" hint="حفظ ومراجعة وواجبات" icon="chart" tone="green" href="/circles" />
         <Kpi label="اختبارات جارية" value={scoringCount + scoredCount + scheduledExams} unit="اختبار" hint={`${scoringCount} قيد الرصد · ${scoredCount} بانتظار الاعتماد`} icon="exams" tone="navy" href="/exams" />
       </div>
@@ -524,15 +533,23 @@ async function loadCirclesToday(supabase: Supabase, dow: number, dateIso: string
     : schedule.select('circle_id, circles!inner()')
         .in('circles.center_id', centerIds).eq('circles.active', true)
         .lte('valid_from', dateIso).or(`valid_to.is.null,valid_to.gte.${dateIso}`);
-  const { data: slots, count: scheduled } = await query.eq('weekday', dow).throwOnError();
+  const [slotsResult, metrics] = await Promise.all([
+    query.eq('weekday', dow).throwOnError(),
+    Promise.all((centerIds ?? []).map(async center => {
+      const { data } = await supabase.rpc('stats_metrics', { p_center: center, p_from: dateIso, p_to: dateIso }).throwOnError();
+      return (data as { circles: { circle_id: string; students: number }[] }).circles;
+    })),
+  ]);
+  const { data: slots, count: scheduled } = slotsResult;
   const circleIds = [...new Set((slots ?? []).map((s) => s.circle_id as string))];
   let circles: CircleToday[] = [];
-  const enrolled = new Map<string, number>();
+  const enrolled = new Map(metrics.flat().map(row => [row.circle_id, row.students] as const));
   const worked = new Map<string, Set<string>>();
   if (circleIds.length) {
+    const missing = circleIds.filter(id => !enrolled.has(id));
     const [{ data: c }, { data: e }, { data: w }] = await checkedAll([
       supabase.from('circles').select('id, name, type, sub_code, group_note, centers(name), circle_teachers(kind, valid_to, profiles(full_name))').in('id', circleIds).eq('active', true).order('name'),
-      supabase.from('enrollments').select('circle_id').in('circle_id', circleIds).eq('status', 'active'),
+      missing.length ? supabase.from('enrollments').select('circle_id').in('circle_id', missing).eq('status', 'active') : { data: [] },
       supabase.from('student_work').select('circle_id, student_id').in('circle_id', circleIds).eq('work_date', dateIso).is('voided_at', null),
     ]);
     circles = (c ?? []) as unknown as CircleToday[];
