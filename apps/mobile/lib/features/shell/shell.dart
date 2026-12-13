@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app.dart' show passwordChangePending;
 import '../../core/identity.dart';
+import '../../core/android_push.dart';
 import '../../core/providers.dart';
 import '../../core/sync.dart';
 import 'sync_screen.dart';
@@ -21,12 +22,16 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
+  late final _push = AndroidPush(ref, () => context);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // عند الفتح: تسجيل الجهاز ونبضته، ثم إرسال الطابور وتحديث اللقطة (F2). بلا اتصال: يعمل من آخر لقطة.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _push.start();
       ref.read(syncProvider.notifier).syncNow(force: true);
       // حساب أُعيد تعيين كلمته والجلسة مفتوحة: يُوجَّه لتغييرها بدل شاشات بلا صلاحية
       ref.read(meProvider.future).then((me) {
@@ -37,13 +42,18 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _push.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) ref.read(syncProvider.notifier).syncNow();
+    if (state == AppLifecycleState.resumed) {
+      refreshNotifications(ref);
+      _push.connect();
+      ref.read(syncProvider.notifier).syncNow();
+    }
   }
 
   @override

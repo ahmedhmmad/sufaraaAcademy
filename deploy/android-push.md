@@ -1,0 +1,7 @@
+# Android notifications
+
+1. Register Android package `com.sufaraaalquran.app` in the academy Firebase project and enable the Firebase Cloud Messaging v1 API. Install its matching `google-services.json` in `apps/mobile/android/app/` before building the APK or bundle. Without this file the inbox still works, but the build cannot register for push.
+2. Grant the sender service account permission to send FCM messages in that same project. Store its JSON credentials outside releases and web roots, readable only by the web service and administrators. Set `FIREBASE_CREDENTIALS_FILE` to its absolute path in the web service environment. Never package this key in the app.
+3. Set `ANDROID_PUSH_CRON_SECRET` in the web environment to a fresh random 32-byte hex string. Save a single header line `x-cron-secret: <same secret>` in `/etc/sufaraa/android-push.header` with root ownership and mode 0600.
+4. Apply migration `20261216000301_android_notification_delivery.sql`, deploy the web route and restart the web service with the new environment. Install both `sufaraa-android-push` unit files in `/etc/systemd/system/`, run `systemctl daemon-reload` and `systemctl enable --now sufaraa-android-push.timer`.
+5. On a test phone allow notifications, sign in and use an authorized test account to check delivery in foreground, background and cold start. Verify a tap marks only that ID, reopening does not decrement again and logout clears the tray. Check the timer journal for errors. Stop delivery with `systemctl disable --now sufaraa-android-push.timer` if needed.

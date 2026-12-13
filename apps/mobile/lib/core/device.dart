@@ -39,7 +39,17 @@ class DeviceService {
   }
 
   /// معرّف الجهاز المسجَّل لهذا المستخدم (يُسجَّل أول مرة عند الاتصال).
-  Future<String> ensureRegistered(String userId) async {
+  final _registering = <String, Future<String>>{};
+
+  Future<String> ensureRegistered(String userId) => _registering.putIfAbsent(userId, () async {
+    try {
+      return await _register(userId);
+    } finally {
+      _registering.remove(userId);
+    }
+  });
+
+  Future<String> _register(String userId) async {
     final saved = await _storage.read(key: _idKey(userId));
     if (saved != null) return saved;
     final res = await _api.registerDevice(
@@ -53,9 +63,9 @@ class DeviceService {
   }
 
   /// بعد الدخول وعند كل مزامنة (كل 15 دقيقة على الأكثر): نبضة بعدد المعلّق وأقدمه (07 §7). يعيد true إن كان الجهاز ملغى.
-  Future<bool> checkIn(String userId, {int pendingOps = 0, DateTime? oldestPending}) async {
+  Future<bool> checkIn(String userId, {int pendingOps = 0, DateTime? oldestPending, String? fcmToken}) async {
     final deviceId = await ensureRegistered(userId);
-    final beat = await _api.heartbeat(deviceId, appVersion: appVersion, pendingOps: pendingOps, oldestPendingAt: oldestPending);
+    final beat = await _api.heartbeat(deviceId, appVersion: appVersion, pendingOps: pendingOps, oldestPendingAt: oldestPending, fcmToken: fcmToken);
     return beat['revoked'] == true;
   }
 

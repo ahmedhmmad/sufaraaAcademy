@@ -3,13 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../../core/push_channel.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
-
-final _notificationsProvider = FutureProvider<List<Map<String, dynamic>>>(
-  (ref) async => (await ref.watch(apiProvider).notifications()).cast<Map<String, dynamic>>(),
-);
 
 /// الإشعارات (الجرس): مجمَّعة «اليوم» و«سابقاً»، وغير المقروء بخلفية ذهبية ناعمة.
 class NotificationsScreen extends ConsumerWidget {
@@ -18,8 +15,8 @@ class NotificationsScreen extends ConsumerWidget {
   Future<void> _markAll(BuildContext context, WidgetRef ref) async {
     try {
       await ref.read(apiProvider).markNotificationsRead();
-      ref.invalidate(_notificationsProvider);
-      ref.invalidate(unreadNotificationsProvider);
+      await dismissNotifications();
+      if (context.mounted) refreshNotifications(ref);
     } catch (e) {
       if (context.mounted) showToast(context, ApiError.from(e).message, error: true);
     }
@@ -27,14 +24,15 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(_notificationsProvider);
+    final data = ref.watch(notificationsProvider);
+    final unread = ref.watch(unreadNotificationsProvider).value;
     return Scaffold(
       body: Column(children: [
         AppHeader(title: 'الإشعارات', onBack: () => context.pop()),
         Expanded(
           child: data.when(
             loading: () => const AsyncBody.loading(),
-            error: (e, _) => AsyncBody.error(e, onRetry: () => ref.invalidate(_notificationsProvider)),
+            error: (e, _) => AsyncBody.error(e, onRetry: () => refreshNotifications(ref)),
             data: (list) {
               if (list.isEmpty) return const AsyncBody.empty('لا إشعارات');
               final now = DateTime.now();
@@ -46,7 +44,7 @@ class NotificationsScreen extends ConsumerWidget {
               final today = list.where(isToday).toList();
               final older = list.where((n) => !isToday(n)).toList();
               return ListView(padding: const EdgeInsets.all(16), children: [
-                Align(
+                if ((unread ?? 0) > 0 || list.any((n) => n['read_at'] == null)) Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(onPressed: () => _markAll(context, ref), child: const Text('تعليم الكل كمقروء')),
                 ),
@@ -72,16 +70,43 @@ class _Group extends StatelessWidget {
       );
 }
 
-class _Row extends StatelessWidget {
-  const _Row(this.n);
+class _Row extends ConsumerStatefulWidget {
+  _Row(this.n) : super(key: ValueKey(n['id']));
   final Map<String, dynamic> n;
 
   @override
+  ConsumerState<_Row> createState() => _RowState();
+}
+
+class _RowState extends ConsumerState<_Row> {
+  bool _opening = false;
+
+  @override
   Widget build(BuildContext context) {
+    final n = widget.n;
     final unread = n['read_at'] == null;
+    final destination = notificationRoute(n['link'] as String?);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: CardBox(
+        onTap: !unread && destination == null ? null : () async {
+          if (_opening) return;
+          _opening = true;
+          final uid = ref.read(currentUidProvider);
+          try {
+            if (unread) {
+              await ref.read(apiProvider).markNotificationRead(n['id'] as String);
+              await dismissNotifications(n['id'] as String);
+              if (!context.mounted || ref.read(currentUidProvider) != uid) return;
+              refreshNotifications(ref);
+            }
+            if (destination != null && context.mounted) await context.push<void>(destination);
+          } catch (e) {
+            if (context.mounted) showToast(context, ApiError.from(e).message, error: true);
+          } finally {
+            _opening = false;
+          }
+        },
         color: unread ? Brand.goldSoft : Brand.white,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Icon(Icons.notifications_none_rounded, color: Brand.navy),
@@ -98,4 +123,19 @@ class _Row extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Only destinations implemented by the mobile router are opened.
+String? notificationRoute(String? link) {
+  if (link == null) return null;
+  final uri = Uri.tryParse(link);
+  if (uri == null || uri.hasScheme || uri.hasAuthority || !link.startsWith('/')) return null;
+  final parts = uri.pathSegments;
+  if (parts.isEmpty) return null;
+  if (parts.first == 'correspondence') return parts.length == 1 ? '/messages' : '/letters';
+  if (parts.length == 1 && const ['requests', 'exams', 'students', 'messages', 'letters'].contains(parts.first)) return uri.path;
+  if (parts.length != 2 || !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(parts.last)) return null;
+  const routes = {'requests': 'requests', 'circles': 'circle', 'students': 'student', 'exams': 'exam', 'letters': 'letters'};
+  final route = routes[parts.first];
+  return route == null ? null : '/$route/${parts.last}';
 }

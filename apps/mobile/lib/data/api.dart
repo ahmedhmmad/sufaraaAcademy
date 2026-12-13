@@ -118,12 +118,13 @@ class TeacherApi {
         'p_fcm_token': fcmToken,
       });
 
-  Future<Map<String, dynamic>> heartbeat(String deviceId, {required String appVersion, int pendingOps = 0, DateTime? oldestPendingAt}) =>
+  Future<Map<String, dynamic>> heartbeat(String deviceId, {required String appVersion, int pendingOps = 0, DateTime? oldestPendingAt, String? fcmToken}) =>
       _rpc<Map<String, dynamic>>('device_heartbeat', {
         'p_device': deviceId,
         'p_app_version': appVersion,
         'p_pending_ops': pendingOps,
         'p_oldest_pending_at': oldestPendingAt?.toUtc().toIso8601String(),
+        'p_fcm_token': ?fcmToken,
       });
 
   /// لقطة القراءة دون اتصال (F2، ف-2): تضبط مرساة الجهاز للنافذة (ف-3)، فتُطلب بعد إرسال الطابور.
@@ -555,6 +556,7 @@ class TeacherApi {
   Future<int> unreadNotifications() async => ((await _rpc<Object?>('unread_notification_count')) as num?)?.toInt() ?? 0;
   Future<int> unreadMessages() async => ((await _rpc<Object?>('unread_message_count')) as num?)?.toInt() ?? 0;
   Future<void> markNotificationsRead() => _rpc<Object?>('mark_notifications_read', {'p_ids': null});
+  Future<void> markNotificationRead(String id) => _rpc<Object?>('mark_notifications_read', {'p_ids': [id]});
 }
 
 /// أنواع الأعمال (51 §4.3) بأسمائها في التصميم.

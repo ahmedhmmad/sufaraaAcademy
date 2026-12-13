@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for Android deliveries every 20 seconds
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=20s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

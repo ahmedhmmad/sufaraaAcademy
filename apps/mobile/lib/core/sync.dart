@@ -10,6 +10,7 @@ import 'attendance_tap.dart';
 import 'config.dart';
 import 'local_store.dart';
 import 'providers.dart';
+import 'push_channel.dart';
 import 'work_void.dart';
 
 /// حالة المزامنة للعرض (شريط الحالة وشاشة العمليات المعلّقة).
@@ -266,6 +267,7 @@ class SyncController extends Notifier<SyncState> {
     await store?.close();
     await LocalStore.destroy(uid);
     await ref.read(deviceProvider).wipe(uid);
+    await clearPushDevice();
     await ref.read(supabaseProvider).auth.signOut();
   }
 

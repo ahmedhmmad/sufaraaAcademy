@@ -10,6 +10,7 @@ import '../data/outbox_op.dart';
 import 'device.dart';
 import 'errors.dart';
 import 'local_store.dart';
+import 'push_channel.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
 
@@ -21,6 +22,7 @@ final deviceProvider = Provider<DeviceService>((ref) => DeviceService(ref.watch(
 Future<void> signOut(WidgetRef ref) async {
   final db = ref.read(supabaseProvider);
   final uid = db.auth.currentUser?.id;
+  await clearPushDevice();
   if (uid != null) await ref.read(deviceProvider).beforeSignOut(uid);
   // بيانات القراءة تُحذف (تُنزَّل من جديد)، والطابور يبقى مقفلاً في قاعدة المستخدم (07 §6)
   try {
@@ -128,13 +130,20 @@ final examSheetProvider = FutureProvider.family<Map<String, dynamic>, String>((r
   return sheet;
 });
 
-final unreadNotificationsProvider = FutureProvider<int>((ref) async {
-  try {
-    return await ref.watch(apiProvider).unreadNotifications();
-  } catch (_) {
-    return 0;
-  }
+final notificationsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  if (ref.watch(currentUidProvider) == null) return [];
+  return (await ref.watch(apiProvider).notifications()).cast<Map<String, dynamic>>();
 });
+
+final unreadNotificationsProvider = FutureProvider<int>((ref) async {
+  if (ref.watch(currentUidProvider) == null) return 0;
+  return ref.watch(apiProvider).unreadNotifications();
+});
+
+void refreshNotifications(WidgetRef ref) {
+  ref.invalidate(notificationsProvider);
+  ref.invalidate(unreadNotificationsProvider);
+}
 
 final unreadMessagesProvider = FutureProvider<int>((ref) async {
   try {

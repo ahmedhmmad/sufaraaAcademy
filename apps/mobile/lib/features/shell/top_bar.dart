@@ -18,7 +18,7 @@ class TopBar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadMsgs = ref.watch(unreadMessagesProvider).value ?? 0;
-    final bell =ref.watch(unreadNotificationsProvider).value ?? 0;
+    final bell = ref.watch(unreadNotificationsProvider).value ?? 0;
     final name = ((ref.watch(meProvider).value?['profile'] as Map?)?['full_name'] as String?)?.trim() ?? '';
     return Container(
       padding: EdgeInsetsDirectional.fromSTEB(18, MediaQuery.paddingOf(context).top + 12, 18, 12),
@@ -54,20 +54,11 @@ class TopBar extends ConsumerWidget implements PreferredSizeWidget {
         ),
         const SizedBox(width: 8),
         _Round(
-          label: 'الإشعارات',
+          label: bell > 0 ? 'الإشعارات: $bell غير مقروء' : 'الإشعارات',
           onTap: () => context.push('/notifications'),
           child: Stack(clipBehavior: Clip.none, children: [
             const Icon(Icons.notifications_none_rounded, color: Brand.navy, size: 21),
-            if (bell > 0)
-              Positioned(
-                top: -1,
-                right: -1,
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(color: Brand.gold, shape: BoxShape.circle, border: Border.all(color: Brand.white, width: 2)),
-                ),
-              ),
+            if (bell > 0) Positioned(top: -8, right: -10, child: CountDot(bell)),
           ]),
         ),
         const SizedBox(width: 8),

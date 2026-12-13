@@ -1,0 +1,8 @@
+[Unit]
+Description=Deliver queued Android notifications
+After=network-online.target sufraa-web.service
+ConditionPathExists=/etc/sufaraa/android-push.header
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/curl -fsS --max-time 90 -X POST -H @/etc/sufaraa/android-push.header http://127.0.0.1:3000/api/v1/internal/android-push

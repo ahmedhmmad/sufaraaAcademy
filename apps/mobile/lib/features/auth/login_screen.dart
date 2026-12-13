@@ -59,7 +59,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   /// بعد الدخول (وبعد الرمز إن لزم): تغيير الكلمة الإلزامي على الويب، ومن يلزمه التحقق بخطوتين ولم يفعّله يفعّله على الويب
   Future<void> _afterSignIn() async {
-    final auth = ref.read(supabaseProvider).auth;
     final me = await ref.read(apiProvider).me();
     if (mustChangePassword(me)) {
       // تغيير الكلمة من التطبيق نفسه: تبقى الجلسة والتوجيه عند شاشة الدخول حتى يتم
@@ -72,7 +71,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         });
       }
     } else if (me['mfa_required'] == true && me['aal'] != 'aal2') {
-      await auth.signOut();
+      await signOut(ref);
       setState(() {
         _factorId = null;
         _error = 'حسابك يتطلب التحقق بخطوتين؛ فعّله أولاً من موقع الأكاديمية، ثم ادخل من التطبيق';
@@ -294,7 +293,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   TextButton(
                     onPressed: () async {
                       passwordChangePending.value = false;
-                      await ref.read(supabaseProvider).auth.signOut();
+                      await signOut(ref);
                       if (mounted) {
                         setState(() {
                           _mustChange = false;
@@ -307,7 +306,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 if (_factorId != null)
                   TextButton(
                     onPressed: () async {
-                      await ref.read(supabaseProvider).auth.signOut();
+                      await signOut(ref);
                       setState(() {
                         _factorId = null;
                         _code.clear();
