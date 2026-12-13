@@ -25,7 +25,9 @@ class AcademyMessagingService : FirebaseMessagingService() {
         val id = message.data["notification_id"] ?: return
         val device = message.data["device_id"] ?: return
         Handler(Looper.getMainLooper()).post {
-            if (getSharedPreferences("academy_push", MODE_PRIVATE).getString("device", null) != device) return@post
+            val prefs = getSharedPreferences("academy_push", MODE_PRIVATE)
+            if (prefs.getString("device", null) != device) return@post
+            if (prefs.getLong("read:$id", 0L) > System.currentTimeMillis()) return@post
             channel?.invokeMethod("received", null)
             val manager = (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
             if (!manager.areNotificationsEnabled()) return@post

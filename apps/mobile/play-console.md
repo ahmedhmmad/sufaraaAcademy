@@ -8,7 +8,7 @@
 
 **Graphics** Use the 512 × 512 icon and the two 1024 × 500 feature graphics in `dist/store-graphics/`. Add four phone captures from the demo teacher session: home, attendance, memorization, and reports. Keep account and student information fictional, and frame the actual screens with the academy colours and Tajawal.
 
-**Verified current bundle** `dist/sufaraa-teacher-1.4.8+5026.aab` (SHA-256 `d2a669596689cc903caa54daf6d36edc84fbf028607ec3344ce3dcdd08990ec1`), version `1.4.8+5026`, signed with the upload key (certificate SHA-256 `bd2752c6…6e06`). It replaces any earlier bundle. Package `com.sufaraaalquran.app`, target API 36. The merged manifest requests `android.permission.INTERNET` and the app-scoped AndroidX signature permission `com.sufaraaalquran.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. The Play Console upload is done by the owner.
+**Verified current bundle** `dist/sufaraa-teacher-1.4.11+5029.aab` (SHA-256 `3d25126c8ba4326ed5f3d184ac059cdcfec351f5abbfa4cad6f78c2cc8ceec2d`), version `1.4.11+5029`, signed with the upload key (certificate SHA-256 `bd2752c6…6e06`). It replaces any earlier bundle. Package `com.sufaraaalquran.app`, target API 36. The app requests Android notification permission for Firebase Cloud Messaging. The Play Console upload is done by the owner.
 
 ### العربية
 
@@ -33,14 +33,9 @@
 
 **ملاحظات الإصدار**
 
-• رصد أسبوعي للحلقة أو الدورة
-• «نشاط» خيار جديد في الحضور
-• تعديل السجلات وحذفها
-• طلب اختبار اللجنة، وشاشة مستقلة للاختبارات
-• رسالة الإنجاز اليومي تعرض كل صنف على حدة
-• الدخول برقم الهوية
-• إلغاء الحضور بضغطة ثانية، وفتح أسرع للتطبيق
-• تحسينات وإصلاحات
+• يظهر عنوان المحادثة في إشعار مستقل لكل رسالة جديدة.
+• اضغط على الإشعار لفتح المحادثة مباشرة.
+• عند فتح المحادثة، تُعلّم تنبيهاتها السابقة كمقروءة وتختفي من شريط الهاتف ويتحدّث العدّاد تلقائيًا، وتبقى تنبيهات المحادثات الأخرى كما هي.
 
 ### English
 
@@ -65,14 +60,9 @@ The academy creates staff accounts. Sign in with the credentials issued by the a
 
 **Release notes**
 
-• Weekly recording for a circle or course
-• New "Activity" attendance option
-• Edit and delete records
-• Request a committee exam, with a separate Exams screen
-• Daily progress message lists each type of work separately
-• Sign in with your ID number
-• Tap again to clear attendance, and faster app start
-• Improvements and fixes
+• Each new message has its own notification with the conversation title.
+• Tap a notification to open the conversation directly.
+• Opening a conversation marks its earlier alerts as read, removes them from the notification tray and updates the badge. Other conversations are unaffected.
 
 ## Data safety
 
@@ -87,9 +77,9 @@ For the rows below, mark **collected**, **not ephemeral** and **app functionalit
 | Personal info → Email address | Staff email or authentication identifier when transmitted as an email address | Confirm handling of actual staff emails and account identifiers. Account management. |
 | App activity → App interactions and Other actions | Attendance, recording of memorization and revision, sync and audit events | Required for core use. Security and fraud prevention where used for auditing. |
 | App activity → Other user-generated content | Entered educational notes, tasks/requests, reports or official correspondence | Optional features by role. |
-| Messages → Other in-app messages | Private staff messages and recipient information | Optional feature by role. |
+| Messages → Other in-app messages | Private staff messages and recipient information. Notification delivery via Firebase includes the conversation title, notification ID and device ID, without the message body. | Optional feature by role. |
 | Photos and videos → Photos | User-selected photo for a signature or activity when uploaded | Optional. A selected image processed entirely on the device is excluded. An image sent to the server is collected. |
-| Device or other IDs | App registration identifier linked to the device and used for sync | Required for offline sync. Security. |
+| Device or other IDs | App device registration ID and Firebase Cloud Messaging registration token | Offline sync and delivery of push alerts. Review disclosures for the bundled Firebase SDK before submission. |
 | Financial info → Other financial info | Role-restricted financial data, if the distributed app actually retrieves or transmits it | Confirm from the app’s enabled role capabilities before declaring. |
 | Files and docs | User-supplied attachments, if the distributed app can upload them | Confirm uploads. Saving a downloaded report to the phone does not by itself collect a user file. |
 
@@ -138,7 +128,7 @@ Select **18 and over** as the sole target age group. The academy provisions acco
 
 ## Release sequence
 
-1. Open Production, create a release, upload the verified `1.4.8+5026` bundle, add the release notes above, and save the draft. Confirm Play App Signing at setup. [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
+1. Open Production, create a release, upload the verified `1.4.11+5029` bundle, add the release notes above, and save the draft. Confirm Play App Signing at setup. [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756)
 2. D193 skips Internal testing. The academy’s personal Play account was created in 2020. The closed-test rule for personal accounts created after November 13, 2023 does not apply. [Google Play testing rules](https://support.google.com/googleplay/android-developer/answer/14151465)
 3. Complete Data safety, app access with working demo credentials, graphics, and the required Console forms before production review. The owner submits the release for review and publishes it.
 5. After launch, add the public Play link next to the APK download as approved in D179. For future website releases, Play Console offers a signed universal APK from the same bundle. Using that artifact on the website keeps the signing key consistent across both channels and gives current debug-APK users a one-time migration. [Download a Play-signed universal APK](https://support.google.com/googleplay/android-developer/answer/9844279)

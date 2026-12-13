@@ -5,13 +5,21 @@ import 'package:go_router/go_router.dart';
 import 'messages_screen.dart';
 import '../../core/errors.dart';
 import '../../core/providers.dart';
+import '../../core/push_channel.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
 final conversationProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
   (ref, id) async {
+    final uid = ref.watch(currentUidProvider);
     final conversation = await ref.watch(apiProvider).conversation(id);
+    if (uid != null && conversation['id'] == id) {
+      final ids = (conversation['notification_ids'] as List?)?.whereType<String>().toList() ?? <String>[];
+      await dismissConversationAlerts(ids);
+    }
     if (ref.mounted) {
+      ref.invalidate(notificationsProvider);
+      ref.invalidate(unreadNotificationsProvider);
       ref.invalidate(unreadMessagesProvider);
       ref.invalidate(conversationsProvider);
     }

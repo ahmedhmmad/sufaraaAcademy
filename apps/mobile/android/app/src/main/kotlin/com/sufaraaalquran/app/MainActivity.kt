@@ -48,6 +48,22 @@ class MainActivity : FlutterActivity() {
                     clearDevice()
                     result.success(null)
                 }
+                "dismissConversation" -> {
+                    val ids = (call.arguments as? List<*>)?.filterIsInstance<String>().orEmpty()
+                    val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                    // Suppress alerts already in transit for the FCM TTL, without hiding later messages.
+                    val now = System.currentTimeMillis()
+                    val edit = prefs.edit()
+                    prefs.all.forEach { (key, value) ->
+                        if (key.startsWith("read:") && value is Long && value <= now) edit.remove(key)
+                    }
+                    ids.forEach { id ->
+                        manager.cancel(id, 1)
+                        edit.putLong("read:$id", now + 3600000L)
+                    }
+                    edit.apply()
+                    result.success(null)
+                }
                 "dismiss" -> {
                     val manager = (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
                     val id = call.arguments as? String
@@ -60,7 +76,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun clearDevice() {
-        prefs.edit().remove("device").apply()
+        val edit = prefs.edit().remove("device")
+        prefs.all.keys.filter { it.startsWith("read:") }.forEach { edit.remove(it) }
+        edit.apply()
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
     }
 

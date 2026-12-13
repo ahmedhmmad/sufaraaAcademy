@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sufaraa_app/core/providers.dart';
 import 'package:sufaraa_app/data/api.dart';
 import 'package:sufaraa_app/features/messages/notifications_screen.dart';
+import 'package:sufaraa_app/features/messages/conversation_screen.dart';
 
 class _Inbox extends Fake implements TeacherApi {
   final read = <String>[];
@@ -23,7 +24,30 @@ class _Inbox extends Fake implements TeacherApi {
   Future<void> markNotificationRead(String id) async => read.add(id);
 }
 
+class _Threads extends _Inbox {
+  @override
+  Future<Map<String, dynamic>> conversation(String id) async {
+    if (id != 'first') throw StateError('denied');
+    read.add('one');
+    return {'id': id, 'notification_ids': ['one']};
+  }
+}
+
 void main() {
+  test('opening a conversation refreshes the bell and keeps the other thread unread', () async {
+    final api = _Threads();
+    final scope = ProviderContainer.test(overrides: [
+      currentUidProvider.overrideWithValue('owner'),
+      apiProvider.overrideWithValue(api),
+    ]);
+    expect(await scope.read(unreadNotificationsProvider.future), 2);
+    expect((await scope.read(notificationsProvider.future)).first['read_at'], isNull);
+    await scope.read(conversationProvider('first').future);
+    expect(await scope.read(unreadNotificationsProvider.future), 1);
+    final rows = await scope.read(notificationsProvider.future);
+    expect(rows.first['read_at'], isNotNull);
+    expect(rows.last['read_at'], isNull);
+  });
   testWidgets('individual reads refresh the count once and hide mark-all at zero', (tester) async {
     final api = _Inbox();
     await tester.pumpWidget(ProviderScope(
