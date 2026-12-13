@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const lease = randomUUID();
   try {
     const sender = await androidSender(path);
-    const { data } = await admin.rpc('admin_android_claim', { p_lease: lease }).throwOnError();
+    const { data } = await admin.rpc('admin_android_claim_v2', { p_lease: lease }).throwOnError();
     const items = data as Delivery[];
     let sent = 0;
     let retry = 0;

@@ -85,7 +85,7 @@ class _RowState extends ConsumerState<_Row> {
   Widget build(BuildContext context) {
     final n = widget.n;
     final unread = n['read_at'] == null;
-    final destination = notificationRoute(n['link'] as String?);
+    final destination = notificationDestination(n);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: CardBox(
@@ -126,6 +126,15 @@ class _RowState extends ConsumerState<_Row> {
 }
 
 /// Only destinations implemented by the mobile router are opened.
+String? notificationDestination(Map<String, dynamic> item) {
+  final id = item['entity_id'];
+  if (item['kind'] == 'message' && item['entity_type'] == 'conversation' &&
+      id is String && RegExp(r'^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$').hasMatch(id)) {
+    return '/conversation/$id';
+  }
+  return notificationRoute(item['link'] as String?);
+}
+
 String? notificationRoute(String? link) {
   if (link == null) return null;
   final uri = Uri.tryParse(link);

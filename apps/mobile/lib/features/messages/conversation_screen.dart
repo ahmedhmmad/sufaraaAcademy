@@ -2,13 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'messages_screen.dart';
 import '../../core/errors.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 
-final conversationProvider = FutureProvider.family<Map<String, dynamic>, String>(
-  (ref, id) => ref.watch(apiProvider).conversation(id),
+final conversationProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
+  (ref, id) async {
+    final conversation = await ref.watch(apiProvider).conversation(id);
+    if (ref.mounted) {
+      ref.invalidate(unreadMessagesProvider);
+      ref.invalidate(conversationsProvider);
+    }
+    return conversation;
+  },
 );
 
 /// المحادثة (get_conversation يعلّمها مقروءة) والإرسال (send_message). فقاعاتي كحلية يميناً، والطرف الآخر بيضاء يساراً.

@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../widgets/common.dart';
+import '../features/messages/notifications_screen.dart';
+import '../features/messages/conversation_screen.dart';
+import '../features/messages/messages_screen.dart';
 import 'providers.dart';
 import 'push_channel.dart';
 
@@ -27,6 +30,8 @@ class AndroidPush {
       switch (call.method) {
         case 'received':
           refreshNotifications(ref);
+          ref.invalidate(unreadMessagesProvider);
+          ref.invalidate(conversationsProvider);
         case 'opened':
         case 'tokenChanged':
           await connect();
@@ -88,13 +93,21 @@ class AndroidPush {
     final id = await pushChannel.invokeMethod<String>('opened', deviceId);
     if (!_current(uid) || id == null || id.isEmpty) return;
     final router = GoRouter.of(context());
-    if (router.state.uri.path != '/notifications') {
-      unawaited(router.push<void>('/notifications'));
-    }
     try {
-      await ref.read(apiProvider).markNotificationRead(id);
-      if (_current(uid)) refreshNotifications(ref);
+      final item = await ref.read(apiProvider).openNotification(id);
+      if (!_current(uid)) return;
+      refreshNotifications(ref);
+      final destination = notificationDestination(item) ?? '/notifications';
+      if (destination.startsWith('/conversation/')) {
+        ref.invalidate(conversationProvider(destination.split('/').last));
+      }
+      if (router.state.uri.path != destination) {
+        unawaited(router.push<void>(destination));
+      }
     } catch (_) {
+      if (_current(uid) && router.state.uri.path != '/notifications') {
+        unawaited(router.push<void>('/notifications'));
+      }
       if (_current(uid)) showToast(context(), 'تعذّر تسجيل القراءة. اضغط على الإشعار لإعادة المحاولة.', error: true);
     }
   }

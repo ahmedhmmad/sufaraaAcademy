@@ -34,6 +34,7 @@ class AcademyMessagingService : FirebaseMessagingService() {
             ))
             val open = Intent(this, MainActivity::class.java).apply {
                 action = MainActivity.OPEN
+                addCategory("notification.$id")
                 flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("device", device)
                 putExtra("notification", id)
@@ -42,8 +43,9 @@ class AcademyMessagingService : FirebaseMessagingService() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val notification = Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("أكاديمية سفراء القرآن")
-                .setContentText("لديك إشعار جديد، اضغط لعرضه")
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentTitle(message.data["title"]?.takeIf { it.isNotBlank() } ?: "أكاديمية سفراء القرآن")
+                .setContentText(if (message.data["conversation"] == "1") "رسالة جديدة، اضغط لفتح المحادثة" else "لديك إشعار جديد، اضغط لعرضه")
                 .setContentIntent(pending)
                 .setOnlyAlertOnce(true)
                 .setAutoCancel(true)

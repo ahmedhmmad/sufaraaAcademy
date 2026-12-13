@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 const tokenEndpoint = 'https://oauth2.googleapis.com/token';
 type Credentials = { project_id: string; client_email: string; private_key: string };
-export type Delivery = { notification_id: string; device_id: string; token: string };
+export type Delivery = { notification_id: string; device_id: string; token: string; message_title?: string | null };
 type Sender = { project: string; access: string; expires: number };
 let cached: Sender | undefined;
 
@@ -39,7 +39,10 @@ export async function deliverAndroid(sender: Sender, item: Delivery): Promise<'s
       headers: { Authorization: 'Bearer ' + sender.access, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: {
         token: item.token,
-        data: { device_id: item.device_id, notification_id: item.notification_id },
+        data: {
+          device_id: item.device_id, notification_id: item.notification_id,
+          ...(item.message_title ? { title: item.message_title, conversation: '1' } : {}),
+        },
         android: { priority: 'HIGH', ttl: '3600s', restricted_package_name: 'com.sufaraaalquran.app' },
       } }),
     });

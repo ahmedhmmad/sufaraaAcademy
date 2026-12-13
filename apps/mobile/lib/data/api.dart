@@ -556,6 +556,8 @@ class TeacherApi {
   Future<int> unreadNotifications() async => ((await _rpc<Object?>('unread_notification_count')) as num?)?.toInt() ?? 0;
   Future<int> unreadMessages() async => ((await _rpc<Object?>('unread_message_count')) as num?)?.toInt() ?? 0;
   Future<void> markNotificationsRead() => _rpc<Object?>('mark_notifications_read', {'p_ids': null});
+  Future<Map<String, dynamic>> openNotification(String id) =>
+      _rpc<Map<String, dynamic>>('open_mobile_notification', {'p_id': id});
   Future<void> markNotificationRead(String id) => _rpc<Object?>('mark_notifications_read', {'p_ids': [id]});
 }
 

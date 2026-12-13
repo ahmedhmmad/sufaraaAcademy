@@ -45,6 +45,14 @@ void main() {
     expect(find.text('تعليم الكل كمقروء'), findsNothing);
   });
 
+  test('message opens its conversation only for valid conversation metadata', () {
+    const id = '051bf42e-a159-4f35-834a-47fc55985c21';
+    final item = {'link': '/correspondence', 'kind': 'message', 'entity_type': 'conversation', 'entity_id': id};
+    expect(notificationDestination(item), '/conversation/$id');
+    expect(notificationDestination({...item, 'entity_id': '../other'}), '/messages');
+    expect(notificationDestination({...item, 'kind': 'other'}), '/messages');
+  });
+
   test('only supported app destinations are opened', () {
     expect(notificationRoute('/correspondence'), '/messages');
     expect(notificationRoute('/requests/051bf42e-a159-4f35-834a-47fc55985c21'), '/requests/051bf42e-a159-4f35-834a-47fc55985c21');
