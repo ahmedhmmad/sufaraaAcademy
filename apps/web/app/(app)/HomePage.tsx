@@ -534,6 +534,8 @@ async function loadCirclesToday(supabase: Supabase, dow: number, dateIso: string
   const enrolled = new Map<string, number>();
   const worked = new Map<string, number>();
 
+  let missing: string[];
+  let listingPromise: PromiseLike<{ data: unknown }> | undefined;
   if (centerIds !== null) {
     const [listing, metrics] = await Promise.all([
       supabase.from('circles').select(`${details}, slots:circle_schedule_slots!inner(weekday)`)
@@ -551,23 +553,24 @@ async function loadCirclesToday(supabase: Supabase, dow: number, dateIso: string
       worked.set(row.circle_id, row.active_students);
     }
     scheduled = circles.length;
+    missing = circles.filter(c => !enrolled.has(c.id)).map(c => c.id);
   } else {
     const slots = await supabase.from('circle_schedule_slots').select('circle_id', { count: 'exact', head: !includeDetails })
       .is('valid_to', null).eq('weekday', dow).throwOnError();
     scheduled = slots.count ?? 0;
-    const ids = [...new Set((slots.data ?? []).map(s => s.circle_id as string))];
-    if (ids.length) {
-      const listing = await supabase.from('circles').select(details).in('id', ids).eq('active', true).order('name').throwOnError();
-      circles = listing.data as unknown as CircleToday[];
+    missing = [...new Set((slots.data ?? []).map(s => s.circle_id as string))];
+    if (missing.length) {
+      listingPromise = supabase.from('circles').select(details).in('id', missing).eq('active', true).order('name').throwOnError();
     }
   }
 
-  const missing = circles.filter(c => !enrolled.has(c.id)).map(c => c.id);
   if (missing.length) {
-    const [registrations, work] = await checkedAll([
+    const [listing, registrations, work] = await checkedAll([
+      listingPromise,
       supabase.from('enrollments').select('circle_id').in('circle_id', missing).eq('status', 'active'),
       supabase.from('student_work').select('circle_id, student_id').in('circle_id', missing).eq('work_date', dateIso).is('voided_at', null),
     ]);
+    if (listing) circles = listing.data as CircleToday[];
     for (const row of registrations.data ?? []) enrolled.set(row.circle_id, (enrolled.get(row.circle_id) ?? 0) + 1);
     const students = new Map<string, Set<string>>();
     for (const row of work.data ?? []) students.set(row.circle_id, (students.get(row.circle_id) ?? new Set()).add(row.student_id));
