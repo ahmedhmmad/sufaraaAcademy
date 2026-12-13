@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Card, Empty, PageHeader } from '@/components/ui';
 import { requireSession } from '@/lib/server/session';
+import { UnreadNotification } from './UnreadNotification';
 import { MarkAllRead } from './MarkAllRead';
 
 interface Notification {
@@ -29,17 +30,19 @@ export default async function NotificationsPage() {
             {list.map((n) => {
               const inner = (
                 <>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
                     {!n.read_at ? <span className="h-2 w-2 rounded-full bg-gold" aria-label="غير مقروء" /> : null}
                     <b className={n.read_at ? 'text-ink-muted' : 'text-navy'}>{n.title}</b>
                     <span className="text-xs text-ink-muted">{new Date(n.created_at).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                  </div>
-                  {n.body ? <p className="mt-1 text-sm text-ink-muted">{n.body}</p> : null}
+                  </span>
+                  {n.body ? <span className="mt-1 block text-sm text-ink-muted">{n.body}</span> : null}
                 </>
               );
               return (
                 <li key={n.id} className={n.read_at ? '' : 'bg-gold-soft/50'}>
-                  {n.link ? (
+                  {!n.read_at ? (
+                    <UnreadNotification id={n.id} href={n.link}>{inner}</UnreadNotification>
+                  ) : n.link ? (
                     <Link href={n.link} className="block px-3 py-3 hover:bg-navy-50/60">
                       {inner}
                     </Link>
