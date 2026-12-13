@@ -14,6 +14,9 @@
   const longFrames = new PerformanceObserver(list => slowFrames.push(...list.getEntries()));
   longFrames.observe({type: "long-animation-frame", buffered: true});
   const presented = {};
+  const source = {};
+  const visibility = [[now(), document.visibilityState]];
+  document.addEventListener("visibilitychange", () => visibility.push([now(), document.visibilityState]));
   const markers = [
     ["exam", "اختبارات جارية"],
     ["work", "أعمال سُجّلت اليوم"],
@@ -53,10 +56,16 @@
       if (entry.identifier?.startsWith("sb-")) {
         const key = entry.identifier.slice(3);
         paint[key] ??= Math.round(offset + entry.paintTime);
-        presented[key] ??= Math.round(offset + (entry.presentationTime || entry.renderTime || entry.startTime));
+        if (!(key in presented)) {
+          source[key] = entry.presentationTime > 0 ? "presentationTime" : "unavailable";
+          presented[key] = entry.presentationTime > 0 ? Math.round(offset + entry.presentationTime) : null;
+        }
       }
     }
     if (Object.keys(presented).length !== markers.length) return;
+    const observed = now();
+    // Emit immediately so a driver can collect timestamps without polling the live DOM.
+    console.info("dashboard-frame", JSON.stringify({ mounted, paint, presented, observed, source, visibility }));
     done = true;
     mutations.disconnect();
     frames.disconnect();
@@ -66,7 +75,7 @@
       started, request: Math.round(offset + nav.requestStart),
       up: nav.serverTiming.find(entry => entry.name === "upstream")?.description,
       first: Math.round(offset + nav.responseStart), end: Math.round(offset + nav.responseEnd),
-      mounted, paint, ...presented,
+      mounted, paint, ...presented, observed, source, visibilityHistory: visibility,
       ticks: ticks.filter(t => t <= Math.max(...Object.values(paint))), visibility: document.visibilityState,
       tasks: tasks.map(t => [Math.round(offset+t.startTime),Math.round(t.duration)]),
       css: performance.getEntriesByType("resource").filter(e=>e.name.includes(".css")).map(e=>Math.round(offset+e.responseEnd)),
