@@ -16,10 +16,10 @@
   longFrames.observe({type: "long-animation-frame", buffered: true});
   const presented = {};
   const markers = [
-    ["exam", "بانتظار الاعتماد"],
-    ["work", "حفظ ومراجعة وواجبات"],
-    ["students", "نسبة الحضور اليوم"],
-    ["circles", "معلم أقرّ حضوره"],
+    ["exam", "اختبارات جارية"],
+    ["work", "أعمال سُجّلت اليوم"],
+    ["students", "الطلاب النشطون"],
+    ["circles", "حلقات اليوم"],
   ];
 
   document.documentElement.style.zoom = "0.72";
@@ -37,7 +37,7 @@
     for (const [key, text] of markers) {
       if (key in mounted) continue;
       const el = Array.from(document.querySelectorAll("small")).find(node =>
-        node.textContent.includes(text) && !node.closest("[hidden]") && !node.childElementCount
+        node.closest("a")?.textContent.includes(text) && !node.closest("[hidden]") && !node.childElementCount
       );
       if (el) {
         el.setAttribute("elementtiming", "sb-" + key);

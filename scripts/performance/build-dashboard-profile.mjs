@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(new URL('../../apps/web/package.json', import.meta.url));
 const { minify } = require('next/dist/compiled/terser');
-const source = await readFile(new URL('./dashboard-profile.js', import.meta.url), 'utf8');
+const source = await readFile(new URL(process.argv[2] === '--frame' ? './dashboard-frame.js' : './dashboard-profile.js', import.meta.url), 'utf8');
 const { code } = await minify(source, { format: { quote_style: 2 } });
 const replacement = `<head><script>${code}</script>`;
 if (Buffer.byteLength(replacement) >= 4000 || /['$\\]/.test(replacement)) {
