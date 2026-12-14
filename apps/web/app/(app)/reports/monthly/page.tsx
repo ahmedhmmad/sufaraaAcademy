@@ -32,7 +32,7 @@ interface ReportRow {
 
 /**
  * التقارير الشهرية (إعادة هيكلة بطلب المالك، spec/32): مؤشرات الشهر (المعتمد، والمسودات، والحلقات بلا تقرير)،
- * وجدول بحفظ ومراجعة كل حلقة مجمَّعاً بالمركز، وإعداد التقارير الناقصة.
+ * وجدول بحفظ ومراجعة وقراءة وتثبيت كل حلقة مجمَّعاً بالمركز، وإعداد التقارير الناقصة.
  */
 export default async function MonthlyReportsPage({ searchParams }: { searchParams: Promise<{ m?: string; status?: string; c?: string; t?: string }> }) {
   const [sp, script] = await Promise.all([searchParams, exportScript()]);
@@ -51,6 +51,21 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
     s.n += x.new_quarters;
     s.r += x.review_quarters;
     sums.set(x.report_id, s);
+  }
+  // القراءة والتثبيت (برامج الكتاب والتثبيت) لا تُحفظ في سطر التقرير: من أعمال الطلاب في الشهر نفسه، وإلا ظهرت حلقات القراءة «0»
+  const circleIds = [...new Set(all.map((r) => r.circle_id))];
+  const next = new Date(`${month}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const { data: works } = circleIds.length
+    ? await supabase.from('student_work').select('circle_id, kind, quarters').in('circle_id', circleIds).in('kind', ['reading', 'tathbeet'])
+        .is('voided_at', null).gte('work_date', month).lt('work_date', next.toISOString().slice(0, 10)).limit(50000)
+    : { data: [] as { circle_id: string; kind: string; quarters: number }[] };
+  const other = new Map<string, { rd: number; tb: number }>();
+  for (const w of works ?? []) {
+    const o = other.get(w.circle_id) ?? { rd: 0, tb: 0 };
+    if (w.kind === 'reading') o.rd += Number(w.quarters);
+    else o.tb += Number(w.quarters);
+    other.set(w.circle_id, o);
   }
   const centerNames = [...new Set([...all.map((r) => r.center), ...(circles ?? []).map((c) => (c.centers as unknown as { name: string } | null)?.name ?? '')].filter(Boolean))].sort();
   const fType = sp.t === 'hifz' || sp.t === 'course' ? sp.t : null;
@@ -110,14 +125,15 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
       </div>
 
       {list.length ? (
-        <DataTable head={['الحلقة', 'الطلاب', 'الحفظ', 'المراجعة', 'الحالة', '']}>
+        <DataTable head={['الحلقة', 'الطلاب', 'الحفظ', 'المراجعة', 'القراءة', 'التثبيت', 'الحالة', '']}>
           {[...byCenter.entries()].map(([center, rs]) => (
             <Fragment key={center}>
               <tr className="bg-navy text-white">
-                <td colSpan={6} className="px-4 py-2 text-start text-sm font-extrabold">{center}</td>
+                <td colSpan={8} className="px-4 py-2 text-start text-sm font-extrabold">{center}</td>
               </tr>
               {rs.map((r) => {
                 const s = sums.get(r.id);
+                const o = other.get(r.circle_id);
                 return (
                   <tr key={r.id} className="hover:bg-paper">
                     <td className={cell}>
@@ -127,6 +143,8 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
                     <td className={`${cell} tabular-nums`}>{r.students}</td>
                     <td className={`${cell} font-bold tabular-nums text-gold-700`}>{formatQuarters(s?.n ?? 0)}</td>
                     <td className={`${cell} font-bold tabular-nums text-ok-fg`}>{formatQuarters(s?.r ?? 0)}</td>
+                    <td className={`${cell} font-bold tabular-nums text-navy`}>{formatQuarters(o?.rd ?? 0)}</td>
+                    <td className={`${cell} font-bold tabular-nums text-navy`}>{formatQuarters(o?.tb ?? 0)}</td>
                     <td className={cell}><Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{r.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge></td>
                     <td className={cell}>
                       <Link prefetch={false} href={`/reports/monthly/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">{r.status === 'approved' ? 'عرض' : 'مراجعة واعتماد'}</Link>
