@@ -110,15 +110,15 @@ class SyncController extends Notifier<SyncState> {
     try {
       final store = await ref.read(storeProvider.future);
       final uid = _db.auth.currentUser?.id;
-      if (store == null || uid == null) return;
+      if (store == null || uid == null || store.userId != uid) return;
       final before = await store.counts();
-      if (quiet && before.queued == 0 && !force) {
+      final device = ref.read(deviceProvider);
+      if (quiet && before.queued == 0 && !force && !device.reports.needsUpdate((user:uid,count:0,oldest:null))) {
         final snap = await store.snapshot();
         final age = snap == null ? null : DateTime.now().difference(DateTime.parse(snap['generated_at'] as String));
         if (age != null && age < const Duration(minutes: 10)) return;
       }
       state = state.copyWith(syncing: true);
-      final device = ref.read(deviceProvider);
       final deviceId = await device.ensureRegistered(uid);
       unawaited(MobileHealth.flush(_db,deviceId));
 
@@ -170,6 +170,16 @@ class SyncController extends Notifier<SyncState> {
         final snap = await ref.read(apiProvider).refreshSnapshot(deviceId,await store.snapshot());
         await store.saveSnapshot(snap);
         changed = true;
+      }
+      // A snapshot is not proof of an empty queue. Include needs_attention,
+      // pending retries and any new work added while this sync was running.
+      if (_db.auth.currentUser?.id != uid) return;
+      final after = await store.counts();
+      if (device.reports.needsUpdate((user:uid,count:after.queued,oldest:after.oldest)) ||
+          (allSent && after.queued > 0)) {
+        if (await device.checkIn(uid,pendingOps:after.queued,oldestPending:after.oldest)) {
+          throw DeviceRevoked();
+        }
       }
       if(allSent)state = state.copyWith(offline: false, lastSyncAt: DateTime.now(), clearError: true);
     } on DeviceRevoked {

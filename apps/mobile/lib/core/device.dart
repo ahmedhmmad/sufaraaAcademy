@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../data/api.dart';
 import 'config.dart';
+import 'queue_report.dart';
 
 /// الرسالة الموقَّعة لكل عملية: كما `signedMessage` في apps/web/lib/server/sync-push.ts.
 Future<List<int>> signedMessage(String opId, String userId, String payload) async {
@@ -20,6 +21,7 @@ class DeviceService {
   DeviceService(this._api, {FlutterSecureStorage? storage}) : _storage = storage ?? const FlutterSecureStorage();
 
   final TeacherApi _api;
+  final reports = QueueReports();
   final FlutterSecureStorage _storage;
 
   String _seedKey(String userId) => 'device_seed_$userId';
@@ -64,9 +66,11 @@ class DeviceService {
 
   /// بعد الدخول وعند كل مزامنة (كل 15 دقيقة على الأكثر): نبضة بعدد المعلّق وأقدمه (07 §7). يعيد true إن كان الجهاز ملغى.
   Future<bool> checkIn(String userId, {int pendingOps = 0, DateTime? oldestPending, String? fcmToken}) async {
-    final deviceId = await ensureRegistered(userId);
-    final beat = await _api.heartbeat(deviceId, appVersion: appVersion, pendingOps: pendingOps, oldestPendingAt: oldestPending, fcmToken: fcmToken);
-    return beat['revoked'] == true;
+    return reports.send((user: userId, count: pendingOps, oldest: oldestPending), () async {
+      final deviceId = await ensureRegistered(userId);
+      final beat = await _api.heartbeat(deviceId, appVersion: appVersion, pendingOps: pendingOps, oldestPendingAt: oldestPending, fcmToken: fcmToken);
+      return beat['revoked'] == true;
+    });
   }
 
   /// توقيع عملية بمفتاح الجهاز (07 §1): `op_id\nuser_id\nsha256(payload)`، كما يتحقق /api/v1/sync/push.

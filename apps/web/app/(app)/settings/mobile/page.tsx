@@ -5,7 +5,7 @@ import { can } from '@/lib/me';
 import { ListHeader } from '@/components/ListKit';
 import { Notice, btnPrimary } from '@/components/ui';
 
-type Stats = {version:string; active:number; pending:number; registered:number; metrics:Record<string,number>|null};
+type Stats = {version:string; active:number; pending:number; unconfirmed?:number; registered:number; metrics:Record<string,number>|null};
 async function save(form:FormData){
   'use server';
   const {supabase,me}=await requireSession();
@@ -33,7 +33,8 @@ export default async function MobilePage({searchParams}:{searchParams:Promise<{r
   const avg=(k:string)=>{const n=m[k+'_n']??0;return n?Math.round((m[k+'_ms']??0)/n)+' ('+n+')':'—';};
   return <section className="space-y-2 rounded-xl border bg-white p-5" key={row.version}>
    <h2 className="text-lg font-bold">الإصدار <bdi>{row.version}</bdi></h2>
-   <p>الأجهزة النشطة {row.active??0} · برمز إشعارات {row.registered??0} · عمليات معلّقة عند آخر اتصال {row.pending??0}</p>
+   <p>الأجهزة النشطة {row.active??0} · برمز إشعارات {row.registered??0} · معلّقة حسب آخر بلاغ {row.pending??0}</p>
+   {!!row.unconfirmed && <p className="rounded-lg bg-amber-50 p-2 text-sm text-amber-950">بلاغات سابقة عن {row.unconfirmed} من العمليات. جرت مزامنة بعدها ولم يصل عدد محدّث من الجهاز. تحقّق من شاشة المزامنة قبل إعادة أي تسجيل.</p>}
    <p>حتى إطار الرئيسية {avg('boot')} · فتح الحلقة {avg('circle')} · تأكيد الحفظ {avg('save')}</p>
    <p>أخطاء الشبكة {m.network??0} · المزامنة {m.sync_error??0} · رفض {(m.rejected??0)+(m.invalid??0)} · تعارض {m.conflict??0}</p>
    <p>إشعارات قبلها Firebase {m.fcm_sent??0} · إعادة محاولة {m.fcm_retry??0} · رمز منتهي {m.fcm_unregistered??0}</p>
