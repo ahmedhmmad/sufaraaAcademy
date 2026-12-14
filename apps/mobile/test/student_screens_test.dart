@@ -1,4 +1,10 @@
 // شاشات م-ب (D158): تسجيل الحفظ بالتصميم الجديد، وصفحة الطالب ببطاقاتها، ونموذجه
+import 'dart:async';
+import 'package:sufaraa_app/core/local_store.dart';
+import 'package:sufaraa_app/core/sync.dart';
+import 'package:sufaraa_app/data/outbox_op.dart';
+import 'package:sufaraa_app/data/api.dart';
+import 'package:sufaraa_app/data/local_views.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +17,50 @@ import 'package:sufaraa_app/features/students/student_screen.dart';
 import 'package:sufaraa_app/features/today/circle_screen.dart';
 import 'package:sufaraa_app/features/today/work_screen.dart';
 import 'package:sufaraa_app/theme/brand.dart';
+
+class _WorkStore extends Fake implements LocalStore {
+  _WorkStore(this.status);
+  final String status;
+  @override
+  String get userId => 'teacher';
+  @override
+  Future<OutboxOp?> op(String opId) async => OutboxOp(
+    seq: 1, opId: opId, opType: OutboxOp.workCreate, status: status,
+    createdAt: DateTime.utc(2026), payload: {},
+  );
+  @override
+  bool wasApplied(String id) => false;
+}
+
+class _WorkSync extends SyncController {
+  @override
+  SyncState build() => const SyncState(queued: 0);
+  @override
+  Future<void> syncSubmission() async {}
+}
+
+class _WorkActions extends Fake implements OfflineActions {
+  @override
+  Future<String> createWork({bool deferSync = false, required String circleId,
+    required String date, required String studentId, required String kind,
+    required double quarters, int? startIdx, int? endIdx, String? note, String? fulfills}) async => 'work';
+}
+
+class _HistoryApi extends Fake implements TeacherApi {
+  int summaries = 0;
+  @override
+  Future<Object?> queueGuardianSummary(String studentId, String circleId, String date) async {
+    summaries++;
+    return null;
+  }
+  final history = Completer<Map<String,dynamic>>();
+  String? program;
+  @override
+  Future<Map<String,dynamic>> studentWork(String studentId,{String? cursor, int limit=30, String? program}) {
+    this.program=program;
+    return history.future;
+  }
+}
 
 final _circleDay = {
   'circle': {'id': 'c1', 'name': 'حلقة أم الدرداء', 'type': 'hifz'},
@@ -80,6 +130,74 @@ void main() {
     t.view.devicePixelRatio = 2;
     await t.pumpWidget(_app(w, day: day));
     await t.pumpAndSettle();
+  }
+
+  for (final status in ['rejected','conflict','pending','applied']) {
+    testWidgets('save feedback follows $status even when queue is empty', (t) async {
+      final api = _HistoryApi()..history.complete({'items':[]});
+      final day = {..._circleDay, 'students': [
+        <String,dynamic>{...((_circleDay['students'] as List).first as Map).cast<String,dynamic>(),
+          'attendance':{'status':'present'}, 'program':'arabic_reading',
+          'program_info':{'measure':'book','book_pages':100,'name':'قراءة عربية'}},
+      ]};
+      t.view.physicalSize = const Size(860, 5200);
+      t.view.devicePixelRatio = 2;
+      await t.pumpWidget(ProviderScope(overrides:[
+        apiProvider.overrideWithValue(api),
+        currentUidProvider.overrideWithValue('teacher'),
+        storeProvider.overrideWith((ref) async => _WorkStore(status)),
+        offlineActionsProvider.overrideWithValue(_WorkActions()),
+        syncProvider.overrideWith(_WorkSync.new),
+        localViewsProvider.overrideWith((ref) async => LocalViews({'circles':[]}, [])),
+      ],child:_app(const WorkScreen(circleId:'c1',studentId:'s1'), day:day)));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).at(0), '25');
+      await t.enterText(find.byType(TextField).at(1), '26');
+      await t.tap(find.text('حفظ فقط'));
+      await t.pumpAndSettle();
+      expect(api.summaries, status == 'applied' ? 1 : 0);
+      expect(find.textContaining('بنجاح'), status == 'applied' ? findsOneWidget : findsNothing);
+      if(status == 'pending') expect(find.textContaining('على الجهاز'), findsOneWidget);
+      if(status == 'rejected' || status == 'conflict') {
+        expect(find.textContaining('راجع المزامنة'),findsWidgets);
+        expect(find.text('26'),findsOneWidget);
+      }
+    });
+  }
+
+  for (final unavailable in [false,true]) {
+    testWidgets('reading waits for history before save, offline=$unavailable', (t) async {
+      final api = _HistoryApi();
+      final day = {..._circleDay, 'students': [
+        <String,dynamic>{...((_circleDay['students'] as List).first as Map).cast<String,dynamic>(),
+          'program':'arabic_reading','program_info':{'measure':'book','book_pages':100,'name':'قراءة عربية'}},
+      ]};
+      t.view.physicalSize = const Size(860, 5200);
+      t.view.devicePixelRatio = 2;
+      await t.pumpWidget(ProviderScope(overrides:[
+        apiProvider.overrideWithValue(api),
+        localViewsProvider.overrideWith((ref) async => LocalViews({'circles':[]}, [])),
+      ],child:_app(const WorkScreen(circleId:'c1',studentId:'s1'), day:day)));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).at(0), '25');
+      await t.enterText(find.byType(TextField).at(1), '26');
+      await t.tap(find.text('حفظ فقط'));
+      await t.pump();
+      expect(find.text('نطاق متداخل'),findsNothing);
+      expect(api.program,'arabic_reading');
+      if(unavailable) {
+        api.history.completeError(StateError('offline'));
+      } else {
+        api.history.complete({'items':[<String,dynamic>{'id':'old','kind':'reading','start_idx':24,'end_idx':25,'work_date':'2026-11-22'}]});
+      }
+      // The save spinner keeps animating behind the confirmation dialog.
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text(unavailable ? 'تعذّر التحقق من السجل السابق':'نطاق متداخل'),findsOneWidget);
+      if(!unavailable) expect(find.textContaining('الصفحة 25'),findsOneWidget);
+      await t.tap(find.text('مراجعة').last);
+      await t.pumpAndSettle();
+    });
   }
 
   testWidgets('تسجيل الحفظ: الحضور حاضر افتراضياً، وأزرار المقدار تملأ الحقل، والواجب مطوي، والسجل تبويب', (t) async {

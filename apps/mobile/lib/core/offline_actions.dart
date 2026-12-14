@@ -37,11 +37,11 @@ class OfflineActions {
 
   /// حضور طلاب (والملاحظة في الدورة). الإصدار المقروء من اللقطة لكل طالب: تعديل غيرك بعده يعود تعارضاً (ف-4).
   /// [missed]: «لم يحفظ / لم يراجع» (D185)؛ null يبقي المحفوظ.
-  Future<void> saveAttendance(String circleId, String date, List<({String studentId, String status, String? note, bool withNote})> items,
-      {List<String>? missed, bool withActivity = false, String? activity}) async {
+  Future<String> saveAttendance(String circleId, String date, List<({String studentId, String status, String? note, bool withNote})> items,
+      {bool deferSync = false, List<String>? missed, bool withActivity = false, String? activity}) async {
     final store = await _store;
     final views = await _views;
-    await store.enqueueAttendance(circleId, date, [
+    final id = await store.enqueueAttendance(circleId, date, [
       for (final i in items)
         {
           'student_id': i.studentId,
@@ -53,7 +53,8 @@ class OfflineActions {
           'base_version': ?views.attendanceVersion(circleId, date, i.studentId),
         },
     ]);
-    await _done();
+    if (!deferSync) await _done();
+    return id;
   }
 
   /// مسح حضور طلاب في اليوم (ضغطة ثانية على حالتهم، طلب المالك 2026-12-08): على الجهاز فوراً ويُرسل عند الاتصال.
@@ -132,7 +133,8 @@ class OfflineActions {
     await _done();
   }
 
-  Future<void> createWork({
+  Future<String> createWork({
+    bool deferSync = false,
     required String circleId,
     required String date,
     required String studentId,
@@ -163,7 +165,8 @@ class OfflineActions {
       workDate: date,
       opId: id,
     );
-    await _done();
+    if (!deferSync) await _done();
+    return id;
   }
 
   /// إلغاء عمل: ما زال على الجهاز ولم يُرسل يُحذف من الطابور، وإلا يُرسل الإلغاء بالإصدار المقروء.

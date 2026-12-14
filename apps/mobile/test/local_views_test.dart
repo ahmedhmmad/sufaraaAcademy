@@ -75,6 +75,20 @@ OutboxOp op(String type, Map<String, dynamic> payload, {String? circleId, String
     );
 
 void main() {
+  test('offline overlap includes unsent reading in its own program and respects local cancellations', () {
+    final snap = snapshot(DateTime.now())..['can_record_past_day'] = true;
+    final c = (snap['circles'] as List).first as Map;
+    ((c['students'] as List).first as Map)['program'] = 'arabic_reading';
+    final pending = op(OutboxOp.workCreate, {'p_student':s1,'p_kind':'reading',
+        'p_start_idx':24,'p_end_idx':25,'p_quarters':8},circleId:circle,date:'2026-11-20');
+    final views = LocalViews(snap,[pending]);
+    expect(views.workHistory(circle,s1,'arabic_reading',pendingOnly:false).single['end_idx'],25);
+    expect(views.workHistory(circle,s1,'arabic_reading',pendingOnly:true).single['end_idx'],25);
+    expect(views.workHistory(circle,s2,'arabic_reading',pendingOnly:false),isEmpty);
+    final cancel = op(OutboxOp.workVoid,{'p_work_op':pending.opId},circleId:circle,date:'2026-11-20');
+    expect(LocalViews(snap,[pending,cancel]).workHistory(circle,s1,'arabic_reading',pendingOnly:false),isEmpty);
+  });
+
   final gen = DateTime(2026, 11, 20, 8); // الجمعة
   final now = DateTime(2026, 11, 20, 10);
 

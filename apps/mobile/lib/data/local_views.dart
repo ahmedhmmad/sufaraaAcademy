@@ -1,4 +1,5 @@
 import '../core/errors.dart';
+import '../core/program_filter.dart';
 import 'outbox_op.dart';
 
 /// العرض على الجهاز (spec/53 §2.1): «يومي» و«الحلقة اليوم» وورقة الاختبار تُبنى من آخر لقطة (teacher_offline_snapshot)
@@ -159,6 +160,34 @@ class LocalViews {
 
   Map<String, dynamic>? circle(String id) => _circles.where((c) => c['id'] == id).firstOrNull;
 
+  /// Reuse the day overlay so cancelled and edited offline work matches the screen.
+  List<Map<String, dynamic>> workHistory(String circleId, String studentId, String program,
+      {required bool pendingOnly}) {
+    final circleData = circle(circleId);
+    if (circleData == null) return [];
+    final days = <String>{
+      if (!pendingOnly)
+        for (final w in (circleData['work'] as List? ?? const []).cast<Map>())
+          if (w['student_id'] == studentId && w['work_date'] is String) w['work_date'] as String,
+      for (final op in ops)
+        if (op.circleId == circleId && op.workDate != null &&
+            (op.opType == OutboxOp.workCreate || op.opType == OutboxOp.workUpdate)) op.workDate!,
+    }.toList()..sort((a, b) => b.compareTo(a));
+    final rows = <Map<String, dynamic>>[];
+    final now = DateTime.now();
+    for (final date in days) {
+      final day = circleDay(circleId, date, now);
+      for (final s in (day['students'] as List).cast<Map>()) {
+        if (s['student_id'] != studentId) continue;
+        for (final w in (s['work'] as List).cast<Map<String, dynamic>>()) {
+          if (pendingOnly && w['pending'] != true && w['op_id'] == null) continue;
+          if (samePrograms(w['program'] as String?, program)) rows.add(w);
+        }
+      }
+    }
+    return rows;
+  }
+
   /// شكل list_circle_day.
   Map<String, dynamic> circleDay(String circleId, String date, DateTime now) {
     final c = circle(circleId);
@@ -272,7 +301,8 @@ class LocalViews {
         if (weeklyMode) 'weekly': weeks[sid]?[date],
         'work': [
           for (final w in [...works, ...pendingWork])
-            if (w['student_id'] == sid && !voided.contains(w['id'])) (edits[w['id']] ?? const <OutboxOp>[]).fold(w, _edited),
+            if (w['student_id'] == sid && !voided.contains(w['id'])) (edits[w['id']] ?? const <OutboxOp>[]).fold(
+              w['op_id'] == null ? w : {...w, 'program': s['program']}, _edited),
         ],
         'open_assignments': ((s['open_assignments'] as List?) ?? const []).where((a) => !fulfilled.contains((a as Map)['id'])).toList(),
       });

@@ -13,6 +13,7 @@ import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
 import '../../core/quran.dart';
 import '../../core/sync.dart';
+import '../../core/save_receipt.dart';
 import '../../core/program_filter.dart';
 import '../../core/work_overlap.dart';
 import '../../core/work_void.dart' show WorkEdit;
@@ -250,40 +251,56 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   /// الأعمال الملغاة من هذه الشاشة (المعرّف ← آية النهاية): البداية المقترحة وآخر ما سُجّل يعودان لما قبلها فوراً
   final _voided = <String, int?>{};
 
-  Future<List<Map<String, dynamic>>> _loadPast() async {
+  int _historyRequest = 0;
+  String? _historyProgram;
+  bool _historyFailed = false;
+
+  Future<List<Map<String, dynamic>>> _loadPast({String? forProgram}) async {
+    final request = ++_historyRequest;
+    _historyFailed = false;
+    _historyProgram = null;
     try {
       // برنامج الطالب في هذه الحلقة (spec/106): السجل والبداية من أعمال برنامجه فقط، مرشّحة في الخادم لا بعد جلب محدود
-      String? program;
-      try {
+      String? program = forProgram;
+      if (program == null) {
         final day = await ref.read(circleDayProvider(widget.circleId).future);
-        program = ((day['students'] as List?) ?? const []).cast<Map>().where((x) => x['student_id'] == widget.studentId).firstOrNull?['program'] as String?;
-      } catch (_) {}
-      program ??= 'hifz';
+        final student = ((day['students'] as List?) ?? const []).cast<Map>()
+            .where((x) => x['student_id'] == widget.studentId).first;
+        program = student['program'] as String? ?? 'hifz';
+      }
+      if (!mounted || request != _historyRequest) return const [];
       final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30, program: program);
       final items = (page['items'] as List).cast<Map<String, dynamic>>().toList();
       // ما ألغاه المعلم ولم يصل إلغاؤه للخادم بعد (بلا اتصال) لا يُحسب منه شيء
       items.removeWhere((w) => _voided.containsKey(w['id']));
-      int? server;
-      try {
-        final r = await ref.read(apiProvider).nextWorkStart(widget.studentId, program: program);
-        // بلا أساس (لا موضع ولا رصد ولا نطاق مستورد) يعيد الخادم أول المصحف أو أول جزء البداية: لا يُقدَّم على نطاق التقرير
-        final last = (r['last_end_idx'] as num?)?.toInt();
-        if (last != null && !_voided.containsValue(last)) server = (r['start_idx'] as num?)?.toInt();
-      } catch (_) {}
-      ReportStart? report;
-      try {
-        if (program == 'hifz') report = latestReportStart(_q, await ref.read(apiProvider).reportNotes(widget.circleId, widget.studentId));
-      } catch (_) {}
-      if (mounted) {
-        setState(() {
-          _pastData = items;
-          _serverStart = server;
-          _reportStart = report;
-        });
-      }
+      if (!mounted || request != _historyRequest) return const [];
+      _historyProgram = program;
+      setState(() => _pastData = items);
+      unawaited(_loadSuggestions(program, request));
       return items;
     } catch (_) {
+      if (request == _historyRequest) _historyFailed = true;
       return const [];
+    }
+  }
+
+  Future<void> _loadSuggestions(String program, int request) async {
+    int? server;
+    try {
+      final r = await ref.read(apiProvider).nextWorkStart(widget.studentId, program: program);
+      // بلا أساس (لا موضع ولا رصد ولا نطاق مستورد) يعيد الخادم أول المصحف أو أول جزء البداية: لا يُقدَّم على نطاق التقرير
+      final last = (r['last_end_idx'] as num?)?.toInt();
+      if (last != null && !_voided.containsValue(last)) server = (r['start_idx'] as num?)?.toInt();
+    } catch (_) {}
+    ReportStart? report;
+    try {
+      if (program == 'hifz') report = latestReportStart(_q, await ref.read(apiProvider).reportNotes(widget.circleId, widget.studentId));
+    } catch (_) {}
+    if (mounted && request == _historyRequest) {
+      setState(() {
+        _serverStart = server;
+        _reportStart = report;
+      });
     }
   }
 
@@ -360,6 +377,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   /// يُحفظ على الجهاز ويُرسل عند الاتصال (F2): الحضور أولاً ثم الأعمال، بترتيب الطابور.
   /// إتمام الجزء يحسبه الخادم: التهنئة تظهر إن أُرسل الآن.
   Future<void> _save(Map<String, dynamic> student, List<Map<String, dynamic>> all, bool course, {required bool next}) async {
+    if (_busy) return;
     final actions = ref.read(offlineActionsProvider);
     final date = ref.read(selectedYmdProvider);
     setState(() {
@@ -392,14 +410,28 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         if (ok != true) return;
       }
       // تداخل مع عمل سابق من النوع نفسه (البقرة 1–25 بعد 1–20)، ومنه ما سُجّل اليوم في حلقة أخرى: قد يكون مقصوداً، فيؤكده المعلم
+      final program = student['program'] as String? ?? 'hifz';
+      final ranged = works.any((w) => w.start != null && w.end != null);
+      if (ranged && _historyProgram != program) {
+        if (_historyFailed || _historyProgram != null) _past = _loadPast(forProgram: program);
+        await _past?.timeout(const Duration(seconds: 5), onTimeout: () => const []);
+        if (!mounted) return;
+      }
+      final verified = _historyProgram == program;
+      final local = ranged
+          ? ref.read(localViewsProvider).value?.workHistory(widget.circleId, widget.studentId, program, pendingOnly: verified)
+          : null;
       final past = <PastRange>[
-        for (final w in [..._ofStudentProgram(student), ..._pastData])
-          (kind: '${w['kind']}', start: (w['start_idx'] as num?)?.toInt(), end: (w['end_idx'] as num?)?.toInt(), date: '${w['work_date'] ?? date}'),
+        for (final w in [..._ofStudentProgram(student), ...?local, if (verified) ..._pastData])
+          if (!_voided.containsKey(w['id']))
+            (kind: '${w['kind']}', start: (w['start_idx'] as num?)?.toInt(), end: (w['end_idx'] as num?)?.toInt(), date: '${w['work_date'] ?? date}'),
       ];
+      var warned = false;
       for (final w in works) {
         if (w.start == null || w.end == null) continue;
         final hit = findOverlap(_q, w.kind, w.start!, w.end!, past);
         if (hit == null || !mounted) continue;
+        warned = true;
         final ok = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
@@ -413,6 +445,20 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         );
         if (ok != true) return;
       }
+      if (ranged && !verified && !warned && mounted) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('تعذّر التحقق من السجل السابق'),
+            content: const Text('فُحصت البيانات المتاحة على الجهاز فقط. قد يتداخل التسجيل مع عمل سابق. هل تريد المتابعة؟'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('مراجعة')),
+              TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('متابعة الحفظ')),
+            ],
+          ),
+        );
+        if (proceed != true) return;
+      }
       if (works.isNotEmpty && status != 'present') {
         throw _FormError(ErrorDictionary.instance.messageFor('invalid_state', reason: 'student_absent_or_excused'));
       }
@@ -424,12 +470,18 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         throw _FormError(_weekly ? 'أدخل إنجاز الأسبوع: من سورة/آية إلى سورة/آية أو الصفحات' : 'اختر حضور اليوم أو مقدار الحفظ أو المراجعة');
       }
       final before = (student['progress'] as Map?)?['current_juz'];
+      if (!mounted) return;
+      final store = await ref.read(storeProvider.future);
+      if (!mounted) return;
+      if (store == null) throw _FormError('تأكد من تسجيل الدخول قبل حفظ السجل.');
+      final operationIds = <String>[];
       if (attChanged || missedChanged) {
-        await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)],
-            missed: missedChanged && !act ? missed : null, withActivity: act || recAct != null, activity: act ? actText : null);
+        operationIds.add(await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)],
+            missed: missedChanged && !act ? missed : null, withActivity: act || recAct != null, activity: act ? actText : null, deferSync: true));
       }
       for (final w in works) {
-        await actions.createWork(
+        operationIds.add(await actions.createWork(
+          deferSync: true,
           circleId: widget.circleId,
           date: date,
           studentId: widget.studentId,
@@ -439,13 +491,33 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           endIdx: w.end,
           note: _note.text,
           fulfills: w.fulfills,
-        );
+        ));
       }
-      // إن وُجد اتصال: نرسل الآن لنعرض إتمام الجزء من الخادم
-      await ref.read(syncProvider.notifier).syncNow().timeout(const Duration(seconds: 8), onTimeout: () {});
+      if (!mounted) return;
+      await ref.read(syncProvider.notifier).syncSubmission().timeout(const Duration(seconds: 8), onTimeout: () {});
+      if (!mounted || ref.read(currentUidProvider) != store.userId) return;
+      final receipt = await saveReceipt(operationIds, store.op, store.wasApplied);
+      if (!mounted) return;
+      if (receipt.state == SaveState.review || receipt.state == SaveState.unknown) {
+        final op = receipt.problem;
+        final err = op?.error;
+        final details = (err?['details'] as Map?)?.cast<String, dynamic>();
+        final reason = err == null ? null : ApiError(err['code'] as String? ?? 'internal',
+            reason: details?['reason'] as String?, details: details).message;
+        final summary = switch (op?.status) {
+          'conflict' => 'تعارض التسجيل مع تعديل آخر.',
+          'rejected' || 'invalid' => 'رفض الخادم جزءًا من التسجيل أو كله.',
+          'needs_attention' => 'توقفت محاولات الإرسال.',
+          _ => 'تعذّر تأكيد نتيجة التسجيل.',
+        };
+        final message = [summary, ?reason, 'راجع المزامنة قبل إعادة التسجيل.'].join(' ');
+        showToast(context, message, error: true);
+        throw _FormError(message);
+      }
+      final synced = receipt.state == SaveState.confirmed;
       // الإنجاز اليومي لولي الأمر (D146، D185): بعد وصول السجل للخادم؛ بلا اتصال أو بلا رقم لا شيء
       if (_sendGuardian && _guardianPhone != false && status == 'present' && (works.isNotEmpty || missed.isNotEmpty || act)
-          && ref.read(syncProvider).queued == 0) {
+          && synced) {
         try {
           await ref.read(apiProvider).queueGuardianSummary(widget.studentId, widget.circleId, date);
         } catch (_) {}
@@ -460,9 +532,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       // التهنئة لإتمام جزء فقط: الانتقال إلى الجزء التالي في اتجاه الطالب. القفزة (مثل 2 ← 22) تصحيح من الخادم
       // لنسخة قديمة على الجهاز (إعادة الحساب من الموضع، D174/D185) لا إتمام، فلا تهنئة
       final dir = (student['progress'] as Map?)?['direction'] as String?;
-      if (before is num && after is num && after - before == (dir == 'desc' ? -1 : 1)) await _celebrate(before.toInt(), after.toInt());
+      if (synced && before is num && after is num && after - before == (dir == 'desc' ? -1 : 1)) await _celebrate(before.toInt(), after.toInt());
       if (!mounted) return;
-      final synced = ref.read(syncProvider).queued == 0;
       showToast(context, synced ? 'تم حفظ سجل ${student['name']} بنجاح' : 'حُفظ سجل ${student['name']} على الجهاز، ويُرسل عند الاتصال');
       _reset();
       if (next) {
@@ -474,9 +545,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         }
       }
     } on _FormError catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = ApiError.from(e).message);
+      if (mounted) setState(() => _error = ApiError.from(e).message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -9,6 +9,7 @@ import '../data/outbox_op.dart';
 import 'attendance_tap.dart';
 import 'config.dart';
 import 'local_store.dart';
+import 'save_receipt.dart';
 import 'providers.dart';
 import 'push_channel.dart';
 import 'work_void.dart';
@@ -165,10 +166,13 @@ class SyncController extends Notifier<SyncState> {
       }
     } finally {
       state = state.copyWith(syncing: false);
-      await refreshCounts();
-      if (changed) ref.read(dataVersionProvider.notifier).bump();
-      _running = null;
-      run.complete();
+      try {
+        await refreshCounts();
+        if (changed) ref.read(dataVersionProvider.notifier).bump();
+      } finally {
+        _running = null;
+        run.complete();
+      }
     }
   }
 
@@ -215,12 +219,16 @@ class SyncController extends Notifier<SyncState> {
     final serverTime = DateTime.parse(body['server_time'] as String);
     var stopped = false;
     final retry = <OutboxOp>[];
-    for (final r in ((body['results'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
-      final opId = r['op_id'] as String;
-      final o = batch.firstWhere((b) => b.opId == opId);
-      switch (r['status']) {
+    final results = <String, Map<String, dynamic>>{
+      for (final r in ((body['results'] as List?) ?? const []).whereType<Map<String, dynamic>>())
+        if (r['op_id'] is String) r['op_id'] as String: r,
+    };
+    for (final o in batch) {
+      final opId = o.opId;
+      final r = results[opId] ?? const <String, dynamic>{};
+      final status = syncResultStatus(r);
+      switch (status) {
         case 'applied':
-        case 'duplicate':
           // مراجعة 3: حضور تخطّى الخادم بعض طلابه (لم يُعَد «مسجّلاً») يظهر في المراجعة لا مطبَّقاً بصمت
           final skipped = skippedAttendanceError(o.opType, r);
           if (skipped != null) {
@@ -231,7 +239,7 @@ class SyncController extends Notifier<SyncState> {
         case 'conflict':
         case 'rejected':
         case 'invalid':
-          await store.markResult(opId, r['status'] as String, r);
+          await store.markResult(opId, status, r);
         default: // retry_later و skipped: تبقى بالترتيب وتنتظر المهلة
           stopped = true;
           retry.add(o);
@@ -269,6 +277,14 @@ class SyncController extends Notifier<SyncState> {
     await ref.read(deviceProvider).wipe(uid);
     await clearPushDevice();
     await ref.read(supabaseProvider).auth.signOut();
+  }
+
+  /// A sync already fetching its snapshot may have missed this submission.
+  Future<void> syncSubmission() async {
+    ref.read(dataVersionProvider.notifier).bump();
+    final previous = _running;
+    if (previous != null) await previous.future;
+    await syncNow();
   }
 
   /// بعد كل حفظ: ترسل فوراً إن وُجد اتصال، والعرض يتحدث في الحالتين.

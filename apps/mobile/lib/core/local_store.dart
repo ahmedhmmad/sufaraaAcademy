@@ -19,6 +19,10 @@ class LocalStore {
 
   final String userId;
   final Database _db;
+  // Keep only IDs, scoped to the current signed-in store. Snapshot cleanup
+  // may remove the applied row before the save screen checks its receipt.
+  final _recentlyApplied = <String>{};
+  bool wasApplied(String id) => _recentlyApplied.contains(id);
   static const _uuid = Uuid();
   static const _secure = FlutterSecureStorage();
 
@@ -263,17 +267,23 @@ class LocalStore {
         }
       });
 
-  Future<void> markResult(String opId, String status, Map<String, dynamic> result, {DateTime? appliedAt}) => _db.update(
-        'outbox',
-        {
-          'status': status,
-          'result': jsonEncode(result),
-          'applied_at': appliedAt?.toUtc().toIso8601String(),
-          'last_error': null,
-        },
-        where: 'op_id = ?',
-        whereArgs: [opId],
-      );
+  Future<void> markResult(String opId, String status, Map<String, dynamic> result, {DateTime? appliedAt}) async {
+    final changed = await _db.update(
+      'outbox',
+      {
+        'status': status,
+        'result': jsonEncode(result),
+        'applied_at': appliedAt?.toUtc().toIso8601String(),
+        'last_error': null,
+      },
+      where: 'op_id = ?',
+      whereArgs: [opId],
+    );
+    if (changed == 1 && status == 'applied') {
+      _recentlyApplied.add(opId);
+      if (_recentlyApplied.length > 512) _recentlyApplied.remove(_recentlyApplied.first);
+    }
+  }
 
   /// المعلم اطّلع على المرفوض أو التعارض واختار إبقاء ما في الخادم: يُخفى (نسخته في الخادم باقية).
   Future<void> dismiss(String opId) => _db.update('outbox', {'status': 'dismissed'}, where: 'op_id = ?', whereArgs: [opId]);
