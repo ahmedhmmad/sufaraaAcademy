@@ -1,7 +1,7 @@
 -- تقرير شهر مضى لطالب تغيّر برنامجه بعده (بلاغ المالك 2026-12-14): يُقارن ببرنامجه في ذلك الشهر (D237)،
 -- ولا يمس برنامجه الحالي ولا الأشهر التالية.
 begin;
-select plan(9);
+select plan(10);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal2', 'role', 'authenticated')::text, true)
@@ -44,6 +44,7 @@ update ctx set v = public.teacher_sheet_context('ba000000-0000-0000-0000-0000000
 select is((select x ->> 'program' from ctx, jsonb_array_elements(v -> 'students') x where x ->> 'name' = 'طالب غيّر برنامجه'), 'arabic_reading', 'السياق: برنامجه في شهر التقرير');
 select is((select x ->> 'program_now' from ctx, jsonb_array_elements(v -> 'students') x where x ->> 'name' = 'طالب غيّر برنامجه'), 'hifz', 'وبرنامجه اليوم');
 select is((select (v ->> 'past_month')::boolean from ctx), true, 'والشهر ماضٍ');
+select is((select (x ->> 'book_pages')::int from ctx, jsonb_array_elements(v -> 'circle_programs') x where x ->> 'code' = 'arabic_reading'), 42, 'وعدد صفحات كتاب البرنامج');
 reset role;
 
 -- ---------------------------------------------------------------- الإدارة ترفع الشهر الماضي
