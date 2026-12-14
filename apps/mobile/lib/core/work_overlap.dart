@@ -26,10 +26,22 @@ bool rangesOverlap(Quran q, int s1, int e1, int s2, int e2) {
 /// أحدث عمل سابق من النوع نفسه يتداخل نطاقه مع النطاق الجديد ([past] الأحدث أولاً).
 PastRange? findOverlap(Quran q, String kind, int start, int end, Iterable<PastRange> past) {
   for (final p in past) {
-    if (p.kind == kind && p.start != null && p.end != null && rangesOverlap(q, start, end, p.start!, p.end!)) return p;
+    if (p.kind != kind || p.start == null || p.end == null) continue;
+    if (kind == 'reading') {
+      if (start <= p.end! && p.start! <= end) return p;
+    } else if (rangesOverlap(q, start, end, p.start!, p.end!)) {
+      return p;
+    }
   }
   return null;
 }
 
-String overlapWarning(Quran q, String label, int start, int end, PastRange hit) =>
-    '$label: ${q.formatRange(start, end)} يتداخل مع ما سُجّل له يوم ${hit.date} (${q.formatRange(hit.start, hit.end)}). هل تحفظه مع ذلك؟';
+String overlapWarning(Quran q, String label, int start, int end, PastRange hit) {
+  if (hit.kind == 'reading') {
+    final first = start > hit.start! ? start : hit.start!;
+    final last = end < hit.end! ? end : hit.end!;
+    final pages = first == last ? 'الصفحة $first' : 'الصفحات من $first إلى $last';
+    return '$label: سبق تسجيل $pages يوم ${hit.date}. هل تريد حفظ القراءة مع ذلك؟';
+  }
+  return '$label: ${q.formatRange(start, end)} يتداخل مع ما سُجّل له يوم ${hit.date} (${q.formatRange(hit.start, hit.end)}). هل تحفظه مع ذلك؟';
+}

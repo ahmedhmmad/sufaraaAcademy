@@ -10,6 +10,23 @@ void main() {
   final q = Quran.parse(File('assets/quran-surahs.json').readAsStringSync());
   int i(int s, int a) => q.index(s, a)!;
 
+  for (final page in [25, 31]) {
+    test('تداخل قراءة الكتاب عند الصفحة $page لا يعرض آيات', () {
+      final past = <PastRange>[(kind: 'reading', start: page - 1, end: page, date: '2026-12-13')];
+      final hit = findOverlap(q, 'reading', page, page + 1, past);
+      final warning = overlapWarning(q, 'قراءة', page, page + 1, hit!);
+      expect(warning, contains('الصفحة $page'));
+      expect(warning, isNot(contains('البقرة')));
+      expect(findOverlap(q, 'reading', page + 1, page + 2, past), isNull);
+      expect(findOverlap(q, 'new_memorization', page, page + 1, past), isNull);
+    });
+  }
+
+  test('تقاطع عدة صفحات يعرض الجزء المشترك فقط', () {
+    const hit = (kind: 'reading', start: 20, end: 25, date: '2026-12-13');
+    expect(overlapWarning(q, 'قراءة', 23, 28, hit), contains('من 23 إلى 25'));
+  });
+
   test('البقرة 1–25 بعد 1–20 متداخل، و21–30 غير متداخل، والآية المشتركة تداخل', () {
     expect(rangesOverlap(q, i(2, 1), i(2, 25), i(2, 1), i(2, 20)), isTrue);
     expect(rangesOverlap(q, i(2, 21), i(2, 30), i(2, 1), i(2, 20)), isFalse);
