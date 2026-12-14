@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/attendance_tap.dart';
 import '../../core/errors.dart';
+import '../../core/mobile_health.dart';
 import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
 import '../../core/sync.dart';
@@ -52,6 +53,7 @@ class CircleScreen extends ConsumerStatefulWidget {
 }
 
 class _CircleScreenState extends ConsumerState<CircleScreen> {
+  final _openTime=Stopwatch()..start();
   /// تعديلات لم تُحفظ بعد: معرّف الطالب ← الحالة
   final Map<String, String> _pending = {};
   /// spec/101: حضور الأسبوع غير المحفوظ (الحضور، الغياب)
@@ -392,6 +394,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   List<Map<String, dynamic>> _students(Map<String, dynamic> d) => sortByEnrollmentState((d['students'] as List).cast<Map<String, dynamic>>());
 
   Widget _body(Map<String, dynamic> d) {
+    if(_openTime.isRunning) WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) MobileHealth.sample('circle',_openTime); });
     final circle = d['circle'] as Map<String, dynamic>;
     final students = _students(d);
     final type = circle['type'] as String? ?? 'hifz';
@@ -635,7 +638,7 @@ class _WeekRow extends StatelessWidget {
               Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Brand.ink)),
               Text(programLine(student, circleType: isCourse ? 'course' : null), style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
               EnrollmentStateTag(student),
-              if (pendingSync || student['state_pending'] == true) const PendingTag(),
+              _StudentSync(student,pendingSync),
             ]),
           ),
           if (onState != null) IconButton(tooltip: 'تغيير حالة التسجيل', icon: const Icon(Icons.more_vert, color: Brand.navy), onPressed: onState),
@@ -757,7 +760,7 @@ class _StudentRow extends StatelessWidget {
                 Text('النشاط: $activity',
                     maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w700)),
               EnrollmentStateTag(student),
-              if (pendingSync || student['state_pending'] == true) const PendingTag(),
+              _StudentSync(student,pendingSync),
             ]),
           ),
           if (onState != null)
@@ -874,4 +877,24 @@ class _StatusChip extends StatelessWidget {
           ),
         ),
       );
+}
+
+class _StudentSync extends ConsumerWidget {
+  const _StudentSync(this.student,this.pending);
+  final Map<String,dynamic> student;
+  final bool pending;
+  @override
+  Widget build(BuildContext context,WidgetRef ref){
+    if(student['sync_review']==true){
+      return InkWell(onTap:()=>context.push('/sync'),child:Text('تحتاج مراجعة',style:TextStyle(color:StatusColors.bad.fg)));
+    }
+    if(pending || student['state_pending']==true){
+      if(ref.watch(syncProvider.select((s)=>s.syncing)))return Text('جارٍ المزامنة',style:TextStyle(color:StatusColors.info.fg));
+      return const PendingTag();
+    }
+    if(student['attendance']!=null || student['weekly']!=null || (student['work'] as List?)?.isNotEmpty==true){
+      return Text('تمت المزامنة',style:TextStyle(fontSize:12,color:StatusColors.ok.fg));
+    }
+    return const SizedBox.shrink();
+  }
 }

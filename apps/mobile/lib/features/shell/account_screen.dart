@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'dart:io';
 import '../../core/config.dart';
+import '../../core/push_channel.dart';
 import '../../core/providers.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
@@ -50,6 +52,7 @@ class AccountScreen extends ConsumerWidget {
                 for (final ms in memberships)
                   _Field(label: 'الدور', value: _roles[ms['role']] ?? '${ms['role']}'),
                 _Field(label: 'نسخة التطبيق', value: appVersion),
+                if(Platform.isAndroid)const _DiagnosticChoice(),
                 const SizedBox(height: 8),
                 OutlineBtn(
                   label: 'تغيير كلمة المرور',
@@ -111,4 +114,31 @@ Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
     ),
   );
   if (ok == true) await signOut(ref);
+}
+
+class _DiagnosticChoice extends StatefulWidget {
+  const _DiagnosticChoice();
+  @override
+  State<_DiagnosticChoice> createState()=>_DiagnosticChoiceState();
+}
+
+class _DiagnosticChoiceState extends State<_DiagnosticChoice>{
+  bool? enabled;
+  bool busy=false;
+  @override
+  void initState(){ super.initState();update(null); }
+  Future<void> update(bool? value) async {
+    busy=true;
+    try{
+      final result=await pushChannel.invokeMethod<bool>('diagnostics',value);
+      if(mounted)setState(()=>enabled=result);
+    }catch(_){
+      if(mounted && value!=null)showToast(context,'تعذّر تغيير إعداد التقارير',error:true);
+    }finally{busy=false;}
+  }
+  @override
+  Widget build(BuildContext context)=>enabled==null?const SizedBox.shrink():SwitchListTile(
+    title:const Text('تقارير أعطال أندرويد والأداء'),
+    subtitle:const Text('السماح بإرسال تقارير التشخيص إلى Firebase لكل حساب على هذا الجهاز. قد يسري الإيقاف عند إعادة تشغيل التطبيق.'),
+    value:enabled!,onChanged:(v){if(!busy)update(v);});
 }

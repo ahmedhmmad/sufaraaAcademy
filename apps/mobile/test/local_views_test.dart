@@ -75,6 +75,18 @@ OutboxOp op(String type, Map<String, dynamic> payload, {String? circleId, String
     );
 
 void main() {
+  test('review marker is isolated by student, circle and date',(){
+    final now=DateTime(2026,11,23);
+    final snap=snapshot(now)..['can_record_past_day']=true;
+    final view=LocalViews(snap,[
+      op(OutboxOp.workCreate,{'p_student':s1},status:'rejected',circleId:circle,date:ymd(now)),
+      op(OutboxOp.workCreate,{'p_student':s2},status:'invalid',circleId:'other',date:ymd(now)),
+      op(OutboxOp.workCreate,{'p_student':s2},status:'conflict',circleId:circle,date:'2026-11-19'),
+    ]);
+    final rows=view.circleDay(circle,ymd(now),now)['students'] as List;
+    expect(rows[0]['sync_review'],true);
+    expect(rows[1]['sync_review'],isNull);
+  });
   test('offline overlap includes unsent reading in its own program and respects local cancellations', () {
     final snap = snapshot(DateTime.now())..['can_record_past_day'] = true;
     final c = (snap['circles'] as List).first as Map;

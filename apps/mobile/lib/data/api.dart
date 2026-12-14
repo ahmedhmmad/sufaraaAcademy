@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/config.dart';
+import '../core/snapshot_delta.dart';
 import '../core/errors.dart';
 
 /// استدعاءات RPC الخاصة بالمعلم (مرجعها spec/51). كل خطأ يصل كـ [ApiError] برسالة من القاموس المشترك.
@@ -128,6 +129,20 @@ class TeacherApi {
       });
 
   /// لقطة القراءة دون اتصال (F2، ف-2): تضبط مرساة الجهاز للنافذة (ف-3)، فتُطلب بعد إرسال الطابور.
+  Future<Map<String,dynamic>> refreshSnapshot(String deviceId,Map<String,dynamic>? previous) async {
+    final index=SnapshotIndex(previous);
+    try {
+      final delta=await _db.rpc('mobile_snapshot',params:{'p_device':deviceId,'p_known':index.stamps});
+      final combined=index.combine(delta as Map<String,dynamic>);
+      if(combined!=null)return combined;
+    } on PostgrestException catch(e) {
+      // Rolling upgrades: use the old method only when the RPC is missing.
+      if(e.message=='device_revoked') rethrow;
+      if(e.code!='PGRST202' && e.code!='42883')throw ApiError.from(e);
+    }
+    return offlineSnapshot(deviceId);
+  }
+
   Future<Map<String, dynamic>> offlineSnapshot(String? deviceId) =>
       _rpc<Map<String, dynamic>>('teacher_offline_snapshot', {'p_device': deviceId});
 

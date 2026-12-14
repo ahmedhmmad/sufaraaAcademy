@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/outbox_op.dart';
 import 'attendance_tap.dart';
 import 'config.dart';
+import 'mobile_health.dart';
 import 'local_store.dart';
 import 'save_receipt.dart';
 import 'providers.dart';
@@ -68,26 +69,36 @@ class SyncController extends Notifier<SyncState> {
   Completer<void>? _running;
   DateTime? _lastBeat;
   Timer? _timer;
+  Timer? _refresh;
+  bool _sendingSubmission = false;
+  bool _requireProgress = false;
+  void requireProgress() => _requireProgress = true;
 
   @override
   SyncState build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() { _timer?.cancel(); _refresh?.cancel(); });
     _timer = Timer.periodic(const Duration(seconds: 60), (_) => syncNow(quiet: true));
     return const SyncState();
   }
 
   SupabaseClient get _db => ref.read(supabaseProvider);
 
+  String? _checkedOwner;
+  int _otherCount=0;
   Future<void> refreshCounts() async {
     final store = await ref.read(storeProvider.future);
     if (store == null) return;
+    if(_checkedOwner!=store.userId){
+      _otherCount=await LocalStore.othersPending(store.userId);
+      _checkedOwner=store.userId;
+    }
     final c = await store.counts();
     final snap = await store.snapshot();
     state = state.copyWith(
       queued: c.queued,
       review: c.review,
       snapshotAt: snap == null ? null : DateTime.parse(snap['generated_at'] as String).toLocal(),
-      othersPending: await LocalStore.othersPending(store.userId),
+      othersPending: _otherCount,
     );
   }
 
@@ -109,6 +120,7 @@ class SyncController extends Notifier<SyncState> {
       state = state.copyWith(syncing: true);
       final device = ref.read(deviceProvider);
       final deviceId = await device.ensureRegistered(uid);
+      unawaited(MobileHealth.flush(_db,deviceId));
 
       final now = DateTime.now();
       if (_lastBeat == null || now.difference(_lastBeat!) > const Duration(minutes: 15)) {
@@ -149,12 +161,17 @@ class SyncController extends Notifier<SyncState> {
       }
 
       // اللقطة بعد الإرسال فقط (ف-3): تحديثها قبل إرسال المعلّق يضيّق نافذته
-      if (allSent) {
-        final snap = await ref.read(apiProvider).offlineSnapshot(deviceId);
+      if (allSent && _sendingSubmission && !_requireProgress && await store.snapshot() != null) {
+        // Receipts are durable. Coalesce full downloads during consecutive saves.
+        _refresh?.cancel();
+        _refresh = Timer(const Duration(seconds: 4), () => syncNow(force:true));
+      } else if (allSent) {
+        _refresh?.cancel();
+        final snap = await ref.read(apiProvider).refreshSnapshot(deviceId,await store.snapshot());
         await store.saveSnapshot(snap);
         changed = true;
       }
-      state = state.copyWith(offline: false, lastSyncAt: DateTime.now(), clearError: true);
+      if(allSent)state = state.copyWith(offline: false, lastSyncAt: DateTime.now(), clearError: true);
     } on DeviceRevoked {
       await _wipeAndSignOut();
     } catch (e) {
@@ -162,6 +179,7 @@ class SyncController extends Notifier<SyncState> {
       if (revoked) {
         await _wipeAndSignOut();
       } else {
+        MobileHealth.count('sync_error');
         state = state.copyWith(offline: true, lastError: '$e');
       }
     } finally {
@@ -201,6 +219,7 @@ class SyncController extends Notifier<SyncState> {
           )
           .timeout(const Duration(seconds: 30));
     } catch (e) {
+      MobileHealth.count('network');
       await store.markRetry(batch, 'network', DateTime.now());
       state = state.copyWith(offline: true, lastError: 'network');
       return false;
@@ -239,6 +258,7 @@ class SyncController extends Notifier<SyncState> {
         case 'conflict':
         case 'rejected':
         case 'invalid':
+          MobileHealth.count(status);
           await store.markResult(opId, status, r);
         default: // retry_later و skipped: تبقى بالترتيب وتنتظر المهلة
           stopped = true;
@@ -282,9 +302,16 @@ class SyncController extends Notifier<SyncState> {
   /// A sync already fetching its snapshot may have missed this submission.
   Future<void> syncSubmission() async {
     ref.read(dataVersionProvider.notifier).bump();
-    final previous = _running;
-    if (previous != null) await previous.future;
-    await syncNow();
+    final uid = ref.read(currentUidProvider);
+    while (_running != null) { await _running!.future; }
+    if (!ref.mounted || uid != ref.read(currentUidProvider)) return;
+    _sendingSubmission = true;
+    try {
+      await syncNow();
+    } finally {
+      _sendingSubmission = false;
+      _requireProgress = false;
+    }
   }
 
   /// بعد كل حفظ: ترسل فوراً إن وُجد اتصال، والعرض يتحدث في الحالتين.

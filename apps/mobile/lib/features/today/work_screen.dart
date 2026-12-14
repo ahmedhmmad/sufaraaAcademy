@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/daily_report.dart' show missedLabels;
 import '../../widgets/enrollment_state.dart' show isAttendanceBlocked, isIntermittent, confirmReturnToRegular, BlockedHint;
 import '../../core/errors.dart';
+import '../../core/mobile_health.dart';
 import '../../core/next_start.dart';
 import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
@@ -28,7 +29,8 @@ import 'circle_screen.dart';
 /// - الواجب قسم مطوي؛ وبرنامج الكتاب قراءة من صفحة إلى صفحة، وبرنامج الصفحات تثبيت.
 /// - «السجل السابق» من الخادم (يحتاج اتصالاً)، ومنه «آخر ما سُجّل» و«الحفظ التالي يبدأ من».
 class WorkScreen extends ConsumerStatefulWidget {
-  const WorkScreen({super.key, required this.circleId, required this.studentId});
+  const WorkScreen({super.key, required this.circleId, required this.studentId,this.correction});
+  final Map<String,dynamic>? correction;
   final String circleId;
   final String studentId;
 
@@ -106,6 +108,39 @@ class _Section {
   }
 }
 
+// One single-use prefetch, isolated by API instance and session.
+final _nextHistory = Provider((ref) {
+  ref.watch(currentUidProvider);
+  return _NextHistory(ref.watch(apiProvider));
+});
+
+class _NextHistory {
+  _NextHistory(this.api);
+  final TeacherApi api;
+  String? id, program;
+  DateTime? started;
+  Future<Map<String,dynamic>?>? request;
+  void warm(String student, String course) {
+    id = student;
+    program = course;
+    started = DateTime.now();
+    request = _read(student,course);
+  }
+  Future<Map<String,dynamic>?> _read(String student,String course) async {
+    try {return await api.studentWork(student,limit:30,program:course);} catch (_) {return null;}
+  }
+  Future<Map<String,dynamic>> take(String student,String course) async {
+    final hit = request;
+    request = null;
+    if (hit != null && student == id && program == course &&
+        DateTime.now().difference(started!) < const Duration(seconds:4)) {
+      final page = await hit;
+      if (page != null) return page;
+    }
+    return api.studentWork(student,limit:30,program:course);
+  }
+}
+
 class _WorkScreenState extends ConsumerState<WorkScreen> {
   late final _new = _Section('new_memorization', _changed);
   late final _review = _Section('review', _changed);
@@ -135,6 +170,33 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   @override
   void initState() {
     super.initState();
+    final payload=widget.correction;
+    if(payload!=null){
+      final section=[_new,_review,_assignment,_single,_tath].where((s)=>s.kind==payload['p_kind']).firstOrNull;
+      final start=payload['p_start_idx'] as int?;
+      final end=payload['p_end_idx'] as int?;
+      if(section!=null){
+        if(start!=null && end!=null){
+          if(section==_single){
+            section.from.text=start.toString();
+            section.to.text=end.toString();
+          }else{
+            final a=_q.positionOf(start), b=_q.positionOf(end);
+            if(a!=null && b!=null){
+              section.surah=a.surah.number;
+              section.endSurah=b.surah.number;
+              section.extend=section.surah!=section.endSurah;
+              section.from.text=a.ayah.toString();
+              section.to.text=b.ayah.toString();
+            }
+          }
+        }
+        if(section!=_single && payload['p_quarters'] is num){
+          section.pages.text=((payload['p_quarters'] as num)/4).toString();
+        }
+        _note.text=payload['p_note'] as String? ?? '';
+      }
+    }
     _past = _loadPast();
     _loadGuardian();
   }
@@ -269,7 +331,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         program = student['program'] as String? ?? 'hifz';
       }
       if (!mounted || request != _historyRequest) return const [];
-      final page = await ref.read(apiProvider).studentWork(widget.studentId, limit: 30, program: program);
+      final page = await ref.read(_nextHistory).take(widget.studentId,program);
       final items = (page['items'] as List).cast<Map<String, dynamic>>().toList();
       // ما ألغاه المعلم ولم يصل إلغاؤه للخادم بعد (بلا اتصال) لا يُحسب منه شيء
       items.removeWhere((w) => _voided.containsKey(w['id']));
@@ -474,6 +536,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       final store = await ref.read(storeProvider.future);
       if (!mounted) return;
       if (store == null) throw _FormError('تأكد من تسجيل الدخول قبل حفظ السجل.');
+      final saveTime=Stopwatch()..start();
       final operationIds = <String>[];
       if (attChanged || missedChanged) {
         operationIds.add(await actions.saveAttendance(widget.circleId, date, [(studentId: widget.studentId, status: status, note: null, withNote: false)],
@@ -494,7 +557,23 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ));
       }
       if (!mounted) return;
-      await ref.read(syncProvider.notifier).syncSubmission().timeout(const Duration(seconds: 8), onTimeout: () {});
+      if (next) {
+        final id = _nextStudent(all);
+        if (id != null) {
+          final target = all.firstWhere((s) => s['student_id'] == id);
+          ref.read(_nextHistory).warm(id,target['program'] as String? ?? 'hifz');
+        }
+      }
+      final sync = ref.read(syncProvider.notifier);
+      final checkProgress = program == 'hifz' && before is int && before >= 1 && before <= 30 &&
+          works.any((w) => w.end != null && (w.end! >= _q.juzEnd(before) ||
+          (student['progress'] as Map?)?['direction'] == 'desc'));
+      if(checkProgress)sync.requireProgress();
+      final submission=sync.syncSubmission();
+      final fast=next && !checkProgress && widget.correction==null;
+      var waiting=false;
+      await submission.timeout(fast?const Duration(milliseconds:350):const Duration(seconds:8),
+          onTimeout:(){waiting=true;});
       if (!mounted || ref.read(currentUidProvider) != store.userId) return;
       final receipt = await saveReceipt(operationIds, store.op, store.wasApplied);
       if (!mounted) return;
@@ -515,13 +594,26 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         throw _FormError(message);
       }
       final synced = receipt.state == SaveState.confirmed;
-      // الإنجاز اليومي لولي الأمر (D146، D185): بعد وصول السجل للخادم؛ بلا اتصال أو بلا رقم لا شيء
-      if (_sendGuardian && _guardianPhone != false && status == 'present' && (works.isNotEmpty || missed.isNotEmpty || act)
-          && synced) {
+      final notifyGuardian = _sendGuardian && _guardianPhone != false && status == 'present' &&
+          (works.isNotEmpty || missed.isNotEmpty || act);
+      final container = ProviderScope.containerOf(context, listen:false);
+      final sid=widget.studentId, cid=widget.circleId;
+      // A slow request can finish after navigation. Check the original operation IDs
+      // again, and never dispatch a summary from a different account.
+      Future<void> onConfirmation() async {
         try {
-          await ref.read(apiProvider).queueGuardianSummary(widget.studentId, widget.circleId, date);
-        } catch (_) {}
+          if (!synced) {
+            await submission;
+            final finalReceipt=await saveReceipt(operationIds,store.op,store.wasApplied);
+            if(finalReceipt.state!=SaveState.confirmed)return;
+          }
+          MobileHealth.sample('save',saveTime);
+          if(notifyGuardian && container.read(currentUidProvider)==store.userId){
+            await container.read(apiProvider).queueGuardianSummary(sid,cid,date);
+          }
+        } catch (_) { /* No automatic retry of a potentially delivered summary. */ }
       }
+      if(synced || waiting)unawaited(onConfirmation());
       Object? after;
       try {
         final fresh = await ref.read(circleDayProvider(widget.circleId).future);
@@ -535,7 +627,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       if (synced && before is num && after is num && after - before == (dir == 'desc' ? -1 : 1)) await _celebrate(before.toInt(), after.toInt());
       if (!mounted) return;
       showToast(context, synced ? 'تم حفظ سجل ${student['name']} بنجاح' : 'حُفظ سجل ${student['name']} على الجهاز، ويُرسل عند الاتصال');
-      _reset();
+      if(widget.correction!=null){Navigator.of(context).pop(synced);return;}
+      if(!next)_reset();
       if (next) {
         final nextId = _nextStudent(all);
         if (nextId != null) {
@@ -718,7 +811,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     flex: 3,
-                    child: PrimaryButton(label: 'حفظ والانتقال للتالي', busy: _busy, onPressed: () => _save(s, all, course, next: true)),
+                    child: PrimaryButton(label: widget.correction==null?'حفظ والانتقال للتالي':'حفظ التصحيح', busy: _busy, onPressed: () => _save(s, all, course, next: true)),
                   ),
                 ]),
               ),

@@ -20,7 +20,7 @@ import 'package:sufaraa_app/theme/brand.dart';
 
 class _WorkStore extends Fake implements LocalStore {
   _WorkStore(this.status);
-  final String status;
+  String status;
   @override
   String get userId => 'teacher';
   @override
@@ -33,10 +33,11 @@ class _WorkStore extends Fake implements LocalStore {
 }
 
 class _WorkSync extends SyncController {
+  Completer<void>? delayed;
   @override
   SyncState build() => const SyncState(queued: 0);
   @override
-  Future<void> syncSubmission() async {}
+  Future<void> syncSubmission() async { await delayed?.future; }
 }
 
 class _WorkActions extends Fake implements OfflineActions {
@@ -132,9 +133,13 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  for (final status in ['rejected','conflict','pending','applied']) {
+  for (final status in ['rejected','conflict','pending','applied','late-applied','late-rejected']) {
     testWidgets('save feedback follows $status even when queue is empty', (t) async {
       final api = _HistoryApi()..history.complete({'items':[]});
+      final slow = status.startsWith('late-');
+      final store = _WorkStore(slow?'pending':status);
+      final sync=_WorkSync();
+      if(slow)sync.delayed=Completer<void>();
       final day = {..._circleDay, 'students': [
         <String,dynamic>{...((_circleDay['students'] as List).first as Map).cast<String,dynamic>(),
           'attendance':{'status':'present'}, 'program':'arabic_reading',
@@ -145,15 +150,27 @@ void main() {
       await t.pumpWidget(ProviderScope(overrides:[
         apiProvider.overrideWithValue(api),
         currentUidProvider.overrideWithValue('teacher'),
-        storeProvider.overrideWith((ref) async => _WorkStore(status)),
+        storeProvider.overrideWith((ref) async => store),
         offlineActionsProvider.overrideWithValue(_WorkActions()),
-        syncProvider.overrideWith(_WorkSync.new),
+        syncProvider.overrideWith(()=>sync),
         localViewsProvider.overrideWith((ref) async => LocalViews({'circles':[]}, [])),
       ],child:_app(const WorkScreen(circleId:'c1',studentId:'s1'), day:day)));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).at(0), '25');
       await t.enterText(find.byType(TextField).at(1), '26');
       await t.tap(find.text('حفظ فقط'));
+      if(slow){
+        await t.pump();
+        await t.pump(const Duration(seconds:9));
+        await t.pump(const Duration(milliseconds:200));
+        expect(api.summaries,0);
+        expect(find.textContaining('بنجاح'),findsNothing);
+        store.status=status.substring(5);
+        sync.delayed!.complete();
+        await t.pumpAndSettle();
+        expect(api.summaries,status=='late-applied'?1:0);
+        return;
+      }
       await t.pumpAndSettle();
       expect(api.summaries, status == 'applied' ? 1 : 0);
       expect(find.textContaining('بنجاح'), status == 'applied' ? findsOneWidget : findsNothing);
@@ -176,6 +193,7 @@ void main() {
       t.view.devicePixelRatio = 2;
       await t.pumpWidget(ProviderScope(overrides:[
         apiProvider.overrideWithValue(api),
+        currentUidProvider.overrideWithValue('test-user'),
         localViewsProvider.overrideWith((ref) async => LocalViews({'circles':[]}, [])),
       ],child:_app(const WorkScreen(circleId:'c1',studentId:'s1'), day:day)));
       await t.pumpAndSettle();

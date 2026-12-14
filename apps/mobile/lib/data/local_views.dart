@@ -6,10 +6,11 @@ import 'outbox_op.dart';
 /// مع أثر العمليات المعلّقة فوقها، بنفس شكل list_teacher_day وlist_circle_day وget_exam_scoring_sheet، فلا تتغير الشاشات.
 /// القرار يبقى للخادم: ما يُعرض هنا «بانتظار الإرسال» حتى يطبّقه، وأي رفض يظهر في شاشة العمليات المعلّقة.
 class LocalViews {
-  LocalViews(this.snapshot, List<OutboxOp> ops) : ops = ops.where((o) => o.affectsView).toList()..sort((a, b) => a.seq.compareTo(b.seq));
+  LocalViews(this.snapshot, List<OutboxOp> ops) : reviews = ops.where((o)=>o.needsReview).toList(), ops = ops.where((o) => o.affectsView).toList()..sort((a, b) => a.seq.compareTo(b.seq));
 
   final Map<String, dynamic> snapshot;
   final List<OutboxOp> ops;
+  final List<OutboxOp> reviews;
 
   List<Map<String, dynamic>> get _circles => ((snapshot['circles'] as List?) ?? const []).cast<Map<String, dynamic>>();
 
@@ -176,7 +177,7 @@ class LocalViews {
     final rows = <Map<String, dynamic>>[];
     final now = DateTime.now();
     for (final date in days) {
-      final day = circleDay(circleId, date, now);
+      final day = circleDay(circleId, date, now, onlyStudent: studentId);
       for (final s in (day['students'] as List).cast<Map>()) {
         if (s['student_id'] != studentId) continue;
         for (final w in (s['work'] as List).cast<Map<String, dynamic>>()) {
@@ -189,7 +190,7 @@ class LocalViews {
   }
 
   /// شكل list_circle_day.
-  Map<String, dynamic> circleDay(String circleId, String date, DateTime now) {
+  Map<String, dynamic> circleDay(String circleId, String date, DateTime now, {String? onlyStudent}) {
     final c = circle(circleId);
     if (c == null) throw const MissingCircle();
     final canPast = snapshot['can_record_past_day'] == true;
@@ -271,10 +272,25 @@ class LocalViews {
         if (o.opType == OutboxOp.enrollmentState && o.circleId == circleId && o.affectsView) o.payload['p_enrollment'] as String: o,
     };
 
+    // Index once per day. Preserve order and the pending edits overlay.
+    final byStudent = <Object?, List<Map<String,dynamic>>>{};
+    for (final w in works.followedBy(pendingWork)) {
+      if (onlyStudent != null && w['student_id'] != onlyStudent) continue;
+      if (!voided.contains(w['id'])) (byStudent[w['student_id']] ??= []).add(w);
+    }
+    final rejected=<Object?>{};
+    for(final op in reviews){
+      if(op.circleId!=circleId || op.workDate!=date)continue;
+      rejected.add(op.payload['p_student']);
+      for(final row in op.payload['p_items'] as List? ?? const []){
+        if(row is Map)rejected.add(row['student_id']);
+      }
+    }
     final students = <Map<String, dynamic>>[];
     for (final s in ((c['students'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
       if (!_inRange(date, s['start_date'], s['end_date'])) continue;
       final sid = s['student_id'] as String;
+      if (onlyStudent != null && sid != onlyStudent) continue;
       students.add({
         'student_id': sid,
         'name': s['name'],
@@ -297,11 +313,11 @@ class LocalViews {
         'program_info': s['program_info'],
         'program_progress': s['program_progress'],
         'progress': s['progress'],
+        if(rejected.contains(sid))'sync_review':true,
         'attendance': attendance[sid],
         if (weeklyMode) 'weekly': weeks[sid]?[date],
         'work': [
-          for (final w in [...works, ...pendingWork])
-            if (w['student_id'] == sid && !voided.contains(w['id'])) (edits[w['id']] ?? const <OutboxOp>[]).fold(
+          for (final w in byStudent[sid] ?? const <Map<String,dynamic>>[]) (edits[w['id']] ?? const <OutboxOp>[]).fold(
               w['op_id'] == null ? w : {...w, 'program': s['program']}, _edited),
         ],
         'open_assignments': ((s['open_assignments'] as List?) ?? const []).where((a) => !fulfilled.contains((a as Map)['id'])).toList(),

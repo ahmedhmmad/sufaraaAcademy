@@ -59,6 +59,7 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-6">
       <ListHeader title="الإعدادات" subtitle="كل ما يُضبط في الأكاديمية في مكان واحد" />
+      <Link href="/settings/mobile" className="block rounded-xl border bg-white p-4 font-bold">صحة تطبيق الجوال وإدارة التحديثات ←</Link>
 
       <Section title="إعدادات الأكاديمية">
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

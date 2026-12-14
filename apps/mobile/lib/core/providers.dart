@@ -110,7 +110,13 @@ final selectedYmdProvider = Provider<String>((ref) => ymd(ref.watch(selectedDate
 
 final teacherDayProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final views = await ref.watch(localViewsProvider.future);
-  return views.teacherDay(ref.watch(selectedYmdProvider), DateTime.now());
+  final day = views.teacherDay(ref.watch(selectedYmdProvider), DateTime.now());
+  final circles = day['circles'] as List?;
+  if (circles != null && circles.isNotEmpty && day['work_enabled'] == true) {
+    final id = circles.first['id'] as String;
+    ref.read(circleDayProvider(id).future).ignore();
+  }
+  return day;
 });
 
 final circleDayProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, circleId) async {

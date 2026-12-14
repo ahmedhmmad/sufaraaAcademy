@@ -3,7 +3,10 @@ import java.util.Properties
 buildscript {
     if (file("google-services.json").exists()) {
         repositories { google(); mavenCentral() }
-        dependencies { classpath("com.google.gms:google-services:4.5.0") }
+        dependencies {
+            classpath("com.google.gms:google-services:4.5.0")
+            classpath("com.google.firebase:firebase-crashlytics-gradle:3.0.8")
+        }
     }
 }
 
@@ -15,10 +18,14 @@ plugins {
 
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 dependencies {
-    implementation("com.google.firebase:firebase-messaging:24.1.2")
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-crashlytics")
+    implementation("com.google.firebase:firebase-perf")
 }
 
 val uploadPropertiesFile = rootProject.file("key.properties")

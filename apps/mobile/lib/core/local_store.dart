@@ -93,7 +93,18 @@ class LocalStore {
   }
 
   // ===== اللقطة =====
-  Future<Map<String, dynamic>?> snapshot() async {
+  // Scoped to this user's encrypted store. Invalidate on every snapshot mutation.
+  Future<Map<String, dynamic>?>? _reading;
+  Future<Map<String, dynamic>?> snapshot() => _reading ??= _readSnapshot();
+  Future<Map<String, dynamic>?> _readSnapshot() async {
+    try {
+      return await _decodeSnapshot();
+    } catch (_) {
+      _reading = null;
+      rethrow;
+    }
+  }
+  Future<Map<String, dynamic>?> _decodeSnapshot() async {
     final r = await _db.query('kv', where: 'k = ?', whereArgs: ['snapshot']);
     if (r.isEmpty) return null;
     return (jsonDecode(r.first['v'] as String) as Map).cast<String, dynamic>();
@@ -106,10 +117,14 @@ class LocalStore {
       final gen = DateTime.parse(snap['generated_at'] as String).toUtc().toIso8601String();
       await tx.delete('outbox', where: "status = 'applied' and applied_at <= ?", whereArgs: [gen]);
     });
+    _reading = null;
   }
 
   /// عند الخروج: بيانات القراءة تُحذف (تُنزَّل من جديد)، والطابور يبقى (07 §6-4).
-  Future<void> clearSnapshot() => _db.delete('kv', where: 'k = ?', whereArgs: ['snapshot']);
+  Future<void> clearSnapshot() async {
+    await _db.delete('kv', where: 'k = ?', whereArgs: ['snapshot']);
+    _reading = null;
+  }
 
   Future<String?> getMeta(String k) async {
     final r = await _db.query('kv', where: 'k = ?', whereArgs: ['meta:$k']);
@@ -301,12 +316,13 @@ class LocalStore {
       where: "op_id = ? and status = 'needs_attention'", whereArgs: [opId]);
 
   Future<({int queued, int review, DateTime? oldest})> counts() async {
-    final all = await ops();
-    final queued = all.where((o) => o.isQueued).toList();
-    return (
-      queued: queued.length,
-      review: all.where((o) => o.needsReview).length,
-      oldest: queued.isEmpty ? null : queued.first.createdAt,
-    );
+    final row = (await _db.rawQuery("""
+      select count(case when status in ('pending','needs_attention') then 1 end) as queued,
+        count(case when status in ('needs_attention','conflict','invalid','rejected') then 1 end) as review,
+        min(case when status in ('pending','needs_attention') then created_at end) as oldest
+      from outbox
+    """)).single;
+    return (queued: row['queued'] as int, review: row['review'] as int,
+        oldest: DateTime.tryParse(row['oldest'] as String? ?? ''));
   }
 }

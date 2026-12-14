@@ -19,16 +19,18 @@ const sessionRoleHeaders = {'x-sufraa-role': 'teacher'};
 /// نسخة التطبيق للعرض في «حسابي» وللمقارنة مع min_app_version. كانت ثابتة على 1.3.1 منذ إصدارها فلم تتبع pubspec.
 /// test/config_test.dart يفشل إن اختلفت عن `version:` في pubspec.yaml، ويمكن تمريرها عند البناء:
 /// `flutter build --dart-define=APP_VERSION=x.y.z`.
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.4.11');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.5.0');
 
 /// إعداد العميل من GET /api/v1/config (D1): التطبيق لا يضمّن عنوان Supabase، ويحفظ آخر قيمة.
 class AppConfig {
-  AppConfig({required this.supabaseUrl, required this.anonKey, required this.minAppVersion, required this.maintenance});
+  AppConfig({required this.supabaseUrl, required this.anonKey, required this.minAppVersion, required this.maintenance,this.latest='0.0.0',this.notes='',this.notice=''});
 
   final String supabaseUrl;
   final String anonKey;
   final String minAppVersion;
   final bool maintenance;
+  final String latest, notes, notice;
+  bool get optional => !updateRequired && compareVersions(appVersion,latest)<0;
 
   bool get updateRequired => compareVersions(appVersion, minAppVersion) < 0;
 
@@ -39,6 +41,9 @@ class AppConfig {
         anonKey: j['supabase_anon_key'] as String,
         minAppVersion: (j['min_app_version'] as String?) ?? '0.0.0',
         maintenance: j['maintenance'] == true,
+        latest: j['latest_app_version'] as String? ?? '0.0.0',
+        notes: j['release_notes'] as String? ?? '',
+        notice: j['maintenance_message'] as String? ?? '',
       );
 
   /// آخر إعداد محفوظ يُعاد فوراً، ويُحدَّث من الخادم في الخلفية ([onFresh] بالجديد):
@@ -60,17 +65,20 @@ class AppConfig {
   }
 
   static Future<AppConfig?> _fetch(SharedPreferences prefs, http.Client? client) async {
+    final transport = client ?? http.Client();
     try {
-      final res = await (client ?? http.Client())
+      final res = await transport
           .get(Uri.parse('$apiBase/api/v1/config'))
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
-        await prefs.setString(_cacheKey, res.body);
-        return AppConfig.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+        final body = utf8.decode(res.bodyBytes);
+        final parsed = AppConfig.fromJson(jsonDecode(body) as Map<String,dynamic>);
+        await prefs.setString(_cacheKey,body);
+        return parsed;
       }
     } catch (_) {
       // نكمل بالمحفوظ
-    }
+    } finally { if(client == null) transport.close(); }
     final cached = prefs.getString(_cacheKey);
     return cached == null ? null : AppConfig.fromJson(jsonDecode(cached) as Map<String, dynamic>);
   }

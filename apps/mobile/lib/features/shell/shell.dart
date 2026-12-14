@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app.dart' show passwordChangePending;
 import '../../core/identity.dart';
 import '../../core/android_push.dart';
+import '../../core/mobile_health.dart';
 import '../../core/providers.dart';
 import '../../core/sync.dart';
 import 'sync_screen.dart';
@@ -31,6 +32,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     // عند الفتح: تسجيل الجهاز ونبضته، ثم إرسال الطابور وتحديث اللقطة (F2). بلا اتصال: يعمل من آخر لقطة.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      MobileHealth.sample('boot',MobileHealth.boot);
       _push.start();
       ref.read(syncProvider.notifier).syncNow(force: true);
       // حساب أُعيد تعيين كلمته والجلسة مفتوحة: يُوجَّه لتغييرها بدل شاشات بلا صلاحية

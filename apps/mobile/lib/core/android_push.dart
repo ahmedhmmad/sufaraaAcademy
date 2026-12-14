@@ -10,6 +10,8 @@ import '../features/messages/notifications_screen.dart';
 import '../features/messages/conversation_screen.dart';
 import '../features/messages/messages_screen.dart';
 import 'providers.dart';
+import 'sync.dart';
+import 'mobile_health.dart';
 import 'push_channel.dart';
 
 class AndroidPush {
@@ -28,6 +30,8 @@ class AndroidPush {
     pushChannel.setMethodCallHandler((call) async {
       if (_disposed) return;
       switch (call.method) {
+        case 'online':
+          await ref.read(syncProvider.notifier).syncNow(quiet:true);
         case 'received':
           refreshNotifications(ref);
           ref.invalidate(unreadMessagesProvider);
@@ -75,10 +79,12 @@ class AndroidPush {
         await clearPushDevice();
         return;
       }
+      MobileHealth.count('push_ok');
       _registeredToken = token;
       _deviceId = deviceId;
     } catch (_) {
       // Offline or Google Play services unavailable. Retry on resume.
+      MobileHealth.count('push_error');
       debugPrint('Android notification registration deferred');
     } finally {
       _connecting = false;

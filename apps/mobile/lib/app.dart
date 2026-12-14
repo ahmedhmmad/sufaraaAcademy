@@ -158,7 +158,8 @@ final _router = GoRouter(
 );
 
 class SufaraaApp extends StatelessWidget {
-  const SufaraaApp({super.key});
+  const SufaraaApp({super.key,this.banner});
+  final Widget? banner;
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
@@ -172,6 +173,7 @@ class SufaraaApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
+        builder: (_,child)=>Column(children:[?banner,Expanded(child:child!)]),
         routerConfig: _router,
       );
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
+import '../today/work_screen.dart';
 import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
 import '../../core/quran.dart';
@@ -189,6 +190,16 @@ class _OpCard extends ConsumerWidget {
           ],
           if (op.status == 'rejected' || op.status == 'invalid') ...[
             const SizedBox(height: 8),
+            if(op.opType==OutboxOp.workCreate && op.circleId!=null && op.payload['p_student'] is String)
+              OutlineBtn(label:'مراجعة وتصحيح',onPressed:() => run(()async{
+                if(op.workDate!=ref.read(selectedYmdProvider)){
+                  showToast(context,'اختر تاريخ التسجيل في الحلقة أولًا ثم عد للتصحيح.',error:true);
+                  return;
+                }
+                final corrected=await Navigator.of(context).push<bool>(MaterialPageRoute(builder:(_)=>WorkScreen(
+                  circleId:op.circleId!,studentId:op.payload['p_student'] as String,correction:op.payload)));
+                if(corrected==true && context.mounted)await actions.dismiss(op);
+              })),
             OutlineBtn(label: 'اطّلعت', onPressed: () => run(() => actions.dismiss(op))),
           ],
           if (op.status == 'needs_attention') ...[

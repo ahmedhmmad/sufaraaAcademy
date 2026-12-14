@@ -6,20 +6,52 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import com.google.firebase.FirebaseApp
+import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.google.firebase.perf.FirebasePerformance
 import com.google.firebase.messaging.FirebaseMessaging
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var callback: android.net.ConnectivityManager.NetworkCallback? = null
     private val prefs get() = getSharedPreferences("academy_push", MODE_PRIVATE)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "academy/push")
         AcademyMessagingService.channel = channel
+        if (Build.VERSION.SDK_INT >= 24) {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            val listener = object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    runOnUiThread {
+                        if (AcademyMessagingService.channel === channel) channel.invokeMethod("online", null)
+                    }
+                }
+            }
+            runCatching { cm.registerDefaultNetworkCallback(listener); callback = listener }
+        }
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "diagnostics" -> {
+                    if (FirebaseApp.getApps(this).isEmpty()) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    val settings = getSharedPreferences("device_diagnostics", MODE_PRIVATE)
+                    runCatching {
+                        (call.arguments as? Boolean)?.let { enabled ->
+                            val crashes = FirebaseCrashlytics.getInstance()
+                            crashes.setCrashlyticsCollectionEnabled(enabled)
+                            FirebasePerformance.getInstance().setPerformanceCollectionEnabled(enabled)
+                            if (!enabled) crashes.deleteUnsentReports()
+                            settings.edit().putBoolean("enabled", enabled).apply()
+                        }
+                        settings.getBoolean("enabled", false)
+                    }.onSuccess { result.success(it) }
+                        .onFailure { result.error("unavailable", null, null) }
+                }
                 "connect" -> {
                     val device = call.arguments as String
                     if (prefs.getString("device", null) != device) clearDevice()
@@ -89,6 +121,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        callback?.let { listener -> runCatching {
+            getSystemService(android.net.ConnectivityManager::class.java).unregisterNetworkCallback(listener)
+        } }
+        callback = null
         AcademyMessagingService.channel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
