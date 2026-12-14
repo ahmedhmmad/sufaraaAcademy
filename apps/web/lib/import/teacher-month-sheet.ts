@@ -293,8 +293,16 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
   else if (c.program && !program.code) issues.push({ field: 'program', level: 'error', message: `برنامج غير معروف «${c.program}»` });
 
   let range: Range | null = null;
-  const a = parseEnd(c.from);
-  const b = parseEnd(c.to);
+  // رقمان مجردان («28» إلى «35») لا يكونان سورتين: صفحات كتاب (برنامج القراءة يُكتب هكذا)
+  const bare = (s: string) => {
+    const t = latin(s).trim();
+    return /^\d{1,3}$/.test(t) ? Number(t) : null;
+  };
+  const pf = bare(c.from);
+  const pt = bare(c.to);
+  const bothBare = pf !== null && pt !== null && pf >= 1 && pt >= 1;
+  const a: EndResult = bothBare ? { kind: 'page', page: pf, typo: false } : parseEnd(c.from);
+  const b: EndResult = bothBare ? { kind: 'page', page: pt, typo: false } : parseEnd(c.to);
   for (const [k, e] of [['from', a], ['to', b]] as const) if (e?.kind === 'error') issues.push({ field: k, level: 'error', message: e.message });
   if (a?.kind === 'page' && b?.kind === 'page') {
     range = { kind: 'pages', from: a.page, to: b.page };
