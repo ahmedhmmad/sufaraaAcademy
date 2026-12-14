@@ -99,3 +99,62 @@ export function buildGrid(rows: CircleRow[], mode: GridMode, end: string) {
     })),
   };
 }
+
+export interface TeacherRef {
+  id: string;
+  name: string;
+}
+
+export interface TeacherRank {
+  rank: number;
+  id: string;
+  name: string;
+  circles: number;
+  recorded: number;
+  enrolled: number;
+  /** أيام الحصص التي سجّل فيها */
+  sessions: number;
+  /** أيام حصص وفيها منضمّون ولم يُسجَّل لأحد */
+  missedDays: number;
+}
+
+/**
+ * ترتيب المعلمين بنسبة الالتزام: Σ المسجَّل ÷ Σ المنضمّين في أيام الحصص فقط ضمن [from, to] (يُجمع البسط والمقام قبل القسمة).
+ * ما بلا حصص أو بلا منضمّين أو بلا معلم لا يدخل. التعادل: الأكثر تسجيلاً ثم الاسم؛ والمتعادل تماماً بنسبته وعدده يشترك في المرتبة.
+ */
+export function rankTeachers(rows: CircleRow[], teachersByCircle: Record<string, TeacherRef[]>, from: string, to: string): TeacherRank[] {
+  const acc = new Map<string, Omit<TeacherRank, 'rank'>>();
+  for (const c of rows) {
+    const teachers = teachersByCircle[c.circle_id] ?? [];
+    if (!teachers.length) continue;
+    let recorded = 0;
+    let enrolled = 0;
+    let sessions = 0;
+    let missedDays = 0;
+    for (const d of c.days) {
+      if (d.no_session || d.enrolled === 0 || d.day < from || d.day > to) continue;
+      recorded += d.recorded;
+      enrolled += d.enrolled;
+      sessions += 1;
+      if (d.recorded === 0) missedDays += 1;
+    }
+    if (sessions === 0) continue;
+    for (const t of teachers) {
+      const a = acc.get(t.id) ?? { id: t.id, name: t.name, circles: 0, recorded: 0, enrolled: 0, sessions: 0, missedDays: 0 };
+      a.circles += 1;
+      a.recorded += recorded;
+      a.enrolled += enrolled;
+      a.sessions += sessions;
+      a.missedDays += missedDays;
+      acc.set(t.id, a);
+    }
+  }
+  const list = [...acc.values()].sort(
+    (x, y) => y.recorded * x.enrolled - x.recorded * y.enrolled || y.recorded - x.recorded || x.name.localeCompare(y.name, 'ar'),
+  );
+  return list.map((t, i) => {
+    const p = list[i - 1];
+    const same = p && p.recorded * t.enrolled === t.recorded * p.enrolled && p.recorded === t.recorded;
+    return { ...t, rank: same ? 0 : i + 1 };
+  }).reduce<TeacherRank[]>((out, t) => [...out, { ...t, rank: t.rank || out[out.length - 1]!.rank }], []);
+}

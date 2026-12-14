@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { KindTag } from '@/components/CircleKind';
 import { Card, Empty, PageHeader } from '@/components/ui';
-import { buildGrid, periodFor, type Cell, type CircleRow, type GridMode, type Tone } from '@/lib/reports/recording-grid';
+import { buildGrid, periodFor, rankTeachers, toneFor, type Cell, type CircleRow, type GridMode, type TeacherRef, type Tone } from '@/lib/reports/recording-grid';
 import { inScope, roleScope } from '@/lib/server/role-scope';
 import { requireSession } from '@/lib/server/session';
 
@@ -11,6 +11,10 @@ const MODES: { key: GridMode; label: string }[] = [
   { key: 'week', label: 'أسبوعي' },
   { key: 'month', label: 'شهري' },
 ];
+const VIEWS = [
+  { key: 'circles', label: 'حسب الحلقة' },
+  { key: 'teachers', label: 'ترتيب المعلمين' },
+] as const;
 // ألوان الحالات لمعنى الحالة فقط: مسجَّل كله، وبعضه، ولا أحد
 const TONE: Record<Tone, string> = {
   ok: 'bg-ok-bg text-ok-fg',
@@ -51,10 +55,11 @@ function CellView({ mode, c }: { mode: GridMode; c: Cell }) {
 export default async function ActivityPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; to?: string; center?: string; kind?: string }>;
+  searchParams: Promise<{ view?: string; mode?: string; to?: string; center?: string; kind?: string }>;
 }) {
   const sp = await searchParams;
   const mode: GridMode = sp.mode === 'week' || sp.mode === 'month' ? sp.mode : 'day';
+  const view = sp.view === 'teachers' ? 'teachers' : 'circles';
   const kind = sp.kind === 'hifz' || sp.kind === 'course' ? sp.kind : null;
   const end = isDate(sp.to) ? (sp.to as string) : new Date().toISOString().slice(0, 10);
   const { from, to } = periodFor(mode, end);
@@ -65,20 +70,41 @@ export default async function ActivityPage({
   const centers = [...new Map(all.map((r) => [r.center_id, r.center])).entries()];
   const rows = sp.center ? all.filter((r) => r.center_id === sp.center) : all;
   const grid = buildGrid(rows, mode, end);
+  const teachersByCircle: Record<string, TeacherRef[]> = {};
+  if (view === 'teachers' && rows.length) {
+    const { data: ct } = await supabase
+      .from('circle_teachers')
+      .select('circle_id, user_id, profiles(full_name)')
+      .in('circle_id', rows.map((r) => r.circle_id))
+      .eq('kind', 'main')
+      .is('valid_to', null);
+    for (const t of (ct ?? []) as unknown as { circle_id: string; user_id: string; profiles: { full_name: string } | { full_name: string }[] | null }[]) {
+      const p = Array.isArray(t.profiles) ? t.profiles[0] : t.profiles;
+      (teachersByCircle[t.circle_id] ??= []).push({ id: t.user_id, name: p?.full_name ?? '—' });
+    }
+  }
+  const ranking = view === 'teachers' ? rankTeachers(rows, teachersByCircle, from, to) : [];
   const byCenter = new Map<string, typeof grid.rows>();
   for (const r of grid.rows) byCenter.set(r.circle.center, [...(byCenter.get(r.circle.center) ?? []), r]);
   const qs = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const cur: Record<string, string | undefined> = { mode, to: sp.to, center: sp.center, kind: kind ?? undefined, ...over };
+    const cur: Record<string, string | undefined> = { view: view === 'teachers' ? view : undefined, mode, to: sp.to, center: sp.center, kind: kind ?? undefined, ...over };
     for (const [k, v] of Object.entries(cur)) if (v) p.set(k, v);
     return `?${p.toString()}`;
   };
 
   return (
     <>
-      <PageHeader title="متابعة التسجيل" subtitle="كم طالباً سجّل المعلم لهم في كل حلقة ودورة، ومقارنة الأيام والأسابيع والأشهر" />
+      <PageHeader title="متابعة التسجيل" subtitle="كم طالباً سجّل المعلم لهم في كل حلقة ودورة، ومقارنة الأيام والأسابيع والأشهر، وترتيب المعلمين بالتزامهم" />
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+          <div className="flex overflow-hidden rounded-xl border-[1.5px] border-navy text-sm font-bold">
+            {VIEWS.map((v) => (
+              <Link key={v.key} href={qs({ view: v.key === 'teachers' ? 'teachers' : undefined })} className={`px-4 py-2.5 ${view === v.key ? 'bg-navy text-white' : 'text-navy'}`}>
+                {v.label}
+              </Link>
+            ))}
+          </div>
           <div className="flex overflow-hidden rounded-xl border-[1.5px] border-navy text-sm font-bold">
             {MODES.map((m) => (
               <Link key={m.key} href={qs({ mode: m.key })} className={`px-4 py-2.5 ${mode === m.key ? 'bg-navy text-white' : 'text-navy'}`}>
@@ -87,6 +113,7 @@ export default async function ActivityPage({
             ))}
           </div>
           <input type="hidden" name="mode" value={mode} />
+          {view === 'teachers' ? <input type="hidden" name="view" value="teachers" /> : null}
           <label className="text-sm">
             <span className="mb-1 block font-bold text-gold-700">حتى :</span>
             <input name="to" type="date" defaultValue={end} className="h-11 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm" />
@@ -110,6 +137,40 @@ export default async function ActivityPage({
         </form>
         {error ? (
           <Empty>تعذّر حساب التقرير.</Empty>
+        ) : view === 'teachers' ? (
+          ranking.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[40rem] border border-navy text-sm">
+                <thead>
+                  <tr className="bg-gold text-navy">
+                    <th className="px-3 py-2 text-center font-bold">الترتيب</th>
+                    <th className="px-3 py-2 text-start font-bold">المعلم</th>
+                    <th className="px-3 py-2 text-center font-bold">الحلقات</th>
+                    <th className="px-3 py-2 text-center font-bold">نسبة التسجيل</th>
+                    <th className="px-3 py-2 text-center font-bold">أيام الحصص</th>
+                    <th className="px-3 py-2 text-center font-bold">أيام بلا تسجيل</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ranking.map((t, i) => (
+                    <tr key={t.id} className={i % 2 ? 'bg-navy-50' : 'bg-white'}>
+                      <td className="px-3 py-2 text-center font-bold tabular-nums text-navy">{t.rank}</td>
+                      <td className="px-3 py-2 font-bold text-navy">{t.name}</td>
+                      <td className="px-3 py-2 text-center tabular-nums">{t.circles}</td>
+                      <td className={`px-3 py-2 text-center tabular-nums ${TONE[toneFor(t.recorded, t.enrolled, t.sessions)]}`}>
+                        <span className="font-bold">{Math.round((t.recorded / t.enrolled) * 100)}%</span>
+                        <span className="ms-1 text-xs">({t.recorded}/{t.enrolled})</span>
+                      </td>
+                      <td className="px-3 py-2 text-center tabular-nums">{t.sessions}</td>
+                      <td className="px-3 py-2 text-center tabular-nums">{t.missedDays || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty>لا حصص مسجَّلة لمعلمين في هذه الفترة.</Empty>
+          )
         ) : rows.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[40rem] border border-navy text-sm">
@@ -150,6 +211,7 @@ export default async function ActivityPage({
         )}
         <p className="mt-3 text-xs text-ink-muted">
           المسجَّل: من له حضور (حاضر أو غائب أو معذور) أو عمل في ذلك اليوم. وتُحسب أيام الحصص فقط. الحلقة الأسبوعية تُحسب في يوم رصدها.
+          {view === 'teachers' ? ' ترتيب المعلمين: مجموع المسجَّلين ÷ مجموع المنضمّين في أيام الحصص طوال الفترة المعروضة، والمعلم الأساسي للحلقة هو المحتسَب.' : ''}
         </p>
       </Card>
     </>
