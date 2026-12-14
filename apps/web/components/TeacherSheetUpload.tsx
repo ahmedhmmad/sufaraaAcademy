@@ -28,6 +28,10 @@ interface CtxStudent {
 interface Ctx {
   report_status: string | null;
   can_change_program: boolean;
+  /** شهر التقرير مضى: برنامج الطالب فيه (D237) قد يختلف عن برنامجه اليوم */
+  past_month?: boolean;
+  /** تسجيل برنامج شهر مضى (فترة من أول الشهر) للإدارة وحدها كما في D237 */
+  can_backdate_program?: boolean;
   /** D228: تسجيل طالب غير مسجل من التقرير في هذه الحلقة */
   can_create_student: boolean;
   center_id: string;
@@ -139,6 +143,8 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
     if (change) {
       if (!ctx.circle_programs.some((p) => p.code === program)) errors.push(`برنامج «${nameOf(program)}» غير مسموح في الحلقة`);
       else if (!ctx.can_change_program) errors.push(`البرنامج في النظام «${nameOf(student!.program)}» وفي الملف «${nameOf(program)}»: تغييره يحتاج صلاحية إدارة التسجيل`);
+      else if (ctx.past_month && !ctx.can_backdate_program) errors.push(`برنامجه في شهر التقرير «${nameOf(student!.program)}» وفي الملف «${nameOf(program)}»: تعديل برنامج شهر مضى للإدارة وحدها، أو اختر له «${nameOf(student!.program)}»`);
+      else if (ctx.past_month) warns.push(`سيُسجَّل برنامجه في شهر التقرير «${nameOf(program)}» بدل «${nameOf(student!.program)}»، ولا يتغير برنامجه في الأشهر التالية`);
       else warns.push(`سيتغير البرنامج من «${nameOf(student!.program)}» إلى «${nameOf(program)}»`);
     }
     let mode: 'file_total' | undefined;
@@ -560,9 +566,10 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                         {e.student?.has_daily ? (
                           <span className="mt-1 flex flex-col gap-0.5">
                             {(['keep', 'file_total'] as const).map((m) => (
-                              <label key={m} className="flex items-center gap-1">
+                              <label key={m} className="flex items-center gap-1"
+                                title={m === 'keep' ? 'لا يُكتب من الملف شيء لهذا الطالب، ويبقى ما رصده المعلم يوماً بيوم' : 'أرقام الملف مجموع الشهر كله: يُضاف منها ما يزيد على الرصد اليومي فقط، فلا يتكرر'}>
                                 <input type="radio" className="accent-gold" name={`mode-${r.row}`} checked={d.mode === m} onChange={() => decide(r.row, { mode: m })} />
-                                {m === 'keep' ? 'أبقِ الرصد اليومي' : 'الملف إجمالي الشهر'}
+                                {m === 'keep' ? 'أبقِ الرصد اليومي (لا يُكتب الملف)' : 'الملف إجمالي الشهر (يُضاف الفرق)'}
                               </label>
                             ))}
                           </span>
