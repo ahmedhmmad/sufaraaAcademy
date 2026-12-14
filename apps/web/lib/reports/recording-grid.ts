@@ -158,3 +158,15 @@ export function rankTeachers(rows: CircleRow[], teachersByCircle: Record<string,
     return { ...t, rank: same ? 0 : i + 1 };
   }).reduce<TeacherRank[]>((out, t) => [...out, { ...t, rank: t.rank || out[out.length - 1]!.rank }], []);
 }
+
+export const MAX_RANGE_DAYS = 125;
+
+/** فترة حرة بين تاريخين لترتيب المعلمين: الافتراضي آخر 7 أيام؛ وغير الصالح (من بعد إلى، أو فوق الحد) يُرجع error والفترة الافتراضية. */
+export function rangeFor(fromParam: string | undefined, toParam: string | undefined, today: string): { from: string; to: string; error: 'order' | 'too_long' | null } {
+  const ok = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parse(s));
+  const to = ok(toParam) ? (toParam as string) : today;
+  const from = ok(fromParam) ? (fromParam as string) : addDays(to, -6);
+  if (from > to) return { from: addDays(to, -6), to, error: 'order' };
+  if ((parse(to) - parse(from)) / DAY_MS + 1 > MAX_RANGE_DAYS) return { from: addDays(to, -6), to, error: 'too_long' };
+  return { from, to, error: null };
+}

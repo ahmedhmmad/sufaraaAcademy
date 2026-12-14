@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGrid, periodFor, rankTeachers, toneFor, type CircleRow, type DayRow } from './recording-grid';
+import { buildGrid, periodFor, rangeFor, rankTeachers, toneFor, type CircleRow, type DayRow } from './recording-grid';
 
 const day = (d: string, recorded: number, enrolled: number, no_session = false): DayRow => ({ day: d, recorded, enrolled, no_session });
 const circle = (days: DayRow[], over: Partial<CircleRow> = {}): CircleRow => ({
@@ -112,5 +112,18 @@ describe('rankTeachers', () => {
     const r = rankTeachers(rows, { a: [t('x', 'سعد')], b: [t('y', 'زيد')], c: [t('z', 'أمين')] }, from, to);
     expect(r.map((x) => x.name)).toEqual(['أمين', 'زيد', 'سعد']);
     expect(r.map((x) => x.rank)).toEqual([1, 1, 3]);
+  });
+});
+
+describe('rangeFor', () => {
+  it('الافتراضي آخر 7 أيام', () => {
+    expect(rangeFor(undefined, undefined, '2026-12-14')).toEqual({ from: '2026-12-08', to: '2026-12-14', error: null });
+  });
+  it('فترة صالحة بين تاريخين تُحفظ كما هي', () => {
+    expect(rangeFor('2026-11-01', '2026-11-30', '2026-12-14')).toEqual({ from: '2026-11-01', to: '2026-11-30', error: null });
+  });
+  it('من بعد إلى، أو أكثر من 125 يوماً: خطأ وفترة افتراضية', () => {
+    expect(rangeFor('2026-12-10', '2026-12-01', '2026-12-14').error).toBe('order');
+    expect(rangeFor('2026-01-01', '2026-12-01', '2026-12-14').error).toBe('too_long');
   });
 });
