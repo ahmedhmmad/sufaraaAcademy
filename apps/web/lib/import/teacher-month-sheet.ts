@@ -293,9 +293,13 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
   else if (c.program && !program.code) issues.push({ field: 'program', level: 'error', message: `برنامج غير معروف «${c.program}»` });
 
   let range: Range | null = null;
-  // رقمان مجردان («28» إلى «35») لا يكونان سورتين: صفحات كتاب (برنامج القراءة يُكتب هكذا)
+  // رقمان مجردان («28» إلى «35») لا يكونان سورتين: صفحات كتاب (برنامج القراءة يُكتب هكذا)،
+  // ومعهما كلمات الكتاب والاتجاه: «القاعدة من ص١» إلى «الى43» (القاعدة النورانية)
   const bare = (s: string) => {
-    const t = latin(s).trim();
+    const t = latin(s).replace(/\s+/g, ' ').trim()
+      .replace(/^(?:ال)?(?:قاعد[ةه]|نوراني[ةه]|كتاب)(?: ?ال(?:نوراني[ةه]|قاعد[ةه]))?\s*/, '')
+      .replace(/^(?:من|الى|إلى|الي|حتى|لغاية)\s*/, '')
+      .replace(/^(?:ص|صفحه|صفحة)\s*\.?\s*/, '');
     return /^\d{1,3}$/.test(t) ? Number(t) : null;
   };
   const pf = bare(c.from);
@@ -337,7 +341,10 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
     if (r.error) issues.push({ field: k, level: 'error', message: r.error });
     return r.value;
   };
-  const pages = amt('pages', 604);
+  // كلمة بلا رقم في عمود الصفحات («اختبرت»، «انتقل»): حال الطالب لا عدد؛ تُضاف إلى الملاحظات ولا تمنع الصف
+  const pagesWord = c.pages && !/[\d٠-٩]/.test(c.pages) && /[\u0600-\u06FF]{2,}/.test(c.pages) ? c.pages.trim() : null;
+  if (pagesWord) issues.push({ field: 'pages', level: 'warn', message: `«${pagesWord}» في عمود الصفحات: تُكتب في الملاحظات` });
+  const pages = pagesWord ? null : amt('pages', 604);
   const review = amt('review', 604);
   const juz = amt('juz', 30);
   const attendance = amt('attendance', 31);
@@ -345,17 +352,18 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
   if (juz !== null && !Number.isInteger(juz)) issues.push({ field: 'juz', level: 'error', message: `الأجزاء المحفوظة عدد صحيح (${juz})` });
   if (attendance !== null && !Number.isInteger(attendance)) issues.push({ field: 'attendance', level: 'error', message: `أيام الحضور عدد صحيح (${attendance})` });
   if (attendance !== null && workingDays !== null && attendance > workingDays) issues.push({ field: 'attendance', level: 'warn', message: `الحضور ${attendance} أكثر من أيام الدوام ${workingDays}` });
-  if (range && pages === null) issues.push({ field: 'pages', level: 'warn', message: 'عدد الصفحات فارغ' });
+  if (range && pages === null && !pagesWord) issues.push({ field: 'pages', level: 'warn', message: 'عدد الصفحات فارغ' });
   // اتساق الصف: الصفحات المكتوبة والمسافة بين «من» و«إلى» في مصحف المدينة (فرق كبير = خطأ في أحدهما على الأرجح)
   const est = range?.kind === 'quran' ? quranRangePages(range) : null;
   if (est !== null && pages !== null && pages > 0 && Math.abs(est - pages) > Math.max(2, pages * 0.5)) {
     issues.push({ field: 'pages', level: 'warn', message: `عدد الصفحات ${pages} لا يوافق النطاق (نحو ${Math.round(est * 2) / 2} صفحة)` });
   }
-  if (c.notes && EVENT_RE.test(c.notes)) issues.push({ field: 'notes', level: 'warn', message: `ملاحظة فيها حدث: «${c.notes}» (لا يتغير التسجيل آلياً)` });
+  const notes = pagesWord ? [pagesWord, c.notes].filter(Boolean).join('؛ ') : c.notes;
+  if (notes && EVENT_RE.test(notes)) issues.push({ field: 'notes', level: 'warn', message: `ملاحظة فيها حدث: «${notes}» (لا يتغير التسجيل آلياً)` });
 
   return {
     row: raw.row, name, status: sm ? sm[1]!.trim() || null : null, program: program.code, program_text: c.program, range,
-    pages, review, juz, attendance, plan, notes: c.notes, issues, cells: c,
+    pages, review, juz, attendance, plan, notes, issues, cells: c,
   };
 }
 

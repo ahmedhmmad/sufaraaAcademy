@@ -137,7 +137,11 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
     if (!program) {
       if (!r.program && r.program_text) errors.push(`البرنامج «${r.program_text}» غير محدد: اختر برنامجاً واحداً`);
       else if (r.program && student && measureOf(r.program) !== measureOf(student.program)) program = r.program;
-      else program = student?.program ?? r.program;
+      else if (!r.program && student && r.range?.kind === 'pages' && measureOf(student.program) !== 'book') {
+        // نطاق صفحات كتاب («القاعدة من ص1 إلى 43») وبرنامجه بالسور: برنامج الكتاب الوحيد في الحلقة، يظهر تغييراً يُراجع
+        const books = ctx.circle_programs.filter((p) => p.measure === 'book');
+        program = books.length === 1 ? books[0]!.code : student.program;
+      } else program = student?.program ?? r.program;
     }
     const change = !!student && !!program && program !== student.program;
     if (change) {
