@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGrid, periodFor, toneFor, type CircleRow, type DayRow } from './recording-grid';
+import { buildGrid, periodFor, rankTeachers, toneFor, type CircleRow, type DayRow } from './recording-grid';
 
 const day = (d: string, recorded: number, enrolled: number, no_session = false): DayRow => ({ day: d, recorded, enrolled, no_session });
 const circle = (days: DayRow[], over: Partial<CircleRow> = {}): CircleRow => ({
@@ -69,5 +69,48 @@ describe('buildGrid', () => {
   it('خلية الدورة تُحسب كالتحفيظ، والأيام خارج النافذة لا تدخلها', () => {
     const g = buildGrid([circle([day('2026-11-01', 5, 5), day('2026-12-02', 3, 6)], { kind: 'course' })], 'week', '2026-12-06');
     expect(g.rows[0]!.cells.map((c) => c.sessions)).toEqual([0, 0, 0, 1]);
+  });
+});
+
+describe('rankTeachers', () => {
+  const t = (id: string, name = id) => ({ id, name });
+  const from = '2026-11-30';
+  const to = '2026-12-06';
+  it('يرتّب بنسبة المسجَّل إلى المنضمّين في أيام الحصص فقط', () => {
+    const rows = [
+      circle([day('2026-11-30', 10, 10), day('2026-12-01', 0, 10, true)], { circle_id: 'a' }),
+      circle([day('2026-11-30', 5, 10), day('2026-12-01', 5, 10)], { circle_id: 'b' }),
+    ];
+    const r = rankTeachers(rows, { a: [t('t1', 'أحمد')], b: [t('t2', 'بكر')] }, from, to);
+    expect(r.map((x) => x.name)).toEqual(['أحمد', 'بكر']);
+    expect(r[0]).toMatchObject({ recorded: 10, enrolled: 10, sessions: 1, missedDays: 0, circles: 1, rank: 1 });
+    expect(r[1]).toMatchObject({ recorded: 10, enrolled: 20, sessions: 2, rank: 2 });
+  });
+  it('معلم بأكثر من حلقة: يُجمع البسط والمقام قبل القسمة لا متوسط النسب', () => {
+    const rows = [
+      circle([day('2026-11-30', 1, 1)], { circle_id: 'a' }),
+      circle([day('2026-11-30', 0, 9)], { circle_id: 'b' }),
+    ];
+    const r = rankTeachers(rows, { a: [t('t1')], b: [t('t1')] }, from, to);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ recorded: 1, enrolled: 10, circles: 2, missedDays: 1 });
+  });
+  it('الأيام خارج الفترة وحلقة بلا حصص أو بلا معلم لا تدخل الترتيب', () => {
+    const rows = [
+      circle([day('2026-11-01', 9, 9)], { circle_id: 'a' }),
+      circle([day('2026-12-01', 0, 5, true)], { circle_id: 'b' }),
+      circle([day('2026-12-01', 5, 5)], { circle_id: 'c' }),
+    ];
+    expect(rankTeachers(rows, { a: [t('t1')], b: [t('t2')] }, from, to)).toEqual([]);
+  });
+  it('التعادل: الأكثر تسجيلاً أولاً ثم الاسم، والمرتبة نفسها للمتعادلين تماماً', () => {
+    const rows = [
+      circle([day('2026-12-01', 5, 5)], { circle_id: 'a' }),
+      circle([day('2026-12-01', 10, 10)], { circle_id: 'b' }),
+      circle([day('2026-12-01', 10, 10)], { circle_id: 'c' }),
+    ];
+    const r = rankTeachers(rows, { a: [t('x', 'سعد')], b: [t('y', 'زيد')], c: [t('z', 'أمين')] }, from, to);
+    expect(r.map((x) => x.name)).toEqual(['أمين', 'زيد', 'سعد']);
+    expect(r.map((x) => x.rank)).toEqual([1, 1, 3]);
   });
 });
