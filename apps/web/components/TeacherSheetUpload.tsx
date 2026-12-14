@@ -28,11 +28,15 @@ interface CtxStudent {
 interface Ctx {
   report_status: string | null;
   can_change_program: boolean;
+  /** شهر التقرير مضى: برنامج الطالب فيه (D237) قد يختلف عن برنامجه اليوم */
+  past_month?: boolean;
+  /** تسجيل برنامج شهر مضى (فترة من أول الشهر) للإدارة وحدها كما في D237 */
+  can_backdate_program?: boolean;
   /** D228: تسجيل طالب غير مسجل من التقرير في هذه الحلقة */
   can_create_student: boolean;
   center_id: string;
   ai_enabled: boolean;
-  circle_programs: { code: string; name: string; measure: Measure }[];
+  circle_programs: { code: string; name: string; measure: Measure; book_pages?: number | null }[];
   students: CtxStudent[];
 }
 /** طالب قائم في مركز الحلقة غير مسجل فيها (D118: لا حساب ثانٍ له)، وحلقته النشطة من النوع نفسه إن وُجدت */
@@ -133,12 +137,18 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
     if (!program) {
       if (!r.program && r.program_text) errors.push(`البرنامج «${r.program_text}» غير محدد: اختر برنامجاً واحداً`);
       else if (r.program && student && measureOf(r.program) !== measureOf(student.program)) program = r.program;
-      else program = student?.program ?? r.program;
+      else if (!r.program && student && r.range?.kind === 'pages' && measureOf(student.program) !== 'book') {
+        // نطاق صفحات كتاب («القاعدة من ص1 إلى 43») وبرنامجه بالسور: برنامج الكتاب الوحيد في الحلقة، يظهر تغييراً يُراجع
+        const books = ctx.circle_programs.filter((p) => p.measure === 'book');
+        program = books.length === 1 ? books[0]!.code : student.program;
+      } else program = student?.program ?? r.program;
     }
     const change = !!student && !!program && program !== student.program;
     if (change) {
       if (!ctx.circle_programs.some((p) => p.code === program)) errors.push(`برنامج «${nameOf(program)}» غير مسموح في الحلقة`);
       else if (!ctx.can_change_program) errors.push(`البرنامج في النظام «${nameOf(student!.program)}» وفي الملف «${nameOf(program)}»: تغييره يحتاج صلاحية إدارة التسجيل`);
+      else if (ctx.past_month && !ctx.can_backdate_program) errors.push(`برنامجه في شهر التقرير «${nameOf(student!.program)}» وفي الملف «${nameOf(program)}»: تعديل برنامج شهر مضى للإدارة وحدها، أو اختر له «${nameOf(student!.program)}»`);
+      else if (ctx.past_month) warns.push(`سيُسجَّل برنامجه في شهر التقرير «${nameOf(program)}» بدل «${nameOf(student!.program)}»، ولا يتغير برنامجه في الأشهر التالية`);
       else warns.push(`سيتغير البرنامج من «${nameOf(student!.program)}» إلى «${nameOf(program)}»`);
     }
     let mode: 'file_total' | undefined;
@@ -161,7 +171,17 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
         const dirAr = (x: string) => (x === 'desc' ? 'من الناس' : 'من الفاتحة');
         warns.push(`سيتغير اتجاه الحفظ من «${dirAr(student.direction)}» إلى «${dirAr(m.row.direction)}» (كما في نطاق الملف)`);
       }
-      payload = m.row;
+      // الكتاب له عدد صفحات (القراءة العربية 42): ما بعده يرفضه الخادم فيفشل الملف كله، فيُحسم هنا في صفه
+      const book = ctx.circle_programs.find((p) => p.code === program)?.book_pages ?? null;
+      const rd = m.row?.reading;
+      if (rd && book && rd.to > book) {
+        if (rd.from > book) errors.push(`النطاق من صفحة ${rd.from} بعد آخر الكتاب (${book} صفحة)`);
+        else {
+          warns.push(`صفحة ${rd.to} بعد آخر الكتاب (${book} صفحة): يُكتب حتى صفحة ${book}`);
+          m.row = { ...m.row!, reading: { from: rd.from, to: book } };
+        }
+      }
+      payload = errors.length ? null : m.row;
     } else if (student && !measure && !errors.length) errors.push('برنامج الطالب غير معروف');
     else errors.push(...r.issues.filter((i) => i.level === 'error' && i.field !== 'student' && i.field !== 'program').map((i) => i.message));
     return { r, state: errors.length ? 'error' : warns.length ? 'warn' : 'ok', errors: [...new Set(errors)], warns, student, payload };
@@ -560,9 +580,10 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                         {e.student?.has_daily ? (
                           <span className="mt-1 flex flex-col gap-0.5">
                             {(['keep', 'file_total'] as const).map((m) => (
-                              <label key={m} className="flex items-center gap-1">
+                              <label key={m} className="flex items-center gap-1"
+                                title={m === 'keep' ? 'لا يُكتب من الملف شيء لهذا الطالب، ويبقى ما رصده المعلم يوماً بيوم' : 'أرقام الملف مجموع الشهر كله: يُضاف منها ما يزيد على الرصد اليومي فقط، فلا يتكرر'}>
                                 <input type="radio" className="accent-gold" name={`mode-${r.row}`} checked={d.mode === m} onChange={() => decide(r.row, { mode: m })} />
-                                {m === 'keep' ? 'أبقِ الرصد اليومي' : 'الملف إجمالي الشهر'}
+                                {m === 'keep' ? 'أبقِ الرصد اليومي (لا يُكتب الملف)' : 'الملف إجمالي الشهر (يُضاف الفرق)'}
                               </label>
                             ))}
                           </span>

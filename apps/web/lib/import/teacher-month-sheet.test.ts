@@ -140,6 +140,26 @@ describe('تفسير الخلايا', () => {
     expect(v.issues).toEqual([]);
   });
 
+  it('رقمان مجردان («28» إلى «35») صفحات كتاب لا سورتان (ملف «قراءة عربية»)', () => {
+    const v = interpretRow(raw({ program: 'قراءة عربية', from: '28', to: '35', pages: '7' }), 23);
+    expect(v.range).toEqual({ kind: 'pages', from: 28, to: 35 });
+    expect(v.issues.filter((i) => i.level === 'error')).toEqual([]);
+    expect(toImportRow(v, { student_id: 's', measure: 'book' }).row?.reading).toEqual({ from: 28, to: 35 });
+    // وفي برنامج بالسور يُنبَّه على عدم الاتساق لا على «سورة غير معروفة»
+    const q = interpretRow(raw({ program: 'تحفيظ', from: '28', to: '35', pages: '7' }), 23);
+    expect(q.issues.map((i) => i.message).join(' ')).not.toMatch(/سورة غير معروفة/);
+  });
+
+  it('القاعدة النورانية: «القاعدة من ص١» إلى «الى43» صفحات، وكلمة في عمود الصفحات تذهب للملاحظات', () => {
+    const v = interpretRow(raw({ program: '', from: 'القاعدة من ص١', to: 'الى43', pages: 'اختبرت', notes: '' }), 22);
+    expect(v.range).toEqual({ kind: 'pages', from: 1, to: 43 });
+    expect(v.issues.filter((i) => i.level === 'error')).toEqual([]);
+    expect(v.pages).toBeNull();
+    expect(v.notes).toBe('اختبرت');
+    expect(toImportRow(v, { student_id: 's', measure: 'book' }).row?.reading).toEqual({ from: 1, to: 43 });
+    expect(interpretRow(raw({ from: 'القاعدة من ص١', to: 'الى30', pages: '30' }), 22).pages).toBe(30);
+  });
+
   it('النطاق المعكوس داخل سورة واحدة خطأ يُصحَّح قبل الحفظ (الخادم يرفضه: «المقدار غير صالح»)', () => {
     const v = interpretRow(raw({ from: 'المجادلة 11', to: 'المجادلة 2', pages: '2' }), 21);
     expect(v.issues).toContainEqual(expect.objectContaining({ field: 'to', level: 'error' }));
