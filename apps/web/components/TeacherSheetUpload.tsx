@@ -36,7 +36,7 @@ interface Ctx {
   can_create_student: boolean;
   center_id: string;
   ai_enabled: boolean;
-  circle_programs: { code: string; name: string; measure: Measure }[];
+  circle_programs: { code: string; name: string; measure: Measure; book_pages?: number | null }[];
   students: CtxStudent[];
 }
 /** طالب قائم في مركز الحلقة غير مسجل فيها (D118: لا حساب ثانٍ له)، وحلقته النشطة من النوع نفسه إن وُجدت */
@@ -171,7 +171,17 @@ function evaluate(rows: PreviewRow[], ctx: Ctx, decisions: Record<number, Decisi
         const dirAr = (x: string) => (x === 'desc' ? 'من الناس' : 'من الفاتحة');
         warns.push(`سيتغير اتجاه الحفظ من «${dirAr(student.direction)}» إلى «${dirAr(m.row.direction)}» (كما في نطاق الملف)`);
       }
-      payload = m.row;
+      // الكتاب له عدد صفحات (القراءة العربية 42): ما بعده يرفضه الخادم فيفشل الملف كله، فيُحسم هنا في صفه
+      const book = ctx.circle_programs.find((p) => p.code === program)?.book_pages ?? null;
+      const rd = m.row?.reading;
+      if (rd && book && rd.to > book) {
+        if (rd.from > book) errors.push(`النطاق من صفحة ${rd.from} بعد آخر الكتاب (${book} صفحة)`);
+        else {
+          warns.push(`صفحة ${rd.to} بعد آخر الكتاب (${book} صفحة): يُكتب حتى صفحة ${book}`);
+          m.row = { ...m.row!, reading: { from: rd.from, to: book } };
+        }
+      }
+      payload = errors.length ? null : m.row;
     } else if (student && !measure && !errors.length) errors.push('برنامج الطالب غير معروف');
     else errors.push(...r.issues.filter((i) => i.level === 'error' && i.field !== 'student' && i.field !== 'program').map((i) => i.message));
     return { r, state: errors.length ? 'error' : warns.length ? 'warn' : 'ok', errors: [...new Set(errors)], warns, student, payload };
