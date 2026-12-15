@@ -1,5 +1,5 @@
 // رسم صورة «تقرير الحلقة اليومي» (D180، spec/74) على Canvas في المتصفح: لا تبعية ولا خادم، والمتصفح يشكّل العربية.
-// عرض ثابت 1080 وطول بحسب عدد الطلاب (صورة واحدة)، بدقة 2×. ألوان الهوية من BRAND فقط، والخط خط الواجهة (Tajawal).
+// عرض ثابت 1440 وطول بحسب عدد الطلاب (صورة واحدة)، بدقة 1.5×. ألوان الهوية من BRAND فقط، والخط خط الواجهة (Tajawal).
 import { BRAND } from './brand';
 import { reportDate, type ReportRow } from './daily-report';
 
@@ -12,9 +12,9 @@ export interface ReportImageInput {
   rows: ReportRow[];
 }
 
-const W = 1080;
+const W = 1440;
 const PAD = 44;
-const SCALE = 2;
+const SCALE = 1.5;
 const CELL_PAD = 12;
 const BODY = 24;
 const LINE = 1.45;
@@ -54,7 +54,7 @@ export async function drawReport(input: ReportImageInput): Promise<Blob> {
   const font = (size: number, bold = false) => `${bold ? 700 : 400} ${size}px ${family}`;
 
   const head = input.course ? ['اسم الطالب', 'الحضور', 'ملاحظات المحفظ'] : ['اسم الطالب', 'الحفظ المنجز', 'المراجعة', 'الواجب الجديد', 'ملاحظات المحفظ'];
-  const share = input.course ? [0.34, 0.18, 0.48] : [0.2, 0.21, 0.18, 0.21, 0.2];
+  const share = input.course ? [0.38, 0.16, 0.46] : [0.23, 0.19, 0.18, 0.19, 0.21];
   const tableW = W - PAD * 2;
   const widths = share.map((s) => Math.floor(tableW * s));
   widths[widths.length - 1]! += tableW - widths.reduce((a, b) => a + b, 0);
