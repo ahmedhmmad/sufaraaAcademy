@@ -9,7 +9,7 @@ import 'package:sufaraa_app/core/daily_report.dart';
 import 'package:sufaraa_app/core/quran.dart';
 import 'package:sufaraa_app/features/today/daily_report_screen.dart';
 
-// بطاقة «تقرير الحلقة اليومي» (D180): الحقول والأعمدة وكل الطلاب، وتُلتقط صورة بعرض 1080.
+// بطاقة «تقرير الحلقة اليومي» (D180): الحقول والأعمدة وكل الطلاب، وتُلتقط صورة بعرض 1440.
 // DAILY_REPORT_PNG=<مسار> يحفظ الصورة للمعاينة اليدوية.
 void main() {
   final q = Quran.parse(File('assets/quran-surahs.json').readAsStringSync());
@@ -22,11 +22,11 @@ void main() {
     await loader.load();
   });
 
-  testWidgets('البطاقة بالحقول والأعمدة وكل الطلاب، وتُلتقط بعرض 1080', (tester) async {
+  testWidgets('البطاقة بالحقول والأعمدة وكل الطلاب، وتُلتقط بعرض 1440', (tester) async {
     int idx(int s, int a) => q.index(s, a)!;
     final rows = reportRows(q, [
       {
-        'name': 'أحمد محمد العلي',
+        'name': 'أحمد وائل الغول',
         'attendance': {'status': 'present', 'note': 'ممتاز'},
         'work': [
           {'kind': 'new_memorization', 'quarters': 4, 'start_idx': idx(18, 1), 'end_idx': idx(18, 15), 'note': null},
@@ -34,11 +34,11 @@ void main() {
           {'kind': 'new_assignment', 'quarters': 4, 'start_idx': idx(18, 16), 'end_idx': idx(18, 31), 'note': null},
         ],
       },
-      {'name': 'عمر ناصر', 'attendance': {'status': 'absent', 'note': null}, 'work': []},
-      {'name': 'خالد سامي', 'attendance': null, 'work': []},
+      {'name': 'عبدالرحمن كرم الأغا', 'attendance': {'status': 'absent', 'note': null}, 'work': []},
+      {'name': 'نعمان عبدالفتاح عاشور', 'attendance': null, 'work': []},
     ]);
     final key = GlobalKey();
-    await tester.binding.setSurfaceSize(const Size(600, 1000));
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
     await tester.pumpWidget(MaterialApp(
       home: DefaultTextStyle(
         style: const TextStyle(fontFamily: 'Tajawal'),
@@ -62,8 +62,8 @@ void main() {
 
     final png = await tester.runAsync(() async {
       final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 1080 / ReportCard.width);
-      expect(image.width, 1080);
+      final image = await boundary.toImage(pixelRatio: 1440 / ReportCard.width);
+      expect(image.width, 1440);
       return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
     });
     final out = Platform.environment['DAILY_REPORT_PNG'];

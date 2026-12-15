@@ -29,7 +29,7 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   Future<Uint8List?> _png() async {
     final boundary = _key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
-    final image = await boundary.toImage(pixelRatio: 1080 / ReportCard.width);
+    final image = await boundary.toImage(pixelRatio: 1440 / ReportCard.width);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     return data?.buffer.asUint8List();
   }
@@ -125,10 +125,10 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
   }
 }
 
-/// بطاقة التقرير بعرض ثابت (540، تُلتقط بدقة 2× = 1080)، كصورة الويب: رأس كحلي بالشعار، والحقول، والجدول بالهوية.
+/// بطاقة التقرير بعرض ثابت (720، تُلتقط بدقة 2× = 1440؛ عريضة ليتسع اسم الطالب الأول والأخير في سطر)، كصورة الويب: رأس كحلي بالشعار، والحقول، والجدول بالهوية.
 class ReportCard extends StatelessWidget {
   const ReportCard({super.key, required this.circle, required this.center, required this.teacher, required this.date, required this.course, required this.rows, this.paused = 0, this.lapsed = 0});
-  static const double width = 540;
+  static const double width = 720;
   final String circle;
   final String center;
   final String teacher;
@@ -142,12 +142,12 @@ class ReportCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = reportDate(date);
     final head = course ? ['اسم الطالب', 'الحضور', 'ملاحظات المحفظ'] : ['اسم الطالب', 'الحفظ المنجز', 'المراجعة', 'الواجب الجديد', 'ملاحظات المحفظ'];
-    final flex = course ? const <double>[34, 18, 48] : const <double>[20, 21, 18, 21, 20];
+    final flex = course ? const <double>[38, 16, 46] : const <double>[23, 19, 18, 19, 21];
     List<String> cells(ReportRow r) => course ? [r.name, r.attendance, r.notes] : [r.name, r.memorized, r.review, r.assignment, r.notes];
     Widget cell(String t, {bool bold = false, Color color = Brand.ink}) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           // «من 24» و«إلى 39» كلمة واحدة: لا يسقط الرقم وحده إلى سطر (كالويب)
-          child: Text(t.replaceAllMapped(RegExp(r'(من|إلى|صفحة) (\d+)'), (m) => '${m[1]} ${m[2]}'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.45, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: color)),
+          child: Text(t.replaceAllMapped(RegExp(r'(من|إلى|صفحة) (\d+)'), (m) => '${m[1]} ${m[2]}'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.45, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: color)),
         );
     Widget field(String label, String value) => Expanded(
           child: Text.rich(
