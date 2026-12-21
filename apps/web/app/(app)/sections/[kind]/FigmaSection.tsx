@@ -20,7 +20,7 @@ export interface FigmaSectionProps {
     amir: { name: string; title: string } | null;
     enrolled: number;
     capacity: number;
-    circles: { id: string; name: string; sub_code?: string | null; group_note?: string | null; teacher: string | null; enrolled: number; capacity: number | null; active: boolean }[];
+    circles: { id: string; name: string; sub_code?: string | null; group_note?: string | null; teacher: string | null; enrolled: number; capacity: number | null; active: boolean; note?: string | null }[];
   }[];
   emptyText: string;
 }
@@ -130,6 +130,7 @@ export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyTex
                             <small className="text-[10px] text-ink-muted">
                               {isHifz ? 'المعلم' : 'المدرب'}: {x.teacher ?? 'لم يُعيَّن'}
                             </small>
+                            {x.note ? <small className="block text-[10px] font-bold text-gold-700">{x.note}</small> : null}
                           </div>
                           <span className="flex items-center gap-2 text-[11px] text-ink-muted">
                             {x.active ? null : <Badge>موقوفة</Badge>}

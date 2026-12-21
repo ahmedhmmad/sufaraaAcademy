@@ -30,6 +30,8 @@ export interface FigmaHomeProps {
   liveExams?: { id: string; title: string; kind: string; status: string }[];
   attendanceCard: ReactNode;
   weekCard: ReactNode;
+  /** spec/116: عددا الدورات القائمة والمنتهية */
+  courseTiles: ReactNode;
   /** spec/32: ما ينتظر قرار المستخدم (أول البنود والعدد الكلي) */
   pending: { title: string; detail: string; link: string }[];
   pendingCount: number;
@@ -98,6 +100,8 @@ export function FigmaHome(p: FigmaHomeProps) {
       </section>
 
       {p.attendanceCard}
+
+      {p.courseTiles}
 
       <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
         <Stat label="حلقات اليوم" value={s.circlesToday} note={`${s.teachersAttended} معلم أقرّ حضوره`} icon="book" tone="gold" href="/circles" />

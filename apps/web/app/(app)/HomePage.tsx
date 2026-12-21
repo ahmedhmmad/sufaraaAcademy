@@ -18,6 +18,9 @@ import { CenterOverview, loadCenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
 import { TeacherHome, type TeacherHomeData } from './TeacherHome';
 import { circleLabel } from '@/lib/circle-label';
+import { CourseStateTiles } from '@/components/CourseStateTiles';
+import { splitCourses } from '@/lib/course-states';
+import { loadCourseStates } from '@/lib/server/course-states';
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 type Supabase = Session['supabase'];
@@ -146,13 +149,15 @@ async function StaffDashboard({ session }: { session: Session }) {
   const manager = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor');
   const showCircles = isTeacher || me.memberships.some((m) => m.role === 'center_supervisor');
   const centerIds = me.active_role === 'center_supervisor' ? me.memberships.filter(m => m.role === 'center_supervisor').map(m => m.center_id) : null;
+  // spec/116: الدورات القائمة والمنتهية للإدارة ومشرف الدورات ومشرف المركز، لا لمشرف التحفيظ ولا المحاسب
+  const seesCourses = centerIds !== null || me.global_roles.some((r) => ['admin', 'academy_director', 'general_supervisor', 'secretary', 'courses_supervisor'].includes(r)) || me.memberships.some((m) => m.role === 'center_supervisor');
   const examList = supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']);
   const templatePromise = getTemplate();
   const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
   const [
     indicators, [{ data: pendingJuz, count: totalPendingJuz }, { data: liveExams }],
     { scheduled, circles, enrolled, worked },
-    { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT,
+    { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT, courseRows,
   ] = await Promise.all([
     centerIds !== null
       ? supabase.rpc('center_dashboard_indicators', { p_centers: centerIds, p_day: dateIso }).single().throwOnError().then(({ data }) => data as DashboardIndicators)
@@ -179,6 +184,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     manager ? loadCenterOverview(supabase) : [],
     templatePromise,
     getRoleTitles(supabase),
+    seesCourses ? loadCourseStates(supabase, me) : null,
   ]);
   const { students, teachers: attendedToday, work: workToday, scoring: scoringCount, scored: scoredCount, scheduled: scheduledExams } = indicators;
   const pendingJuzCount = totalPendingJuz ?? 0;
@@ -189,6 +195,10 @@ async function StaffDashboard({ session }: { session: Session }) {
   const tasks = pendingJuz?.length || liveExams?.length;
   // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
   const pending = (pendingRaw ?? []) as { kind: string; title: string; detail: string; link: string }[];
+  const byState = courseRows ? splitCourses(courseRows) : null;
+  const courseTiles = byState ? (
+    <CourseStateTiles counts={{ running: byState.running.length, finished: byState.finished.length, stopped: byState.stopped.length }} hrefOf={(v) => `/sections/courses?state=${v}`} />
+  ) : null;
   const overview = manager ? (
     <>
       {pending.length ? (
@@ -260,6 +270,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         liveExams={(liveExams ?? []) as { id: string; title: string; kind: string; status: string }[]}
         attendanceCard={isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
         weekCard={weekCard}
+        courseTiles={courseTiles}
         pending={pending.slice(0, 5)}
         pendingCount={pending.length}
         centers={centersCard}
@@ -305,6 +316,8 @@ async function StaffDashboard({ session }: { session: Session }) {
       </section>
 
       {isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
+
+      {courseTiles}
 
       {overview}
 
