@@ -36,3 +36,25 @@ export function CourseStateTiles({ counts, hrefOf, current }: { counts: Record<C
     </section>
   );
 }
+
+/** العددان نفساهما في بطاقة واحدة بحجم مؤشرات الرئيسية (رئيسية الإدارة) */
+export function CourseStateCard({ counts, hrefOf }: { counts: Record<CourseView, number>; hrefOf: (v: CourseView) => string }) {
+  const half = (v: 'running' | 'finished', label: string) => (
+    <Link href={hrefOf(v)} aria-label={`${COURSE_VIEW_TITLE[v]}: ${counts[v]}`} className="min-w-0 flex-1 rounded-lg px-1.5 transition hover:bg-gold-soft">
+      <strong className="block text-[1.65rem] font-extrabold leading-tight tabular-nums text-navy">{counts[v]}</strong>
+      <small className="block text-[11px] font-bold text-gold-700">{label}</small>
+    </Link>
+  );
+  return (
+    <section aria-label="الدورات القائمة والمنتهية" className="col-span-2 flex items-center gap-3.5 rounded-2xl border border-line bg-white p-4 shadow-card transition hover:border-gold xl:col-span-1">
+      <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] bg-navy-50 text-navy">{Icon.clipboard('h-5 w-5')}</span>
+      <div className="min-w-0 flex-1">
+        <span className="block px-1.5 text-[11px] text-ink-muted">الدورات</span>
+        <div className="flex divide-x divide-x-reverse divide-line">
+          {half('running', 'قائمة')}
+          {half('finished', 'منتهية')}
+        </div>
+      </div>
+    </section>
+  );
+}
