@@ -314,6 +314,7 @@
     "requester_is_signatory": "أنت من موقّعي هذا القالب؛ يطلب الشهادة شخص آخر",
     "signatory_inactive": "أحد موقّعي القالب موقوف؛ عدّل القالب",
     "certificate_exists": "للطالب هذه الشهادة من قبل",
+    "course_final_exists": "للدورة اختبار نهائي مسجَّل من قبل",
     "certificate_not_rendering": "الشهادة ليست جاهزة للإصدار",
     "certificate_not_issued": "الشهادة ليست صادرة",
     "certificate_not_pending": "تغيير القالب مباشرة للشهادة قبل إصدارها؛ وبعده بإعادة الإصدار",

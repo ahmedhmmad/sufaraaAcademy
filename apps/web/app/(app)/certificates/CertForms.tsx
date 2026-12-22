@@ -108,7 +108,7 @@ export function RequestCertificate({ templates, students }: { templates: Templat
               <li key={`${c.student_id}-${c.related_id}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                 <span>
                   <b className="text-navy">{c.student}</b> · {c.related}
-                  {c.grade ? <span className="text-ink-muted"> · {c.grade} ({c.score})</span> : null}
+                  {c.grade ? <span className="text-ink-muted"> · {c.grade}{c.score == null ? '' : ` (${c.score})`}</span> : null}
                 </span>
                 <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => request(c.student_id, c.related_id, null)}>
                   طلب الشهادة
@@ -210,7 +210,7 @@ export function ApprovalBox({ pending, signatories, templates = [] }: { pending:
             <span className="flex-1">
               <b className="text-navy">{p.student}</b> · {p.title} · {p.center}
               {p.related ? ` · ${p.related}` : ''}
-              {p.grade ? <span className="text-ink-muted"> · {p.grade} ({p.score})</span> : null}
+              {p.grade ? <span className="text-ink-muted"> · {p.grade}{p.score == null ? '' : ` (${p.score})`}</span> : null}
               {p.requested_by ? <span className="text-ink-muted"> · طلبها {p.requested_by}</span> : null}
             </span>
             <a href={`/api/v1/certificates/${p.id}/preview${signQuery}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-gold-700 hover:underline">معاينة</a>

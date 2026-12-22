@@ -53,7 +53,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ id
           <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
             <div><dt className="text-gold-700">النوع</dt><dd className="font-bold text-navy">{KIND_AR[c.template_snapshot.kind]}</dd></div>
             <div><dt className="text-gold-700">عن</dt><dd className="font-bold text-navy">{String(c.data_snapshot.course ?? c.data_snapshot.exam ?? c.justification ?? '—')}</dd></div>
-            {c.data_snapshot.grade ? <div><dt className="text-gold-700">التقدير</dt><dd className="font-bold text-navy">{String(c.data_snapshot.grade)} ({String(c.data_snapshot.score ?? '')})</dd></div> : null}
+            {c.data_snapshot.grade ? <div><dt className="text-gold-700">التقدير</dt><dd className="font-bold text-navy">{String(c.data_snapshot.grade)}{c.data_snapshot.score == null ? '' : ` (${String(c.data_snapshot.score)})`}</dd></div> : null}
             <div><dt className="text-gold-700">صاحب الموافقة</dt><dd className="font-bold text-navy">{c.approver ?? '—'}</dd></div>
             <div><dt className="text-gold-700">تاريخ الإصدار</dt><dd className="font-bold text-navy">{c.issued_at ? new Date(c.issued_at).toLocaleDateString('ar-EG') : '—'}</dd></div>
           </dl>
