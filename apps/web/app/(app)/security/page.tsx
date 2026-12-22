@@ -7,7 +7,16 @@ import { HonorificField } from '@/components/HonorificField';
 
 // أمان الحساب لكل مستخدم: تغيير كلمة المرور، والتحقق بخطوتين الاختياري (D77)، و«توقيعي» للموظفين (D126)
 export default async function SecurityPage() {
-  const { supabase, me } = await requireSession();
+  const { supabase, me, viewAs } = await requireSession();
+  // «عرض ك» (spec/118): كلمة المرور والتحقق بخطوتين والتوقيع لصاحب الحساب وحده (D126)
+  if (viewAs) {
+    return (
+      <>
+        <PageHeader title="أمان الحساب" subtitle="كلمة المرور والتحقق بخطوتين والتوقيع" />
+        <Card title="محجوبة في المعاينة"><p className="text-sm leading-7 text-ink-muted">هذه الشاشة لصاحب الحساب وحده، فلا تُعرض في وضع «عرض ك».</p></Card>
+      </>
+    );
+  }
   const { data: prof } = await supabase.from('profiles').select('honorific').eq('id', me.profile.id).maybeSingle();
   const { data: sig } = await supabase.rpc('my_signature');
   const signature = sig as MySignatureState | null;

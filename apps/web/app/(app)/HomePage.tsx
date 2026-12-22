@@ -18,6 +18,9 @@ import { CenterOverview, loadCenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
 import { TeacherHome, type TeacherHomeData } from './TeacherHome';
 import { circleLabel } from '@/lib/circle-label';
+import { CourseStateCard, CourseStateTiles } from '@/components/CourseStateTiles';
+import { splitCourses } from '@/lib/course-states';
+import { loadCourseStates } from '@/lib/server/course-states';
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 type Supabase = Session['supabase'];
@@ -146,13 +149,15 @@ async function StaffDashboard({ session }: { session: Session }) {
   const manager = me.global_roles.length > 0 || me.memberships.some((m) => m.role === 'center_supervisor');
   const showCircles = isTeacher || me.memberships.some((m) => m.role === 'center_supervisor');
   const centerIds = me.active_role === 'center_supervisor' ? me.memberships.filter(m => m.role === 'center_supervisor').map(m => m.center_id) : null;
+  // spec/116: الدورات القائمة والمنتهية للإدارة ومشرف الدورات ومشرف المركز، لا لمشرف التحفيظ ولا المحاسب
+  const seesCourses = centerIds !== null || me.global_roles.some((r) => ['admin', 'academy_director', 'general_supervisor', 'secretary', 'courses_supervisor'].includes(r)) || me.memberships.some((m) => m.role === 'center_supervisor');
   const examList = supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']);
   const templatePromise = getTemplate();
   const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
   const [
     indicators, [{ data: pendingJuz, count: totalPendingJuz }, { data: liveExams }],
     { scheduled, circles, enrolled, worked },
-    { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT,
+    { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT, courseRows,
   ] = await Promise.all([
     centerIds !== null
       ? supabase.rpc('center_dashboard_indicators', { p_centers: centerIds, p_day: dateIso }).single().throwOnError().then(({ data }) => data as DashboardIndicators)
@@ -179,6 +184,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     manager ? loadCenterOverview(supabase) : [],
     templatePromise,
     getRoleTitles(supabase),
+    seesCourses ? loadCourseStates(supabase, me) : null,
   ]);
   const { students, teachers: attendedToday, work: workToday, scoring: scoringCount, scored: scoredCount, scheduled: scheduledExams } = indicators;
   const pendingJuzCount = totalPendingJuz ?? 0;
@@ -189,6 +195,14 @@ async function StaffDashboard({ session }: { session: Session }) {
   const tasks = pendingJuz?.length || liveExams?.length;
   // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
   const pending = (pendingRaw ?? []) as { kind: string; title: string; detail: string; link: string }[];
+  const byState = courseRows ? splitCourses(courseRows) : null;
+  const courseCounts = byState ? { running: byState.running.length, finished: byState.finished.length, stopped: byState.stopped.length } : null;
+  const courseHref = (v: string) => `/sections/courses?state=${v}`;
+  // الإدارة: بطاقة خامسة بين المؤشرات (طلب المالك 2026-12-22)؛ ومشرف الدورات ومشرف المركز: البطاقتان البارزتان
+  const compactCourses = !['courses_supervisor', 'center_supervisor'].includes(me.active_role ?? '')
+    && me.global_roles.some((r) => ['admin', 'academy_director', 'general_supervisor', 'secretary'].includes(r));
+  const courseTiles = courseCounts && !compactCourses ? <CourseStateTiles counts={courseCounts} hrefOf={courseHref} /> : null;
+  const courseCard = courseCounts && compactCourses ? <CourseStateCard counts={courseCounts} hrefOf={courseHref} /> : null;
   const overview = manager ? (
     <>
       {pending.length ? (
@@ -260,6 +274,8 @@ async function StaffDashboard({ session }: { session: Session }) {
         liveExams={(liveExams ?? []) as { id: string; title: string; kind: string; status: string }[]}
         attendanceCard={isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
         weekCard={weekCard}
+        courseTiles={courseTiles}
+        courseCard={courseCard}
         pending={pending.slice(0, 5)}
         pendingCount={pending.length}
         centers={centersCard}
@@ -306,14 +322,17 @@ async function StaffDashboard({ session }: { session: Session }) {
 
       {isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
 
+      {courseTiles}
+
       {overview}
 
       {/* مؤشرات اليوم */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-4 ${courseCard ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
         <Kpi label="حلقات اليوم" value={scheduled} unit="حلقة" hint={`${attendedToday} معلم أقرّ حضوره`} icon="book" tone="navy" href="/circles" />
         <Kpi label="الطلاب النشطون" value={students} unit="طالب" hint={indicators.att_total ? `نسبة الحضور اليوم ${attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="gold" pct={indicators.att_total ? attPct : 100} href={screenHidden(me, 'students') ? '/centers' : '/students'} />
         <Kpi label="أعمال سُجّلت اليوم" value={workToday} unit="سجل" hint="حفظ ومراجعة وواجبات" icon="chart" tone="green" href="/circles" />
         <Kpi label="اختبارات جارية" value={scoringCount + scoredCount + scheduledExams} unit="اختبار" hint={`${scoringCount} قيد الرصد · ${scoredCount} بانتظار الاعتماد`} icon="exams" tone="navy" href="/exams" />
+        {courseCard}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">

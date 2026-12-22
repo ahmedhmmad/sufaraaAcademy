@@ -73,6 +73,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 14),
               _NextStep(day: d),
               _WeeklyReminder(day: d),
+              const SizedBox(height: 14),
+              SizedBox(width: double.infinity, child: OutlineBtn(label: 'بياناتي', icon: Icons.contact_page_outlined, onPressed: () => context.push('/my-profile'))),
             ]),
           ),
           const SizedBox(height: 22),

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { middleware } from './middleware';
+import { VIEW_AS_COOKIE } from './lib/view-as';
+import { config, middleware } from './middleware';
 
 vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }),
@@ -37,5 +38,30 @@ describe('public learning and academy management hosts', () => {
   it('preserves the course application through sign-in', async () => {
     const response = await middleware(request(appHost, '/elrean/apply/C01'));
     expect(response.headers.get('location')).toBe(appHost + '/login?continue=apply-C01');
+  });
+});
+
+describe('«عرض ك» (spec/118): الوسيط أثناء المعاينة', () => {
+  const viewing = (path: string, method = 'GET') =>
+    new NextRequest(appHost + path, { method, headers: { host: new URL(appHost).host, cookie: 'view_as=s1' } });
+
+  it.each(['/students', '/api/v1/users'])('يمنع الكتابة على %s', async (path) => {
+    const response = await middleware(viewing(path, 'POST'));
+    expect(response.status).toBe(403);
+    expect((await response.json()).details.reason).toBe('view_as_read_only');
+  });
+
+  it('ويمرر القراءة من /api', async () => {
+    expect((await middleware(viewing('/api/v1/pdf'))).headers.get('x-middleware-next')).toBe('1');
+  });
+
+  it('وتُمسح المعاينة مع انتهاء جلسة المدير', async () => {
+    const response = await middleware(viewing('/students'));
+    expect(new URL(response.headers.get('location')!).pathname).toBe('/login');
+    expect(response.cookies.get('view_as')?.value).toBe('');
+  });
+
+  it('اسم الكوكي في matcher هو نفسه في الكود', () => {
+    expect(JSON.stringify(config.matcher)).toContain(`"key":"${VIEW_AS_COOKIE}"`);
   });
 });

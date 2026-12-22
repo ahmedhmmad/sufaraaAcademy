@@ -438,6 +438,37 @@ class TeacherApi {
     return res.bodyBytes;
   }
 
+  /// «بياناتي» (D277): ما يعدّله المعلم من ملفه، بدوال الموقع نفسها
+  Future<Map<String, dynamic>> myProfile() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) throw ApiError('unauthenticated');
+    try {
+      final r = await Future.wait<Object?>([
+        _db.from('profiles').select('full_name, phone, birth_date').eq('id', uid).single(),
+        _db.rpc('get_staff_details', params: {'p_user': uid}),
+        _db.rpc('get_staff_cv', params: {'p_user': uid}),
+      ]);
+      return {'profile': r[0], 'details': r[1], 'cv': r[2]};
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+  }
+
+  Future<Object?> saveMyProfile(Map<String, dynamic> args) => _rpc<Object?>('save_my_staff_details', args);
+
+  /// السيرة الذاتية؛ يعيد اسم الملف كما حُفظ
+  Future<String> uploadMyCv(Uint8List bytes, String name) async {
+    final res = await _send(http.MultipartRequest('POST', Uri.parse('$apiBase/api/v1/me/cv'))..files.add(http.MultipartFile.fromBytes('file', bytes, filename: name)));
+    if (res.statusCode == 413) throw ApiError('validation_failed', text: 'الملف أكبر من المسموح (5 ميجابايت). صغّره ثم ارفعه');
+    if (res.statusCode != 201) throw _routeError(res);
+    return (jsonDecode(utf8.decode(res.bodyBytes)) as Map)['name'] as String? ?? name;
+  }
+
+  Future<void> deleteMyCv() async {
+    final res = await _send(http.Request('DELETE', Uri.parse('$apiBase/api/v1/me/cv')));
+    if (res.statusCode != 200) throw _routeError(res);
+  }
+
   /// «توقيعي» (D126، spec/44): صورة PNG بكلمة المرور، أو حذفه بكلمة المرور
   Future<void> saveSignature(Uint8List png, String password) async {
     final req = http.MultipartRequest('POST', Uri.parse('$apiBase/api/v1/me/signature'))

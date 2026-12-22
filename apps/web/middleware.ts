@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE_NAME } from '@/lib/supabase/cookie';
 import { isLandingHost, landingHosts } from '@/lib/landing-host';
 import { loginDestination } from '@/lib/login-destination';
+import { blockedInViewAs, VIEW_AS_COOKIE, VIEW_AS_READ_ONLY, VIEW_AS_ROLE_COOKIE } from '@/lib/view-as';
 
 function isPublicCatalog(path: string) {
   return /^\/elrean\/catalog(?:\/C[0-9]{2,3})?$/.test(path);
@@ -21,6 +22,12 @@ function publicUrl(request: NextRequest, pathname: string): URL {
 // يجدد جلسة Supabase في الكوكيز، ويحوّل غير المسجلين إلى /login.
 // مسارات /api تفحص التوكن بنفسها، فلا يشملها الوسيط.
 export async function middleware(request: NextRequest) {
+  // «عرض ك» (spec/118): لا كتابة أثناء المعاينة (نماذج الصفحات ومسارات /api؛ وRPC تمنعها القاعدة)
+  if (request.cookies.has(VIEW_AS_COOKIE) && blockedInViewAs(request.method, request.nextUrl.pathname)) {
+    return NextResponse.json({ code: 'forbidden', message_ar: VIEW_AS_READ_ONLY, details: { reason: 'view_as_read_only' } }, { status: 403 });
+  }
+  // لا يصل الوسيط إلى /api إلا أثناء المعاينة (matcher)، ولا عمل له فيه غير ما سبق
+  if (request.nextUrl.pathname.startsWith('/api/')) return NextResponse.next();
   // النطاق العام يعرض صفحة الهبوط والكتالوج. مسارات الحساب والإدارة على نطاق التطبيق.
   const reqHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.headers.get('host');
   const appUrl = process.env.PUBLIC_APP_URL;
@@ -79,7 +86,11 @@ export async function middleware(request: NextRequest) {
     const application = /^\/elrean\/apply\/(C[0-9]{2,3})$/.exec(path);
     if (application) login.searchParams.set('continue', `apply-${application[1]}`);
     if (path === '/elrean' || path === '/elrean/settings') login.searchParams.set('continue', path === '/elrean' ? 'elrean' : 'elrean-settings');
-    return NextResponse.redirect(login);
+    const toLogin = NextResponse.redirect(login);
+    // انتهت جلسة المدير: لا تبقى المعاينة لمن يدخل بعده من المتصفح نفسه
+    toLogin.cookies.delete(VIEW_AS_COOKIE);
+    toLogin.cookies.delete(VIEW_AS_ROLE_COOKIE);
+    return toLogin;
   }
   if (user && path === '/login') {
     const next = request.nextUrl.searchParams.get('continue');
@@ -91,5 +102,9 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // auth/v1 و rest/v1: واجهات Supabase عبر وكيل next.config (تفحص توكنها بنفسها)
-  matcher: ['/((?!api/|auth/v1/|rest/v1/|_next/|favicon.ico|logo|fonts/).*)'],
+  matcher: [
+    '/((?!api/|auth/v1/|rest/v1/|_next/|favicon.ico|logo|fonts/).*)',
+    // «عرض ك»: مسارات /api أثناء المعاينة وحدها (الاسم ثابت هنا: Next يقرأ matcher وقت البناء)
+    { source: '/api/:path*', has: [{ type: 'cookie', key: 'view_as' }] },
+  ],
 };

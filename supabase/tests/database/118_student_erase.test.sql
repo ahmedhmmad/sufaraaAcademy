@@ -180,7 +180,9 @@ select is(
         'finance_academy_transfer_reversals.reversed_by', 'finance_academy_receipt_reversals.reversed_by',
         'private.rakeeza_settings.key_set_by', 'private.rakeeza_runs.started_by', 'private.rakeeza_conflicts.resolved_by',
         -- spec/107: لجنة الاختبار واعتماد مشرف المركز
-        'exam_committee.user_id', 'certificates.center_approved_by', 'certificate_versions.replaced_by')),
+        'exam_committee.user_id', 'certificates.center_approved_by', 'certificate_versions.replaced_by',
+        -- spec/118: معاينة «عرض ك» للموظفين وحدهم
+        'private.view_as_sessions.admin_id', 'private.view_as_sessions.target_id')),
   '', 'كل مرجع إلى ملف المستخدم مصنَّف (يُمسح مع الطالب أو خاص بالموظفين)');
 
 select * from finish();

@@ -3,6 +3,7 @@ import './figma.css';
 import { LiveMessages } from '@/components/LiveMessages';
 import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section } from '@/components/AppShell';
 import { RoleSwitcher } from '@/components/RoleSwitcher';
+import { ViewAsBar, ViewAsForm, ViewAsSync } from '@/components/ViewAs';
 import { getRoleTitles } from '@/lib/server/role-titles';
 import { getPendingActions } from '@/lib/server/pending-actions';
 import { can, isAttendanceManager, isPermissionsManager, screenHidden, studentsView } from '@/lib/me';
@@ -11,7 +12,7 @@ import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const { me, supabase } = await requireSession();
+  const { me, supabase, viewAs } = await requireSession();
   const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
   const [{ data: unreadRaw }, { data: notifRaw }, { data: pendingRaw }, { data: centers }, RT, template] = await Promise.all([
     supabase.rpc('unread_message_count'),
@@ -190,14 +191,19 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const roleOptions = (me.available_roles ?? []).map((r) => ({ key: r, label: RT[r] ?? r }));
   const roles = me.available_roles?.length ? me.available_roles.map((r) => RT[r] ?? r).join('، ') : 'طالب أو ولي أمر';
-  const switcher = roleOptions.length > 1 && me.active_role ? <RoleSwitcher options={roleOptions} active={me.active_role} /> : null;
+  const switcher = roleOptions.length > 1 && me.active_role ? <RoleSwitcher options={roleOptions} active={me.active_role} preview={!!viewAs} /> : null;
+  // «عرض ك» (spec/118): الخانة لمدير النظام وحده (في منظوره مديراً)، وأثناء المعاينة شريط الرجوع مكانها
+  const viewAsSlot = viewAs
+    ? <ViewAsBar name={me.profile.full_name} roles={roles} note={viewAs.locked ? 'موقعه مقفل حتى يحدّث بياناته' : null} />
+    : me.global_roles.includes('admin') ? <ViewAsForm /> : null;
 
   return (
-    <div data-theme={template} className="min-h-screen bg-paper">
-    <AppShell teacherOnly={teacherOnly} groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens} roleSwitcher={switcher}>
+    <div data-theme={template} data-view-as={viewAs?.session} className="min-h-screen bg-paper">
+    <AppShell teacherOnly={teacherOnly} groups={groups} sections={sections.map((s) => ({ ...s, tabs: s.tabs.filter((t) => shown(t.href)) }))} name={me.profile.full_name} roles={roles} centerLabel={centerLabel} dateLine={dateLine} quick={quick.filter((q) => shown(q.href))} notifications={notifications} studentSearch={!studentsHidden} hiddenScreens={hiddenScreens} roleSwitcher={switcher} viewAs={viewAsSlot} viewing={!!viewAs}>
       {children}
     </AppShell>
-    <LiveMessages />
+    {me.available_roles.includes('admin') || viewAs ? <ViewAsSync session={viewAs?.session ?? null} /> : null}
+    {viewAs ? null : <LiveMessages />}
     </div>
   );
 }

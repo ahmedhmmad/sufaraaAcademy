@@ -9,6 +9,9 @@ const getUser = vi.fn();
 const userRpc = vi.fn();
 const adminRpc = vi.fn();
 const studentLookup = vi.fn();
+const inViewAs = vi.fn();
+
+vi.mock('@/lib/supabase/server', () => ({ inViewAs }));
 
 vi.mock('@/lib/server/user-client', () => ({ createUserClient: () => ({ auth: { getUser }, rpc: userRpc }) }));
 vi.mock('@/lib/server/admin-client', () => ({
@@ -29,6 +32,7 @@ const req = (method: string, body?: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  inViewAs.mockResolvedValue(false);
   getUser.mockResolvedValue({ data: { user: { id: ACTOR } }, error: null });
   userRpc.mockResolvedValue({ data: true, error: null });
   adminRpc.mockResolvedValue({ data: null, error: null });
@@ -95,6 +99,13 @@ describe('GET /api/v1/people/{id}/national-id', () => {
   it('بلا صلاحية قراءة: 403 ولا قراءة', async () => {
     userRpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'forbidden', details: '{}' } });
     expect((await GET(req('GET'), ctx())).status).toBe(403);
+    expect(adminRpc).not.toHaveBeenCalled();
+  });
+
+  it('في معاينة «عرض ك»: لا قراءة تُسجَّل باسم الموظف المعروض', async () => {
+    inViewAs.mockResolvedValue(true);
+    const res = await GET(req('GET'), ctx());
+    expect(res.status).toBe(403);
     expect(adminRpc).not.toHaveBeenCalled();
   });
 });

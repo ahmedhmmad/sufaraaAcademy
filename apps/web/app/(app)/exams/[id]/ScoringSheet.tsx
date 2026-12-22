@@ -20,7 +20,8 @@ interface Result {
   mistakes: number;
   hesitations: number;
   notes: string | null;
-  total: number;
+  /** فارغة في الكشف الورقي بلا درجة (spec/117) */
+  total: number | null;
   grade: string;
   passed: boolean;
   version: number;
@@ -190,7 +191,7 @@ export function ProgramScoringSheet({
   const passMark = snapshot.criteria.pass_mark;
   const bands = snapshot.grade_bands ?? [];
   const [drafts, setDrafts] = useState<Record<string, { mark: string; dirty: boolean }>>(() =>
-    Object.fromEntries(rows.map((r) => [r.student_id, { mark: r.result ? String(r.result.total) : '', dirty: false }])),
+    Object.fromEntries(rows.map((r) => [r.student_id, { mark: r.result ? String(r.result.total ?? '') : '', dirty: false }])),
   );
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);

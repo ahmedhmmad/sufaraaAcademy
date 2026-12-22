@@ -110,7 +110,9 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
   const canRequest = e.status === 'approved' && ['juz_test', 'khatm', 'course_final'].includes(e.kind) && can(me, 'certificates.request', e.center_id) && passed.length > 0;
 
   const scored = rows.filter((r) => r.result);
-  const avg = scored.length ? Math.round((scored.reduce((s, r) => s + Number(r.result!.total), 0) / scored.length) * 10) / 10 : null;
+  // كشف ورقي بلا درجات (spec/117): المتوسط من ذوي الدرجات وحدهم
+  const marked = scored.filter((r) => r.result!.total !== null);
+  const avg = marked.length ? Math.round((marked.reduce((s, r) => s + Number(r.result!.total), 0) / marked.length) * 10) / 10 : null;
   const passPct = scored.length ? Math.round((passed.length / scored.length) * 100) : null;
   const { data: centerRow } = await supabase.from('centers').select('name').eq('id', e.center_id).maybeSingle();
 
