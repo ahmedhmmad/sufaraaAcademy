@@ -131,6 +131,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   auth_logout: 'تسجيل خروج',
   auth_login_failed: 'محاولة دخول فاشلة',
   audit_exported: 'تصدير سجل التعديلات',
+  view_as_started: 'بدء معاينة «عرض ك»',
+  view_as_ended: 'إنهاء معاينة «عرض ك»',
   admin_intent_authorized: 'اعتماد عملية حساسة',
   'admin_intent_users.delete': 'حذف مستخدم',
   'admin_intent_users.restore': 'استعادة مستخدم محذوف',

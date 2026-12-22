@@ -138,8 +138,8 @@ const DesktopSidebar = memo(function DesktopSidebar({ groups, current, home, pre
   );
 });
 
-/** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، وبحث الطلاب، وقائمة الإجراء السريع */
-const TopBar = memo(function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher, prefetch }: { prefetch?: boolean; roleSwitcher: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
+/** الشريط العلوي: المركز الحالي، والتاريخ (ميلادي | هجري)، و«عرض ك» لمدير النظام، وقائمة الإجراء السريع وفيها بحث الطلاب */
+const TopBar = memo(function TopBar({ centerLabel, dateLine, quick, onMenu, crumb, name, notifications, studentSearch, roleSwitcher, viewAs, prefetch }: { prefetch?: boolean; roleSwitcher: ReactNode; viewAs: ReactNode; centerLabel: string; dateLine: string; quick: QuickAction[]; onMenu: () => void; crumb: string; name: string; notifications: number; studentSearch: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -157,6 +157,7 @@ const TopBar = memo(function TopBar({ centerLabel, dateLine, quick, onMenu, crum
   function onSearch(e: FormEvent) {
     e.preventDefault();
     const term = q.trim();
+    setOpen(false);
     router.push(term ? `/students?q=${encodeURIComponent(term)}` : '/students');
   }
 
@@ -177,41 +178,45 @@ const TopBar = memo(function TopBar({ centerLabel, dateLine, quick, onMenu, crum
       <span className="hidden items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-xs font-bold text-ink-muted xl:inline-flex">
         {Icon.today('h-4 w-4 text-gold-600')} {dateLine}
       </span>
-      {studentSearch ? (
-      <form onSubmit={onSearch} role="search" className="relative min-w-0 flex-1">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="بحث عن طالب بالاسم…"
-          aria-label="بحث عن طالب"
-          className="h-10 w-full rounded-xl border-[1.5px] border-line bg-white ps-4 pe-10 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:outline-none focus:ring-[3px] focus:ring-gold/20"
-        />
-        <button type="submit" aria-label="بحث" className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink-muted hover:text-primary-container">
-          {Icon.search('h-4 w-4')}
-        </button>
-      </form>
-      ) : <div className="min-w-0 flex-1" />}
-      {quick.length ? (
+      {viewAs ?? <div className="min-w-0 flex-1" />}
+      {quick.length || studentSearch ? (
         <div className="relative" ref={menuRef}>
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
-            aria-haspopup="menu"
+            aria-haspopup="true"
             className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover"
           >
             {Icon.plus('h-4 w-4')} <span className="hidden sm:inline">إجراء سريع</span>
           </button>
           {open ? (
-            <ul role="menu" className="absolute end-0 top-12 z-40 w-56 rounded-2xl border border-gold/20 bg-white p-1.5 shadow-lift">
+            <div className="absolute end-0 top-12 z-40 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-gold/20 bg-white p-1.5 shadow-lift">
+              {studentSearch ? (
+                <form onSubmit={onSearch} role="search" className="relative p-1.5">
+                  <input
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    autoFocus
+                    placeholder="بحث عن طالب بالاسم…"
+                    aria-label="بحث عن طالب"
+                    className="h-10 w-full rounded-xl border-[1.5px] border-line bg-white ps-4 pe-10 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:outline-none focus:ring-[3px] focus:ring-gold/20"
+                  />
+                  <button type="submit" aria-label="بحث" className="absolute end-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink-muted hover:text-primary-container">
+                    {Icon.search('h-4 w-4')}
+                  </button>
+                </form>
+              ) : null}
+            <ul>
               {quick.map((a) => (
-                <li key={a.href + a.label} role="none">
-                  <Link href={a.href} role="menuitem" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-bold text-primary-container hover:bg-navy-50">
+                <li key={a.href + a.label}>
+                  <Link href={a.href} onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-bold text-primary-container hover:bg-navy-50">
                     {a.label}
                   </Link>
                 </li>
               ))}
             </ul>
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -285,6 +290,8 @@ export function AppShell({
   hiddenScreens = [],
   teacherOnly = false,
   roleSwitcher = null,
+  viewAs = null,
+  viewing = false,
   children,
 }: {
   groups: NavGroup[];
@@ -302,6 +309,9 @@ export function AppShell({
   teacherOnly?: boolean;
   /** مبدِّل الدور لمن له أكثر من دور (D167) */
   roleSwitcher?: ReactNode;
+  /** «عرض ك» (spec/118): خانة مدير النظام، أو شريط المعاينة أثناءها */
+  viewAs?: ReactNode;
+  viewing?: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -340,7 +350,8 @@ export function AppShell({
     void import('@/app/(app)/reports/export/ExportTable').catch(() => {});
   }, [router, warmExport]);
 
-  if (pathname === '/finance' && !hidden) return <>{children}</>;
+  // شاشة المالية لها إطارها وقائمتها الثابتة: شريط المعاينة عائم أسفلها
+  if (pathname === '/finance' && !hidden) return <>{viewing ? <div className="fixed bottom-4 end-4 z-50 flex w-[26rem] max-w-[calc(100vw-2rem)] rounded-xl shadow-lift">{viewAs}</div> : null}{children}</>;
 
   return (
     <div className="min-h-screen lg:flex" data-report-table-view={pathname === '/reports/monthly' || pathname === '/reports/export' ? true : undefined}>
@@ -349,7 +360,7 @@ export function AppShell({
 
       <div className="relative min-w-0 flex-1">
         <CornerOrnament id="orn-app" className="ui-ornament pointer-events-none absolute left-0 top-16 z-0 h-44 w-44 opacity-95 max-sm:h-28 max-sm:w-28" />
-        <TopBar prefetch={prefetch} centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={openMenu} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} roleSwitcher={roleSwitcher} />
+        <TopBar prefetch={prefetch} centerLabel={centerLabel} dateLine={dateLine} quick={quick} onMenu={openMenu} crumb={crumb} name={name} notifications={notifications} studentSearch={studentSearch} roleSwitcher={roleSwitcher} viewAs={viewAs} />
 
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">

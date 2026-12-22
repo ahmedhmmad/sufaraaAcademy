@@ -6,6 +6,7 @@ import { REASON_AR } from '@/lib/errors';
 import { safePrintPath } from '@/lib/pdf-path';
 import { PdfBusyError, renderOrigin, renderPrintPdf, withSlot } from '@/lib/server/pdf-render';
 import { AUTH_COOKIE_NAME } from '@/lib/supabase/cookie';
+import { VIEW_AS_COOKIE, VIEW_AS_ROLE_COOKIE } from '@/lib/view-as';
 import { bearerToken, requestSession, sessionCookieFromToken } from '@/lib/server/request-session';
 
 export const runtime = 'nodejs';
@@ -28,7 +29,9 @@ export async function GET(request: NextRequest) {
   // ومن التطبيق: كوكي جلسة بتوكنه المتحقَّق منه، فتفتح الصفحة بصلاحيته نفسها
   const cookies = token
     ? [sessionCookieFromToken(token, user, AUTH_COOKIE_NAME)]
-    : (await nextCookies()).getAll().filter((c) => c.name === AUTH_COOKIE_NAME || c.name.startsWith(`${AUTH_COOKIE_NAME}.`));
+    : (await nextCookies()).getAll().filter((c) => c.name === AUTH_COOKIE_NAME || c.name.startsWith(`${AUTH_COOKIE_NAME}.`)
+      // «عرض ك»: الملف كما يراه الموظف المعروض
+      || c.name === VIEW_AS_COOKIE || c.name === VIEW_AS_ROLE_COOKIE);
   try {
     const t0 = Date.now();
     const { pdf, name } = await withSlot(user.id, () => renderPrintPdf(renderOrigin(request.url), path, cookies));
