@@ -18,7 +18,7 @@ import { CenterOverview, loadCenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
 import { TeacherHome, type TeacherHomeData } from './TeacherHome';
 import { circleLabel } from '@/lib/circle-label';
-import { CourseStateTiles } from '@/components/CourseStateTiles';
+import { CourseStateCard, CourseStateTiles } from '@/components/CourseStateTiles';
 import { splitCourses } from '@/lib/course-states';
 import { loadCourseStates } from '@/lib/server/course-states';
 
@@ -196,9 +196,13 @@ async function StaffDashboard({ session }: { session: Session }) {
   // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
   const pending = (pendingRaw ?? []) as { kind: string; title: string; detail: string; link: string }[];
   const byState = courseRows ? splitCourses(courseRows) : null;
-  const courseTiles = byState ? (
-    <CourseStateTiles counts={{ running: byState.running.length, finished: byState.finished.length, stopped: byState.stopped.length }} hrefOf={(v) => `/sections/courses?state=${v}`} />
-  ) : null;
+  const courseCounts = byState ? { running: byState.running.length, finished: byState.finished.length, stopped: byState.stopped.length } : null;
+  const courseHref = (v: string) => `/sections/courses?state=${v}`;
+  // الإدارة: بطاقة خامسة بين المؤشرات (طلب المالك 2026-12-22)؛ ومشرف الدورات ومشرف المركز: البطاقتان البارزتان
+  const compactCourses = !['courses_supervisor', 'center_supervisor'].includes(me.active_role ?? '')
+    && me.global_roles.some((r) => ['admin', 'academy_director', 'general_supervisor', 'secretary'].includes(r));
+  const courseTiles = courseCounts && !compactCourses ? <CourseStateTiles counts={courseCounts} hrefOf={courseHref} /> : null;
+  const courseCard = courseCounts && compactCourses ? <CourseStateCard counts={courseCounts} hrefOf={courseHref} /> : null;
   const overview = manager ? (
     <>
       {pending.length ? (
@@ -271,6 +275,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         attendanceCard={isTeacher && day ? <AttendanceCard recordedAt={day.attendance?.entered_at ?? null} hasCircles={day.circles.length > 0} excused={day.attendance?.status === 'excused'} /> : null}
         weekCard={weekCard}
         courseTiles={courseTiles}
+        courseCard={courseCard}
         pending={pending.slice(0, 5)}
         pendingCount={pending.length}
         centers={centersCard}
@@ -322,11 +327,12 @@ async function StaffDashboard({ session }: { session: Session }) {
       {overview}
 
       {/* مؤشرات اليوم */}
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-4 ${courseCard ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
         <Kpi label="حلقات اليوم" value={scheduled} unit="حلقة" hint={`${attendedToday} معلم أقرّ حضوره`} icon="book" tone="navy" href="/circles" />
         <Kpi label="الطلاب النشطون" value={students} unit="طالب" hint={indicators.att_total ? `نسبة الحضور اليوم ${attPct}%` : 'لم يُسجَّل حضور بعد'} icon="students" tone="gold" pct={indicators.att_total ? attPct : 100} href={screenHidden(me, 'students') ? '/centers' : '/students'} />
         <Kpi label="أعمال سُجّلت اليوم" value={workToday} unit="سجل" hint="حفظ ومراجعة وواجبات" icon="chart" tone="green" href="/circles" />
         <Kpi label="اختبارات جارية" value={scoringCount + scoredCount + scheduledExams} unit="اختبار" hint={`${scoringCount} قيد الرصد · ${scoredCount} بانتظار الاعتماد`} icon="exams" tone="navy" href="/exams" />
+        {courseCard}
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
