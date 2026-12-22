@@ -11,6 +11,7 @@ import { rate, slashDate, type ReportSection, type TableReport } from '@/lib/rep
 import { UUID_RE } from '@/lib/uuid';
 import { formatAyah, formatMemorized, formatPhone } from '@/lib/reports/circle-export';
 import { createAdminClient } from './admin-client';
+import { inViewAs } from '@/lib/supabase/server';
 import { decryptPii } from './pii';
 import { inScope, roleScope } from './role-scope';
 import { loadTeacherRegister } from './teacher-attendance';
@@ -230,6 +231,8 @@ interface RosterRow {
 /** الهويات المشفرة للحلقة دفعة واحدة (قراءة جماعية مسجَّلة)، فُكّت في الخادم؛ وإن تعذّر الفك يبقى آخر 4 أرقام */
 async function rosterNationalIds(supabase: SupabaseClient, actorId: string, circle: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();
+  // «عرض ك»: لا قراءة هويات تُسجَّل باسم الموظف المعروض؛ يبقى آخر 4 أرقام
+  if (await inViewAs()) return out;
   try {
     const { data, error } = await createAdminClient().rpc('admin_fetch_circle_national_ids', { p_actor: actorId, p_circle: circle });
     if (error) throw new Error(error.message);

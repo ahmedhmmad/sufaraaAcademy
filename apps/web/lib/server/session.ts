@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { gateFor } from '@/lib/gate';
 import type { MeFull } from '@/lib/me';
 import { createSupabaseServer } from '@/lib/supabase/server';
+import { VIEW_AS_COOKIE, VIEW_AS_EXIT, VIEW_AS_ROLE_COOKIE } from '@/lib/view-as';
 
 export const authenticatedClient = cache(async () => {
   const supabase = await createSupabaseServer();
@@ -31,13 +32,21 @@ export const sessionState = load;
 /** يوجّه غير المسجلين وغير المكتملين (كلمة مؤقتة، MFA، حساب غير مفعّل) ويرجع جلسة جاهزة. */
 export async function requireSession() {
   const s = await load();
+  const store = await cookies();
+  // «عرض ك» (spec/118): الهوية والبيانات للموظف المعروض (createSupabaseServer)
+  const viewAs = store.get(VIEW_AS_COOKIE)?.value ?? null;
+  // جلسة معاينة انتهت أو لا تخص هذا الحساب
+  if (viewAs && !s.user) redirect(VIEW_AS_EXIT);
   if (!s.user) redirect('/login');
-  const gate = gateFor(s.me);
+  // قفل «حدّث بياناتك» (D277) لا يمنع المدير من مشاهدة الشاشات خلفه؛ يُذكر في شريط المعاينة
+  const locked = !!s.me?.teacher_profile_pending;
+  const gate = gateFor(viewAs && s.me ? { ...s.me, teacher_profile_pending: false } : s.me);
+  if (viewAs && gate && gate !== '/mfa') redirect(VIEW_AS_EXIT);
   if (gate === '/login') redirect('/inactive');
   if (gate) redirect(gate);
   // D167: منظور الدور النشط (للعرض فقط؛ الصلاحيات في القاعدة)
-  const saved = (await cookies()).get(ACTIVE_ROLE_COOKIE)?.value;
+  const saved = store.get(viewAs ? VIEW_AS_ROLE_COOKIE : ACTIVE_ROLE_COOKIE)?.value;
   const base = s.me as MeFull;
   const me = viewAsRole(base, resolveActiveRole(base, saved)) as MeFull & { active_role: string | null; available_roles: string[] };
-  return { supabase: s.supabase, user: s.user, me };
+  return { supabase: s.supabase, user: s.user, me, viewAs: viewAs ? { session: viewAs, locked } : null };
 }

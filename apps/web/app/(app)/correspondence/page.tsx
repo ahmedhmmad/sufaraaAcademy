@@ -27,7 +27,16 @@ const when = (iso: string) => new Date(iso).toLocaleString('ar-EG', { dateStyle:
 /** المراسلات الداخلية: بين مستخدمي النظام بحسب صلاحيات الدور (لا بريد خارجي) */
 export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ c?: string; new?: string; f?: string }> }) {
   const sp = await searchParams;
-  const { supabase, me } = await requireSession();
+  const { supabase, me, viewAs } = await requireSession();
+  // «عرض ك» (spec/118): الرسائل الخاصة لا تُقرأ بلا موافقة اثنين (D22)؛ والقاعدة لا ترجعها أصلاً
+  if (viewAs) {
+    return (
+      <>
+        <div className="mb-5"><ListHeader title="الرسائل" subtitle="مراسلات داخلية بين مستخدمي النظام بحسب أدوارهم (لا بريد خارجي)" /></div>
+        <Card title="المحادثات"><Empty>محجوبة في المعاينة: الرسائل الخاصة لا يراها إلا أصحابها.</Empty></Card>
+      </>
+    );
+  }
   const compose = sp.new === '1';
 
   const { data: list, error } = await supabase.rpc('list_conversations');

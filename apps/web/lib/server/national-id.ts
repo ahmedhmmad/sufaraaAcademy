@@ -2,6 +2,7 @@
 // يستعمله مسار /api/v1/people/[id]/national-id وصفحتا الطالب والطاقم (عرض الرقم كاملاً لمن يحق له).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError, mapPgError } from '@/lib/errors';
+import { inViewAs } from '@/lib/supabase/server';
 import { createAdminClient, type AdminClient } from './admin-client';
 import { decryptPii, encryptPii, hashNationalId, lastFour, normalizeNationalId } from './pii';
 
@@ -41,6 +42,8 @@ export async function writeNationalId(user: SupabaseClient, actorId: string, id:
 
 /** يعيد الرقم كاملاً لمن يحق له (المدير والمشرف العام والسكرتير للطاقم، و students.read_pii للطالب)، أو null إن لم يُسجَّل. */
 export async function readNationalId(user: SupabaseClient, actorId: string, id: string): Promise<string | null> {
+  // «عرض ك» (spec/118): القراءة تُسجَّل باسم القارئ بمفتاح الخدمة، فلا تُنسب إلى الموظف المعروض
+  if (await inViewAs()) throw new AppError('forbidden', { reason: 'view_as_read_only' });
   const admin = createAdminClient();
   const person = await resolvePerson(admin, id);
   await authorize(user, person, 'read');

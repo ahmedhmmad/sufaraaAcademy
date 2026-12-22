@@ -32,8 +32,9 @@ select set_eq(
   $$select p.oid::regprocedure
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private', 'audit') and has_function_privilege('anon', p.oid, 'execute')$$,
-  $$values ('private.learning_catalog()'::regprocedure), ('public.learning_catalog()'::regprocedure)$$,
-  'صلاحية التنفيذ للزائر تقتصر على الكتالوج المنشور وغلافه');
+  $$values ('private.learning_catalog()'::regprocedure), ('public.learning_catalog()'::regprocedure),
+    ('public.pre_request()'::regprocedure)$$,
+  'صلاحية التنفيذ للزائر تقتصر على الكتالوج المنشور وغلافه وفحص ما قبل الطلب');
 
 select ok(not has_schema_privilege('anon', 'private', 'usage'),
   'لا يستطيع الزائر الوصول مباشرة إلى مخطط private');

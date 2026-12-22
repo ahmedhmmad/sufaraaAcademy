@@ -6,6 +6,7 @@ import type { MeFull } from '@/lib/me';
 const ADMIN = vi.hoisted(() => ({ data: [] as unknown[], error: null as { message: string } | null }));
 vi.mock('./admin-client', () => ({ createAdminClient: () => ({ rpc: async () => ADMIN }) }));
 vi.mock('@/app/(app)/attendance/parts', () => ({ monthOf: () => ({}) }));
+vi.mock('@/lib/supabase/server', () => ({ inViewAs: async () => false }));
 vi.mock('./pii', () => ({ decryptPii: (t: string) => t.replace('v1:', '') }));
 
 import { REPORT_TABLES } from './report-tables';
