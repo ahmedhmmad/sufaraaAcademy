@@ -305,3 +305,29 @@ export function CircleDetailsForm({ circle }: { circle: CircleDetails }) {
     </form>
   );
 }
+
+/** spec/115: هل للدورة «سورة حالية» في تسجيل الأسبوع. تلقائي = كل الدورات عدا التفسير */
+export function CourseSurahSetting({ circleId, value }: { circleId: string; value: boolean | null }) {
+  const { busy, error, done, ready, run } = useAction();
+  return (
+    <div className="max-w-md space-y-2">
+      <Field label="سورة الدورة الحالية في تسجيل الأسبوع" htmlFor="co-surah">
+        <select
+          id="co-surah"
+          value={value === null ? '' : String(value)}
+          disabled={busy || !ready}
+          className={inputCls}
+          onChange={(e) => {
+            const v = e.target.value;
+            void run(() => rpc('set_circle_current_surah', { p_circle: circleId, p_enabled: v === '' ? null : v === 'true' }), { success: 'حُفظ' });
+          }}
+        >
+          <option value="">تلقائي (كل الدورات عدا التفسير)</option>
+          <option value="true">يكتبها المعلم</option>
+          <option value="false">بلا سورة</option>
+        </select>
+      </Field>
+      <Status error={error} done={done} />
+    </div>
+  );
+}

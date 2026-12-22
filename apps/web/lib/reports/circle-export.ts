@@ -74,6 +74,8 @@ export interface CircleExport {
   teacher: { id: string; name: string; whatsapp: string | null } | null;
   report: { id: string; status: string; approved_at: string | null; lessons_done?: string | null; meetings_count?: number | null } | null;
   suggested_meetings?: number;
+  /** spec/115: أسابيع الدورة المنتهية في الشهر */
+  weeks?: { start: string; end: string; lessons: string; sessions_count: number; surah: string | null }[];
   time: string | null;
   working_days: number;
   /** spec/99: 'rakeeza' = أيام الدوام أيام الحضور المسجَّل من الركيزة، والحضور يُعدّ من سجلات الطالب */
@@ -154,8 +156,10 @@ export interface HeaderField {
 export function headerFields(d: CircleExport): { right: HeaderField[]; left: HeaderField[] } {
   const base = baseHeaderFields(d);
   // ملخص الشهر (D108) يظهر حين يُدخل: عدد اللقاءات في العمود الأيسر، والأنشطة والإنجازات في الأيمن
-  const meetings = d.report?.meetings_count;
-  const lessons = d.report?.lessons_done?.trim();
+  // وما لم يُدخل يؤخذ من أسابيع الدورة (spec/115)
+  const weeks = d.weeks ?? [];
+  const meetings = d.report?.meetings_count ?? (weeks.length ? d.suggested_meetings : null);
+  const lessons = d.report?.lessons_done?.trim() || weeks.map((w) => w.lessons.trim()).join('\n');
   // كود الدورة لا يظهر في التقارير المطبوعة والمصدَّرة (أمر المالك 2026-11-17): للشاشات فقط
   return {
     right: lessons ? [...base.right, { label: 'الأنشطة والإنجازات', value: lessons.replace(/\s*\n+\s*/g, '، ') }] : base.right,
