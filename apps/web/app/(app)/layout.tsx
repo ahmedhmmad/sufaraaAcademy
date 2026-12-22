@@ -101,6 +101,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const mine: NavGroup['items'] = [];
   if (isStaffUser) mine.push({ href: '/my-payslips', label: 'كشف راتبي', icon: 'clipboard', match: ['/my-payslips'] });
+  if (isTeacher) mine.push({ href: '/my-profile', label: 'بياناتي', icon: 'staff', match: ['/my-profile'] });
   mine.push({ href: '/notifications', label: notifications ? `الإشعارات (${notifications})` : 'الإشعارات', icon: 'bell', match: ['/notifications'] });
   mine.push({ href: '/security', label: 'أمان الحساب', icon: 'shield', match: ['/security'] });
 

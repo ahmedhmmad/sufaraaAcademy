@@ -11,15 +11,18 @@ export interface MeSummary {
   aal: string | null;
   /** المستخدم فعّل التحقق بخطوتين لحسابه ولم يُدخل الرمز في هذه الجلسة بعد */
   mfa_pending?: boolean;
+  /** D277: معلم لم يؤكد بياناته بعد (أو بلا جوال أو واتساب) */
+  teacher_profile_pending?: boolean;
 }
 
-export type GateTarget = '/login' | '/change-password' | '/mfa' | null;
+export type GateTarget = '/login' | '/change-password' | '/mfa' | '/complete-profile' | null;
 
 export function gateFor(me: MeSummary | null): GateTarget {
   if (!me || !me.profile || !me.profile.active) return '/login';
   // من فعّل التحقق بخطوتين يُدخل رمزه أولاً: تغيير كلمة المرور يتطلب حينها جلسة aal2
   if (me.mfa_pending && me.aal !== 'aal2') return '/mfa';
   if (me.profile.must_change_password) return '/change-password';
+  if (me.teacher_profile_pending) return '/complete-profile';
   return null;
 }
 

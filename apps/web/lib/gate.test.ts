@@ -36,6 +36,12 @@ describe('gateFor', () => {
   it('من فعّل MFA وأدخل الرمز (aal2): يمر', () => {
     expect(gateFor({ ...base, mfa_pending: true, aal: 'aal2' })).toBeNull();
   });
+  it('D277: معلم لم يحدّث بياناته: صفحة الإكمال، بعد كلمة المرور والرمز', () => {
+    expect(gateFor({ ...base, teacher_profile_pending: true })).toBe('/complete-profile');
+    expect(gateFor({ ...base, teacher_profile_pending: false })).toBeNull();
+    expect(gateFor({ ...base, teacher_profile_pending: true, mfa_pending: true })).toBe('/mfa');
+    expect(gateFor({ ...base, teacher_profile_pending: true, profile: { ...base.profile!, must_change_password: true } })).toBe('/change-password');
+  });
   it('مستخدم عادي: يمر', () => {
     expect(gateFor(base)).toBeNull();
   });

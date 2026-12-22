@@ -129,6 +129,8 @@ export function TeacherHome({
     ['قائمة الطلاب', 'students', '/students'],
     // D165: البطاقة تفتح لوحة الأوائل أولاً (حلقة المعلم)، والمقاييس في تبويبات التقارير
     ['المقاييس والمقارنة', 'chart', '/reports/leaderboard'],
+    // D277: بيانات المعلم وسيرته الذاتية
+    ['بياناتي', 'user', '/my-profile'],
   ];
 
   return (
@@ -279,7 +281,7 @@ export function TeacherHome({
 
       <section className={panel}>
         <Heading eyebrow="اختصارات مفيدة" title="إجراءات سريعة" />
-        <div className="mt-4 grid gap-3 md:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {actions.map(([label, icon, href]) => (
             <Link prefetch={false} key={label} href={href} className="relative flex min-h-[72px] items-center gap-3 rounded-[13px] border border-line bg-white p-3 text-ink transition hover:border-gold-400 hover:bg-gold-50">
               <LinkPending />

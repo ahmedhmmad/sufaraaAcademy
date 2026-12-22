@@ -25,6 +25,9 @@ const load = cache(async () => {
   return { supabase, user, me };
 });
 
+/** الجلسة بلا توجيه: لصفحة إكمال البيانات (D277) التي هي نفسها وجهة التوجيه */
+export const sessionState = load;
+
 /** يوجّه غير المسجلين وغير المكتملين (كلمة مؤقتة، MFA، حساب غير مفعّل) ويرجع جلسة جاهزة. */
 export async function requireSession() {
   const s = await load();

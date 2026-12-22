@@ -165,6 +165,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
       : [];
   const detailsRes = await supabase.rpc('get_staff_details', { p_user: id });
   const details = await withFullNationalId(supabase, user.id, id, detailsRes.error ? null : (detailsRes.data as StaffDetails | null));
+  const cv = (await supabase.rpc('get_staff_cv', { p_user: id })).data as { name: string } | null;
   const since = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
   const [{ data: work }, { data: roster }] = circleIds.length
     ? await checkedAll([
@@ -337,6 +338,10 @@ export default async function StaffMemberPage({ params, searchParams }: { params
                       </div>
                     ))}
                   </dl>
+                  <p className="mt-4 border-t border-line pt-3 text-sm">
+                    <b className="text-gold-700">السيرة الذاتية :</b>{' '}
+                    {cv ? <a href={`/api/v1/people/${id}/cv`} target="_blank" rel="noreferrer" className="break-all font-bold text-navy underline">{cv.name}</a> : <span className="text-ink-muted">لم تُرفع</span>}
+                  </p>
                   {details.ijaza || details.tajweed_courses?.length || details.quran_ijazat?.length ? (
                     <div className="mt-4 border-t border-line pt-3 text-sm">
                       <div className="font-bold text-gold-700">الإجازات والدورات :</div>
