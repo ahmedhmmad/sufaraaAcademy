@@ -7,6 +7,7 @@ import '../../app.dart' show loginInProgress, mfaPending, passwordChangePending;
 import '../../core/config.dart';
 import '../../core/errors.dart';
 import '../../core/identity.dart';
+import '../../core/profile_gate.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
@@ -76,6 +77,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         _factorId = null;
         _error = 'حسابك يتطلب التحقق بخطوتين؛ فعّله أولاً من موقع الأكاديمية، ثم ادخل من التطبيق';
       });
+    } else {
+      // D277: يُعرف القفل قبل فتح الرئيسية
+      final uid = ref.read(supabaseProvider).auth.currentUser?.id;
+      if (uid != null) await setProfilePending(uid, teacherProfilePending(me));
     }
   }
 
