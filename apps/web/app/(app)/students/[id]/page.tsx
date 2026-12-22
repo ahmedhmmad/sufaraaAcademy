@@ -1,3 +1,4 @@
+import { weekStatusText } from '@/lib/course-week';
 import { circleLabel, circleName } from '@/lib/circle-label';
 import { KindTag, kindStripe } from '@/components/CircleKind';
 import { QuranMap, type QuranMapData } from '@/components/QuranMap';
@@ -174,12 +175,21 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
   const { data: attendanceRaw, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });
   if (attendanceError && attendanceError.message !== 'forbidden') throw new Error(attendanceError.message);
 
+  const attEnd = `${attMonth.key}-${String(new Date(Date.UTC(Number(attMonth.key.slice(0, 4)), Number(attMonth.key.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`;
+  // spec/115: أسابيع الرصد الأسبوعي المنتهية في الشهر
+  const { data: weekRows } = await supabase
+    .from('weekly_attendance')
+    .select('id, week_start, week_end, days_present, days_absent, note, circles(name, group_note)')
+    .eq('student_id', id)
+    .gte('week_end', attMonth.first)
+    .lte('week_end', attEnd)
+    .order('week_end', { ascending: false });
   const { data: attRows } = await supabase
     .from('student_attendance')
     .select('id, work_date, status, note, circles(name, group_note)')
     .eq('student_id', id)
     .gte('work_date', attMonth.first)
-    .lte('work_date', `${attMonth.key}-${String(new Date(Date.UTC(Number(attMonth.key.slice(0, 4)), Number(attMonth.key.slice(5)), 0)).getUTCDate()).padStart(2, '0')}`)
+    .lte('work_date', attEnd)
     .order('work_date', { ascending: false });
   const progress = progressRaw as ProgressData | null;
   // خريطة المصحف (D161): نسب الأجزاء من نطاقات الحفظ، والمحفوظ قبل الالتحاق
@@ -507,9 +517,17 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
             <div className="mb-4">
               <MonthBar month={attMonth} base={`/students/${id}`} keep={{ tab: 'attendance' }} />
             </div>
-            {attRows?.length ? (
+            {attRows?.length || weekRows?.length ? (
               <Table head={['التاريخ', 'الحلقة', 'الحالة', 'ملاحظة']}>
-                {attRows.map((a) => {
+                {(weekRows ?? []).map((w) => (
+                  <tr key={w.id}>
+                    <td className={`${td} tabular-nums`}>من {w.week_start} إلى {w.week_end}</td>
+                    <td className={td}>{circleName(w.circles)}</td>
+                    <td className={td}><Badge tone={w.days_absent === 0 ? 'green' : w.days_present === 0 ? 'red' : 'amber'}>{weekStatusText(w) ?? '—'}</Badge></td>
+                    <td className={`${td} text-ink-muted`}>{w.note ?? '—'}</td>
+                  </tr>
+                ))}
+                {(attRows ?? []).map((a) => {
                   const t = ATT[a.status] ?? { label: a.status, tone: 'gray' as const };
                   return (
                     <tr key={a.id}>

@@ -1,5 +1,6 @@
 // نص ملخص تقدم الطالب لولي أمره بواتساب (D146، spec/59). نص واحد للمرسِل والاختبار.
 // في السطر العربي: التاريخ بشُرَط مائلة، والآيات «من … إلى …» لا بشرطة (الشرطة تنقلب في سطر عربي).
+import { weekStatusText } from './course-week';
 import { formatQuarters } from './quarters';
 import { positionOf } from './quran';
 
@@ -20,6 +21,8 @@ export interface GuardianPayload {
   missed?: string[];
   /** D246: نشاط اليوم بدل الحفظ والمراجعة */
   activity?: string | null;
+  /** spec/115: أسبوع الدورة المنتهي بتاريخ الرسالة */
+  week?: { start: string; end: string; days_present: number; days_absent: number; note: string | null; lessons: string | null; surah: string | null } | null;
   /** نوع الرسالة: يومية بعد الحفظ (D146)، أو شهرية من زر «إرسال لولي الأمر» (D157) */
   kind?: 'daily' | 'monthly';
   monthly?: GuardianMonthly;
@@ -109,7 +112,26 @@ export function guardianMonthlyMessage(p: GuardianPayload): string {
 }
 
 /** نص الرسالة بحسب نوعها */
-export const guardianText = (p: GuardianPayload) => (p.kind === 'monthly' && p.monthly ? guardianMonthlyMessage(p) : guardianMessage(p));
+export const guardianText = (p: GuardianPayload) =>
+  p.kind === 'monthly' && p.monthly ? guardianMonthlyMessage(p) : p.week ? guardianWeekMessage(p) : guardianMessage(p);
+
+/** رسالة أسبوع الدورة (spec/115): حضور الأسبوع والدروس المنجزة وسورة الدورة */
+export function guardianWeekMessage(p: GuardianPayload): string {
+  const w = p.week!;
+  const day = (d: string) => d.replace(/-/g, '/');
+  return [
+    'التقرير الأسبوعي للطالب',
+    'السلام عليكم ورحمة الله وبركاته',
+    guardianLine(p),
+    `الدورة: ${p.circle}`,
+    `الأسبوع: من ${day(w.start)} إلى ${day(w.end)}`,
+    `الحضور: ${weekStatusText(w) ?? EMPTY}`,
+    `الدروس المنجزة: ${w.lessons?.replace(/\s*\n+\s*/g, '، ') || EMPTY}`,
+    ...(w.surah ? [`سورة الدورة الحالية: ${w.surah}`] : []),
+    `ملاحظات المعلم: ${w.note?.trim() || EMPTY}`,
+    footer(p.center),
+  ].join('\n');
+}
 
 /** الرسالة اليومية (D146، D195): «التقرير اليومي للطالب» — بلا سطر «تقرير الحلقة ليوم…» ولا اسم المعلم؛ اليوم والتاريخ في الذيل. */
 export function guardianMessage(p: GuardianPayload): string {

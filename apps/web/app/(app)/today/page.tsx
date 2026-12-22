@@ -8,6 +8,7 @@ import { loadWorkHistory } from '@/lib/server/work-history';
 import { requireSession } from '@/lib/server/session';
 import { circleLabel } from '@/lib/circle-label';
 import { circleHref } from '@/lib/circle-href';
+import { CourseWeekBoard, loadCourseWeek, type CourseWeekData } from '../circles/[id]/day/CourseWeekBoard';
 import type { DayStudent } from '../circles/[id]/day/StudentWork';
 import { DailyReportShare } from '../circles/[id]/day/DailyReportShare';
 import { AttendanceButton } from './AttendanceButton';
@@ -68,11 +69,18 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const day = data as TeacherDay;
   const active = day.circles.find((c) => c.id === circle) ?? day.circles[0] ?? null;
 
+  // spec/115: الدورة الأسبوعية تُسجَّل هنا بشاشة أسبوعها
+  const activeWeekly = active?.type === 'course' && weekly.some((w) => w.circle_id === active.id);
+  let courseWeek: CourseWeekData | null = null;
   let board: CircleDay | null = null;
   let centerName = '';
   let history: Record<string, HistoryItem[]> = {};
   let starts: Record<string, { surah: number; ayah: number; after: string; label: string }> = {};
-  if (active && day.work_enabled) {
+  if (active && activeWeekly && day.work_enabled) {
+    const [cw, circleRow] = await Promise.all([loadCourseWeek(supabase, active.id, null), supabase.from('circles').select('centers(name)').eq('id', active.id).maybeSingle()]);
+    courseWeek = cw;
+    centerName = (circleRow.data?.centers as unknown as { name: string } | null)?.name ?? '';
+  } else if (active && day.work_enabled) {
     const res = requestedBoard && active.id === circle && day.date === requestedDate
       ? requestedBoard
       : await loadBoard(active.id, day.date);
@@ -102,7 +110,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   // خطوات اليوم: إقرار الحضور ثم حضور الطلاب ثم الأعمال
   const steps: [string, boolean][] = [
     ['إقرار حضورك', day.work_enabled],
-    [isCourse ? 'حضور الطلاب' : 'حضور الطلاب', !!students.length && attended === students.length],
+    activeWeekly ? ['تسجيل الأسبوع', !!courseWeek?.week.recorded] : ['حضور الطلاب', !!students.length && attended === students.length],
     ...(isCourse ? [] : ([['أعمال الطلاب', !!students.length && worked === students.length]] as [string, boolean][])),
   ];
   const firstOpen = steps.findIndex(([, ok]) => !ok);
@@ -112,7 +120,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <RefreshStalePrefetch key={`${day.date}/${active?.id ?? ''}`} fetchedAt={fetchedAt} />
       <EntityHero
         back={{ href: '/', label: 'الرئيسية' }}
-        title={isCourse ? 'حضور الدورة اليومي' : 'الحفظ والمراجعة اليومية'}
+        title={activeWeekly ? 'تسجيل أسبوع الدورة' : isCourse ? 'حضور الدورة اليومي' : 'الحفظ والمراجعة اليومية'}
         meta={
           <>
             {active ? <KindTag type={active.type} /> : null}
@@ -130,7 +138,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       {weekly.length ? (
         <section className="space-y-2 rounded-2xl border border-gold/40 bg-gold-soft p-4" aria-label="الرصد الأسبوعي">
-          <h2 className="text-sm font-extrabold text-navy">حلقات الرصد الأسبوعي</h2>
+          <h2 className="text-sm font-extrabold text-navy">الرصد الأسبوعي</h2>
           <ul className="space-y-1.5">
             {weekly.map((w) => (
               <li key={w.circle_id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -183,6 +191,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <AttendanceButton date={day.date} label="أُقرّ بحضوري في هذا اليوم" />
           </div>
         </section>
+      ) : courseWeek && active ? (
+        <CourseWeekBoard circleId={active.id} data={courseWeek} center={centerName} teacher={me.profile.full_name} />
       ) : board ? (
         <>
           {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}

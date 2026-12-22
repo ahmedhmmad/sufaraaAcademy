@@ -105,7 +105,8 @@ export function reportDate(iso: string): { weekday: string; date: string } {
 }
 
 /** نص الرسالة المرافقة للصورة عند المشاركة */
-export function reportCaption(circle: string, iso: string): string {
+export function reportCaption(circle: string, iso: string, week = false): string {
   const { weekday, date } = reportDate(iso);
+  if (week) return `تقرير الدورة الأسبوعي: ${circle}، الأسبوع المنتهي ${weekday} ${date}`;
   return `تقرير الحلقة اليومي: ${circle}، يوم ${weekday} ${date}`;
 }

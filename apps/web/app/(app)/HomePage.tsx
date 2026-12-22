@@ -488,7 +488,7 @@ async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeDat
   if (!sumCircles.length) return [];
   const ids = sumCircles.map((c) => c.id);
   const [info, enr, sa, sw, acts] = await checkedAll([
-    supabase.from('circles').select('id, name, group_note, type, gender, centers(name)').in('id', ids),
+    supabase.from('circles').select('id, name, group_note, type, gender, recording_mode, centers(name)').in('id', ids),
     supabase.from('enrollments').select('circle_id, student_id').in('circle_id', ids).eq('status', 'active').limit(10000),
     supabase.from('student_attendance').select('circle_id, status').in('circle_id', ids).eq('work_date', workDate).limit(10000),
     supabase.from('student_work').select('circle_id, kind, quarters').in('circle_id', ids).eq('work_date', workDate).is('voided_at', null).limit(10000),
@@ -500,7 +500,9 @@ async function loadTeacherSummaries(supabase: Supabase, homeData: TeacherHomeDat
     : [];
   const sum = (cid: string, kind: string) =>
     ((sw.data ?? []) as { circle_id: string; kind: string; quarters: number }[]).filter((w) => w.circle_id === cid && w.kind === kind).reduce((n, w) => n + Number(w.quarters), 0);
-  return ((info.data ?? []) as unknown as { id: string; name: string; group_note: string | null; type: string; gender: 'm' | 'f' | 'mixed'; centers: { name: string } | null }[])
+  return ((info.data ?? []) as unknown as { id: string; name: string; group_note: string | null; type: string; gender: 'm' | 'f' | 'mixed'; recording_mode: string; centers: { name: string } | null }[])
+    // spec/115: الدورة الأسبوعية بلا إنجاز يومي
+    .filter((c) => !(c.type === 'course' && c.recording_mode === 'weekly'))
     .map((c) => ({ ...c, label: circleLabel(c.name, c.group_note) }))
     .sort((a, b) => a.label.localeCompare(b.label, 'ar'))
     .map((c) => ({

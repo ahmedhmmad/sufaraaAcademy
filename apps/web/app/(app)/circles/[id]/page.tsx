@@ -27,7 +27,7 @@ import { AuditLink } from '@/components/AuditLink';
 import { RenameCircle } from './RenameCircle';
 import { RecordingModeSwitch } from './RecordingModeSwitch';
 import { CirclePrograms } from './CirclePrograms';
-import { CircleDetailsForm, CircleEditForm, CourseForm, type CircleRow, type CourseRow } from './CircleForms';
+import { CircleDetailsForm, CircleEditForm, CourseForm, CourseSurahSetting, type CircleRow, type CourseRow } from './CircleForms';
 import { AssignTeacher, EnrollMany } from './Members';
 import { EnrollmentStateBadge, EnrollmentStateButton } from '@/components/EnrollmentState';
 import { BulkProgram } from './BulkProgram';
@@ -118,11 +118,11 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
       ? supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('home_center_id', centerId).eq('status', 'active')
       : none([] as { id: string; profiles: unknown }[]),
     studentIds.length ? supabase.from('student_progress').select('student_id, current_juz').in('student_id', studentIds) : none([] as { student_id: string; current_juz: number }[]),
-    ...(manage ? ['student_attendance', 'student_work', 'monthly_reports', 'exams'].map(headCount) : []),
+    ...(manage ? ['student_attendance', 'student_work', 'monthly_reports', 'exams', 'weekly_attendance'].map(headCount) : []),
   ]);
   const [{ data: centerTeachers }, { data: centerStudents }, { data: prog }] = await checkedAll([centerTeachersRes, centerStudentsRes, progRes]);
-  const [attendance = 0, work = 0, reports = 0, exams = 0] = counts.map((c) => c.count ?? 0);
-  const records = { attendance, work, reports, exams };
+  const [attendance = 0, work = 0, reports = 0, exams = 0, weekly = 0] = counts.map((c) => c.count ?? 0);
+  const records = { attendance: attendance + weekly, work, reports, exams };
   const targetRows = (targetRaw as { id: string; name: string; type: string; programs: string[] | null; sub_code: string | null; group_note: string | null }[] | null) ?? [];
   const transferTargets: TransferTarget[] = targetRows.map((c) => ({
     id: c.id as string,
@@ -431,6 +431,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                 {circle.type === 'hifz' ? <CirclePrograms circleId={id} programs={(circle.programs as string[] | null) ?? ['hifz']} defaultProgram={(circle.default_program as string | null) ?? null} /> : null}
                 <CircleEditForm circle={row} />
                 {circle.type === 'course' ? <CircleNoteForm circleId={id} note={(circle.group_note as string | null) ?? null} subCode={(circle.sub_code as string | null) ?? null} /> : null}
+                {circle.type === 'course' ? <CourseSurahSetting circleId={id} value={(circle.has_current_surah as boolean | null) ?? null} /> : null}
                 <CircleDetailsForm circle={circle as never} />
                 {archivedAt ? null : <ArchiveCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} archived={false} />}
                 <DeleteCircle circleId={id} name={row.name} isCourse={circle.type === 'course'} activeStudents={count} records={records} isAdmin={isAdmin} base={circleHref(circle)} />

@@ -10,6 +10,8 @@ export interface ReportImageInput {
   date: string;
   course: boolean;
   rows: ReportRow[];
+  /** spec/115: تقرير أسبوع الدورة، والتاريخ نهايته */
+  week?: boolean;
 }
 
 const W = 1440;
@@ -102,7 +104,7 @@ export async function drawReport(input: ReportImageInput): Promise<Blob> {
   ctx.textAlign = 'center';
   ctx.fillStyle = BRAND.white;
   ctx.font = font(50, true);
-  ctx.fillText('تقرير الحلقة اليومي', W / 2, 78);
+  ctx.fillText(input.week ? 'تقرير الدورة الأسبوعي' : 'تقرير الحلقة اليومي', W / 2, 78);
   ctx.fillStyle = BRAND.goldLight;
   ctx.font = font(28, true);
   ctx.fillText(input.circle, W / 2, 132);
