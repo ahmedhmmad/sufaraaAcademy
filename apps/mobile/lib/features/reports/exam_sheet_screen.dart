@@ -204,7 +204,7 @@ class _CandidateRow extends StatelessWidget {
                 color: passed ? StatusColors.ok.bg : StatusColors.bad.bg,
                 borderRadius: BorderRadius.circular(99),
               ),
-              child: Text('${r['total']} · ${r['grade']}',
+              child: Text(r['total'] == null ? '${r['grade']}' : '${r['total']} · ${r['grade']}',
                   style: TextStyle(color: passed ? StatusColors.ok.fg : StatusColors.bad.fg, fontWeight: FontWeight.w700)),
             ),
           if (onTap != null) const Icon(Icons.chevron_left, color: Brand.navy),
