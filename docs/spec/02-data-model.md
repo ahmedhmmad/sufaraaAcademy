@@ -335,3 +335,4 @@ erDiagram
 - 2026-12-07 (D250، spec/105): `course_results.exam_date` و`passed_enrollment_id` (التسجيل الذي أنهاه النجاح) وقيد `theory_mark <= 100`؛ `hifz_programs.has_exam` و`exam_pass_mark`؛ جدول `program_exam_results` (enrollment_id، student_id، program، mark 0–100، pass_mark، passed، exam_date، next_program، notes، recorded_by)؛ ومصدر `exam` في `enrollment_state_log.source`.
 - 2026-12-08 (D252، spec/106): لا أعمدة جديدة؛ هجرة دوال فقط (انظر 05-api-contracts). `private.program_separation_impact()` تقرير للقراءة، و`private.apply_program_separation(p_keep_completions)` يشغّله المشغّل بعد قرار المالك (الدالتان بلا منح لأحد).
 - 2026-12-09 (D258، spec/109): `course_results.source_exam_id` (اختبار «نهائي دورة» المعتمد الذي كتب الدرجة) و`exam_passed` (حكم اللجنة).
+- (D277) `staff_details`: `self_confirmed_at` (آخر تأكيد من صاحب الحساب)، و`cv_key` و`cv_name` و`cv_size` و`cv_uploaded_at` (الملف في `ARCHIVE_DIR`، والمفتاح لا يخرج للمتصفح).
