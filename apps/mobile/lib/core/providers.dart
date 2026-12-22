@@ -10,6 +10,7 @@ import '../data/outbox_op.dart';
 import 'device.dart';
 import 'errors.dart';
 import 'local_store.dart';
+import 'profile_gate.dart';
 import 'push_channel.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
@@ -42,6 +43,7 @@ final meProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final p = me['profile'] as Map?;
   final uid = p?['id'] as String?;
   if (uid != null) {
+    await setProfilePending(uid, teacherProfilePending(me)); // D277: القفل يُرفع ويُوضع من هنا
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('profile:$uid', jsonEncode({'full_name': p?['full_name'], 'gender': p?['gender']}));

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/profile_gate.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/letters/archive_screen.dart';
@@ -22,6 +23,7 @@ import 'features/reports/report_table_screen.dart';
 import 'features/reports/leaderboard_screen.dart';
 import 'features/requests/requests_screen.dart';
 import 'features/reports/reports_screen.dart';
+import 'features/profile/my_profile_screen.dart';
 import 'features/shell/account_screen.dart';
 import 'features/shell/more_screen.dart';
 import 'features/shell/password_screen.dart';
@@ -68,19 +70,22 @@ class _AuthListenable extends ChangeNotifier {
 
 final _router = GoRouter(
   initialLocation: '/home',
-  refreshListenable: Listenable.merge([_AuthListenable(), passwordChangePending, loginInProgress]),
+  refreshListenable: Listenable.merge([_AuthListenable(), passwordChangePending, loginInProgress, profilePendingFor]),
   redirect: (context, state) {
     final auth = Supabase.instance.client.auth;
     final atLogin = state.matchedLocation == '/login';
     // جلسة تنتظر رمز التحقق بخطوتين (D158 م-ج) تبقى في شاشة الدخول حتى يُدخل الرمز
     if (auth.currentSession == null || mfaPending(auth) || passwordChangePending.value || (loginInProgress.value && atLogin)) return atLogin ? null : '/login';
     if (atLogin) return '/home';
-    return null;
+    // D277: المعلم الذي لم يحدّث بياناته لا يفتح شاشة أخرى
+    return profileGateRedirect(uid: auth.currentUser?.id, pendingFor: profilePendingFor.value, location: state.matchedLocation);
   },
   routes: [
     GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
     GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
     GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
+    GoRoute(path: '/complete-profile', builder: (_, _) => const MyProfileScreen(gate: true)),
+    GoRoute(path: '/my-profile', builder: (_, _) => const MyProfileScreen()),
     GoRoute(path: '/account/password', builder: (_, _) => const PasswordScreen()),
     GoRoute(path: '/sync', builder: (_, _) => const SyncScreen()),
     // «يومي» والتقارير صارا من الرئيسية و«المزيد» (D158)

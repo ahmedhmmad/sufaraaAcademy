@@ -29,6 +29,7 @@ class MoreScreen extends ConsumerWidget {
     final canOpen = ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false;
     final links = <(IconData, String, String)>[
       if (canOpen) (Icons.add_circle_outline, 'افتتاح حلقة تحفيظ', '/open-circle'),
+      (Icons.contact_page_outlined, 'بياناتي', '/my-profile'),
       (Icons.bar_chart_rounded, 'التقارير', '/reports'),
       (Icons.quiz_outlined, 'الاختبارات', '/exams'),
       (Icons.emoji_events_outlined, 'الإحصائيات', '/leaderboard'),

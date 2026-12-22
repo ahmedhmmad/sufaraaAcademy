@@ -9,6 +9,7 @@ import 'app.dart';
 import 'core/config.dart';
 import 'core/errors.dart';
 import 'core/mobile_health.dart';
+import 'core/profile_gate.dart';
 import 'core/providers.dart';
 import 'core/quran.dart';
 import 'core/sync.dart';
@@ -79,6 +80,7 @@ class _BootstrapState extends ConsumerState<_Bootstrap>
           );
         }
         await assets;
+        await loadProfileGate();
         ready = true;
       }
       if (!mounted) return;
