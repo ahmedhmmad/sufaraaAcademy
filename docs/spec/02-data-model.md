@@ -337,3 +337,4 @@ erDiagram
 - 2026-12-09 (D258، spec/109): `course_results.source_exam_id` (اختبار «نهائي دورة» المعتمد الذي كتب الدرجة) و`exam_passed` (حكم اللجنة).
 - (D277) `staff_details`: `self_confirmed_at` (آخر تأكيد من صاحب الحساب)، و`cv_key` و`cv_name` و`cv_size` و`cv_uploaded_at` (الملف في `ARCHIVE_DIR`، والمفتاح لا يخرج للمتصفح).
 - (D279) `private.view_as_sessions` (المدير، والموظف المعروض، والبداية، والانتهاء بعد ساعة، والإنهاء): جلسات «عرض ك».
+- (D280) `exams.external_examiners` (أسماء أعضاء اللجنة بلا حساب). و`exam_committee` تُستعمل لاختبارات الدورات أيضاً، وعضوها فيها قد يكون من مركز آخر.
