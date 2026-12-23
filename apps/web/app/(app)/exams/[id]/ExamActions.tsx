@@ -3,11 +3,12 @@
 import { useState, type FormEvent } from 'react';
 import { btnDanger, btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
+import { approvalMessage } from '@/lib/course-committee';
 import { useAction } from '@/lib/use-action';
 
 /** إجراءات الحالة: الانتقالات والاعتماد وإعادة الفتح. الفرض الفعلي (الصلاحية والنسخة) في الخادم. */
-export function ExamActions({ examId, status, version, scheduledAt, examiners = [], examinerId }: { examId: string; status: string; version: number; scheduledAt: string | null; examiners?: { id: string; name: string }[]; examinerId?: string }) {
-  const { busy, error, ready, run } = useAction();
+export function ExamActions({ examId, status, version, scheduledAt, examiners = [], examinerId, canReview = examiners.length > 0 }: { examId: string; status: string; version: number; scheduledAt: string | null; examiners?: { id: string; name: string }[]; examinerId?: string; canReview?: boolean }) {
+  const { busy, error, done, ready, run, setDone } = useAction();
   const [reopening, setReopening] = useState(false);
   const [needDate, setNeedDate] = useState(false);
   const [examiner, setExaminer] = useState(examinerId ?? '');
@@ -30,8 +31,9 @@ export function ExamActions({ examId, status, version, scheduledAt, examiners = 
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {status === 'pending_approval' && examiners.length ? (
+      {status === 'pending_approval' && canReview ? (
         <>
+          {examiners.length ? (
           <select value={examiner} onChange={(e) => setExaminer(e.target.value)} className={`${inputCls} w-52`} aria-label="من يرصد الدرجات">
             {examiners.map((x) => (
               <option key={x.id} value={x.id}>
@@ -39,6 +41,7 @@ export function ExamActions({ examId, status, version, scheduledAt, examiners = 
               </option>
             ))}
           </select>
+          ) : null}
           <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('review_exam', { p_exam: examId, p_approve: true, p_expected_version: version, p_examiner: examiner || null }))}>
             اعتماد الاختبار
           </button>
@@ -88,7 +91,7 @@ export function ExamActions({ examId, status, version, scheduledAt, examiners = 
         </button>
       ) : null}
       {status === 'scored' ? (
-        <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc('approve_exam', { p_exam: examId, p_expected_version: version }))}>
+        <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc<{ certificates?: { requested: number; skipped: number } }>('approve_exam', { p_exam: examId, p_expected_version: version }), { onOk: (d) => setDone(approvalMessage(d.certificates)) })}>
           اعتماد النتائج
         </button>
       ) : null}
@@ -109,7 +112,7 @@ export function ExamActions({ examId, status, version, scheduledAt, examiners = 
           </button>
         )
       ) : null}
-      {error ? <Notice kind="error">{error}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }

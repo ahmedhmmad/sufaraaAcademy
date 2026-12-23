@@ -1,11 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
+import { defaultCommittee, parseExternal, type CommitteeStaff } from '@/lib/course-committee';
 import { EXAM_KIND_AR } from '@/lib/labels';
 import { useAction } from '@/lib/use-action';
+import { CommitteePicker } from './CommitteePicker';
 
 interface Props {
   templates: { id: string; name: string; kind: string; version: number }[];
@@ -28,6 +30,10 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
   const [picked, setPicked] = useState<string[]>([]);
 
   const isCourse = kind.startsWith('course');
+  // لجنة اختبار الدورة (spec/119)
+  const [committeeStaff, setCommitteeStaff] = useState<CommitteeStaff[]>([]);
+  const [members, setMembers] = useState<string[]>([]);
+  const [external, setExternal] = useState('');
   const circle = circles.find((c) => c.id === circleId);
   const effectiveCenter = scopeType === 'circle' ? circle?.center_id ?? '' : centerId;
   const circleOptions = circles.filter((c) => (c.type === 'course') === isCourse);
@@ -38,6 +44,23 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
   }, [staff, effectiveCenter]);
   const centerStudents = students.filter((s) => s.center_id === effectiveCenter);
 
+  useEffect(() => {
+    setCommitteeStaff([]);
+    setMembers([]);
+    if (!isCourse || !circleId) return;
+    let alive = true;
+    void rpc<CommitteeStaff[]>('course_exam_staff', { p_circle: circleId }).then((res) => {
+      if (!alive) return;
+      if (!res.ok) return setError(res.message);
+      setCommitteeStaff(res.data);
+      setMembers(defaultCommittee(res.data, teacherId));
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCourse, circleId]);
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -46,9 +69,9 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
     const missing = [
       String(f.get('title') ?? '').trim().length < 2 && 'عنوان الاختبار',
       !String(f.get('template') ?? '') && 'قالب التقييم',
-      !teacherId && !String(f.get('examiner') ?? '') && 'المختبِر',
-      scopeType === 'circle' ? !circleId && 'الحلقة' : !centerId && 'المركز',
-      scopeType === 'center' && picked.length === 0 && 'المختبَرون',
+      isCourse ? !members.length && !parseExternal(external).length && 'لجنة الاختبار' : !teacherId && !String(f.get('examiner') ?? '') && 'المختبِر',
+      isCourse || scopeType === 'circle' ? !circleId && (isCourse ? 'الدورة' : 'الحلقة') : !centerId && 'المركز',
+      !isCourse && scopeType === 'center' && picked.length === 0 && 'المختبَرون',
     ].filter(Boolean);
     if (missing.length) {
       setError(`أكمل: ${missing.join('، ')}`);
@@ -56,7 +79,18 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
     }
     const res = await run(
       () =>
-        rpc<{ id: string }>('create_exam', {
+        isCourse
+          ? rpc<{ id: string }>('create_course_exam', {
+              p_circle: circleId,
+              p_title: String(f.get('title')),
+              p_kind: kind,
+              p_template_id: String(f.get('template')),
+              p_committee: members,
+              p_external: parseExternal(external),
+              p_scheduled_at: at ? new Date(at).toISOString() : null,
+              p_client_op_id: crypto.randomUUID(),
+            })
+          : rpc<{ id: string }>('create_exam', {
           p_title: String(f.get('title')),
           p_kind: kind,
           p_template_id: String(f.get('template')),
@@ -125,7 +159,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
 
         <fieldset className="space-y-3">
           <legend className="text-sm font-medium text-ink">المختبَرون</legend>
-          <div className="flex flex-wrap gap-4 text-sm">
+          <div className={isCourse ? 'hidden' : 'flex flex-wrap gap-4 text-sm'}>
             <label className="inline-flex items-center gap-1.5">
               <input type="radio" checked={scopeType === 'circle'} onChange={() => setScopeType('circle')} /> حلقة (المسجَّلون فيها الآن)
             </label>
@@ -133,11 +167,11 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
               <input type="radio" checked={scopeType === 'center'} onChange={() => setScopeType('center')} /> طلاب مختارون من مركز
             </label>
           </div>
-          {scopeType === 'circle' ? (
-            <Field label="الحلقة" htmlFor="x-circle">
+          {isCourse || scopeType === 'circle' ? (
+            <Field label={isCourse ? 'الدورة (المسجَّلون فيها الآن)' : 'الحلقة'} htmlFor="x-circle">
               <select id="x-circle" value={circleId} onChange={(e) => setCircleId(e.target.value)} required className={inputCls}>
                 <option value="" disabled>
-                  اختر الحلقة
+                  {isCourse ? 'اختر الدورة' : 'اختر الحلقة'}
                 </option>
                 {circleOptions.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -191,6 +225,9 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
           )}
         </fieldset>
 
+        {isCourse ? (
+          circleId ? <CommitteePicker staff={committeeStaff} members={members} onMembers={setMembers} external={external} onExternal={setExternal} /> : null
+        ) : (
         <Field label="المختبِر (من طاقم المركز)" htmlFor="x-examiner" hint="لا يعتمد المختبِر نتيجة اختبار هو مختبِره">
           <select id="x-examiner" name="examiner" required defaultValue="" className={inputCls} disabled={!effectiveCenter}>
             <option value="" disabled>
@@ -203,6 +240,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
             ))}
           </select>
         </Field>
+        )}
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className={btnPrimary} disabled={busy || !ready}>

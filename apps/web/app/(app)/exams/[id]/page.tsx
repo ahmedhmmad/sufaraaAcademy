@@ -7,7 +7,9 @@ import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
+import type { CommitteeStaff } from '@/lib/course-committee';
 import { CandidatesEditor } from './CandidatesEditor';
+import { CommitteeEditor } from './CommitteeEditor';
 import { ExamActions } from './ExamActions';
 import { RequestExamCertificates } from './RequestExamCertificates';
 import { ProgramScoringSheet, ScoringSheet, type SheetRow, type Snapshot } from './ScoringSheet';
@@ -20,6 +22,9 @@ interface Exam {
   version: number;
   scheduled_at: string | null;
   examiner_id: string;
+  circle_id: string | null;
+  course_id: string | null;
+  external_examiners: string[];
   approved_at: string | null;
   center_id: string;
   template_snapshot: Snapshot & { name: string; version: number };
@@ -78,7 +83,9 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
   const { data: log } = await supabase.from('exam_reopen_log').select('id, reason, at').eq('exam_id', id).order('at', { ascending: false });
   const crit = e.template_snapshot.criteria;
   let examiners: { id: string; name: string }[] = [];
-  if (e.status === 'pending_approval' && can(me, 'exams.create', e.center_id)) {
+  const isCourse = e.kind.startsWith('course');
+  const canReview = e.status === 'pending_approval' && can(me, 'exams.create', e.center_id);
+  if (!isCourse && e.status === 'pending_approval' && can(me, 'exams.create', e.center_id)) {
     const { data: m } = await supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', e.center_id).eq('active', true);
     examiners = (m ?? []).map((x) => ({ id: x.user_id, name: (x.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
   }
@@ -105,9 +112,31 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
     committee = (comm ?? []).map((m) => (m.profiles as unknown as { full_name: string } | null)?.full_name ?? '—');
     programLabel = pname.get((exam as unknown as { program: string }).program) ?? '';
   }
+  // اختبار الدورة (spec/119): لجنته، وتُعدَّل قبل بدء الرصد
+  let courseMembers: { user_id: string; name: string }[] = [];
+  let committeeStaff: CommitteeStaff[] = [];
+  if (isCourse && e.circle_id) {
+    const mayEdit =
+      (['pending_approval', 'draft', 'scheduled'].includes(e.status) && can(me, 'exams.create', e.center_id)) ||
+      (e.status === 'pending_approval' && (exam as { created_by: string | null }).created_by === me.profile.id);
+    const [{ data: comm }, { data: staff }] = await Promise.all([
+      supabase.rpc('exam_committee_names', { p_exam: id }),
+      mayEdit ? supabase.rpc('course_exam_staff', { p_circle: e.circle_id }) : Promise.resolve({ data: [] }),
+    ]);
+    courseMembers = (comm ?? []) as typeof courseMembers;
+    committeeStaff = (staff ?? []) as CommitteeStaff[];
+  }
+  const committeeNames = [...courseMembers.map((m) => m.name), ...(e.external_examiners ?? [])];
   const { data: importJobs } =await supabase.from('import_jobs').select('id, row_count, status, created_at').eq('target_id', id).order('created_at', { ascending: false });
   const passed = rows.filter((r) => r.result?.passed).map((r) => ({ id: r.student_id, name: r.name }));
-  const canRequest = e.status === 'approved' && ['juz_test', 'khatm', 'course_final'].includes(e.kind) && can(me, 'certificates.request', e.center_id) && passed.length > 0;
+  // نهائي الدورة: شهاداته طُلبت عند الاعتماد، ويبقى هنا من تعذّر طلبها له
+  let unrequested = passed;
+  if (e.kind === 'course_final' && e.status === 'approved') {
+    const { data: certs } = await supabase.from('certificates').select('student_id').eq('related_entity_id', e.course_id ?? e.id).not('status', 'in', '(revoked,rejected)');
+    const has = new Set((certs ?? []).map((c) => c.student_id as string));
+    unrequested = passed.filter((p) => !has.has(p.id));
+  }
+  const canRequest = e.status === 'approved' && ['juz_test', 'khatm', 'course_final'].includes(e.kind) && can(me, 'certificates.request', e.center_id) && unrequested.length > 0;
 
   const scored = rows.filter((r) => r.result);
   // كشف ورقي بلا درجات (spec/117): المتوسط من ذوي الدرجات وحدهم
@@ -128,7 +157,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
     ['scheduled', 'مجدول', 'بانتظار موعد الاختبار'],
     ['scoring', 'الرصد', 'إدخال درجات كل مختبَر'],
     ['scored', 'المراجعة', 'اعتماد النتائج من المشرف'],
-    ['approved', 'معتمد', 'النتائج ظاهرة للطلاب وأوليائهم'],
+    ['approved', 'معتمد', e.kind === 'course_final' ? 'النتائج ظاهرة، وشهادات الناجحين مطلوبة' : 'النتائج ظاهرة للطلاب وأوليائهم'],
   ];
   const stageKey = e.status === 'pending_approval' ? 'draft' : e.status === 'reopened' ? 'scoring' : e.status;
   const stageIdx = STAGES.findIndex(([k]) => k === stageKey);
@@ -136,7 +165,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
   const tabs = [
     ['scoring', `الرصد (${rows.length})`],
     ...(centerStudents.length ? [['candidates', 'المختبَرون']] : []),
-    ...(canRequest ? [['certificates', `شهادات الناجحين (${passed.length})`]] : []),
+    ...(canRequest ? [['certificates', `شهادات الناجحين (${unrequested.length})`]] : []),
     ['details', 'المعايير والسجل'],
   ] as [string, string][];
   const tab = tabs.some(([k]) => k === tabParam) ? (tabParam as string) : 'scoring';
@@ -156,7 +185,10 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
                 <span>اللجنة: {committee.join('، ') || '—'}</span>
               </>
             ) : (
-              <span>الموعد: {fmt(e.scheduled_at)}</span>
+              <>
+                <span>الموعد: {fmt(e.scheduled_at)}</span>
+                {committeeNames.length ? <span>اللجنة: {committeeNames.join('، ')}</span> : null}
+              </>
             )}
             <span>القالب: {e.template_snapshot.name}</span>
           </>
@@ -187,8 +219,13 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
         )}
         {e.status === 'pending_approval' ? <p className="mt-3 text-sm font-bold text-gold-700">بانتظار اعتماد المشرف لإنشاء الاختبار.</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
-          {isProgram ? null : <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} />}
+          {isProgram ? null : <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} canReview={canReview} />}
         </div>
+        {committeeStaff.length ? (
+          <div className="mt-4 border-t border-line pt-4">
+            <CommitteeEditor key={e.version} examId={e.id} version={e.version} staff={committeeStaff} selected={courseMembers.map((m) => m.user_id)} external={e.external_examiners ?? []} />
+          </div>
+        ) : null}
       </section>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -245,7 +282,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
       {tab === 'certificates' ? (
         <Section title="شهادات الناجحين" subtitle="اطلب الشهادات للناجحين؛ تصدر بموافقة الإدارة">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <RequestExamCertificates examId={e.id} students={passed} />
+            <RequestExamCertificates examId={e.id} students={unrequested} />
           </div>
         </Section>
       ) : null}

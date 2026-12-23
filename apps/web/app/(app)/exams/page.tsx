@@ -134,7 +134,7 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
     scoring: 'إكمال رصد الدرجات',
     reopened: 'إكمال الرصد بعد إعادة الفتح',
     scored: 'اعتماد النتائج',
-    approved: 'طلب شهادات الناجحين إن وُجدت',
+    approved: 'متابعة شهادات الناجحين إن وُجدت',
     cancelled: '—',
   };
   const by = (s: string[]) => rows.filter((e) => s.includes(e.status));
