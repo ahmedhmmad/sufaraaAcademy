@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { guardianText, type GuardianPayload } from '@/lib/guardian-message';
 import { createAdminClient } from '@/lib/server/admin-client';
 import { sendBatch, sendWhatsConfig } from '@/lib/server/sendwhats';
+import { sendStaffWa } from '@/lib/server/staff-wa';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -25,15 +26,17 @@ export async function POST(request: Request) {
   if (!cfg) return NextResponse.json({ code: 'invalid_state', details: { reason: 'whatsapp_not_configured' } }, { status: 503 });
 
   const admin = createAdminClient();
+  // رسائل الطاقم في مسار الاختبار والشهادات (spec/121) على المؤقّت نفسه؛ وتعذّرها لا يوقف ملخصات الأولياء
+  const staff = await sendStaffWa(admin, cfg);
   const batch = `G${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
   const { data, error } = await admin.rpc('admin_guardian_wa_claim', { p_batch: batch });
   if (error) return NextResponse.json({ code: 'internal', message: error.message }, { status: 500 });
   const items = (data ?? []) as (GuardianPayload & { id: string; phone: string })[];
-  if (!items.length) return NextResponse.json({ batch: null, sent: 0 });
+  if (!items.length) return NextResponse.json({ batch: null, sent: 0, staff });
 
   const res = await sendBatch(cfg, batch, items.map((i) => ({ externalId: i.id, phone: i.phone, text: guardianText(i) })));
   const { error: rErr } = await admin.rpc('admin_guardian_wa_result', { p_batch: batch, p_rejected: res.ok ? res.rejected : [], p_error: res.ok ? null : res.error });
   if (rErr) return NextResponse.json({ code: 'internal', message: rErr.message }, { status: 500 });
   if (!res.ok) return NextResponse.json({ code: 'invalid_state', details: { reason: 'whatsapp_unavailable', error: res.error } }, { status: 502 });
-  return NextResponse.json({ batch, sent: items.length - res.rejected.length, rejected: res.rejected.length });
+  return NextResponse.json({ batch, sent: items.length - res.rejected.length, rejected: res.rejected.length, staff });
 }

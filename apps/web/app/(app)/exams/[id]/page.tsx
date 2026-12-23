@@ -4,6 +4,7 @@ import { ResultsImport, type ResultsImportJob } from '@/components/ResultsImport
 import { Badge, Card, Empty, Meter, PageHeader, Table, td } from '@/components/ui';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { EXAM_KIND_AR, EXAM_STATUS } from '@/lib/labels';
+import { hasPenalties } from '@/lib/course-exam-items';
 import { can } from '@/lib/me';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
@@ -11,6 +12,7 @@ import type { CommitteeStaff } from '@/lib/course-committee';
 import { CandidatesEditor } from './CandidatesEditor';
 import { CommitteeEditor } from './CommitteeEditor';
 import { ExamActions } from './ExamActions';
+import { ItemsEditor } from './ItemsEditor';
 import { RequestExamCertificates } from './RequestExamCertificates';
 import { ProgramScoringSheet, ScoringSheet, type SheetRow, type Snapshot } from './ScoringSheet';
 
@@ -190,7 +192,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
                 {committeeNames.length ? <span>اللجنة: {committeeNames.join('، ')}</span> : null}
               </>
             )}
-            <span>القالب: {e.template_snapshot.name}</span>
+            {e.template_snapshot.scheme ? <span>الدرجة: {crit.items.length > 1 ? crit.items.map((i) => `${i.label} ${i.max}`).join('، ') : 'من 100'}</span> : <span>القالب: {e.template_snapshot.name}</span>}
           </>
         }
         badges={<Badge tone={st.tone}>{st.label}</Badge>}
@@ -222,7 +224,8 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
           {isProgram ? null : <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} canReview={canReview} />}
         </div>
         {committeeStaff.length ? (
-          <div className="mt-4 border-t border-line pt-4">
+          <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-line pt-4">
+            <ItemsEditor key={`items-${e.version}`} examId={e.id} version={e.version} current={crit.items} />
             <CommitteeEditor key={e.version} examId={e.id} version={e.version} staff={committeeStaff} selected={courseMembers.map((m) => m.user_id)} external={e.external_examiners ?? []} />
           </div>
         ) : null}
@@ -261,6 +264,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
                     kind: 'exam_results',
                     targetId: e.id,
                     title: e.title,
+                    penalties: hasPenalties(crit),
                     columns: crit.items.map((i) => ({ key: i.key, label: i.label, max: i.max })),
                     students: rows.map((r) => ({ id: r.student_id, name: r.name })),
                   }}
@@ -289,13 +293,13 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
 
       {tab === 'details' ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Section title="معايير التقييم" subtitle={`من قالب «${e.template_snapshot.name}» الإصدار ${e.template_snapshot.version}`}>
+          <Section title="معايير التقييم" subtitle={e.template_snapshot.scheme ? e.template_snapshot.name : `من قالب «${e.template_snapshot.name}» الإصدار ${e.template_snapshot.version}`}>
             <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
               <ul className="divide-y divide-line text-sm">
                 {crit.items.map((i) => (
                   <li key={i.key} className="flex justify-between py-2">
                     <span className="font-bold text-navy">{i.label}</span>
-                    <span className="tabular-nums text-ink-muted">الوزن {i.weight} · من {i.max}</span>
+                    <span className="tabular-nums text-ink-muted">{e.template_snapshot.scheme ? '' : `الوزن ${i.weight} · `}من {i.max}</span>
                   </li>
                 ))}
               </ul>

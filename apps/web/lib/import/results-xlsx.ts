@@ -14,6 +14,8 @@ export interface ResultsTemplate {
   targetId: string;
   title: string;
   columns: ResultsColumn[];
+  /** بلا خصم (spec/120): لا عمودي أخطاء وتنبيهات */
+  penalties?: boolean;
   students: { id: string; name: string }[];
 }
 export interface ParsedResultRow {
@@ -33,11 +35,13 @@ async function excel() {
   return (await import('exceljs')).default;
 }
 
-const headers = (t: Pick<ResultsTemplate, 'kind' | 'columns'>) => [
+const withPenalties = (t: Pick<ResultsTemplate, 'kind' | 'penalties'>) => t.kind === 'exam_results' && t.penalties !== false;
+
+const headers = (t: Pick<ResultsTemplate, 'kind' | 'columns' | 'penalties'>) => [
   'المعرّف',
   'الطالب',
   ...t.columns.map((c) => `${c.label} (من ${c.max})`),
-  ...(t.kind === 'exam_results' ? ['الأخطاء', 'التنبيهات'] : []),
+  ...(withPenalties(t) ? ['الأخطاء', 'التنبيهات'] : []),
 ];
 
 export async function buildResultsTemplate(t: ResultsTemplate) {
@@ -101,7 +105,7 @@ function cellText(v: unknown): string {
 /** يقرأ الملف ويتحقق من شكله فقط؛ القواعد كلها في الخادم */
 export async function parseResultsWorkbook(
   file: File,
-  t: Pick<ResultsTemplate, 'kind' | 'targetId' | 'columns'>,
+  t: Pick<ResultsTemplate, 'kind' | 'targetId' | 'columns' | 'penalties'>,
 ): Promise<{ rows: ParsedResultRow[]; sha256: string; issues: { row: number; message: string }[] } | { error: string }> {
   if (file.size > 5 * 1024 * 1024) return { error: 'الملف أكبر من 5 ميغابايت' };
   const ExcelJS = await excel();
@@ -146,8 +150,8 @@ export async function parseResultsWorkbook(
         issues.push({ row: r, message: 'أكمل درجات كل البنود لهذا الطالب أو اترك صفه فارغاً' });
         continue;
       }
-      const m = num(data[t.columns.length]!) ?? 0;
-      const h = num(data[t.columns.length + 1]!) ?? 0;
+      const m = num(data[t.columns.length] ?? '') ?? 0;
+      const h = num(data[t.columns.length + 1] ?? '') ?? 0;
       if (!Number.isInteger(m) || !Number.isInteger(h) || m < 0 || h < 0) {
         issues.push({ row: r, message: 'الأخطاء والتنبيهات أعداد صحيحة' });
         continue;
