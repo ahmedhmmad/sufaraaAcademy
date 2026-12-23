@@ -5,9 +5,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { btnGhost, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { defaultCommittee, parseExternal, type CommitteeStaff } from '@/lib/course-committee';
+import { itemsError, itemsPayload, SUGGESTED_ITEMS, type ExamItemDraft, type ExamItemsMode } from '@/lib/course-exam-items';
 import { EXAM_KIND_AR } from '@/lib/labels';
 import { useAction } from '@/lib/use-action';
 import { CommitteePicker } from './CommitteePicker';
+import { ExamItemsPicker } from './ExamItemsPicker';
 
 interface Props {
   templates: { id: string; name: string; kind: string; version: number }[];
@@ -34,10 +36,13 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
   const [committeeStaff, setCommitteeStaff] = useState<CommitteeStaff[]>([]);
   const [members, setMembers] = useState<string[]>([]);
   const [external, setExternal] = useState('');
+  // درجة اختبار الدورة (spec/120)
+  const [marksMode, setMarksMode] = useState<ExamItemsMode>('full');
+  const [items, setItems] = useState<ExamItemDraft[]>(SUGGESTED_ITEMS);
   const circle = circles.find((c) => c.id === circleId);
   const effectiveCenter = scopeType === 'circle' ? circle?.center_id ?? '' : centerId;
   const circleOptions = circles.filter((c) => (c.type === 'course') === isCourse);
-  const templateOptions = templates.filter((t) => (t.kind.startsWith('course')) === isCourse);
+  const templateOptions = templates.filter((t) => !t.kind.startsWith('course'));
   const examiners = useMemo(() => {
     const seen = new Set<string>();
     return staff.filter((s) => s.center_id === effectiveCenter && !seen.has(s.user_id) && !!seen.add(s.user_id));
@@ -68,13 +73,18 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
     // الحقول الإلزامية قبل الإرسال (النموذج noValidate): رسالة واضحة بدل خطأ من الخادم
     const missing = [
       String(f.get('title') ?? '').trim().length < 2 && 'عنوان الاختبار',
-      !String(f.get('template') ?? '') && 'قالب التقييم',
+      !isCourse && !String(f.get('template') ?? '') && 'قالب التقييم',
       isCourse ? !members.length && !parseExternal(external).length && 'لجنة الاختبار' : !teacherId && !String(f.get('examiner') ?? '') && 'المختبِر',
       isCourse || scopeType === 'circle' ? !circleId && (isCourse ? 'الدورة' : 'الحلقة') : !centerId && 'المركز',
       !isCourse && scopeType === 'center' && picked.length === 0 && 'المختبَرون',
     ].filter(Boolean);
     if (missing.length) {
       setError(`أكمل: ${missing.join('، ')}`);
+      return;
+    }
+    const badItems = isCourse && marksMode === 'items' ? itemsError(items) : null;
+    if (badItems) {
+      setError(badItems);
       return;
     }
     const res = await run(
@@ -84,7 +94,8 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
               p_circle: circleId,
               p_title: String(f.get('title')),
               p_kind: kind,
-              p_template_id: String(f.get('template')),
+              p_template_id: null,
+              p_items: itemsPayload(marksMode, items),
               p_committee: members,
               p_external: parseExternal(external),
               p_scheduled_at: at ? new Date(at).toISOString() : null,
@@ -140,22 +151,26 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
               ))}
             </select>
           </Field>
-          <Field label="قالب التقييم" htmlFor="x-template" hint="تُنسخ نسخته الحالية إلى الاختبار فلا يتأثر بتعديل القالب لاحقاً">
-            <select id="x-template" name="template" required defaultValue="" className={inputCls}>
-              <option value="" disabled>
-                اختر القالب
-              </option>
-              {templateOptions.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} (الإصدار {t.version})
+          {isCourse ? null : (
+            <Field label="قالب التقييم" htmlFor="x-template" hint="تُنسخ نسخته الحالية إلى الاختبار فلا يتأثر بتعديل القالب لاحقاً">
+              <select id="x-template" name="template" required defaultValue="" className={inputCls}>
+                <option value="" disabled>
+                  اختر القالب
                 </option>
-              ))}
-            </select>
-          </Field>
+                {templateOptions.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} (الإصدار {t.version})
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Field label="موعد الاختبار (اختياري الآن، ويلزم للجدولة)" htmlFor="x-at">
             <input id="x-at" name="scheduled_at" type="datetime-local" className={inputCls} />
           </Field>
         </div>
+
+        {isCourse ? <ExamItemsPicker mode={marksMode} onMode={setMarksMode} items={items} onItems={setItems} /> : null}
 
         <fieldset className="space-y-3">
           <legend className="text-sm font-medium text-ink">المختبَرون</legend>

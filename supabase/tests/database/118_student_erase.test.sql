@@ -182,7 +182,9 @@ select is(
         -- spec/107: لجنة الاختبار واعتماد مشرف المركز
         'exam_committee.user_id', 'certificates.center_approved_by', 'certificate_versions.replaced_by',
         -- spec/118: معاينة «عرض ك» للموظفين وحدهم
-        'private.view_as_sessions.admin_id', 'private.view_as_sessions.target_id')),
+        'private.view_as_sessions.admin_id', 'private.view_as_sessions.target_id',
+        -- spec/121: واتساب الطاقم (المشغّل يقصره على الموظفين)
+        'staff_wa_queue.user_id')),
   '', 'كل مرجع إلى ملف المستخدم مصنَّف (يُمسح مع الطالب أو خاص بالموظفين)');
 
 select * from finish();
