@@ -66,6 +66,9 @@ insert into public.user_global_roles (user_id, role) values
   ('a0000000-0000-0000-0000-000000000006', 'courses_supervisor'), ('a0000000-0000-0000-0000-000000000007', 'hifz_supervisor'),
   ('a0000000-0000-0000-0000-000000000001', 'courses_supervisor'), ('a0000000-0000-0000-0000-000000000008', 'admin');
 delete from public.guardian_students;
+-- D288: معتمِد خطوة القسم (بلا رقم ولا دور قسم)
+insert into public.profiles (id, full_name, username, account_kind, must_change_password) values ('a0000000-0000-0000-0000-000000000009', 'سكرتير', 'sec.one', 'staff', false);
+insert into public.user_global_roles (user_id, role) values ('a0000000-0000-0000-0000-000000000009', 'secretary');
 
 create function pg_temp.go(t text, s text) returns void language plpgsql as $$ begin perform public.set_exam_status((pg_temp.ex(t)).id, s, (pg_temp.ex(t)).version); end $$;
 create function pg_temp.q(p text, k text) returns text language sql security definer as $$
@@ -113,6 +116,8 @@ select is(pg_temp.q('02', 'exam_scored'), 'sent', 'الحالة مرسلة');
 -- 2) الاعتماد: مشرف الدورات للعلم، والإدارة للشهادات
 select pg_temp.login('02');
 select lives_ok($$select public.approve_exam((pg_temp.ex('النهائي')).id, (pg_temp.ex('النهائي')).version)$$, 'المشرفة تعتمد');
+select pg_temp.login('09');
+select public.approve_exam((pg_temp.ex('النهائي')).id, (pg_temp.ex('النهائي')).version);
 select is(pg_temp.ntf('06', 'exam_approved') || '/' || pg_temp.ntf('07', 'exam_approved'), '1/0', 'مشرف الدورات يُشعَر، لا مشرف التحفيظ');
 select is(pg_temp.ntf('01', 'certificate_pending'), 1, 'والإدارة تُشعَر بالشهادات');
 insert into m values ('2', pg_temp.claim('b3'));
@@ -148,6 +153,8 @@ select pg_temp.go('النهائي', 'scoring');
 select pg_temp.login('03');
 select pg_temp.go('النهائي', 'scored');
 select pg_temp.login('02');
+select public.approve_exam((pg_temp.ex('النهائي')).id, (pg_temp.ex('النهائي')).version);
+select pg_temp.login('09');
 select public.approve_exam((pg_temp.ex('النهائي')).id, (pg_temp.ex('النهائي')).version);
 select pg_temp.claim('b6') is not null;
 select is(pg_temp.q('02', 'exam_scored'), 'sent,cancelled', 'اعتُمد قبل الإرسال فلا تُرسل');

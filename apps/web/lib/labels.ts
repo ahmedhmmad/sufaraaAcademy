@@ -38,6 +38,7 @@ export const EXAM_STATUS: Record<string, { label: string; tone: 'green' | 'gold'
   scheduled: { label: 'مجدول', tone: 'navy' },
   scoring: { label: 'قيد الرصد', tone: 'gold' },
   scored: { label: 'مرصود', tone: 'gold' },
+  pending_department: { label: 'بانتظار مدير القسم', tone: 'gold' },
   approved: { label: 'معتمد', tone: 'green' },
   reopened: { label: 'أُعيد فتحه', tone: 'red' },
   cancelled: { label: 'ملغى', tone: 'gray' },
@@ -76,6 +77,7 @@ export const DOC_CATEGORY: Record<string, string> = { minutes: 'محضر اجت�
 export const CERT_KIND: Record<string, string> = { course_completion: 'إتمام دورة', khatm: 'ختم القرآن', juz_pass: 'اجتياز جزء', honor: 'تكريم', ijazah: 'إجازة', program_completion: 'إنهاء برنامج' };
 export const CERT_STATUS: Record<string, { label: string; tone: 'gray' | 'gold' | 'green' | 'red' | 'navy' }> = {
   pending_center: { label: 'بانتظار اعتماد المركز', tone: 'gold' },
+  pending_department: { label: 'بانتظار مدير القسم', tone: 'gold' },
   pending_signatures: { label: 'بانتظار موافقة الإدارة', tone: 'gold' },
   rendering: { label: 'جاهزة للإصدار', tone: 'navy' },
   issued: { label: 'صادرة', tone: 'green' },

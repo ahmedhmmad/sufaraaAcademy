@@ -46,7 +46,8 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
   const isCenterSup = me.memberships.some((m) => m.role === 'center_supervisor');
   // صندوق المشرف من RPC مخصص يصفّي بالحالة والمركز قبل أي حد (لا من list_certificates المقصوص عالمياً)
   let centerPending: CenterPending[] = [];
-  if (isCenterSup) {
+  // spec/126: مشرف التحفيظ يخلف مشرف المركز الغائب
+  if (isCenterSup || me.global_roles.includes('hifz_supervisor')) {
     const { data, error } = await supabase.rpc('center_pending_certificates');
     if (error) throw new Error(error.message);
     centerPending = (data ?? []) as CenterPending[];
@@ -58,7 +59,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
     rerequest = (data ?? []) as Rerequestable[];
   }
   const TABS = [
-    ...(isCenterSup ? [['center', `بانتظار اعتماد المركز (${centerPending.length})`]] : []),
+    ...(isCenterSup || centerPending.length ? [['center', `بانتظار اعتماد المركز (${centerPending.length})`]] : []),
     ...(approval ? [['pending', `بانتظار الموافقة (${approval.pending.length})`]] : []),
     ...(rerequest.length ? [['rejected', `رفضتها الإدارة (${rerequest.length})`]] : []),
     ['log', `السجل (${rows.length})`],

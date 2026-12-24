@@ -18,7 +18,7 @@ describe('رسائل الطاقم (spec/121)', () => {
     expect(t).toContain('https://app.example/certificates');
   });
   it('لكل خطوة نصها، ولا قيمة فارغة في النص', () => {
-    for (const kind of ['exam_scored', 'program_cert_center', 'exam_approved', 'certificate_pending', 'certificates_issued', 'certificate_rejected', 'x']) {
+    for (const kind of ['exam_scored', 'program_cert_center', 'exam_department', 'exam_returned', 'exam_approved', 'certificate_pending', 'certificates_issued', 'certificate_rejected', 'x']) {
       expect(msg([item({ kind, center: null, total: 0, link: null })])).not.toMatch(/null|undefined|NaN/);
     }
   });

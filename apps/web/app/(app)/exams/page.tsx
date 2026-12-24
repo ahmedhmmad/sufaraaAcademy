@@ -139,10 +139,10 @@ export default async function ExamsPage({ searchParams }: { searchParams: Promis
   };
   const by = (s: string[]) => rows.filter((e) => s.includes(e.status));
   const VIEWS: Record<string, string[]> = {
-    active: ['pending_approval', 'draft', 'scheduled', 'scoring', 'reopened', 'scored'],
+    active: ['pending_approval', 'draft', 'scheduled', 'scoring', 'reopened', 'scored', 'pending_department'],
     pending_approval: ['pending_approval'],
     scoring: ['scoring', 'reopened'],
-    scored: ['scored'],
+    scored: ['scored', 'pending_department'],
     approved: ['approved'],
     all: Object.keys(EXAM_STATUS),
   };

@@ -149,6 +149,7 @@
 | `submit_exam_scores` | `p_exam, p_items:[{student_id, scores, notes, client_op_id, base_version?}]` | `exams.score` | ✓ | ✓ | الخادم يحسب `total` و `grade` و `passed`، ويرفض بعد `approved` |
 | `approve_exam` | `p_exam, p_expected_version` | `exams.approve` (SoD-5) | ✓ | ✓ | يطلق قواعد المكافآت والأهلية للشهادات |
 | `reopen_exam` | `p_exam, p_reason, p_expected_version` | `exams.reopen` | ✓ | ✓ | — |
+| `return_exam` | `p_exam, p_reason, p_expected_version` | `exams.approve` (خطوة القسم: عامة) | ✓ | ✓ | D288: من القسم إلى المركز، ومن المركز إلى الرصد |
 | `set_course_assessments` | `p_course, p_items[{id?, title, weight, max_score}]` | `courses.manage` | | | تستبدل القائمة؛ المجموع ≠ 100 يُحفظ ويمنع الإرسال فقط |
 | `set_course_grade_bands` | `p_course, p_bands[{min, label}]` | `courses.manage` | | | شرائح الدورة (D90) |
 | `get_course_evaluation` | `p_course` | طاقم الدورة | | | المكوّنات والطلاب والدرجات والنتائج وما يحق للقارئ |

@@ -26,7 +26,8 @@ export function defaultCommittee(staff: CommitteeStaff[], myId?: string): string
   return myId && own.includes(myId) ? [myId] : own;
 }
 
-export function approvalMessage(c?: { requested: number; skipped: number }): string {
+export function approvalMessage(c?: { requested: number; skipped: number }, status?: string): string {
+  if (status === 'pending_department') return 'اعتُمدت النتائج، وأُرسلت إلى مدير القسم';
   if (!c) return 'اعتُمدت النتائج';
   const base = c.requested ? `اعتُمدت النتائج، وأُرسل طلب ${c.requested} شهادة إلى الإدارة` : 'اعتُمدت النتائج';
   return c.skipped ? `${base}. تعذّر طلب ${c.skipped}؛ اطلبها من تبويب «شهادات الناجحين»` : base;
