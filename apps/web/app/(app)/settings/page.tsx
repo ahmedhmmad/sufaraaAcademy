@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { QuranMapForm } from './QuranMapForm';
 import { CirclesOpenForm } from './CirclesOpenForm';
+import { BackdateWindowForm } from './BackdateWindowForm';
 import { Icon } from '@/components/icons';
 import { Badge, Notice } from '@/components/ui';
 import { ListHeader } from '@/components/ListKit';
@@ -96,6 +97,14 @@ export default async function SettingsPage() {
           <LetterFontForm names={((await supabase.rpc('letter_font_names')).data as { regular: string | null; bold: string | null } | null) ?? { regular: null, bold: null }} />
         </div>
       </Section>
+
+      {me.global_roles.includes('admin') ? (
+        <Section title="مهلة التسجيل لأيام سابقة" subtitle="رقم واحد للأكاديمية كلها، لمدير النظام وحده">
+          <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
+            <BackdateWindowForm initial={((await supabase.rpc('backdate_window_settings')).data as { days?: number } | null)?.days ?? 7} />
+          </div>
+        </Section>
+      ) : null}
 
       <Section title="فتح الحلقات بلا جدول" subtitle="مؤقت لبدء العمل: الرصد في أي يوم وإن لم يُضبط جدول الحلقة">
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
