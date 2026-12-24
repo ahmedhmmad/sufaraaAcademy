@@ -1,6 +1,6 @@
 -- spec/125: صفة المعلم، وطلب الدورة باعتماد متدرّج، والواتساب، وتسجيل طلاب المركز في الدورة
 begin;
-select plan(40);
+select plan(46);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -155,6 +155,32 @@ select is(private.has_student_perm_for('a0000000-0000-0000-0000-000000000004', '
   'ولا خطته');
 select is(private.has_student_perm_for('a0000000-0000-0000-0000-000000000004', 'juz.confirm_completion', '51000000-0000-0000-0000-000000000002'), false,
   'ولا يؤكد أجزاءه');
+
+-- ---------------------------------------------------------------- صفات قائمة الطاقم
+set local role authenticated;
+select pg_temp.login('a0000000-0000-0000-0000-000000000006');
+select is(public.teaching_kinds_list(array['a0000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000004']::uuid[]),
+  jsonb_build_object('a0000000-0000-0000-0000-000000000003', array['hifz'], 'a0000000-0000-0000-0000-000000000004', array['course']),
+  'مشرف المركز يقرأ صفات معلميه دفعة واحدة');
+select pg_temp.login('a0000000-0000-0000-0000-000000000012');
+select is(public.teaching_kinds_list(array['a0000000-0000-0000-0000-000000000003']::uuid[]), '{}'::jsonb, 'ولا يقرؤها الطالب');
+
+-- ---------------------------------------------------------------- مشرف المركز معلماً لدورة
+reset role;
+insert into public.center_memberships (user_id, center_id, role) values
+  ('a0000000-0000-0000-0000-000000000006', 'c0000000-0000-0000-0000-00000000000a', 'teacher');
+update public.profiles set teaching_kinds = array['course'] where id = 'a0000000-0000-0000-0000-000000000006';
+set local role authenticated;
+select pg_temp.login('a0000000-0000-0000-0000-000000000006');
+create temp table req3 as select (pg_temp.submit('تجويد المشرف') ->> 'id')::uuid as id;
+grant select on req3 to authenticated;
+select is(public.get_course_request((select id from req3)) -> 'workflow' ->> 'step_name', 'مدير قسم الدورات', 'طلب المشرف يتجاوز خطوته');
+select is(pg_temp.err($$select pg_temp.act((select id from req3), 'approve')$$) like '%forbidden%', true, 'ولا يعتمد طلبه بنفسه');
+reset role;
+select is((select count(*)::int from public.circles where name = 'تجويد المشرف'), 0, 'ولا دورة قبل اعتماد مدير القسم');
+set local role authenticated;
+select pg_temp.login('a0000000-0000-0000-0000-000000000007');
+select is(pg_temp.act((select id from req3), 'approve') ->> 'status', 'approved', 'فيعتمده مدير الدورات');
 
 select * from finish();
 rollback;
