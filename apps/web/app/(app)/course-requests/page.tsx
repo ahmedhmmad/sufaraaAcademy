@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Badge, btnPrimary, Card, Empty, PageHeader } from '@/components/ui';
-import { REQUEST_STATUS, type CourseRequest } from '@/lib/course-request';
+import { REQUEST_STATUS, sentAt, type CourseRequest } from '@/lib/course-request';
 import { requireSession } from '@/lib/server/session';
+import { CancelRequest } from './CancelRequest';
 
 /** spec/125: «طلباتي» لمعلم الدورات بحالة كل طلب والخطوة التي هو عندها. */
 export default async function CourseRequestsPage() {
@@ -28,8 +29,13 @@ export default async function CourseRequestsPage() {
                     {r.center}
                     {r.status === 'pending' && r.workflow?.step_name ? ` · عند ${r.workflow.step_name}` : ''}
                   </p>
+                  <p className="text-xs text-ink-muted">أُرسل {sentAt(r.created_at)}</p>
                 </div>
-                <Badge tone={REQUEST_STATUS[r.status].tone}>{REQUEST_STATUS[r.status].label}</Badge>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Badge tone={REQUEST_STATUS[r.status].tone}>{REQUEST_STATUS[r.status].label}</Badge>
+                  {/* القائمة طلبات صاحبها وحده، فيلغي كل ما لم يُحسم */}
+                  {r.status === 'pending' || r.status === 'returned' ? <CancelRequest requestId={r.id} /> : null}
+                </div>
               </li>
             ))}
           </ul>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courseRequestArgs, timeRange, type CourseRequestInput, courseRequestBlock } from './course-request';
+import { courseRequestArgs, timeRange, type CourseRequestInput, courseRequestBlock, sentAt } from './course-request';
 
 const base: CourseRequestInput = {
   center: 'c1', program: 'p1', name: ' تجويد الفجر ', students: '15', start_date: '2027-01-01', end_date: '2027-03-01',
@@ -35,5 +35,12 @@ describe('سبب تعذّر طلب الدورة', () => {
   });
   it('بلا مشرف', () => {
     expect(courseRequestBlock([center(1, false)])).toBe('ليس لمركزك مشرف يعتمد الطلب. راجع إدارة الأكاديمية لتعيين مشرف.');
+  });
+});
+
+describe('تاريخ إرسال الطلب', () => {
+  it('باليوم والساعة بتوقيت القاهرة، ليتميّز طلبان في يوم واحد', () => {
+    expect(sentAt('2026-12-24T21:21:04.680267+00:00')).toBe('24 ديسمبر، الساعة 23:21');
+    expect(sentAt('2026-12-24T22:05:00+00:00')).toBe('25 ديسمبر، الساعة 00:05');
   });
 });

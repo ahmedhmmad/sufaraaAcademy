@@ -490,3 +490,4 @@
 - (spec/125) طلب دورة من المعلم: **AC-CR1** إلى **AC-CR7** (نصها في [الخطة §8](125-teacher-course-request-plan.md)) 🟡 متحققة في القاعدة (pgTAP `161_course_requests`) ومنطق النموذج (Vitest `course-request`)؛ فحص المتصفح معلَّق.
 - (spec/125، تكملة) **AC-CR8** (المشرف المعلم) 🟡 القاعدة في pgTAP `161_course_requests`، و**AC-CR9** (شارة الصفة وتصفيتها) 🟡 pgTAP `161` وVitest `teaching-kind-filter`؛ فحص المتصفح معلَّق.
 - (spec/125، تكملة) **AC-CR10** 🟡 pgTAP `161_course_requests` وVitest `course-request`؛ فحص المتصفح معلَّق.
+- (spec/125، تكملة) **AC-CR11** 🟡 وقت الإرسال في Vitest `course-request`، والإلغاء بدالة `cancel_course_request` المختبرة في pgTAP `161`؛ فحص المتصفح معلَّق.
