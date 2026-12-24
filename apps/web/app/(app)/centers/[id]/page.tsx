@@ -233,15 +233,24 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
           title="الدورات"
           subtitle={`دورات التجويد والتلاوة والعلوم الشرعية في المركز، وتقدّم كل دورة في ${month}`}
           action={
-            can(me, 'circles.manage', id) ? (
-              <Link href={`/circles?center=${id}`} className="text-sm font-bold text-gold-700 hover:underline">
-                إدارة دورات المركز
-              </Link>
-            ) : can(me, 'courses.request', id) && teachingKinds.includes('course') ? (
-              <Link href={`/course-requests/new?center=${id}`} className={btnPrimary}>
-                إضافة دورة جديدة
-              </Link>
-            ) : undefined
+            // من يدير دورات المركز ويدرّس فيه (مشرف معلم) يرى الرابطين: دورته هو تمر بالاعتماد (spec/125)
+            <div className="flex flex-wrap items-center gap-3">
+              {can(me, 'circles.manage', id) ? (
+                <Link href={`/circles?center=${id}`} className="text-sm font-bold text-gold-700 hover:underline">
+                  إدارة دورات المركز
+                </Link>
+              ) : null}
+              {can(me, 'courses.request', id) && teachingKinds.includes('course') ? (
+                <>
+                  <Link href="/course-requests" className="text-sm font-bold text-gold-700 hover:underline">
+                    طلباتي
+                  </Link>
+                  <Link href={`/course-requests/new?center=${id}`} className={btnPrimary}>
+                    إضافة دورة جديدة
+                  </Link>
+                </>
+              ) : null}
+            </div>
           }
         >
           <CourseStateTiles counts={{ running: byState.running.length, finished: byState.finished.length, stopped: byState.stopped.length }} hrefOf={(v) => `/centers/${id}?tab=courses&state=${v}`} current={view} />

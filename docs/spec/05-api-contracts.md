@@ -382,5 +382,6 @@
 
 ## إضافة (spec/125)
 - `teaching_kinds(p_user)` و`set_teaching_kinds(p_user, p_kinds)`.
+- `teaching_kinds_list(p_users uuid[])` ← `{user_id: kinds}` للمعلمين الذين يراهم المستدعي (صلاحية `staff.read`)، لقائمة الطاقم.
 - `course_request_options()`، و`submit_course_request(p_center, p_program, p_expected_students, p_start_date, p_end_date, p_weekdays, p_start_time, p_end_time, p_name, p_gender, p_delivery_mode, p_location, p_meeting_link, p_client_op_id, p_id)`، و`cancel_course_request(p_id)`، و`get_course_request(p_id)`، و`my_course_requests()`. القرار بـ`act_on_approval`.
 - `teacher_find_student` و`enroll_student`: يتسعان لحلقات `course`.

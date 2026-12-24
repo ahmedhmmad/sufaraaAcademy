@@ -1,3 +1,6 @@
+import { TeacherKindTags } from '@/components/CircleKind';
+import { KIND_FILTERS, matchesKindFilter } from '@/lib/teaching-kind-filter';
+import type { TeachingKind } from '@/lib/server/teaching-kinds';
 import { circleName } from '@/lib/circle-label';
 import { checkedAll } from '@/lib/server/query';
 import { arabicIncludes } from '@/lib/arabic';
@@ -14,7 +17,7 @@ import { cell, DataTable, field, FilterBar, ListHeader, primaryLink } from '@/co
 import { ResetPasswordButton } from '@/components/ResetPasswordButton';
 import { distinctPeople, groupByPerson } from '@/lib/staff-people';
 
-export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string; status?: string; idle?: string }> }) {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ center?: string; role?: string; q?: string; status?: string; idle?: string; kind?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   const RT = await getRoleTitles(supabase);
@@ -48,10 +51,14 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   ) : null;
 
   const q = (sp.q ?? '').trim();
+  // صفة كل معلم (spec/125) بنداء واحد؛ تعذّر القراءة يُظهر القائمة بلا شارات
+  const teacherIds = [...new Set((members ?? []).filter((m) => m.role === 'teacher').map((m) => m.user_id as string))];
+  const { data: kindRows } = teacherIds.length ? await supabase.rpc('teaching_kinds_list', { p_users: teacherIds }) : { data: null };
+  const kindsOf = (kindRows ?? {}) as Record<string, TeachingKind[]>;
   const shown = (members ?? []).filter((m) => {
     const p = m.profiles as unknown as { full_name: string; username: string | null; active: boolean } | null;
     const c = m.centers as unknown as { id: string } | null;
-    return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!sp.status || (sp.status === 'active') === (p?.active ?? false)) && (!q || arabicIncludes(p?.full_name, q) || (p?.username ?? '').includes(q));
+    return (!sp.center || c?.id === sp.center) && (!sp.role || m.role === sp.role) && (!sp.status || (sp.status === 'active') === (p?.active ?? false)) && (!q || arabicIncludes(p?.full_name, q) || (p?.username ?? '').includes(q)) && matchesKindFilter(kindsOf[m.user_id as string], sp.kind);
   });
   // العدّ بالأشخاص لا بالعضويات: من له أكثر من مركز يُعدّ مرة واحدة (D272)
   const countOf = (role: string) => distinctPeople((members ?? []).filter((m) => m.role === role));
@@ -113,6 +120,10 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             <option value="">كل الأدوار</option>
             {(['teacher', 'center_supervisor', 'staff'] as const).map((r) => <option key={r} value={r}>{RT[r]}</option>)}
           </select>
+          <select name="kind" defaultValue={sp.kind ?? ''} aria-label="صفة المعلم" className={`${field} min-w-40`}>
+            <option value="">كل الصفات</option>
+            {KIND_FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
           <select name="status" defaultValue={sp.status ?? ''} className={`${field} min-w-32`}>
             <option value="">كل الحسابات</option>
             <option value="active">مفعَّلة</option>
@@ -141,6 +152,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                   <td className={cell}>
                     <div className="flex flex-wrap gap-1">
                       {person.roles.map((r) => <Badge key={r} tone={r === 'center_supervisor' ? 'gold' : r === 'teacher' ? 'navy' : 'gray'}>{RT[r] ?? r}</Badge>)}
+                      <TeacherKindTags kinds={kindsOf[m.user_id]} />
                     </div>
                   </td>
                   <td className={cell}>
@@ -274,6 +286,13 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 ))}
               </select>
             </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-ink-muted">صفة المعلم</span>
+              <select name="kind" defaultValue={sp.kind ?? ''} className={`${inputCls} min-w-40`}>
+                <option value="">كل الصفات</option>
+                {KIND_FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </label>
             <button type="submit" className={btnGhost}>
               تصفية
             </button>
@@ -295,6 +314,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                     <td className={td}>
                       <div className="flex flex-wrap gap-1">
                         {person.roles.map((r) => <Badge key={r} tone={r === 'center_supervisor' ? 'gold' : 'gray'}>{RT[r] ?? r}</Badge>)}
+                        <TeacherKindTags kinds={kindsOf[m.user_id]} />
                       </div>
                     </td>
                     <td className={td}>
