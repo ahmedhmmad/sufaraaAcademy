@@ -54,6 +54,14 @@ export function MonthSelect({
   const [open, setOpen] = useState(false);
   const [year, setYear] = useState(() => (current ? Number(current.slice(0, 4)) : now.getFullYear()));
   const box = useRef<HTMLSpanElement>(null);
+  const picked = useRef(false);
+
+  // بعد أن يحمل الحقل المخفي الشهر الجديد: يُعلَن للنموذج (AutoSubmitForm)
+  useEffect(() => {
+    if (!picked.current) return;
+    picked.current = false;
+    box.current?.dispatchEvent(new Event('month-select', { bubbles: true }));
+  }, [current]);
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +84,7 @@ export function MonthSelect({
     setOpen(!open);
   };
   const pick = (v: string) => {
+    picked.current = v !== current;
     if (!controlled) setInner(v);
     onChange?.(v);
     setOpen(false);

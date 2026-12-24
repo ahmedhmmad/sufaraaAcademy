@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pickKind } from '@/components/CircleKind';
 import { isBatchPrint, safePrintPath } from '@/lib/pdf-path';
 import { allReportsFileBase, allReportsPath, buildIndex, filterCircles, mapLimit, type MonthExportCircle } from './all-reports';
 
@@ -22,8 +23,15 @@ describe('ملف كل تقارير الشهر (D284)', () => {
   });
 
   it('اسم الملف بالشهر والفلاتر', () => {
-    expect(allReportsFileBase({ m: '2026-10' })).toBe('كل التقارير-2026-10');
-    expect(allReportsFileBase({ m: '2026-11', type: 'course', center: 'أ/ب' })).toBe('كل التقارير-الدورات-أ-ب-2026-11');
+    expect(allReportsFileBase({ m: '2026-10', type: 'hifz' })).toBe('تقارير حلقات التحفيظ-2026-10');
+    expect(allReportsFileBase({ m: '2026-11', type: 'course', center: 'أ/ب' })).toBe('تقارير الدورات-أ-ب-2026-11');
+  });
+
+  it('لا خلط بين النوعين: المختار، وإلا التحفيظ، والدورات لمن ليس له غيرها', () => {
+    expect(pickKind('course', ['hifz'])).toBe('course');
+    expect(pickKind(undefined, ['hifz', 'course'])).toBe('hifz');
+    expect(pickKind('all', ['course', 'course'])).toBe('course');
+    expect(pickKind(undefined, [])).toBe('hifz');
   });
 
   it('أرقام الفهرس تبدأ بعد صفحاته وتتراكم، ومن لا بيانات له بلا رقم', () => {
