@@ -17,26 +17,27 @@ export interface MonthExportCircle {
 export interface ExportFilter {
   /** YYYY-MM */
   m: string;
-  type?: string;
+  /** حلقات التحفيظ والدورات في ملفين مستقلين، لا يُخلطان */
+  type: 'hifz' | 'course';
   center?: string;
 }
 
-export function filterCircles<T extends Pick<MonthExportCircle, 'type' | 'center_id'>>(list: T[], f: Omit<ExportFilter, 'm'>): T[] {
+export const KIND_REPORTS = { hifz: 'تقارير حلقات التحفيظ', course: 'تقارير الدورات' } as const;
+
+export function filterCircles<T extends Pick<MonthExportCircle, 'type' | 'center_id'>>(list: T[], f: Partial<Omit<ExportFilter, 'm'>>): T[] {
   return list.filter((c) => (!f.type || c.type === f.type) && (!f.center || c.center_id === f.center));
 }
 
 /** مسار صفحة الطباعة المجمَّعة بالفلاتر المختارة */
 export function allReportsPath(f: ExportFilter): string {
-  const q = new URLSearchParams({ m: f.m });
-  if (f.type) q.set('t', f.type);
+  const q = new URLSearchParams({ m: f.m, t: f.type });
   if (f.center) q.set('c', f.center);
   return `/report-print/all?${q.toString()}`;
 }
 
-/** اسم الملف: الشهر، ثم المركز والنوع إن اختيرا */
-export function allReportsFileBase(f: { m: string; type?: string; center?: string | null }): string {
-  const kind = f.type === 'hifz' ? 'حلقات التحفيظ' : f.type === 'course' ? 'الدورات' : null;
-  return ['كل التقارير', kind, f.center, f.m].filter(Boolean).join('-').replace(/[\\/:*?"<>|]+/g, '-');
+/** اسم الملف: النوع، والمركز إن اختير، والشهر */
+export function allReportsFileBase(f: { m: string; type: 'hifz' | 'course'; center?: string | null }): string {
+  return [KIND_REPORTS[f.type], f.center, f.m].filter(Boolean).join('-').replace(/[\\/:*?"<>|]+/g, '-');
 }
 
 export interface IndexRow {
