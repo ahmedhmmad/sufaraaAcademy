@@ -66,6 +66,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     else if (isTeacher) structure.push({ href: '/attendance', label: 'سجل حضوري', icon: 'staff', match: ['/attendance'] });
   }
 
+  // spec/125: المشرف الذي يدرّس لا يرى شاشة المعلم الرئيسية، فيصل إلى طلبات دوراته من القائمة
+  if (isTeacher && manager && can(me, 'courses.request')) structure.push({ href: '/course-requests', label: 'طلبات دوراتي', icon: 'clipboard', match: ['/course-requests'] });
+
   const evaluation: NavGroup['items'] = [];
   if (isTeacher || !isStaffUser || can(me, 'settings.manage')) evaluation.push({ href: '/elrean', label: 'التعلّم الإلكتروني', icon: 'chart', match: ['/elrean'] });
   if (isStaffUser) evaluation.push({ href: '/exams', label: 'الاختبارات', icon: 'exams', match: ['/exams', '/evaluation-templates'] });
