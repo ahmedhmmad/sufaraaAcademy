@@ -2,11 +2,14 @@
 // نفسها بجلسة المستخدم نفسه — فالصلاحية من RLS كما في الشاشة ولا service_role — وينتظر علامة الجاهزية ثم يحفظها A4.
 // متصفح واحد مشترك يُعاد تشغيله إن انقطع، وصفحتان متزامنتان على الأكثر والباقي في طابور، وطلب واحد لكل مستخدم.
 import type { Browser } from 'playwright-core';
+import { isBatchPrint } from '@/lib/pdf-path';
 
 export const MAX_PARALLEL = 2;
 const MAX_QUEUE = 20;
 const READY_TIMEOUT = 15_000;
 const TOTAL_TIMEOUT = 30_000;
+/** ملف كل تقارير الشهر (D284): عشرات التقارير في صفحة طباعة واحدة */
+const BATCH_TIMEOUT = 180_000;
 
 let browser: Promise<Browser> | null = null;
 function getBrowser(): Promise<Browser> {
@@ -61,17 +64,21 @@ export function renderOrigin(requestUrl: string): string {
 
 /** يرسم مسار طباعة (مُتحقَّق منه بـ safePrintPath) إلى PDF بكوكيز جلسة المستخدم */
 export async function renderPrintPdf(origin: string, path: string, cookies: { name: string; value: string }[]): Promise<{ pdf: Uint8Array; name: string }> {
+  const batch = isBatchPrint(path);
+  const timeout = batch ? BATCH_TIMEOUT : TOTAL_TIMEOUT;
   const b = await getBrowser();
   const ctx = await b.newContext({ locale: 'ar', viewport: { width: 1000, height: 1400 }, deviceScaleFactor: 1 });
   try {
     await ctx.addCookies(cookies.map((c) => ({ name: c.name, value: c.value, url: origin, httpOnly: true, sameSite: 'Lax' as const })));
     const page = await ctx.newPage();
-    page.setDefaultTimeout(TOTAL_TIMEOUT);
-    const res = await page.goto(origin + path, { waitUntil: 'load', timeout: TOTAL_TIMEOUT });
+    page.setDefaultTimeout(timeout);
+    const res = await page.goto(origin + path, { waitUntil: 'load', timeout });
     const status = res?.status() ?? 500;
+    // خطأ في الصفحة نفسها ليس منعاً: يصل المستخدم «تعذّر إنشاء الملف»
+    if (status >= 500) throw new Error(`print page status ${status}`);
     // لا يحق له الصفحة أو انتهت جلسته (حُوِّل إلى الدخول)
     if (status >= 400 || !new URL(page.url()).pathname.startsWith(path.split('?')[0]!)) throw Object.assign(new Error('forbidden'), { status: status === 404 ? 404 : 403 });
-    await page.waitForSelector('html[data-pdf-ready="1"]', { state: 'attached', timeout: READY_TIMEOUT });
+    await page.waitForSelector('html[data-pdf-ready="1"]', { state: 'attached', timeout: batch ? BATCH_TIMEOUT : READY_TIMEOUT });
     const name = (await page.evaluate(() => document.documentElement.dataset.pdfName || document.title)) || 'تقرير';
     const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
     return { pdf, name };

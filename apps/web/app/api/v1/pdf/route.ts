@@ -10,7 +10,7 @@ import { VIEW_AS_COOKIE, VIEW_AS_ROLE_COOKIE } from '@/lib/view-as';
 import { bearerToken, requestSession, sessionCookieFromToken } from '@/lib/server/request-session';
 
 export const runtime = 'nodejs';
-export const maxDuration = 60;
+export const maxDuration = 300; // ملف كل التقارير (D284) أطول من بقية الصفحات
 
 const fail = (status: number, code: string, reason?: string) =>
   NextResponse.json({ code, message_ar: reason ? REASON_AR[reason] : undefined, details: reason ? { reason } : {} }, { status });

@@ -21,3 +21,6 @@ export function safePrintPath(raw: string | null | undefined): string | null {
   const q = url.searchParams.toString();
   return `${url.pathname}${q ? `?${q}` : ''}`;
 }
+
+/** ملف كل تقارير الشهر (D284): كبير، فمهلته أطول من بقية الصفحات */
+export const isBatchPrint = (path: string) => /^\/report-print\/all(\?|$)/.test(path);
