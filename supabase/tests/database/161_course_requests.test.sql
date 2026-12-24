@@ -1,6 +1,6 @@
 -- spec/125: صفة المعلم، وطلب الدورة باعتماد متدرّج، والواتساب، وتسجيل طلاب المركز في الدورة
 begin;
-select plan(46);
+select plan(49);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -181,6 +181,22 @@ select is((select count(*)::int from public.circles where name = 'تجويد ا�
 set local role authenticated;
 select pg_temp.login('a0000000-0000-0000-0000-000000000007');
 select is(pg_temp.act((select id from req3), 'approve') ->> 'status', 'approved', 'فيعتمده مدير الدورات');
+
+-- ---------------------------------------------------------------- مركز بلا مشرف
+reset role;
+insert into public.centers (id, name, code, country_code, currency, timezone) values
+  ('c0000000-0000-0000-0000-00000000000b', 'مركز ب', 'CB', 'EG', 'EGP', 'UTC');
+insert into public.center_memberships (user_id, center_id, role) values
+  ('a0000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-00000000000b', 'teacher');
+insert into public.center_programs (center_id, program_id) values ('c0000000-0000-0000-0000-00000000000b', 'b0000000-0000-0000-0000-000000000001');
+set local role authenticated;
+select pg_temp.login('a0000000-0000-0000-0000-000000000004');
+select is((select jsonb_object_agg(o ->> 'name', (o ->> 'has_supervisor')::boolean) from jsonb_array_elements(public.course_request_options()) o),
+  '{"مركز أ": true, "مركز ب": false}'::jsonb, 'الخيارات تبيّن المركز بلا مشرف');
+select is(pg_temp.err($$select pg_temp.submit('تجويد ب', 'c0000000-0000-0000-0000-00000000000b')$$) like '%invalid_state%', true,
+  'لا طلب لمركز بلا مشرف');
+reset role;
+select is((select count(*)::int from public.course_requests where center_id = 'c0000000-0000-0000-0000-00000000000b'), 0, 'ولا يُحفظ شيء');
 
 select * from finish();
 rollback;

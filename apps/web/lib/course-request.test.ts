@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courseRequestArgs, timeRange, type CourseRequestInput } from './course-request';
+import { courseRequestArgs, timeRange, type CourseRequestInput, courseRequestBlock } from './course-request';
 
 const base: CourseRequestInput = {
   center: 'c1', program: 'p1', name: ' تجويد الفجر ', students: '15', start_date: '2027-01-01', end_date: '2027-03-01',
@@ -20,4 +20,20 @@ describe('courseRequestArgs', () => {
     expect(r).toEqual({ ok: false, fields: ['عدد الطلاب', 'تاريخ النهاية', 'أيام الدورة', 'إلى الساعة'] });
   });
   it('الوقت بصيغة «من … إلى»', () => expect(timeRange('16:00:00', '18:00:00')).toBe('من 16:00 إلى 18:00'));
+});
+
+describe('سبب تعذّر طلب الدورة', () => {
+  const center = (programs: number, supervisor: boolean) => ({
+    id: 'c', name: 'م', has_supervisor: supervisor,
+    programs: Array.from({ length: programs }, () => ({ id: 'p', name: 'ب', gender: null, capacity: null, delivery_mode: null })),
+  });
+  it('مركز صالح: لا سبب', () => {
+    expect(courseRequestBlock([center(1, true)])).toBeNull();
+  });
+  it('بلا برنامج: يُحال إلى من يملك السماح به، لا مشرف المركز', () => {
+    expect(courseRequestBlock([center(0, true)])).toBe('لم يُسمح لمركزك بأي برنامج دورة بعد. راجع إدارة الأكاديمية أو قسم الدورات.');
+  });
+  it('بلا مشرف', () => {
+    expect(courseRequestBlock([center(1, false)])).toBe('ليس لمركزك مشرف يعتمد الطلب. راجع إدارة الأكاديمية لتعيين مشرف.');
+  });
 });

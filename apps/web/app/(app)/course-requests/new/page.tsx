@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { Card, PageHeader } from '@/components/ui';
-import type { CourseRequest, CourseRequestCenter } from '@/lib/course-request';
+import { type CourseRequest, type CourseRequestCenter, courseRequestBlock, usableCenters } from '@/lib/course-request';
 import { UUID_RE } from '@/lib/uuid';
 import { requireSession } from '@/lib/server/session';
 import { CourseRequestForm } from './CourseRequestForm';
@@ -20,16 +20,19 @@ export default async function NewCourseRequestPage({ searchParams }: { searchPar
     current = (r.data ?? undefined) as CourseRequest | undefined;
     if (!current || current.status !== 'returned') notFound();
   }
-  const usable = centers.some((c) => c.programs.length);
+  // المعاد للتعديل يبقى في مركزه، فيُفحص مركزه وحده
+  const scope = current ? centers.filter((c) => c.id === current.center_id) : centers;
+  const blocked = courseRequestBlock(scope);
+  const usable = usableCenters(scope);
   return (
     <>
       <PageHeader title={current ? 'تعديل طلب الدورة' : 'إضافة دورة جديدة'} subtitle="يصل الطلب إلى مشرف مركزك ثم مدير قسم الدورات" />
-      {usable ? (
-        <CourseRequestForm centers={centers} current={current} initialCenter={centers.some((c) => c.id === center) ? center : undefined} />
-      ) : (
+      {blocked ? (
         <Card>
-          <p className="text-ink">لم يُسمح لمركزك بأي برنامج دورة بعد. راجع مشرف المركز.</p>
+          <p className="text-ink">{blocked}</p>
         </Card>
+      ) : (
+        <CourseRequestForm centers={usable} current={current} initialCenter={usable.some((c) => c.id === center) ? center : undefined} />
       )}
     </>
   );

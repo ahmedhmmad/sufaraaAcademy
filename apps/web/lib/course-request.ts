@@ -3,7 +3,19 @@
 export interface CourseRequestCenter {
   id: string;
   name: string;
+  has_supervisor: boolean;
   programs: { id: string; name: string; gender: string | null; capacity: number | null; delivery_mode: string | null }[];
+}
+
+/** مركز يصلح للطلب: له برنامج دورة مسموح ومشرف يعتمد */
+export const usableCenters = (centers: CourseRequestCenter[]) => centers.filter((c) => c.has_supervisor && c.programs.length > 0);
+
+/** سبب تعذّر الطلب إن لم يصلح أي مركز. السماح بالبرامج ليس لمشرف المركز، فلا يُحال إليه. */
+export function courseRequestBlock(centers: CourseRequestCenter[]): string | null {
+  if (usableCenters(centers).length) return null;
+  return centers.some((c) => c.programs.length)
+    ? 'ليس لمركزك مشرف يعتمد الطلب. راجع إدارة الأكاديمية لتعيين مشرف.'
+    : 'لم يُسمح لمركزك بأي برنامج دورة بعد. راجع إدارة الأكاديمية أو قسم الدورات.';
 }
 
 export interface CourseRequestInput {
