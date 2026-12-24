@@ -378,3 +378,8 @@
 - (D258، spec/109) `approve_exam` لاختبار `course_final` بدورة يكتب الكشف وينهي تسجيل الناجح، و`reopen_exam` يعكسه (بلا تغيير في التوقيع أو الأخطاء)؛ و`get_course_sheet` يضيف لكل طالب `source_exam_id`، و`passed` بحكم اللجنة إن جاءت الدرجة من اختبار.
 - (D275، spec/116) `course_states()` ← `[{circle_id, center_id, name, state: running|finished|stopped, stage, exam_date, graduates, requested, enrolled, archived, teacher, …}]` بنطاق `circles.read`، قراءة فقط.
 - (D286، spec/124) `backdate_window_settings()` ← `{days}`، و`set_backdate_window(p_days int)` (مدير النظام وحده؛ `forbidden{system_admin_only}`، و`validation_failed` خارج 0 إلى 90).
+
+## إضافة (spec/125)
+- `teaching_kinds(p_user)` و`set_teaching_kinds(p_user, p_kinds)`.
+- `course_request_options()`، و`submit_course_request(p_center, p_program, p_expected_students, p_start_date, p_end_date, p_weekdays, p_start_time, p_end_time, p_name, p_gender, p_delivery_mode, p_location, p_meeting_link, p_client_op_id, p_id)`، و`cancel_course_request(p_id)`، و`get_course_request(p_id)`، و`my_course_requests()`. القرار بـ`act_on_approval`.
+- `teacher_find_student` و`enroll_student`: يتسعان لحلقات `course`.

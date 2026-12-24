@@ -340,3 +340,7 @@ erDiagram
 - (D280) `exams.external_examiners` (أسماء أعضاء اللجنة بلا حساب). و`exam_committee` تُستعمل لاختبارات الدورات أيضاً، وعضوها فيها قد يكون من مركز آخر.
 - (D282) `exams.template_id` اختياري لاختبار الدورة ذي `template_snapshot.scheme` (`full` أو `items`)؛ وزن البند فيه = درجته العظمى.
 - (D283) `staff_wa_queue`: نسخة الواتساب من إشعارات مسار الاختبار (الحالة، والرقم، والدفعة، والمحاولات، والخطأ)؛ لا يقرؤها إلا الخادم.
+
+## إضافة (spec/125)
+- `profiles.teaching_kinds text[]` (`hifz`، `course`؛ الفارغ = تحفيظ).
+- `course_requests`: طلب المعلم دورة (المركز، والبرنامج، والاسم، والعدد، والتاريخان، والأيام، والوقت، والحالة، و`circle_id` بعد الاعتماد). مسار `workflow_instances.entity_type = 'course_request'`.

@@ -388,6 +388,7 @@ export function TeacherStudentForm({
         </div>
       </fieldset>
       {error ? <p role="alert" className="rounded-xl border border-bad-bd bg-bad-bg px-4 py-2.5 text-sm font-bold text-bad-fg">{error}</p> : null}
+      {error && !student ? <p className="text-sm text-ink-muted">إن كان الطالب مسجَّلاً من قبل فابحث عنه برقم هويته في «طالب مسجَّل سابقاً»، وإن كان من مركز آخر فيضيفه المشرف.</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy || !ready} className={btnPrimary}>
           {busy ? 'جارٍ الحفظ…' : student ? 'حفظ' : 'إضافة الطالب'}

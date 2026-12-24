@@ -1,3 +1,4 @@
+import { getTeachingKinds } from '@/lib/server/teaching-kinds';
 import { Suspense } from 'react';
 import { KindTag, kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
@@ -126,6 +127,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     // طلاب تحتاج خطتهم إلى مراجعة (D147): بند يفتح «طلابي» مفلترة
     const review = ((alerts.data ?? []) as { alert: string | null; student_id: string; name: string }[]).filter((a) => a.alert).map((a) => ({ id: a.student_id, name: a.name }));
     const pending = ((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link }));
+    const teachingKinds = await getTeachingKinds(supabase);
     return (
       <TeacherHome
         name={me.profile.full_name}
@@ -140,7 +142,8 @@ async function StaffDashboard({ session }: { session: Session }) {
         review={review}
         pending={pending}
         summaries={summaries}
-        openCircle={can(me, 'circles.teacher_open')}
+        openCircle={can(me, 'circles.teacher_open') && teachingKinds.includes('hifz')}
+        requestCourse={can(me, 'courses.request') && teachingKinds.includes('course')}
       />
     );
   }

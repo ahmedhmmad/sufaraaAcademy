@@ -1,3 +1,4 @@
+import { getTeachingKinds } from '@/lib/server/teaching-kinds';
 import { CollapsibleList } from '@/components/CollapsibleList';
 import { circleHref } from '@/lib/circle-href';
 import { kindStripe } from '@/components/CircleKind';
@@ -89,6 +90,8 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
   // مشرف المركز يُعيَّن من بطاقته (D101): مشرف واحد يحلّ الجديد محل السابق، فلا يُعرض دوراً في نموذج الإضافة
   const canAppoint = can(me, 'centers.assign_supervisor', id);
+  // spec/125: زر المعلم بحسب صفته
+  const teachingKinds = can(me, 'circles.teacher_open', id) || can(me, 'courses.request', id) ? await getTeachingKinds(supabase) : [];
   // رابط «مزامنة الركيزة» في مركز الركيزة وحده (D231 ب)
   const rk = can(me, 'sync.rakeeza', id) || can(me, 'settings.rakeeza') ? await supabase.rpc('rakeeza_sync_status') : null;
   const isRakeezaCenter = !!rk && !rk.error && (rk.data as { center_id: string | null } | null)?.center_id === id;
@@ -212,7 +215,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                 <Link href={`/circles?center=${id}`} className="text-sm font-bold text-gold-700 hover:underline">
                   إدارة حلقات المركز
                 </Link>
-              ) : can(me, 'circles.teacher_open', id) ? (
+              ) : can(me, 'circles.teacher_open', id) && teachingKinds.includes('hifz') ? (
                 // D190: افتتاح المعلم حلقة تحفيظ من صفحة مركزه (D186)، والمركز محدد مسبقاً
                 <Link href={`/circles/open?center=${id}`} className={btnPrimary}>
                   افتتاح حلقة تحفيظ
@@ -233,6 +236,10 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
             can(me, 'circles.manage', id) ? (
               <Link href={`/circles?center=${id}`} className="text-sm font-bold text-gold-700 hover:underline">
                 إدارة دورات المركز
+              </Link>
+            ) : can(me, 'courses.request', id) && teachingKinds.includes('course') ? (
+              <Link href={`/course-requests/new?center=${id}`} className={btnPrimary}>
+                إضافة دورة جديدة
               </Link>
             ) : undefined
           }

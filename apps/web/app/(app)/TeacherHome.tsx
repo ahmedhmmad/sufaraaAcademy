@@ -97,6 +97,7 @@ export function TeacherHome({
   pending,
   summaries,
   openCircle = false,
+  requestCourse = false,
 }: {
   name: string;
   gender: string | null;
@@ -115,6 +116,8 @@ export function TeacherHome({
   summaries: { circle: string; text: string }[];
   /** D186: له أن يفتتح حلقة تحفيظ (circles.teacher_open) */
   openCircle?: boolean;
+  /** spec/125: معلم دورات يطلب دورة جديدة */
+  requestCourse?: boolean;
 }) {
   const today = data.circles.filter((c) => c.today);
   // حلقة واحدة اليوم: الدخول إليها مباشرة؛ وأكثر من حلقة: «يومي» وفيه اختيارها
@@ -172,6 +175,16 @@ export function TeacherHome({
         <section aria-label="افتتاح حلقة" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold bg-gold-soft p-5">
           <p className="font-bold text-navy">ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.</p>
           <Link prefetch={false} href="/circles/open" className="rounded-xl bg-gold-gradient px-5 py-2.5 text-sm font-bold text-navy shadow-card">افتتاح حلقة تحفيظ</Link>
+        </section>
+      ) : null}
+
+      {requestCourse ? (
+        <section aria-label="دوراتي" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-navy-200 bg-navy-50 p-5">
+          <p className="font-bold text-navy">تريد فتح دورة؟ أرسل طلبها للاعتماد.</p>
+          <span className="flex flex-wrap items-center gap-3">
+            <Link prefetch={false} href="/course-requests" className="text-sm font-bold text-gold-700 hover:underline">طلباتي</Link>
+            <Link prefetch={false} href="/course-requests/new" className="rounded-xl bg-gold-gradient px-5 py-2.5 text-sm font-bold text-navy shadow-card">إضافة دورة جديدة</Link>
+          </span>
         </section>
       ) : null}
 

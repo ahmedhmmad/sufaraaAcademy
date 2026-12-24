@@ -38,6 +38,11 @@ function block(i: StaffWaItem, base: string): string {
         return [`صدرت شهادات ${where}.`, certs, 'للاطلاع عليها:'];
       case 'certificate_rejected':
         return [`رفضت الإدارة شهادات من ${where}.`, certs, 'السبب والمعالجة في الموقع:'];
+      // spec/125: العنوان هنا نص الإشعار نفسه
+      case 'approval_pending':
+        return [`بانتظار اعتمادك: ${i.title}`, null, 'يُرجى الدخول إلى الموقع ومراجعة الطلب:'];
+      case 'course_request_approved':
+        return [`اعتُمدت دورة جديدة: ${i.title}`, null, 'للعلم والمتابعة:'];
       default:
         return [where, null, 'التفاصيل في الموقع:'];
     }
