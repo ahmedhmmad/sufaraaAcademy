@@ -34,6 +34,8 @@ import { BulkProgram } from './BulkProgram';
 import { EndEnrollment, EndTeacher } from './Ends';
 import { ScheduleForm, type SlotTimes } from './ScheduleForm';
 import { StudentsSheet } from './StudentsSheet';
+import { Graduates } from './Graduates';
+import type { CircleGraduates } from '@/lib/course-states';
 import { TableExport } from '@/components/TableExport';
 
 interface Named {
@@ -62,7 +64,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   // القراءة بتوكن المستخدم (RLS)، فقراءة سجلات حلقة لا يراها ترجع فارغة كما قبل.
   const sheetMonth = /^\d{4}-\d{2}$/.test(monthParam ?? '') ? (monthParam as string) : new Date().toISOString().slice(0, 7);
   const monthStart = `${new Date().toISOString().slice(0, 7)}-01`;
-  const [circleRes, teachersRes, courseRes, enrollmentsRes, slotsRes, { data: ach }, monthWorkRes, sheetRes, actsRes] = await Promise.all([
+  const [circleRes, teachersRes, courseRes, enrollmentsRes, slotsRes, { data: ach }, monthWorkRes, sheetRes, actsRes, gradRes] = await Promise.all([
     supabase.from('circles').select('*, centers(name)').eq('id', id).maybeSingle(),
     supabase.from('circle_teachers').select('user_id, kind, valid_from, profiles(full_name)').eq('circle_id', id).is('valid_to', null).order('kind'),
     supabase.from('courses').select('*').eq('circle_id', id).maybeSingle(),
@@ -77,6 +79,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
     supabase.from('student_work').select('student_id, kind, quarters').eq('circle_id', id).gte('work_date', monthStart).is('voided_at', null),
     tab === 'sheet' ? supabase.rpc('get_circle_month_export', { p_circle: id, p_period: `${sheetMonth}-01` }) : null,
     tab === 'activities' ? supabase.rpc('list_activities', { p_circle: id }) : null,
+    supabase.rpc('circle_graduates', { p_circle: id }),
   ]);
   if (circleRes.error) throw circleRes.error;
   const circle = circleRes.data;
@@ -161,6 +164,11 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   // في سطر عربي: «من 16:00 إلى 18:00» لا «16:00–18:00» (CLAUDE.md)
   const timeLine = days.filter(([iso]) => slotTimes[iso]?.start).map(([iso, l]) => `${l} من ${slotTimes[iso]!.start} إلى ${slotTimes[iso]!.end}`).join(' · ');
   const count = enrollments?.length ?? 0;
+  // الدورة المنتهية وخريجوها (spec/123)
+  if (gradRes.error) throw gradRes.error;
+  const graduates = gradRes.data as CircleGraduates | null;
+  const finished = graduates?.state?.state === 'finished' ? graduates.state : null;
+  const gradRows = graduates?.rows ?? [];
   const isAdmin = me.global_roles.includes('admin');
 
   const archivedAt = (circle.archived_at as string | null) ?? null;
@@ -181,6 +189,15 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
           {manage ? <div className="ms-auto"><ArchiveCircle circleId={id} name={circle.name as string} isCourse={circle.type === 'course'} archived /></div> : null}
         </div>
       ) : null}
+      {finished ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border-2 border-gold bg-gold-soft p-4">
+          <b className="text-lg text-navy">هذه الدورة منتهية</b>
+          <span className="text-sm font-bold text-navy">
+            {finished.exam_date ? `الاختبار النهائي: ${finished.exam_date} · ` : ''}الخريجون: {finished.graduates}{count ? ` · ما زال مسجَّلاً: ${count}` : ''}
+          </span>
+          {course ? <Link href={circleHref(circle, '/evaluation')} className="ms-auto font-bold text-gold-700 underline">النتائج</Link> : null}
+        </div>
+      ) : null}
       <EntityHero
         back={{ href: `/centers/${centerId}?tab=${circle.type === 'course' ? 'courses' : 'hifz'}`, label: row.centers?.name ?? 'المركز' }}
         title={circleLabel(row.name, circle.group_note as string | null)}
@@ -194,10 +211,15 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
             {circle.recording_mode === 'weekly' ? <span className="font-bold text-gold-300">رصد أسبوعي</span> : null}
           </>
         }
-        badges={DELIVERY_MODE[circle.delivery_mode] ? <Badge tone={DELIVERY_MODE[circle.delivery_mode]!.tone}>{DELIVERY_MODE[circle.delivery_mode]!.label}</Badge> : undefined}
+        badges={
+          <>
+            {finished ? <Badge tone="gold">منتهية</Badge> : null}
+            {DELIVERY_MODE[circle.delivery_mode] ? <Badge tone={DELIVERY_MODE[circle.delivery_mode]!.tone}>{DELIVERY_MODE[circle.delivery_mode]!.label}</Badge> : null}
+          </>
+        }
         actions={
           <div className="flex flex-wrap gap-2">
-            {canWork ? (
+            {canWork && !(finished && !count) ? (
               <Link href={circleHref(circle, '/day')} className="inline-flex h-11 items-center gap-2 rounded-xl border border-gold/40 bg-gold-gradient px-5 text-sm font-bold text-navy-900">
                 {circle.recording_mode === 'weekly' ? 'رصد الأسبوع' : 'أعمال اليوم'}
               </Link>
@@ -215,7 +237,11 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {finished ? (
+          <Kpi label="الخريجون" value={finished.graduates} unit="طالب" hint={count ? `ما زال مسجَّلاً: ${count}` : 'لم يبقَ مسجَّلون'} icon="students" accent="navy" />
+        ) : (
         <Kpi label="الطلاب" value={count} unit={row.capacity ? `من ${row.capacity}` : 'طالب'} hint={row.capacity ? `${Math.max(0, row.capacity - count)} مقعداً متاحاً` : 'بلا سعة محددة'} icon="students" accent="navy" />
+        )}
         <Kpi label={`الحفظ الجديد · ${month}`} value={formatQuarters(totalNew)} hint={`${per.size} من ${count} سُجّلت لهم أعمال هذا الشهر`} icon="book" accent="gold" />
         <Kpi label={`المراجعة · ${month}`} value={formatQuarters(totalReview)} hint="مجموع مراجعة الطلاب هذا الشهر" icon="check" accent="green" />
         <Kpi
@@ -263,8 +289,10 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
         );
       })() : null}
 
+      {tab === 'students' && finished && gradRows.length ? <Graduates rows={gradRows} isCourse /> : null}
+
       {tab === 'students' ? (
-        <Section title="طلاب الحلقة" subtitle={`تقدّم كل طالب في ${month}، وجزؤه الحالي`}>
+        <Section title={finished ? 'ما زال مسجَّلاً في الدورة' : 'طلاب الحلقة'} subtitle={`تقدّم كل طالب في ${month}، وجزؤه الحالي`}>
           {canEnroll ? (
             <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
               <summary className="cursor-pointer text-sm font-bold text-navy">تسجيل طلاب في الحلقة</summary>
@@ -317,10 +345,12 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
               </table>
             </div>
           ) : (
-            <Empty>لا طلاب مسجلون.</Empty>
+            <Empty>{finished ? 'لم يبقَ في الدورة مسجَّلون.' : 'لا طلاب مسجلون.'}</Empty>
           )}
         </Section>
       ) : null}
+
+      {tab === 'students' && !finished && gradRows.length ? <Graduates rows={gradRows} isCourse={circle.type === 'course'} /> : null}
 
       {/* كشف بيانات طلاب الحلقة (D194، spec/82): لكل من يقرأ تقاريرها؛ والصلاحية في القاعدة */}
       {tab === 'students' && enrollments?.length && ((teachers ?? []).some((t) => t.user_id === me.profile.id) || can(me, 'reports.export', centerId)) ? (

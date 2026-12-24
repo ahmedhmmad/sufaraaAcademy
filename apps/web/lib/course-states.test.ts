@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { courseNote, courseView, splitCourses, type CourseState } from './course-states';
+import { courseNote, courseView, graduatesSubtitle, splitCourses, type CourseState, type GraduateRow } from './course-states';
 
 const mk = (p: Partial<CourseState>): CourseState => ({
   circle_id: 'c', center_id: 'x', name: 'دورة', sub_code: null, group_note: null, capacity: null, active: true, archived: false,
@@ -20,4 +20,10 @@ describe('الدورات القائمة والمنتهية (spec/116)', () => {
     expect(courseNote(mk({ state: 'finished', exam_date: '2026-06-01', graduates: 12, enrolled: 2, archived: true })))
       .toBe('الاختبار 2026-06-01 · الخريجون: 12 · ما زال مسجَّلاً: 2 · مؤرشفة');
   });
+});
+
+it('الخريجون (spec/123): عنوان القسم يفرّق الناجح عمّن انتهى تسجيله أو نُقل', () => {
+  const g = (outcome: GraduateRow['outcome']) => ({ outcome }) as GraduateRow;
+  expect(graduatesSubtitle([g('passed'), g('passed'), g('transferred')])).toBe('ناجح: 2 · منقول: 1');
+  expect(graduatesSubtitle([g('ended')])).toBe('انتهى تسجيله: 1');
 });
