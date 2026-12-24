@@ -52,3 +52,36 @@ export function courseNote(c: CourseState): string | null {
     default: return null;
   }
 }
+
+/** صف من قسم «الخريجون» (circle_graduates، spec/123) */
+export interface GraduateRow {
+  student_id: string;
+  name: string;
+  start_date: string | null;
+  end_date: string | null;
+  outcome: 'passed' | 'ended' | 'transferred';
+  enrolled: boolean;
+  mark: number | null;
+  grade: string | null;
+  exam_date: string | null;
+  certificate: string | null;
+}
+export interface CircleGraduates {
+  state: CourseState | null;
+  rows: GraduateRow[];
+}
+
+export const GRADUATE_OUTCOME: Record<GraduateRow['outcome'], { label: string; tone: 'green' | 'gray' }> = {
+  passed: { label: 'ناجح', tone: 'green' },
+  ended: { label: 'انتهى تسجيله', tone: 'gray' },
+  transferred: { label: 'منقول', tone: 'gray' },
+};
+
+/** عدد كل حالة تحت عنوان القسم: العدد وحده يوهم بأن المنقول ناجح */
+export function graduatesSubtitle(rows: GraduateRow[]): string {
+  return (['passed', 'ended', 'transferred'] as const)
+    .map((k) => [GRADUATE_OUTCOME[k].label, rows.filter((r) => r.outcome === k).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([l, n]) => `${l}: ${n}`)
+    .join(' · ');
+}

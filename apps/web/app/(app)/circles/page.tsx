@@ -11,24 +11,31 @@ import { CircleCreateForm } from './CircleCreateForm';
 import { BulkCheck, BulkDeleteBar, BulkSelectProvider } from './BulkCircleSelect';
 import { QuickAssign } from './[id]/Members';
 import { getTemplate } from '@/lib/server/template';
+import { loadCourseStates } from '@/lib/server/course-states';
 import { AcademyIcon } from '@/components/AcademyIcon';
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
 
-export default async function CirclesPage({ searchParams }: { searchParams: Promise<{ center?: string; type?: string }> }) {
-  const { center, type } = await searchParams;
+export default async function CirclesPage({ searchParams }: { searchParams: Promise<{ center?: string; type?: string; state?: string }> }) {
+  const { center, type, state } = await searchParams;
   const { supabase, me } = await requireSession();
 
   let q = supabase.from('circles').select('id, name, type, gender, capacity, active, center_id, delivery_mode, centers(name)').is('archived_at', null).order('name');
   if (center) q = q.eq('center_id', center);
   if (type === 'hifz' || type === 'course') q = q.eq('type', type);
 
-  const [{ data: circles }, { data: centers }, { data: teachers }, { data: enrolled }] = await checkedAll([
+  // حالة الدورات (spec/123): شارة «منتهية» وعدد الخريجين والتصفية بها
+  const courseStates = loadCourseStates(supabase, me);
+  const [{ data: allCircles }, { data: centers }, { data: teachers }, { data: enrolled }] = await checkedAll([
     q,
     supabase.from('centers').select('id, name').order('name'),
     supabase.from('circle_teachers').select('circle_id, kind, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('enrollments').select('circle_id').eq('status', 'active'),
   ]);
+
+  const finishedOf = new Map((await courseStates).filter((c) => c.state === 'finished').map((c) => [c.circle_id, c]));
+  const byState = state === 'running' || state === 'finished' ? state : '';
+  const circles = byState ? (allCircles ?? []).filter((c) => c.type === 'course' && finishedOf.has(c.id) === (byState === 'finished')) : allCircles;
 
   const teacherOf = new Map<string, string>();
   for (const t of teachers ?? []) teacherOf.set(t.circle_id, (t.profiles as unknown as { full_name: string } | null)?.full_name ?? '—');
@@ -132,6 +139,14 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
               <option value="course">دورات</option>
             </select>
           </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-ink-muted">حالة الدورة</span>
+            <select name="state" defaultValue={byState} className={`${inputCls} min-w-32`}>
+              <option value="">الكل</option>
+              <option value="running">دورات قائمة</option>
+              <option value="finished">دورات منتهية</option>
+            </select>
+          </label>
           <button type="submit" className={btnGhost}>
             تصفية
           </button>
@@ -142,6 +157,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {circles.map((c) => {
               const n = enrolledCount.get(c.id) ?? 0;
+              const done = finishedOf.get(c.id);
               return (
                 <article key={c.id} className={`flex min-w-0 flex-col rounded-2xl border border-line bg-white p-5 shadow-card transition hover:shadow-hover ${kindStripe(c.type)}`}>
                   <div className="flex items-start justify-between gap-2">
@@ -155,6 +171,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                     <div className="flex shrink-0 flex-col items-end gap-1">
                       <KindTag type={c.type} />
                       {c.delivery_mode !== 'in_person' ? <Badge tone={DELIVERY_MODE[c.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[c.delivery_mode]?.label}</Badge> : null}
+                      {done ? <Badge tone="gold">منتهية</Badge> : null}
                       {c.active ? null : <Badge>موقوفة</Badge>}
                     </div>
                   </div>
@@ -167,10 +184,16 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                       <dt className="text-ink-muted">الفئة</dt>
                       <dd>{GENDER_AR[c.gender]}</dd>
                     </div>
+                    {done ? (
+                      <div className="flex justify-between">
+                        <dt className="text-ink-muted">الخريجون</dt>
+                        <dd className="font-bold tabular-nums">{done.graduates}{done.exam_date ? ` · الاختبار ${done.exam_date}` : ''}</dd>
+                      </div>
+                    ) : null}
                   </dl>
                   <div className="mt-4">
                     <div className="mb-1.5 flex justify-between text-xs text-ink-muted">
-                      <span>المسجَّلون</span>
+                      <span>{done ? 'ما زال مسجَّلاً' : 'المسجَّلون'}</span>
                       <span className="font-bold tabular-nums text-primary-container">
                         {n}
                         {c.capacity ? ` / ${c.capacity}` : ''}

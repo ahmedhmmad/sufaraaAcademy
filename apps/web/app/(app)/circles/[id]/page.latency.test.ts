@@ -26,6 +26,7 @@ const ROWS: Record<string, unknown> = {
   student_progress: [{ student_id: 's1', current_juz: 30 }],
   'rpc:get_circle_month_export': null,
   'rpc:list_activities': [],
+  'rpc:circle_graduates': { state: null, rows: [] },
 };
 
 /** منشئ استعلام وهمي: كل دالة ترجعه نفسه، والانتظار (then) يسجّل الاستدعاء ويرد بعد DELAY */
@@ -87,7 +88,7 @@ describe('صفحة الحلقة: رحلات الشبكة المتتالية', ()
     const r = await run('students');
     console.info(`[latency] teacher/students: ${r.waves} waves, ${r.elapsed}ms, ${r.names.length} calls`);
     expect(r.names).toEqual(
-      ['circle_schedule_slots', 'circle_teachers', 'circles', 'courses', 'enrollments', 'rpc:circle_achievement', 'rpc:transfer_targets', 'student_progress', 'student_work', 'transfer_requests'].sort(),
+      ['circle_schedule_slots', 'circle_teachers', 'circles', 'courses', 'enrollments', 'rpc:circle_achievement', 'rpc:circle_graduates', 'rpc:transfer_targets', 'student_progress', 'student_work', 'transfer_requests'].sort(),
     );
     expect(r.waves).toBeLessThanOrEqual(2);
   });
@@ -106,7 +107,7 @@ describe('صفحة الحلقة: رحلات الشبكة المتتالية', ()
     expect(r.names).toEqual(
       [
         'center_memberships', 'circle_schedule_slots', 'circle_teachers', 'circles', 'courses', 'enrollments', 'exams#count', 'monthly_reports#count',
-        'rpc:circle_achievement', 'student_attendance#count', 'student_progress', 'student_work', 'student_work#count', 'students', 'weekly_attendance#count',
+        'rpc:circle_achievement', 'rpc:circle_graduates', 'student_attendance#count', 'student_progress', 'student_work', 'student_work#count', 'students', 'weekly_attendance#count',
       ].sort(),
     );
     expect(r.waves).toBeLessThanOrEqual(2);
