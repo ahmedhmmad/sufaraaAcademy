@@ -4,14 +4,9 @@ import type { MouseEvent } from 'react';
 import { downloadPdf } from '@/components/PdfDownload';
 import { renderTableExportActions } from '@/components/TableExport';
 import { KindTag } from '@/components/CircleKind';
+import type { MonthExportCircle } from '@/lib/reports/all-reports';
 
-export interface ExportCircle {
-  id: string;
-  name: string;
-  type: 'hifz' | 'course';
-  center: string;
-  teacher: string | null;
-}
+export type ExportCircle = Pick<MonthExportCircle, 'id' | 'name' | 'type' | 'center' | 'teacher' | 'active'>;
 
 const tags = { hifz: <KindTag cssIcon type="hifz" />, course: <KindTag cssIcon type="course" /> };
 
@@ -45,6 +40,7 @@ export function ExportTable({ list, m }: { list: ExportCircle[]; m: string }) {
           <td role="cell">
             <b className="mb-1 block text-primary-container">{c.name}</b>
             {tags[c.type]}
+            {c.active ? null : <span className="ms-2 text-xs font-bold text-ink-muted">موقوفة</span>}
           </td>
           <td role="cell">{c.center}</td>
           <td role="cell">{c.teacher ?? '—'}</td>

@@ -117,39 +117,68 @@ function CourseTable({ rows, offset, book = false }: { rows: CircleExportRow[]; 
   );
 }
 
+/** تنسيق صفحات A4 على ورق الأكاديمية: مشترك بين تقرير الحلقة والملف المجمَّع (D284) */
+export function ReportSheetStyles() {
+  return (
+    <style>{`
+      @page { size: A4; margin: 0; }
+      @media print { html, body { background: #fff !important; margin: 0; } }
+      .report-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .page { position: relative; width: 210mm; height: 297mm; overflow: hidden; background: #fff; break-after: page; page-break-after: always; }
+      .report-print > .page:last-child, .report-print > [data-fit]:last-child > .page:last-child { break-after: auto; page-break-after: auto; }
+      @media screen { .page { margin: 16px auto; box-shadow: 0 6px 24px rgba(15,35,82,.18); } }
+      .page > .lh { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 15mm; left: 15mm; }
+      .data .row { height: 8.6mm; }
+      .data td { font-size: 10px; line-height: 1.25; overflow: hidden; }
+      .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    `}</style>
+  );
+}
+
 export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto: boolean; contacts: AcademyContacts | null }) {
+  return (
+    <div className="report-print bg-navy-100 print:bg-white">
+      <ReportSheetStyles />
+      <FitTables />
+      <PrintToolbar auto={auto} fileName={exportFileBase(d)} />
+      <CircleReportPages d={d} contacts={contacts} />
+    </div>
+  );
+}
+
+/** تقسيم التقرير إلى صفحات: جدول الطلاب، ثم «الأنشطة والفعاليات» و«المكرَّمون» إن وُجدت (D141) */
+function reportLayout(d: CircleExport) {
   const { right, left } = headerFields(d);
-  const foot = footerFields(d);
   const course = d.circle.type === 'course';
-  const title = reportTitle(d.period);
   // الصفحة الأولى تحمل الترويسة فتتسع لصفوف أقل؛ والأخيرة تترك مكاناً للتوقيعات (والواتساب في الدورة)
   // سطر ترويسة إضافي (الدروس المنجزة أو عدد اللقاءات، D108) يأخذ مكان صف في الصفحة الأولى
   const extraLines = Math.max(0, Math.max(right.length, left.length) - (course ? 4 : 3));
   // أحوال الطلاب وتشكّل الحلقة (D189) فوق التوقيعات في الصفحة الأخيرة: كل سطر بمكان صف (والطويل بصفين)
-  const notes = membershipFields(d);
-  const noteRows = notes.reduce((n, f) => n + (f.value.length > 110 ? 2 : 1), 0);
+  const noteRows = membershipFields(d).reduce((n, f) => n + (f.value.length > 110 ? 2 : 1), 0);
   const pages = paginate(d.rows, { first: (course ? 17 : 16) - extraLines, rest: course ? 21 : 19, lastReserve: (course ? 4 : 3) + noteRows });
-  // صفحات «الأنشطة والفعاليات» و«المكرَّمون» بعد جدول الطلاب (D141)، إن كانت في الشهر فعاليات
-  const extra = activityPages(d);
+  return { pages, extra: activityPages(d) };
+}
+
+/** عدد صفحات التقرير، لفهرس الملف المجمَّع (D284) */
+export function reportPageCount(d: CircleExport): number {
+  const { pages, extra } = reportLayout(d);
+  return pages.length + extra.length;
+}
+
+/** صفحات تقرير حلقة واحدة. filePage: رقم صفحته الأولى في الملف المجمَّع (D284)، فيُكتب بجانب رقم صفحة التقرير اسم الحلقة (ليس في ترويسة التحفيظ) ورقم صفحة الملف */
+export function CircleReportPages({ d, contacts, filePage }: { d: CircleExport; contacts: AcademyContacts | null; filePage?: number }) {
+  const { right, left } = headerFields(d);
+  const foot = footerFields(d);
+  const course = d.circle.type === 'course';
+  const title = reportTitle(d.period);
+  const notes = membershipFields(d);
+  const { pages, extra } = reportLayout(d);
   const total = pages.length + extra.length;
+  const inFile = (n: number) => (filePage ? ` · ${d.circle.name} · صفحة الملف ${filePage + n}` : '');
 
   return (
-    <div className="report-print bg-navy-100 print:bg-white">
-      <style>{`
-        @page { size: A4; margin: 0; }
-        @media print { html, body { background: #fff !important; margin: 0; } }
-        .report-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .page { position: relative; width: 210mm; height: 297mm; overflow: hidden; background: #fff; break-after: page; page-break-after: always; }
-        .page:last-child { break-after: auto; page-break-after: auto; }
-        @media screen { .page { margin: 16px auto; box-shadow: 0 6px 24px rgba(15,35,82,.18); } }
-        .page > .lh { position: absolute; inset: 0; width: 100%; height: 100%; }
-        .page > .safe { position: absolute; top: 70mm; bottom: 31mm; right: 15mm; left: 15mm; }
-        .data .row { height: 8.6mm; }
-        .data td { font-size: 10px; line-height: 1.25; overflow: hidden; }
-        .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      `}</style>
-      <FitTables />
-      <PrintToolbar auto={auto} fileName={exportFileBase(d)} />
+    <>
       {pages.map((rows, p) => {
         const offset = pages.slice(0, p).reduce((n, x) => n + x.length, 0);
         const last = p === pages.length - 1;
@@ -215,7 +244,7 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
                 </div>
               ) : null}
               <p className="mt-1 text-center text-[9px] text-ink-muted">
-                صفحة {p + 1} من {total}
+                صفحة {p + 1} من {total}{inFile(p)}
               </p>
             </div>
           </section>
@@ -308,12 +337,12 @@ export function CircleReportSheet({ d, auto, contacts }: { d: CircleExport; auto
               </>
             ) : null}
             <p className="mt-auto pt-1 text-center text-[9px] text-ink-muted">
-              صفحة {pages.length + k + 1} من {total}
+              صفحة {pages.length + k + 1} من {total}{inFile(pages.length + k)}
             </p>
           </div>
         </section>
       ))}
-    </div>
+    </>
   );
 }
 

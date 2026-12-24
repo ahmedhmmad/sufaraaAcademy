@@ -29,8 +29,8 @@ function lines(el: Element): number {
   return new Set([...r.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))).size;
 }
 
-function fits(): boolean {
-  return [...document.querySelectorAll<HTMLTableElement>('table.rtable')].every((t) => {
+function fits(root: ParentNode): boolean {
+  return [...root.querySelectorAll<HTMLTableElement>('table.rtable')].every((t) => {
     const box = t.parentElement;
     if (box && t.scrollWidth > box.clientWidth + 1) return false;
     // الرأس العمودي (أيام الشهر، D153) يُرسم عمودياً فلا تُعدّ أسطره
@@ -38,13 +38,20 @@ function fits(): boolean {
   });
 }
 
-export function fitTables() {
-  const root = document.documentElement;
+/** أكبر خط يتسع له أعرض جدول داخل root، يُكتب على style الخاص بـ holder */
+function fitIn(root: ParentNode, holder: HTMLElement) {
   for (let s = MAX; s >= MIN; s -= 0.5) {
-    root.style.setProperty('--rt-size', `${s}px`);
-    if (fits()) return s;
+    holder.style.setProperty('--rt-size', `${s}px`);
+    if (fits(root)) return s;
   }
   return MIN;
+}
+
+/** خط واحد لكل جداول التقرير؛ وفي الملف المجمَّع (D284) لكل تقرير [data-fit] خطه، فلا يصغّر جدول عريض بقية الملف */
+export function fitTables() {
+  const groups = document.querySelectorAll<HTMLElement>('[data-fit]');
+  if (groups.length) groups.forEach((g) => fitIn(g, g));
+  else fitIn(document, document.documentElement);
 }
 
 export function FitTables() {
