@@ -1,3 +1,5 @@
+import { getTeachingKinds } from '@/lib/server/teaching-kinds';
+import { TeachingKindsForm } from './TeachingKindsForm';
 import { circleLabel } from '@/lib/circle-label';
 import { kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
@@ -138,6 +140,7 @@ export default async function StaffMemberPage({ params, searchParams }: { params
   if (!p) notFound();
 
   const teacherMembership = (memberships ?? []).find((m) => m.role === 'teacher' && m.active);
+  const teachingKinds = teacherMembership ? await getTeachingKinds(supabase, id) : [];
   const circles = (circleRows ?? [])
     .map((r) => ({ kind: r.kind as string, c: r.circles as unknown as { id: string; name: string; group_note: string | null; type: string; centers: { name: string } | null } | null }))
     .filter((x) => x.c);
@@ -369,6 +372,10 @@ export default async function StaffMemberPage({ params, searchParams }: { params
             ) : null}
           </div>
           <aside className="space-y-6">
+            {teacherMembership ? (
+              <TeachingKindsForm userId={p.id} initial={teachingKinds}
+                canEdit={p.id !== me.profile.id && (memberships ?? []).some((m) => m.role === 'teacher' && m.active && can(me, 'staff.manage', m.center_id as string))} />
+            ) : null}
             {p.id !== me.profile.id && can(me, 'roles.assign_global') ? (
               <Card title="الدور العام (رئاسة قسم وغيرها)">
                 <GlobalRoles userId={p.id} roles={(globals ?? []).map((g) => g.role as string)} titles={RT} />

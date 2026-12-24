@@ -41,6 +41,10 @@ permissions:
   - {code: circles.manage,            AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, grants_since: {CSup: 101}}
   # D186: المعلم يفتتح حلقة تحفيظ في مراكزه ويُعيَّن معلمها الرئيسي (لا circles.manage: لا يعدّل حلقات غيره ولا يفتح دورات)
   - {code: circles.teacher_open,      since: 186, T: C}
+  # spec/125: معلم الدورات يطلب دورة، ويعتمدها مشرف مركزه ثم مدير قسم الدورات (لا الإدارة إلا بالتصعيد)
+  - {code: courses.request,           since: 286, T: C}
+  - {code: "courses.request_approve:center", since: 286, CSup: C}
+  - {code: courses.request_approve,   since: 286, CS: G}
   - {code: courses.manage,            AD: G, GS: G, SE: G, CS: G, CSup: C, grants_since: {CSup: 101}}
   - {code: circles.read,              AD: G, GS: G, SE: G, HS: "G h", CS: "G c", CSup: C, T: O, St: S, Gu: K, grants_since: {HS: 110, CS: 110}}
   - {code: students.manage,           AD: G, GS: G, SE: G, CSup: C, HS: "G h", CS: "G c", grants_since: {CSup: 101, HS: 110, CS: 110}}

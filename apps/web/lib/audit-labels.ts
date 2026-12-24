@@ -27,6 +27,7 @@ export const AUDIT_TABLES: Record<string, string> = {
   weekly_attendance: 'الحضور الأسبوعي',
   course_week_records: 'أسابيع الدورات',
   courses: 'الدورات',
+  course_requests: 'طلبات الدورات',
   day_closures: 'إغلاق الأيام',
   devices: 'الأجهزة',
   donations: 'التبرعات',

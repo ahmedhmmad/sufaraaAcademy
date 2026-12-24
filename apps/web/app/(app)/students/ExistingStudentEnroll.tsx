@@ -75,9 +75,11 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
       {result?.found ? (
         <div className="rounded-xl border border-gold bg-gold-soft p-4">
           <div className="text-lg font-bold text-navy">{result.student.full_name}</div>
-          <div className="mt-1 text-sm text-ink-muted">
-            {result.student.last_circle ? `آخر حلقة: ${result.student.last_circle}${result.student.ended_on ? `، انتهى تسجيله في ${result.student.ended_on}` : ''}` : 'لم يُسجَّل في حلقة من قبل'}
-          </div>
+          {circle?.type === 'hifz' ? (
+            <div className="mt-1 text-sm text-ink-muted">
+              {result.student.last_circle ? `آخر حلقة: ${result.student.last_circle}${result.student.ended_on ? `، انتهى تسجيله في ${result.student.ended_on}` : ''}` : 'لم يُسجَّل في حلقة من قبل'}
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-wrap items-end gap-3">
             {offered.length ? (
               <Field label="البرنامج" htmlFor="ex-program">

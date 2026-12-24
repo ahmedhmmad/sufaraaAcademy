@@ -8,7 +8,7 @@ export const PERMISSION_GROUPS: readonly { title: string; codes: readonly string
   },
   {
     title: 'المراكز والحلقات والطلاب والطاقم',
-    codes: ['centers.manage', 'centers.read', 'staff.read', 'staff.manage', 'staff.transfer', 'circles.manage', 'circles.recording_mode', 'circles.teacher_open', 'courses.manage', 'circles.read', 'students.manage', 'students.read', 'students.read_pii', 'students.edit', 'students.edit_progress', 'students.edit_approved', 'students.teacher_edit', 'pii.export', 'enrollments.manage', 'enrollments.cross_center', 'enrollments.state', 'guardians.link', 'consents.record'],
+    codes: ['centers.manage', 'centers.read', 'staff.read', 'staff.manage', 'staff.transfer', 'circles.manage', 'circles.recording_mode', 'circles.teacher_open', 'courses.request', 'courses.request_approve:center', 'courses.request_approve', 'courses.manage', 'circles.read', 'students.manage', 'students.read', 'students.read_pii', 'students.edit', 'students.edit_progress', 'students.edit_approved', 'students.teacher_edit', 'pii.export', 'enrollments.manage', 'enrollments.cross_center', 'enrollments.state', 'guardians.link', 'consents.record'],
   },
   {
     title: 'الحضور والتسميع والأعمال',
@@ -72,6 +72,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'students.edit_approved': 'تعديل طالب له تقرير شهري معتمد (بياناته وموضعه، فيُعاد حساب إنجازه)',
   'students.teacher_edit': 'المعلم يضيف طلاب حلقته ويعدّلهم',
   'circles.teacher_open': 'المعلم يفتتح حلقة تحفيظ في مركزه',
+  'courses.request': 'معلم الدورات يطلب دورة جديدة',
+  'courses.request_approve:center': 'اعتماد طلب الدورة (خطوة المركز)',
+  'courses.request_approve': 'اعتماد طلب الدورة (مدير قسم الدورات)',
   'pii.export': 'تصدير البيانات الشخصية',
   'enrollments.manage': 'تسجيل الطلاب في الحلقات',
   'enrollments.cross_center': 'التسجيل بين المراكز',

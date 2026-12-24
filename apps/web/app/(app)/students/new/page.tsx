@@ -1,3 +1,4 @@
+import { getTeachingKinds } from '@/lib/server/teaching-kinds';
 import { circleLabel } from '@/lib/circle-label';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -18,13 +19,19 @@ export default async function NewStudentPage() {
     const opts = await loadTeacherFormOptions(supabase, me.profile.id);
     // D186: بلا حلقة يفتتح حلقته أولاً إن كانت له الصلاحية
     if (!opts.circles.length) {
-      if (!can(me, 'circles.teacher_open')) notFound();
+      const kinds = await getTeachingKinds(supabase);
+      const openHifz = can(me, 'circles.teacher_open') && kinds.includes('hifz');
+      const askCourse = can(me, 'courses.request') && kinds.includes('course');
+      if (!openHifz && !askCourse) notFound();
       return (
         <>
           <PageHeader title="إضافة طالب" />
           <Card>
-            <p className="mb-4 text-ink">ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.</p>
-            <Link href="/circles/open" className={btnPrimary}>افتتاح حلقة تحفيظ</Link>
+            <p className="mb-4 text-ink">ليست لك حلقة ولا دورة بعد. ابدأ بفتحها، ثم أضف طلابها.</p>
+            <div className="flex flex-wrap gap-3">
+              {openHifz ? <Link href="/circles/open" className={btnPrimary}>افتتاح حلقة تحفيظ</Link> : null}
+              {askCourse ? <Link href="/course-requests/new" className={btnPrimary}>إضافة دورة جديدة</Link> : null}
+            </div>
           </Card>
         </>
       );
