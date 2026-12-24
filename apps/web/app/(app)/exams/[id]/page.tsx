@@ -87,6 +87,8 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
   let examiners: { id: string; name: string }[] = [];
   const isCourse = e.kind.startsWith('course');
   const canReview = e.status === 'pending_approval' && can(me, 'exams.create', e.center_id);
+  // spec/126: خطوة القسم لمشرف القسم أو الإدارة؛ والفرض في الخادم
+  const departmentStep = me.global_roles.some((r) => ['admin', 'general_supervisor', 'secretary', 'academy_director', isCourse ? 'courses_supervisor' : 'hifz_supervisor'].includes(r));
   if (!isCourse && e.status === 'pending_approval' && can(me, 'exams.create', e.center_id)) {
     const { data: m } = await supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', e.center_id).eq('active', true);
     examiners = (m ?? []).map((x) => ({ id: x.user_id, name: (x.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
@@ -152,13 +154,15 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
     ? [
         ['scoring', 'الرصد', 'أي عضو في اللجنة يدخل الدرجات'],
         ['scored', 'اعتماد المشرف', 'قائمة الناجحين عند مشرف المركز'],
+        ['pending_department', 'مدير القسم', 'اعتماد مشرف التحفيظ'],
         ['approved', 'معتمد', 'النتائج ظاهرة للطلاب وأوليائهم'],
       ]
     : [
     ['draft', 'الإعداد', 'تحديد المختبَرين والموعد'],
     ['scheduled', 'مجدول', 'بانتظار موعد الاختبار'],
     ['scoring', 'الرصد', 'إدخال درجات كل مختبَر'],
-    ['scored', 'المراجعة', 'اعتماد النتائج من المشرف'],
+    ['scored', 'المراجعة', 'اعتماد النتائج من مشرف المركز'],
+    ['pending_department', 'مدير القسم', isCourse ? 'اعتماد مشرف الدورات' : 'اعتماد مشرف التحفيظ'],
     ['approved', 'معتمد', e.kind === 'course_final' ? 'النتائج ظاهرة، وشهادات الناجحين مطلوبة' : 'النتائج ظاهرة للطلاب وأوليائهم'],
   ];
   const stageKey = e.status === 'pending_approval' ? 'draft' : e.status === 'reopened' ? 'scoring' : e.status;
@@ -221,7 +225,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
         )}
         {e.status === 'pending_approval' ? <p className="mt-3 text-sm font-bold text-gold-700">بانتظار اعتماد المشرف لإنشاء الاختبار.</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
-          {isProgram ? null : <ExamActions examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} canReview={canReview} />}
+          {isProgram && e.status !== 'pending_department' ? null : <ExamActions departmentStep={departmentStep} returnable={!isProgram} examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} canReview={canReview} />}
         </div>
         {committeeStaff.length ? (
           <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-line pt-4">

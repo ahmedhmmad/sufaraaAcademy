@@ -216,7 +216,9 @@ select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
 select public.submit_exam_scores(pg_temp.v('e3')::uuid, '[{"student_id":"51000000-0000-0000-0000-000000000001","scores":{"all":80}}]'::jsonb);
 select public.set_exam_status(pg_temp.v('e3')::uuid, 'scored', 3);
-select is((public.approve_exam(pg_temp.v('e3')::uuid, 4) ->> 'status'), 'approved', 'D93: من رصد يعتمد إن ملك الصلاحية');
+-- D288: مع وجود مدير القسم الاعتماد خطوتان
+select public.approve_exam(pg_temp.v('e3')::uuid, 4);
+select is((public.approve_exam(pg_temp.v('e3')::uuid, 5) ->> 'status'), 'approved', 'D93: من رصد يعتمد إن ملك الصلاحية');
 reset role;
 
 -- D93: المعلم ينشئ فيبقى بانتظار المشرف، والمشرف يعتمد
@@ -235,8 +237,9 @@ reset role;
 -- اختبار e1: المشرف العام للتحفيظ لم يرصد فيه فيعتمد
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-select is((public.approve_exam(pg_temp.v('e1')::uuid, 5) ->> 'status'), 'approved', 'اعتماد e1 بمن لم يرصد');
-select is(pg_temp.err(format($$select public.approve_exam(%L, 6)$$, pg_temp.v('e1'))), 'invalid_state|exam_not_scored', 'لا اعتماد مرتين');
+select public.approve_exam(pg_temp.v('e1')::uuid, 5);
+select is((public.approve_exam(pg_temp.v('e1')::uuid, 6) ->> 'status'), 'approved', 'اعتماد e1 بمن لم يرصد');
+select is(pg_temp.err(format($$select public.approve_exam(%L, 7)$$, pg_temp.v('e1'))), 'invalid_state|exam_not_scored', 'لا اعتماد مرتين');
 select is(pg_temp.err(format($$select public.submit_exam_scores(%L, '[{"student_id":"51000000-0000-0000-0000-000000000001","scores":{"hifz":60,"tajweed":20,"performance":20}}]'::jsonb)$$, pg_temp.v('e1'))),
   'invalid_state|exam_not_scoring', 'AC-4.4: الرصد مرفوض بعد الاعتماد');
 reset role;
@@ -283,13 +286,13 @@ reset role;
 -- ======================= إعادة الفتح =======================
 select pg_temp.login('a0000000-0000-0000-0000-000000000005');
 set local role authenticated;
-select is(pg_temp.err(format($$select public.reopen_exam(%L, 'سبب كافٍ', 6)$$, pg_temp.v('e1'))), 'forbidden', 'مشرف المركز لا يعيد الفتح');
+select is(pg_temp.err(format($$select public.reopen_exam(%L, 'سبب كافٍ', 7)$$, pg_temp.v('e1'))), 'forbidden', 'مشرف المركز لا يعيد الفتح');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-select is(pg_temp.err(format($$select public.reopen_exam(%L, 'ab', 6)$$, pg_temp.v('e1'))), 'validation_failed', 'السبب إلزامي');
+select is(pg_temp.err(format($$select public.reopen_exam(%L, 'ab', 7)$$, pg_temp.v('e1'))), 'validation_failed', 'السبب إلزامي');
 select is(pg_temp.err(format($$select public.reopen_exam(%L, 'سبب كافٍ', 3)$$, pg_temp.v('e2'))), 'invalid_state|exam_not_approved', 'لا إعادة فتح لاختبار غير معتمد');
-select is((public.reopen_exam(pg_temp.v('e1')::uuid, 'خطأ في رصد درجة', 6) ->> 'status'), 'reopened', 'إعادة الفتح');
+select is((public.reopen_exam(pg_temp.v('e1')::uuid, 'خطأ في رصد درجة', 7) ->> 'status'), 'reopened', 'إعادة الفتح');
 select is((select count(*)::int from public.exam_reopen_log where exam_id = pg_temp.v('e1')::uuid), 1, 'تُسجَّل في السجل');
 select is(pg_temp.err(format($$select public.submit_exam_scores(%L, '[{"student_id":"51000000-0000-0000-0000-000000000001","scores":{"hifz":60,"tajweed":20,"performance":20}}]'::jsonb)$$, pg_temp.v('e1'))),
   'invalid_state|exam_not_scoring', 'لا رصد في «أُعيد فتحه» قبل العودة إلى الرصد');
@@ -306,7 +309,7 @@ reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000005');
 set local role authenticated;
 select is((select count(*)::int from public.exam_reopen_log), 1, 'والطاقم يرى سجل إعادة الفتح');
-select is((public.set_exam_status(pg_temp.v('e1')::uuid, 'scoring', 7) ->> 'status'), 'scoring', 'العودة إلى الرصد');
+select is((public.set_exam_status(pg_temp.v('e1')::uuid, 'scoring', 8) ->> 'status'), 'scoring', 'العودة إلى الرصد');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 set local role authenticated;
@@ -314,11 +317,12 @@ select is((public.submit_exam_scores(pg_temp.v('e1')::uuid, '[{"student_id":"510
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000005');
 set local role authenticated;
-select public.set_exam_status(pg_temp.v('e1')::uuid, 'scored', 8);
+select public.set_exam_status(pg_temp.v('e1')::uuid, 'scored', 9);
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
 set local role authenticated;
-select is((public.approve_exam(pg_temp.v('e1')::uuid, 9) ->> 'status'), 'approved', 'إعادة الاعتماد');
+select public.approve_exam(pg_temp.v('e1')::uuid, 10);
+select is((public.approve_exam(pg_temp.v('e1')::uuid, 11) ->> 'status'), 'approved', 'إعادة الاعتماد');
 reset role;
 select pg_temp.login('a0000000-0000-0000-0000-000000000011');
 set local role authenticated;

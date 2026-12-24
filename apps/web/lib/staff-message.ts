@@ -30,6 +30,10 @@ function block(i: StaffWaItem, base: string): string {
         return [`انتهى رصد نتائج ${where}، وهي بانتظار اعتمادك.`, results, 'يُرجى الدخول إلى الموقع ومراجعة النتائج واعتمادها:'];
       case 'program_cert_center':
         return [`وصل كشف نتائج ${where}، وهو بانتظار اعتمادك.`, results, 'يُرجى الدخول إلى الموقع ومراجعة الكشف واعتماده:'];
+      case 'exam_department':
+        return [`اعتمد مشرف المركز نتائج ${where}، وهي بانتظار اعتمادك.`, results, 'يُرجى الدخول إلى الموقع ومراجعة النتائج واعتمادها:'];
+      case 'exam_returned':
+        return [`أُعيد إليك ${where}.`, results, 'السبب والمعالجة في الموقع:'];
       case 'exam_approved':
         return [`اعتُمدت نتائج ${where}.`, results, 'للعلم والمتابعة:'];
       case 'certificate_pending':

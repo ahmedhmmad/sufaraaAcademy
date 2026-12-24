@@ -154,7 +154,7 @@ async function StaffDashboard({ session }: { session: Session }) {
   const centerIds = me.active_role === 'center_supervisor' ? me.memberships.filter(m => m.role === 'center_supervisor').map(m => m.center_id) : null;
   // spec/116: الدورات القائمة والمنتهية للإدارة ومشرف الدورات ومشرف المركز، لا لمشرف التحفيظ ولا المحاسب
   const seesCourses = centerIds !== null || me.global_roles.some((r) => ['admin', 'academy_director', 'general_supervisor', 'secretary', 'courses_supervisor'].includes(r)) || me.memberships.some((m) => m.role === 'center_supervisor');
-  const examList = supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'scheduled']);
+  const examList = supabase.from('exams').select('id, title, kind, status').in('status', ['scoring', 'scored', 'pending_department', 'scheduled']);
   const templatePromise = getTemplate();
   const from = isoDate(new Date(now.getTime() - 6 * 86_400_000));
   const [

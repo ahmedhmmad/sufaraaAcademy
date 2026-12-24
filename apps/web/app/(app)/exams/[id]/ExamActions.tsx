@@ -7,13 +7,39 @@ import { approvalMessage } from '@/lib/course-committee';
 import { useAction } from '@/lib/use-action';
 
 /** إجراءات الحالة: الانتقالات والاعتماد وإعادة الفتح. الفرض الفعلي (الصلاحية والنسخة) في الخادم. */
-export function ExamActions({ examId, status, version, scheduledAt, examiners = [], examinerId, canReview = examiners.length > 0 }: { examId: string; status: string; version: number; scheduledAt: string | null; examiners?: { id: string; name: string }[]; examinerId?: string; canReview?: boolean }) {
+export function ExamActions({ examId, status, version, scheduledAt, examiners = [], examinerId, canReview = examiners.length > 0, departmentStep = false, returnable = true }: { departmentStep?: boolean; returnable?: boolean; examId: string; status: string; version: number; scheduledAt: string | null; examiners?: { id: string; name: string }[]; examinerId?: string; canReview?: boolean }) {
   const { busy, error, done, ready, run, setDone } = useAction();
   const [reopening, setReopening] = useState(false);
   const [needDate, setNeedDate] = useState(false);
+  const [returning, setReturning] = useState(false);
   const [examiner, setExaminer] = useState(examinerId ?? '');
 
   const move = (to: string, at?: string) => run(() => rpc('set_exam_status', { p_exam: examId, p_status: to, p_expected_version: version, p_scheduled_at: at ?? null }));
+
+  const approve = () => run(() => rpc<{ status?: string; certificates?: { requested: number; skipped: number } }>('approve_exam', { p_exam: examId, p_expected_version: version }), { onOk: (d) => setDone(approvalMessage(d.certificates, d.status)) });
+
+  async function onReturn(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const reason = String(new FormData(e.currentTarget).get('reason') ?? '');
+    if (await run(() => rpc('return_exam', { p_exam: examId, p_reason: reason, p_expected_version: version }))) setReturning(false);
+  }
+
+  const returnControl = (label: string) =>
+    returning ? (
+      <form method="post" onSubmit={onReturn} className="flex flex-wrap items-center gap-2">
+        <input name="reason" required minLength={3} maxLength={500} placeholder="سبب الإعادة" className={`${inputCls} w-56`} aria-label="سبب الإعادة" />
+        <button type="submit" className={btnDanger} disabled={busy || !ready}>
+          تأكيد الإعادة
+        </button>
+        <button type="button" className={btnGhost} onClick={() => setReturning(false)}>
+          تراجع
+        </button>
+      </form>
+    ) : (
+      <button type="button" className={btnGhost} disabled={!ready} onClick={() => setReturning(true)}>
+        {label}
+      </button>
+    );
 
   async function onReopen(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -91,9 +117,20 @@ export function ExamActions({ examId, status, version, scheduledAt, examiners = 
         </button>
       ) : null}
       {status === 'scored' ? (
-        <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => run(() => rpc<{ certificates?: { requested: number; skipped: number } }>('approve_exam', { p_exam: examId, p_expected_version: version }), { onOk: (d) => setDone(approvalMessage(d.certificates)) })}>
-          اعتماد النتائج
-        </button>
+        <>
+          <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={approve}>
+            اعتماد النتائج
+          </button>
+          {returnable ? returnControl('إعادة إلى الرصد') : null}
+        </>
+      ) : null}
+      {status === 'pending_department' && departmentStep ? (
+        <>
+          <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={approve}>
+            اعتماد القسم
+          </button>
+          {returnControl('إعادة إلى مشرف المركز')}
+        </>
       ) : null}
       {status === 'approved' ? (
         reopening ? (
