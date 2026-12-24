@@ -55,6 +55,7 @@ export interface CourseRequest {
   meeting_link: string | null;
   status: 'pending' | 'returned' | 'rejected' | 'approved' | 'cancelled';
   circle_id: string | null;
+  created_at: string;
   workflow: {
     id: string;
     status: string;
@@ -114,6 +115,14 @@ export function courseRequestArgs(
       p_client_op_id: requestId ? null : opId,
     },
   };
+}
+
+/** وقت الإرسال بتوقيت القاهرة: «24 ديسمبر، الساعة 23:21» */
+export function sentAt(iso: string): string {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Cairo' });
+  return `${day}، الساعة ${time}`;
 }
 
 /** في سطر عربي: «من 16:00 إلى 18:00» (CLAUDE.md) */
