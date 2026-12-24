@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { KindTag } from '@/components/CircleKind';
 import { FitTables } from '@/components/FitTables';
 import { getAcademyContacts, LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
-import { allReportsFileBase, buildIndex, filterCircles, mapLimit, type MonthExportCircle } from '@/lib/reports/all-reports';
+import { allReportsFileBase, buildIndex, filterCircles, KIND_REPORTS, mapLimit, type MonthExportCircle } from '@/lib/reports/all-reports';
 import { monthParam, reportTitle, type CircleExport } from '@/lib/reports/circle-export';
 import { withMonthActivities } from '@/lib/server/month-activities';
 import { requireSession } from '@/lib/server/session';
@@ -14,14 +13,14 @@ export const metadata: Metadata = { title: 'كل تقارير الشهر PDF' };
 
 const PARALLEL = 6;
 
-// كل تقارير الشهر في ملف واحد (D284، spec/122): فهرس، ثم تقرير كل حلقة بشكله المعتاد (D80) في صفحات مستقلة.
+// كل تقارير الشهر لحلقات التحفيظ أو للدورات (ملفان لا يُخلطان) في ملف واحد (D284، spec/122): فهرس، ثم تقرير كل حلقة بشكله المعتاد (D80) في صفحات مستقلة.
 //   /report-print/all?m=2026-10&t=hifz|course&c=<مركز>&auto=1
 // الصلاحية من القاعدة (reports.export). وتعذّر تقرير واحد يُفشل الملف كله فلا يخرج ناقصاً بصمت.
 export default async function AllReportsPrint({ searchParams }: { searchParams: Promise<{ m?: string; t?: string; c?: string; auto?: string }> }) {
   const sp = await searchParams;
   const period = monthParam(sp.m);
   if (!period) notFound();
-  const type = sp.t === 'hifz' || sp.t === 'course' ? sp.t : '';
+  const type = sp.t === 'course' ? 'course' : 'hifz';
   const { supabase } = await requireSession();
   const [{ data, error }, contacts] = await Promise.all([supabase.rpc('month_export_circles', { p_period: period }), getAcademyContacts()]);
   if (error) throw new Error(error.message);
@@ -35,7 +34,7 @@ export default async function AllReportsPrint({ searchParams }: { searchParams: 
   });
   const index = buildIndex(circles, new Map(reports.map((d) => [d.circle.id, reportPageCount(d)])));
   const pageOf = new Map(index.flat().map((r) => [r.circle.id, r.page]));
-  const title = reportTitle(period);
+  const title = `${KIND_REPORTS[type]} — ${reportTitle(period)}`;
   const center = sp.c ? circles[0]!.center : null;
   const th = 'border border-navy bg-gold px-1 py-1.5 text-center font-extrabold text-navy';
   const td = 'border border-navy px-1 text-center text-navy';
@@ -54,11 +53,17 @@ export default async function AllReportsPrint({ searchParams }: { searchParams: 
               <img src={LETTERHEAD_SRC} alt="" className="lh" />
               <LetterheadFooter contacts={contacts} />
               <div className="safe flex flex-col text-[11px] text-ink">
-                <h1 className="mb-1 text-center text-[16px] font-extrabold text-navy">فهرس التقارير — {title}</h1>
+                <h1 className="mb-1 text-center text-[16px] font-extrabold text-navy">فهرس {title}</h1>
                 {p === 0 ? (
                   <p className="mb-2 text-center font-bold">
                     <span className="text-gold-700">عدد التقارير : </span>
-                    <span className="text-navy">{reports.length} من {circles.length}</span>
+                    <span className="text-navy">{reports.length}</span>
+                    {circles.length > reports.length ? (
+                      <>
+                        <span className="ms-6 text-gold-700">بلا بيانات : </span>
+                        <span className="text-navy">{circles.length - reports.length}</span>
+                      </>
+                    ) : null}
                     {center ? (
                       <>
                         <span className="ms-6 text-gold-700">المركز : </span>
@@ -70,7 +75,7 @@ export default async function AllReportsPrint({ searchParams }: { searchParams: 
                 <table className="rtable data w-full border-collapse">
                   <thead>
                     <tr>
-                      {['م', 'الحلقة أو الدورة', 'النوع', 'المركز', 'المحفظ / المعلم', 'صفحة الملف'].map((h) => (
+                      {['م', type === 'course' ? 'الدورة' : 'الحلقة', 'المركز', type === 'course' ? 'المعلم/ـة' : 'المحفظ/ـة', 'صفحة الملف'].map((h) => (
                         <th key={h} className={th}>{h}</th>
                       ))}
                     </tr>
@@ -80,7 +85,6 @@ export default async function AllReportsPrint({ searchParams }: { searchParams: 
                       <tr key={c.id} className={(offset + i) % 2 ? 'row bg-navy-50/90' : 'row bg-white/75'}>
                         <td className={td}>{offset + i + 1}</td>
                         <td className={td}>{c.name}{c.active ? '' : ' (موقوفة)'}</td>
-                        <td className={td}><KindTag type={c.type} short /></td>
                         <td className={td}>{c.center}</td>
                         <td className={td}>{c.teacher ?? '—'}</td>
                         <td className={`${td} tabular-nums`}>{page ?? 'بلا بيانات'}</td>
