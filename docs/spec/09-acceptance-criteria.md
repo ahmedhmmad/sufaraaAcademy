@@ -491,3 +491,4 @@
 - (spec/125، تكملة) **AC-CR8** (المشرف المعلم) 🟡 القاعدة في pgTAP `161_course_requests`، و**AC-CR9** (شارة الصفة وتصفيتها) 🟡 pgTAP `161` وVitest `teaching-kind-filter`؛ فحص المتصفح معلَّق.
 - (spec/125، تكملة) **AC-CR10** 🟡 pgTAP `161_course_requests` وVitest `course-request`؛ فحص المتصفح معلَّق.
 - (spec/125، تكملة) **AC-CR11** 🟡 وقت الإرسال في Vitest `course-request`، والإلغاء بدالة `cancel_course_request` المختبرة في pgTAP `161`؛ فحص المتصفح معلَّق.
+- (spec/125، تكملة) **AC-CR12** ✅ pgTAP `161_course_requests` (حذف ناعم ثم نهائي لدورة من طلب).

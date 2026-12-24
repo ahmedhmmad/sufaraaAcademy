@@ -1,6 +1,6 @@
 -- spec/125: صفة المعلم، وطلب الدورة باعتماد متدرّج، والواتساب، وتسجيل طلاب المركز في الدورة
 begin;
-select plan(49);
+select plan(51);
 
 create function pg_temp.login(p uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', 'aal1', 'role', 'authenticated')::text, true)
@@ -197,6 +197,18 @@ select is(pg_temp.err($$select pg_temp.submit('تجويد ب', 'c0000000-0000-00
   'لا طلب لمركز بلا مشرف');
 reset role;
 select is((select count(*)::int from public.course_requests where center_id = 'c0000000-0000-0000-0000-00000000000b'), 0, 'ولا يُحفظ شيء');
+
+-- ---------------------------------------------------------------- الحذف النهائي لدورة أُنشئت من طلب
+reset role;
+insert into public.profiles (id, full_name, username, account_kind) values ('a0000000-0000-0000-0000-000000000001', 'مدير النظام', 'sys.admin', 'staff');
+insert into public.user_global_roles (user_id, role) values ('a0000000-0000-0000-0000-000000000001', 'admin');
+set local role authenticated;
+select pg_temp.login('a0000000-0000-0000-0000-000000000001');
+select public.soft_delete_circles(array(select id from crs), 'دورة تجريبية');
+select is(pg_temp.err($$select public.purge_deleted_circles(array(select id from crs))$$), 'no_error', 'تُحذف نهائياً دورة أُنشئت من طلب');
+reset role;
+select is((select (status, circle_id is null)::text from public.course_requests where id = (select id from req)), '(approved,t)',
+  'ويبقى الطلب معتمداً بلا رابط');
 
 select * from finish();
 rollback;
