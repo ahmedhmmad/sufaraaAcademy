@@ -1,6 +1,6 @@
 -- spec/127: التقرير الإداري الأسبوعي (AC-WR1 إلى AC-WR6 وAC-WR8)
 begin;
-select plan(43);
+select plan(44);
 create function pg_temp.login(p int) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', 'a0000000-0000-0000-0000-00000000000' || p, 'aal', 'aal2', 'role', 'authenticated')::text, true) $$;
 -- سبت الأسبوع الماضي
@@ -111,7 +111,7 @@ select is(pg_temp.f('hifz', 'a', 'present', 'edited'), null, 'أُزيل الت�
 
 -- النص والتزامن
 select throws_ok($$select public.approve_weekly_admin_report((select id from t), pg_temp.ver())$$, 'P0001', 'forbidden', 'السكرتير لا يعتمد');
-update t set v = pg_temp.ver();
+update t set v = pg_temp.ver() where true;
 select lives_ok($$select public.save_weekly_admin_report((select id from t), (select v from t), 'ملخص', '[{"title":"زيارة","details":"حلقات","status":"done"},{"title":"","details":""}]', '[{"title":"متابعة"}]', null)$$, 'حفظ النص');
 select is(jsonb_array_length(public.get_weekly_admin_report((select id from t)) -> 'works'), 1, 'الصف الفارغ يُسقط');
 select throws_ok($$select public.save_weekly_admin_report((select id from t), (select v from t), 'آخر', '[]', '[]', null)$$, 'P0001', 'stale_version', 'حفظ من نسخة قديمة مرفوض');
@@ -126,5 +126,14 @@ select throws_ok($$select public.set_weekly_admin_facts((select id from t), 'hif
 select throws_ok($$select public.reopen_weekly_admin_report((select id from t), pg_temp.ver(), ' ')$$, 'P0001', 'validation_failed', 'إعادة الفتح بسبب');
 select is((public.reopen_weekly_admin_report((select id from t), pg_temp.ver(), 'تصحيح') ->> 'version') is not null, true, 'وبالسبب تُفتح');
 reset role;
+-- اتصال الموقع يحمّل safeupdate فيرفض update وdelete بلا where، واتصال الاختبار لا يحمّله: يُفحص نص الدوال كلها
+select is_empty($q$
+  select p.oid::regprocedure::text
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+         regexp_matches(regexp_replace(p.prosrc, '--[^\n]*', '', 'g'),
+           '((?:\mupdate\s+[a-z_0-9.]+(?:\s+(?:as\s+)?[a-z_0-9]+)?\s+set\M|\mdelete\s+from\M)[^;]*;)', 'gi') m
+   where n.nspname in ('public', 'private', 'audit') and m[1] !~* '\mwhere\M' $q$,
+  'لا دالة فيها update أو delete بلا where (يرفضها اتصال الموقع)');
+
 select * from finish();
 rollback;
