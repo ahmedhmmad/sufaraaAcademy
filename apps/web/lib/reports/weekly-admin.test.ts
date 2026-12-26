@@ -66,6 +66,30 @@ describe('التقرير الإداري الأسبوعي (spec/127)', () => {
     expect(all.filter((b) => b.type === 'sign')).toHaveLength(1);
   });
 
+  it('PDF: 7 مراكز تحفيظ و3 دورات بلا أعمال في ورقة واحدة (بلاغ المالك 2026-12-26)', () => {
+    const f = [...Array.from({ length: 7 }, (_, i) => facts(`م${i}`, 'hifz', {})), ...Array.from({ length: 3 }, (_, i) => facts(`م${i}`, 'course', {}))].flat();
+    expect(reportPages(report({ facts: f }))).toHaveLength(1);
+  });
+
+  it('PDF: الورقة الأخيرة لا تحمل المصدر والتوقيع وحدهما، ولا يضيع صف', () => {
+    for (let h = 0; h <= 24; h++) for (let c = 0; c <= 6; c += 3) for (let w = 0; w <= 12; w += 4) for (const notes of [null, 'ملاحظة '.repeat(60)]) {
+      const r = report({ notes, works: Array.from({ length: w }, (_, i) => ({ title: `عمل ${i}`, details: 'نص '.repeat((i * 37) % 200), status: 'done' as const })),
+        facts: [...Array.from({ length: h }, (_, i) => facts(`م${i}`, 'hifz', {})), ...Array.from({ length: c }, (_, i) => facts(`م${i}`, 'course', {}))].flat() });
+      const pages = reportPages(r);
+      const at = `h=${h} c=${c} w=${w}`;
+      if (pages.length > 1) expect(pages.at(-1)!.some((b) => b.type !== 'note' && b.type !== 'sign'), at).toBe(true);
+      pages.forEach((p, i) => {
+        expect(p.reduce((n, b) => n + b.h, i ? 0 : 18), at).toBeLessThanOrEqual(PAGE_MM + 0.001);
+        expect(p.at(-1)?.type, at).not.toBe('heading');
+      });
+      const all = pages.flat();
+      expect(all.flatMap((b) => (b.type === 'works' ? b.rows.map((x) => x.n) : [])), at).toEqual(Array.from({ length: w }, (_, i) => i + 1));
+      expect(all.reduce((n, b) => n + (b.type === 'facts' ? b.rows.length : 0), 0), at).toBe(h + c);
+      expect(all.filter((b) => b.type === 'facts' && b.total), at).toHaveLength((h ? 1 : 0) + (c ? 1 : 0));
+      expect(all.at(-1)!.type, at).toBe('sign');
+    }
+  });
+
   it('PDF: سطر «عدّلتها الإدارة» عند وجود تعديل ظاهر، والجدول المخفي لا يُطبع', () => {
     const f = facts('أ', 'hifz', { marks: 3 }, { marks: 4 });
     const notes = (r: WeeklyReport) => reportPages(r).flat().filter((b) => b.type === 'note').map((b) => (b.type === 'note' ? b.text : ''));
