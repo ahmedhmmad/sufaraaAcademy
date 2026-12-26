@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { PdfDownload } from '@/components/PdfDownload';
 import { btnGhost, btnGold, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
-import { kindTables, pendingSteps, STATUS_AR, toggleHidden, type StepRow, type WeeklyReport, type WorkRow, type WorkStatus } from '@/lib/reports/weekly-admin';
+import { kindTables, pendingSteps, pendingWorks, PERIOD_AR, periodLabel, SCOPE_AR, STATUS_AR, toggleHidden, type SourceWork, type StepRow, type WeeklyReport, type WorkRow, type WorkStatus } from '@/lib/reports/weekly-admin';
 import { useAction } from '@/lib/use-action';
 import { FactsTable } from './FactsTable';
 
@@ -63,7 +63,13 @@ export function WeeklyEditor({ report }: { report: WeeklyReport }) {
     setWorks((rows) => [...rows.filter((x) => x.title.trim() || x.details.trim()), { title: p.title, details: '', status: 'done' }]);
     setDirty(true);
   };
+  const source = editable ? pendingWorks(report.source_works, works) : [];
+  const take = (list: SourceWork[]) => {
+    setWorks((rows) => [...rows.filter((x) => x.title.trim() || x.details.trim()), ...list.map(({ title, details, status }) => ({ title, details, status }))].slice(0, 40));
+    setDirty(true);
+  };
   const tables = kindTables(report);
+  const noun = PERIOD_AR[report.period_type].noun;
   const hide = (key: string) => act('set_weekly_admin_hidden', { p_hidden: toggleHidden(report.hidden, key) }, 'حُدِّث الظهور في التقرير');
 
   return (
@@ -77,11 +83,27 @@ export function WeeklyEditor({ report }: { report: WeeklyReport }) {
       <Card title="الأعمال المنجزة">
         {carried.length ? (
           <div className="mb-4 rounded-xl bg-gold-soft p-3">
-            <p className="mb-2 text-sm font-bold text-gold-700">من متابعة التقرير السابق، اضغط لنقل البند إلى أعمال هذا الأسبوع:</p>
+            <p className="mb-2 text-sm font-bold text-gold-700">من متابعة التقرير السابق، اضغط لنقل البند إلى أعمال هذا التقرير:</p>
             <div className="flex flex-wrap gap-2">
               {carried.map((p, i) => <button key={i} type="button" className={btnGhost} onClick={() => carry(p)}>+ {p.title}</button>)}
             </div>
           </div>
+        ) : null}
+        {source.length ? (
+          <details className="mb-4 rounded-xl border border-line p-3">
+            <summary className="cursor-pointer text-sm font-bold text-navy">أضف أعمالاً من التقارير السابقة ({source.length})</summary>
+            <p className="my-2 text-xs text-ink-muted">تُنسخ إلى هذا التقرير ولا يتغير التقرير المصدر. الحد 40 عملاً.</p>
+            <ul className="space-y-2">
+              {source.map((x, i) => (
+                <li key={i} className="flex flex-wrap items-start justify-between gap-2 rounded-lg bg-navy-50 p-2 text-sm">
+                  <span className="min-w-0 flex-1"><b className="text-navy">{x.title}</b>{x.details ? <span className="block text-ink-muted">{x.details}</span> : null}
+                    <span className="block text-xs text-gold-700">{periodLabel(x.period_type, x.start, x.end)}، {SCOPE_AR[x.scope]}</span></span>
+                  <button type="button" className={btnGhost} disabled={locked || works.length >= 40} onClick={() => take([x])}>+ إضافة</button>
+                </li>
+              ))}
+            </ul>
+            {source.length > 1 ? <button type="button" className={`${btnGhost} mt-3`} disabled={locked || works.length >= 40} onClick={() => take(source)}>إضافة الكل</button> : null}
+          </details>
         ) : null}
         <ol className="space-y-3">
           {works.map((x, i) => (
@@ -104,9 +126,12 @@ export function WeeklyEditor({ report }: { report: WeeklyReport }) {
       >
         <p className="mb-4 text-xs leading-6 text-ink-muted">
           جُلبت في {new Date(report.facts_at).toLocaleString('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}. التعديل هنا داخل التقرير وحده، ولا يغيّر سجلات الحضور ولا الحلقات.
+          {report.period_type === 'week' ? null : <> وتشمل كل ما عمل خلال {noun} ولو انتهى بعدها، وما لا مصدر له في الموقع يظهر «—» فاكتبه من إفادة المراكز.</>}
         </p>
         <div className="space-y-6">
-          {tables.map((t) => <FactsTable key={t.kind} reportId={report.id} table={t} editable={editable} busy={busy} onHide={hide} />)}
+          {tables.flatMap((t) => t.views.filter((v) => v.hideKey === t.kind || !t.hidden).map((v) => (
+            <FactsTable key={`${t.kind}:${v.key}`} reportId={report.id} table={t} view={v} editable={editable} busy={busy} onHide={hide} />
+          )))}
         </div>
       </Card>
 
@@ -135,6 +160,7 @@ export function WeeklyEditor({ report }: { report: WeeklyReport }) {
           {dirty ? <span className="text-sm font-bold text-warn-fg">تعديلات لم تُحفظ: احفظ قبل PDF والاعتماد</span> : (
             <>
               <PdfDownload path={`/weekly-report-print/${report.id}`} />
+              {report.period_type === 'week' ? null : <a href={`/reports/weekly/${report.id}/excel`} className={btnGhost}>تنزيل Excel</a>}
               <a href={`/weekly-report-print/${report.id}?auto=1`} target="_blank" rel="noopener" className={btnGhost}>نسخة للطباعة</a>
               {editable && report.can_approve ? (
                 <button type="button" className={btnGold} disabled={busy || !ready || !report.works.length} onClick={() => act('approve_weekly_admin_report', {}, 'اعتُمد التقرير')}>اعتماد التقرير</button>
