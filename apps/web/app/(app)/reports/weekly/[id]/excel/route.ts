@@ -11,7 +11,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const supabase = await createSupabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ code: 'unauthenticated' }, { status: 401 });
-  const { data, error } = await supabase.rpc('get_weekly_admin_report', { p_report: id });
+  const printed = await supabase.rpc('record_weekly_admin_print', { p_report: id });
+  const { data, error: readError } = await supabase.rpc('get_weekly_admin_report', { p_report: id });
+  const error = readError ?? printed.error;
   if (error) {
     const status = error.message === 'forbidden' ? 403 : error.message === 'not_found' ? 404 : 500;
     return NextResponse.json({ code: status === 500 ? 'internal' : error.message }, { status });

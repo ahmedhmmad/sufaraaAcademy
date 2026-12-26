@@ -43,9 +43,13 @@ export interface WeeklyReport {
   /** أول تسجيل حضور في الموقع (في السنوي) */
   records_from: string | null;
   status: 'draft' | 'approved'; version: number; approved_at: string | null; approved_by: string | null; reopen_reason: string | null; can_approve: boolean;
+  /** آخر طباعة من مدير القسم (spec/129)، وهل تغيّر التقرير بعدها */
+  printed_at: string | null; printed_by: string | null; printed_stale: boolean;
 }
 
 export const STATUS_AR: Record<WorkStatus, string> = { done: 'منجز', ongoing: 'مستمر', postponed: 'مؤجل' };
+/** ما طبعه مدير القسم خرج من يده، فهو بانتظار الاعتماد لا مسودة (spec/129) */
+export const statusLabel = (r: Pick<WeeklyReport, 'status' | 'printed_at'>) => (r.status === 'approved' ? 'معتمد' : r.printed_at ? 'بانتظار الاعتماد' : 'مسودة');
 export const KIND_TITLE: Record<Kind, string> = { hifz: 'حلقات التحفيظ', course: 'الدورات' };
 export const SCOPE_AR: Record<Scope, string> = { both: 'التحفيظ والدورات', hifz: 'حلقات التحفيظ', course: 'الدورات' };
 export const PERIOD_AR: Record<PeriodType, { adj: string; noun: string }> = {
@@ -84,6 +88,8 @@ export function recentWeeks(today: string, n: number): string[] {
 
 const DAY = new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const longDay = (s: string) => DAY.format(at(s));
+/** يوم اللحظة بتوقيت القاهرة */
+export const cairoDay = (t: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(t));
 export const weekLabel = (start: string, end: string) => `من السبت ${longDay(start)} إلى الجمعة ${longDay(end)}`;
 const MONTH = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const monthLabel = (s: string) => MONTH.format(at(s));
@@ -104,6 +110,9 @@ export function recentPeriods(type: PeriodType, today: string, n: number): strin
 }
 type Period = Pick<WeeklyReport, 'period_type' | 'scope'>;
 export const reportTitle = (r: Period) => `التقرير الإداري ${PERIOD_AR[r.period_type].adj}${r.scope === 'both' ? '' : `: ${SCOPE_AR[r.scope]}`}`;
+
+/** عنوان الورقة: ما لم يُعتمد يُكتب حاله بجانبه */
+export const paperTitle = (r: Period & Pick<WeeklyReport, 'status' | 'printed_at'>) => `${reportTitle(r)}${r.status === 'draft' ? ` (${statusLabel(r)})` : ''}`;
 
 export const finalValue = (f: Pick<Fact, 'site' | 'edited'>) => f.edited ?? f.site;
 /** تغيّرت قيمة الموقع بعد أن عُدّلت القيمة */

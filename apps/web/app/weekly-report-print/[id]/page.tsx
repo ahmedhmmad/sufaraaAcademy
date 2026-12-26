@@ -16,11 +16,14 @@ export default async function WeeklyReportPrint({ params, searchParams }: { para
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!UUID_RE.test(id)) notFound();
   const { supabase } = await requireSession();
+  // يفتحها المستخدم، ويفتحها الخادم باسمه عند «تنزيل PDF»: هنا تُسجَّل طباعة مدير القسم، قبل القراءة ليُكتب «بانتظار الاعتماد»
+  const printed = await supabase.rpc('record_weekly_admin_print', { p_report: id });
   const [{ data, error }, contacts] = await Promise.all([supabase.rpc('get_weekly_admin_report', { p_report: id }), getAcademyContacts()]);
   if (error) {
     if (error.message === 'forbidden' || error.message === 'not_found') notFound();
     throw new Error(error.message);
   }
+  if (printed.error) throw new Error(printed.error.message);
   const r = data as WeeklyReport;
   return (
     <div className="report-print bg-navy-100 print:bg-white">
