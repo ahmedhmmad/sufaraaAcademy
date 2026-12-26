@@ -106,10 +106,19 @@ export type Block =
   | { type: 'facts'; kind: Kind; rows: CenterRow[]; total: Record<Metric, number> | null; h: number }
   | { type: 'sign'; h: number };
 
-/** المنطقة الآمنة 196mm؛ يُترك هامش لاختلاف قياس الخط بين المتصفحات */
-export const PAGE_MM = 186;
+/** المنطقة الآمنة 196mm؛ يُترك هامش لاختلاف قياس الخط بين المتصفحات (وتحتها 14mm قبل التذييل) */
+export const PAGE_MM = 191;
 const TITLE_MM = 18;
-const LINE = 6.2;
+// مقيسة من الصفحة المرسومة (Chrome، خط Tajawal) بزيادة يسيرة: سطر الفقرة 14px، وسطر الجدول 13px
+const TEXT_LINE = 6;
+const CELL_LINE = 5.5;
+const CELL_PAD = 3.8;
+const HEAD_MM = 11.7;
+const NOTE_MM = 6.3;
+const SIGN_MM = 13;
+const TABLE_HEAD_MM = 10;
+const FACT_HEAD_MM = 12.6;
+const FACT_ROW_MM = 8.15;
 const lines = (s: string, perLine: number) => Math.max(1, Math.ceil(s.length / perLine));
 
 /** فقرة أطول من نصف صفحة تُقسم عند مسافة حتى لا تتجاوز صفحتها */
@@ -125,6 +134,49 @@ function chunks(p: string, max = 900): string[] {
   return rest ? [...out, rest] : out;
 }
 
+const workH = ({ row }: { row: WorkRow }) => Math.max(lines(row.title, 24), lines(row.details, 56)) * CELL_LINE + CELL_PAD;
+const stepH = ({ row }: { row: StepRow }) => Math.max(lines(row.title, 44), lines(row.owner, 20), lines(row.due, 16)) * CELL_LINE + CELL_PAD;
+
+/** يفصل آخر صف من جدول إلى جدول مستقل برأسه (والمجموع معه)، أو null لجدول من صف واحد */
+function splitLast(b: Block): [Block, Block] | null {
+  if (b.type === 'works' && b.rows.length > 1) {
+    const h = workH(b.rows.at(-1)!);
+    return [{ ...b, rows: b.rows.slice(0, -1), h: b.h - h }, { ...b, rows: b.rows.slice(-1), h: TABLE_HEAD_MM + h }];
+  }
+  if (b.type === 'steps' && b.rows.length > 1) {
+    const h = stepH(b.rows.at(-1)!);
+    return [{ ...b, rows: b.rows.slice(0, -1), h: b.h - h }, { ...b, rows: b.rows.slice(-1), h: TABLE_HEAD_MM + h }];
+  }
+  if (b.type === 'facts' && b.rows.length > 1) {
+    const h = FACT_ROW_MM * (b.total ? 2 : 1);
+    return [{ ...b, rows: b.rows.slice(0, -1), total: null, h: b.h - h }, { ...b, rows: b.rows.slice(-1), h: FACT_HEAD_MM + h }];
+  }
+  return null;
+}
+
+/** لا تبقى الورقة الأخيرة بسطور المصدر والتوقيع وحدها: يُنقل إليها آخر محتوى الصفحة السابقة */
+function fillLastPage(pages: Block[][]): Block[][] {
+  const last = pages.at(-1)!;
+  const prev = pages.at(-2);
+  if (!prev || last.some((b) => b.type !== 'note' && b.type !== 'sign')) return pages;
+  const keep = [...prev];
+  const moved: Block[] = [];
+  while (keep.at(-1)?.type === 'note') moved.unshift(keep.pop()!);
+  const b = keep.pop();
+  if (!b) return pages;
+  const parts = splitLast(b);
+  if (parts) {
+    keep.push(parts[0]);
+    moved.unshift(parts[1]);
+  } else {
+    moved.unshift(b);
+    if (keep.at(-1)?.type === 'heading') moved.unshift(keep.pop()!);
+  }
+  const next = [...moved, ...last];
+  if (!keep.length || next.reduce((n, x) => n + x.h, 0) > PAGE_MM) return pages;
+  return [...pages.slice(0, -2), keep, next];
+}
+
 /** يقسم التقرير إلى صفحات: العنوان لا ينفصل عن أول سطر بعده، ورأس الجدول يتكرر */
 export function reportPages(r: WeeklyReport): Block[][] {
   const pages: Block[][] = [[]];
@@ -136,16 +188,16 @@ export function reportPages(r: WeeklyReport): Block[][] {
   const paragraphs = (title: string, text: string | null) => {
     const parts = (text ?? '').split('\n').flatMap((p) => chunks(p.trim())).filter(Boolean);
     parts.forEach((p, i) => {
-      const h = lines(p, 78) * LINE + 1.5;
-      need(h + (i ? 0 : 11));
-      if (!i) put({ type: 'heading', text: title, h: 11 });
+      const h = lines(p, 92) * TEXT_LINE + 1.5;
+      need(h + (i ? 0 : HEAD_MM));
+      if (!i) put({ type: 'heading', text: title, h: HEAD_MM });
       put({ type: 'text', text: p, h });
     });
   };
   function table<T>(title: string, rows: T[], headH: number, rowH: (x: T) => number, make: (rows: T[], h: number, last: boolean) => Block, tail = 0) {
     if (!rows.length) return;
-    need(11 + headH + rowH(rows[0]!) + (rows.length === 1 ? tail : 0));
-    put({ type: 'heading', text: title, h: 11 });
+    need(HEAD_MM + headH + rowH(rows[0]!) + (rows.length === 1 ? tail : 0));
+    put({ type: 'heading', text: title, h: HEAD_MM });
     let cur: T[] = [];
     let h = headH;
     rows.forEach((x, i) => {
@@ -163,12 +215,11 @@ export function reportPages(r: WeeklyReport): Block[][] {
   }
 
   paragraphs('الملخص', r.summary);
-  table('الأعمال', r.works.map((row, i) => ({ n: i + 1, row })), 10,
-    ({ row }) => Math.max(lines(row.title, 24), lines(row.details, 46)) * LINE + 3.5, (rows, h) => ({ type: 'works', rows, h }));
+  table('الأعمال', r.works.map((row, i) => ({ n: i + 1, row })), TABLE_HEAD_MM, workH, (rows, h) => ({ type: 'works', rows, h }));
   const tables = kindTables(r).filter((t) => !t.hidden && t.rows.some((x) => !x.hidden));
   tables.forEach((t) => {
-    table(`${KIND_TITLE[t.kind]} في الموقع خلال الأسبوع`, t.rows.filter((x) => !x.hidden), 15, () => 9,
-      (rows, h, last) => ({ type: 'facts', kind: t.kind, rows, total: last ? t.total : null, h }), 9);
+    table(`${KIND_TITLE[t.kind]} في الموقع خلال الأسبوع`, t.rows.filter((x) => !x.hidden), FACT_HEAD_MM, () => FACT_ROW_MM,
+      (rows, h, last) => ({ type: 'facts', kind: t.kind, rows, total: last ? t.total : null, h }), FACT_ROW_MM);
   });
   if (tables.length) {
     const shown = tables.flatMap((t) => t.rows.filter((x) => !x.hidden));
@@ -177,13 +228,12 @@ export function reportPages(r: WeeklyReport): Block[][] {
       ...(shown.some((x) => x.values.marks === 0) ? ['عدم التسجيل في الموقع لا يعني توقف الحلقة أو الدورة.'] : []),
       ...(shown.some((x) => METRICS.some((m) => x.cells[m].edited !== null)) ? ['* قيمة عدّلتها الإدارة.'] : []),
     ];
-    need(notes.length * 5.5);
-    notes.forEach((text) => put({ type: 'note', text, h: 5.5 }));
+    need(notes.length * NOTE_MM);
+    notes.forEach((text) => put({ type: 'note', text, h: NOTE_MM }));
   }
-  table('المتابعة في الفترة القادمة', r.next_steps.map((row, i) => ({ n: i + 1, row })), 10,
-    ({ row }) => Math.max(lines(row.title, 44), lines(row.owner, 20), lines(row.due, 16)) * LINE + 3.5, (rows, h) => ({ type: 'steps', rows, h }));
+  table('المتابعة في الفترة القادمة', r.next_steps.map((row, i) => ({ n: i + 1, row })), TABLE_HEAD_MM, stepH, (rows, h) => ({ type: 'steps', rows, h }));
   paragraphs('ملاحظات واحتياجات', r.notes);
-  need(18);
-  put({ type: 'sign', h: 18 });
-  return pages;
+  need(SIGN_MM);
+  put({ type: 'sign', h: SIGN_MM });
+  return fillLastPage(pages);
 }
