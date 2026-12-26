@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { EntityHero } from '@/components/PageKit';
 import { Badge } from '@/components/ui';
-import { longDay, periodLabel, reportTitle, type WeeklyReport } from '@/lib/reports/weekly-admin';
+import { cairoDay, longDay, periodLabel, reportTitle, statusLabel, type WeeklyReport } from '@/lib/reports/weekly-admin';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { WeeklyEditor } from './WeeklyEditor';
@@ -25,10 +25,11 @@ export default async function WeeklyReportPage({ params }: { params: Promise<{ i
         meta={
           <>
             <span>{periodLabel(r.period_type, r.week_start, r.week_end)}</span>
+            {r.printed_at ? <span>طبعه {r.printed_by ?? '—'} في {longDay(cairoDay(r.printed_at))}{r.printed_stale ? '، وعُدّل بعد الطباعة' : ''}</span> : null}
             {r.approved_at ? <span>اعتمده {r.approved_by ?? '—'} في {longDay(r.approved_at.slice(0, 10))}</span> : null}
           </>
         }
-        badges={<Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{r.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge>}
+        badges={<Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{statusLabel(r)}</Badge>}
       />
       <WeeklyEditor key={r.status} report={r} />
     </div>

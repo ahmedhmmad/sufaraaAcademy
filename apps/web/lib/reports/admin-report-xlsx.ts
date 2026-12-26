@@ -2,7 +2,7 @@
 // ورقة لكل جدول ظاهر في التقرير، بالقيم النهائية.
 import ExcelJS from 'exceljs';
 import { BRAND, argb } from '@/lib/brand';
-import { COURSE_TYPES, kindTables, metricLabel, periodLabel, reportTitle, type CenterRow, type Values, type WeeklyReport } from './weekly-admin';
+import { COURSE_TYPES, kindTables, metricLabel, paperTitle, periodLabel, type CenterRow, type Values, type WeeklyReport } from './weekly-admin';
 import { polishWorkbook } from './xlsx-polish';
 
 const SHEET: Record<string, string> = { 'hifz:attendance': 'التحفيظ', 'hifz:extra': 'السرد والفعاليات', 'course:types': 'الدورات', 'course:attendance': 'حضور الدورات' };
@@ -29,7 +29,7 @@ export function buildAdminReportWorkbook(r: WeeklyReport): ExcelJS.Workbook {
         c.alignment = center;
         ws.getRow(n).height = size * 2;
       };
-      line(1, `${reportTitle(r)}${r.status === 'draft' ? ' (مسودة)' : ''}`, 16);
+      line(1, paperTitle(r), 16);
       line(2, `${v.title}، ${periodLabel(r.period_type, r.week_start, r.week_end)}`, 13);
 
       const head = (row: number, col: number, text: string, toRow = row, toCol = col) => {

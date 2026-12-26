@@ -1,7 +1,7 @@
 import { LETTERHEAD_SRC, LetterheadFooter } from '@/components/LetterheadFooter';
 import { LANDSCAPE_SAFE, LandscapeLetterhead } from '@/components/LandscapeLetterhead';
 import type { AcademyContacts } from '@/lib/contacts';
-import { COURSE_TYPES, isLandscape, metricLabel, periodLabel, reportPages, reportTitle, showValue, STATUS_AR, type Block, type CenterRow, type Metric, type WeeklyReport } from '@/lib/reports/weekly-admin';
+import { COURSE_TYPES, isLandscape, metricLabel, paperTitle, periodLabel, reportPages, showValue, STATUS_AR, type Block, type CenterRow, type Metric, type WeeklyReport } from '@/lib/reports/weekly-admin';
 
 const th = 'border border-navy bg-gold px-2 py-1 text-center font-extrabold text-navy';
 const cell = 'border border-navy px-2 py-1.5 text-center text-navy';
@@ -118,7 +118,7 @@ export function WeeklyPages({ r, contacts }: { r: WeeklyReport; contacts: Academ
             <div className="safe">
               {p === 0 ? (
                 <header className="mb-1 text-center">
-                  <h1 className="text-[21px] font-extrabold text-navy">{reportTitle(r)}{r.status === 'draft' ? ' (مسودة)' : ''}</h1>
+                  <h1 className="text-[21px] font-extrabold text-navy">{paperTitle(r)}</h1>
                   <p className="mt-1 text-[14px] font-bold"><span className="text-gold-700">الفترة : </span><span className="text-navy">{periodLabel(r.period_type, r.week_start, r.week_end)}</span></p>
                 </header>
               ) : null}

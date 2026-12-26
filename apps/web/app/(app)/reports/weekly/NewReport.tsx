@@ -10,11 +10,11 @@ import { useAction } from '@/lib/use-action';
 export interface Existing { id: string; period_type: PeriodType; week_start: string; scope: Scope }
 
 /** لكل دورية وفترة ونطاق تقرير واحد (spec/128): الموجود يُفتح، وغيره يُنشأ */
-export function NewReport({ periods, existing }: { periods: Record<PeriodType, { start: string; label: string }[]>; existing: Existing[] }) {
+export function NewReport({ periods, existing, scopes }: { periods: Record<PeriodType, { start: string; label: string }[]>; existing: Existing[]; scopes: Scope[] }) {
   const router = useRouter();
   const [type, setType] = useState<PeriodType>('week');
   const [start, setStart] = useState(periods.week[0]!.start);
-  const [scope, setScope] = useState<Scope>('both');
+  const [scope, setScope] = useState<Scope>(scopes[0]!);
   const { busy, error, ready, run } = useAction();
   const found = existing.find((r) => r.period_type === type && r.week_start === start && r.scope === scope);
   const go = () => {
@@ -36,7 +36,7 @@ export function NewReport({ periods, existing }: { periods: Record<PeriodType, {
         </Field>
         <Field label="النطاق" htmlFor="wr-scope">
           <select id="wr-scope" className={inputCls} disabled={!ready || busy} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
-            {(Object.keys(SCOPE_AR) as Scope[]).map((k) => <option key={k} value={k}>{SCOPE_AR[k]}</option>)}
+            {scopes.map((k) => <option key={k} value={k}>{SCOPE_AR[k]}</option>)}
           </select>
         </Field>
         <button type="button" className={btnGold} disabled={busy || !ready} onClick={go}>{busy ? 'جارٍ جلب الأرقام…' : found ? 'فتح التقرير الموجود' : 'إنشاء التقرير'}</button>
