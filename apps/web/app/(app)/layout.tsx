@@ -78,8 +78,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
   if (can(me, 'certificates.read') && isStaffUser) evaluation.push({ href: '/certificates', label: 'الشهادات', icon: 'star', match: ['/certificates'] });
   if (!isStaffUser) evaluation.push({ href: '/my-certificates', label: 'شهاداتي', icon: 'star', match: ['/my-certificates'] });
-  if (canExportReports || canMonthlyReports || canMetrics) {
-    evaluation.push({ href: canMonthlyReports ? '/reports/monthly' : canExportReports ? '/reports/export' : '/reports/metrics', label: 'التقارير', icon: 'chart', match: ['/reports'] });
+  const canWeeklyReport = can(me, 'weekly_report.manage');
+  if (canExportReports || canMonthlyReports || canMetrics || canWeeklyReport) {
+    evaluation.push({ href: canMonthlyReports ? '/reports/monthly' : canExportReports ? '/reports/export' : canMetrics ? '/reports/metrics' : '/reports/weekly', label: 'التقارير', icon: 'chart', match: ['/reports'] });
   }
 
   const unread = typeof unreadRaw === 'number' ? unreadRaw : 0;
@@ -156,6 +157,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         ...(canMetrics ? [{ href: '/reports/leaderboard', label: 'لوحة الأوائل' }] : []),
         ...(canMetrics ? [{ href: '/reports/metrics', label: 'المقاييس والمقارنة' }] : []),
         ...(canMetrics ? [{ href: '/reports/activity', label: 'متابعة التسجيل' }] : []),
+        ...(canWeeklyReport ? [{ href: '/reports/weekly', label: 'التقرير الإداري الأسبوعي' }] : []),
         ...(can(me, 'audit.read') ? [{ href: '/reports/inactive', label: 'استخدام الموقع' }] : []),
         ...(canExportReports ? [{ href: '/reports/export', label: 'تصدير Excel و PDF' }] : []),
       ],

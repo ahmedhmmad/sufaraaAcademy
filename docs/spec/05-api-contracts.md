@@ -385,3 +385,9 @@
 - `teaching_kinds_list(p_users uuid[])` ← `{user_id: kinds}` للمعلمين الذين يراهم المستدعي (صلاحية `staff.read`)، لقائمة الطاقم.
 - `course_request_options()`، و`submit_course_request(p_center, p_program, p_expected_students, p_start_date, p_end_date, p_weekdays, p_start_time, p_end_time, p_name, p_gender, p_delivery_mode, p_location, p_meeting_link, p_client_op_id, p_id)`، و`cancel_course_request(p_id)`، و`get_course_request(p_id)`، و`my_course_requests()`. القرار بـ`act_on_approval`.
 - `teacher_find_student` و`enroll_student`: يتسعان لحلقات `course`.
+
+## التقرير الإداري الأسبوعي (D289)
+الصلاحية `weekly_report.manage`، وللاعتماد وإعادة الفتح `weekly_report.approve`. وما يأخذ `p_version` يرجع `{version}` الجديدة، ويرفض النسخة القديمة بـ`stale_version`، وغير المسودة بـ`invalid_state`.
+- `list_weekly_admin_reports()`، و`get_weekly_admin_report(p_report)`، و`create_weekly_admin_report(p_week_start)` ← `{id, created}` (الأسبوع الموجود يُرجع تقريره).
+- `save_weekly_admin_report(p_report, p_version, p_summary, p_works, p_next_steps, p_notes)`، و`refresh_weekly_admin_facts(p_report, p_version)`، و`set_weekly_admin_hidden(p_report, p_version, p_hidden)`، و`approve_weekly_admin_report(p_report, p_version)`، و`reopen_weekly_admin_report(p_report, p_version, p_reason)`.
+- `set_weekly_admin_facts(p_report, p_kind, p_center, p_values, p_seen, p_note)`: يعدّل أرقام صف دفعة واحدة. القيمة `null` ترجع قيمة الموقع، و`p_seen` ما كان يراه المستخدم (اختلافه = `stale_version`).

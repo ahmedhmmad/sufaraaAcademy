@@ -1,5 +1,5 @@
 // المسارات المسموح للخادم بفتحها لإنشاء PDF (D139): صفحات الطباعة على ورق الأكاديمية فقط، فلا يُفتح أي رابط آخر (منع SSRF).
-export const PRINT_ROUTES = ['report-print', 'circles-list-print', 'course-results-print', 'finance-print', 'payroll-print', 'request-print', 'donation-print', 'table-print'] as const;
+export const PRINT_ROUTES = ['report-print', 'circles-list-print', 'course-results-print', 'finance-print', 'payroll-print', 'request-print', 'donation-print', 'table-print', 'weekly-report-print'] as const;
 
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
 

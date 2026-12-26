@@ -344,3 +344,8 @@ erDiagram
 ## إضافة (spec/125)
 - `profiles.teaching_kinds text[]` (`hifz`، `course`؛ الفارغ = تحفيظ).
 - `course_requests`: طلب المعلم دورة (المركز، والبرنامج، والاسم، والعدد، والتاريخان، والأيام، والوقت، والحالة، و`circle_id` بعد الاعتماد). مسار `workflow_instances.entity_type = 'course_request'`.
+
+## التقرير الإداري الأسبوعي (D289)
+- `weekly_admin_reports`: تقرير واحد لكل أسبوع (`week_start` سبت، فريد)، و`summary` و`notes`، و`works` و`next_steps` (jsonb يُكتبان معاً في حفظ واحد)، و`hidden text[]` (`hifz` لجدول، و`hifz:<مركز>` لصف)، و`facts_at`، و`status` (draft/approved) والاعتماد و`reopen_reason` و`version`.
+- `weekly_admin_report_facts`: U(report_id, kind, center_id, metric)، و`site_value`، و`edited_value`، و`site_at_edit`، و`edit_note` والمنفذ والوقت. القيمة النهائية = `coalesce(edited_value, site_value)`. و`center_id` بلا مفتاح أجنبي عمداً (لقطة باسم المركز لا تمنع حذفه). والتدقيق لتغيّر `edited_value` وحده.
+- الجدولان بلا سياسات قراءة: الوصول بالدوال فقط (05).
