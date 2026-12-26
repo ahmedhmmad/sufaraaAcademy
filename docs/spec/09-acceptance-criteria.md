@@ -492,3 +492,4 @@
 - (spec/125، تكملة) **AC-CR10** 🟡 pgTAP `161_course_requests` وVitest `course-request`؛ فحص المتصفح معلَّق.
 - (spec/125، تكملة) **AC-CR11** 🟡 وقت الإرسال في Vitest `course-request`، والإلغاء بدالة `cancel_course_request` المختبرة في pgTAP `161`؛ فحص المتصفح معلَّق.
 - (spec/125، تكملة) **AC-CR12** ✅ pgTAP `161_course_requests` (حذف ناعم ثم نهائي لدورة من طلب).
+- (D289، spec/127) التقرير الإداري الأسبوعي: **AC-WR1** إلى **AC-WR4** و**AC-WR6** و**AC-WR8** ✅ pgTAP `163_weekly_admin_report`. **AC-WR5** ✅ القيم المتناقضة في pgTAP `163`، والنسبة والمجموع في Vitest `weekly-admin`. **AC-WR7** ✅ تقسيم الصفحات وسطر التعديل في Vitest `weekly-admin`، والشكل بتجربة متصفح ببيانات وهمية. نصها في [الخطة §7](127-weekly-admin-report-plan.md)؛ والتجربة ببيانات حقيقية بعد النشر.
