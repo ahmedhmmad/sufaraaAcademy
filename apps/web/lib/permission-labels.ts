@@ -167,8 +167,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'reports.export': 'تصدير التقارير',
   'reports.import_teacher_sheet': 'رفع تقرير شهر المعلم (Excel)',
   'students.create_from_sheet': 'تسجيل طالب غير مسجل من تقرير المعلم (باسم مستخدم مؤقت)',
-  'weekly_report.manage': 'إعداد التقرير الإداري الأسبوعي',
-  'weekly_report.approve': 'اعتماد التقرير الإداري الأسبوعي وإعادة فتحه',
+  'weekly_report.manage': 'إعداد التقارير الإدارية',
+  'weekly_report.approve': 'اعتماد التقارير الإدارية وإعادة فتحها',
   'stats.read': 'الإحصاءات والمقاييس',
 };
 

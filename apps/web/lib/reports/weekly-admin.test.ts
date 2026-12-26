@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { attendanceRate, kindTables, METRICS, PAGE_MM, pendingSteps, recentWeeks, reportPages, rowProblem, siteMoved, toggleHidden, weekStartOf, type Fact, type Kind, type Metric, type WeeklyReport } from './weekly-admin';
+import ExcelJS from 'exceljs';
+import { argb, BRAND } from '@/lib/brand';
+import { buildAdminReportWorkbook } from './admin-report-xlsx';
+import { attendanceRate, isLandscape, kindTables, LAND_MM, METRICS, PAGE_MM, pendingSteps, pendingWorks, periodEnd, recentPeriods, recentWeeks, reportFileBase, reportPages, reportTitle, rowProblem, siteMoved, toggleHidden, weekStartOf, type Fact, type Kind, type Metric, type Values, type WeeklyReport } from './weekly-admin';
 
 const facts = (center: string, kind: Kind, v: Partial<Record<Metric, number>>, edited: Partial<Record<Metric, number>> = {}): Fact[] =>
   METRICS.map((metric) => ({ center_id: center, center, kind, metric, site: v[metric] ?? 0, edited: edited[metric] ?? null, site_at_edit: metric in edited ? v[metric] ?? 0 : null, note: null, by: null, at: null }));
 const report = (p: Partial<WeeklyReport> = {}): WeeklyReport => ({
-  id: 'r', week_start: '2026-12-19', week_end: '2026-12-25', summary: null, notes: null, works: [], next_steps: [], previous_steps: [], hidden: [], facts: [], facts_at: '2026-12-26T10:00:00Z',
+  id: 'r', period_type: 'week', scope: 'both', source_works: [], records_from: null, week_start: '2026-12-19', week_end: '2026-12-25', summary: null, notes: null, works: [], next_steps: [], previous_steps: [], hidden: [], facts: [], facts_at: '2026-12-26T10:00:00Z',
   status: 'draft', version: 1, approved_at: null, approved_by: null, reopen_reason: null, can_approve: false, ...p,
 });
 
@@ -32,7 +35,7 @@ describe('التقرير الإداري الأسبوعي (spec/127)', () => {
   });
 
   it('القيم المتناقضة مرفوضة', () => {
-    const v = { circles: 5, students: 10, recorded: 2, present: 3, marks: 4, reports_approved: 0, reports_draft: 0 };
+    const v = { circles: 5, students: 10, recorded: 2, present: 3, marks: 4, reports_approved: 0, reports_draft: 0 } as Values;
     expect(rowProblem(v, 'hifz')).toBeNull();
     expect(rowProblem({ ...v, present: 5 }, 'hifz')).toContain('الحضور');
     expect(rowProblem({ ...v, recorded: 6 }, 'course')).toContain('الدورات');
@@ -96,5 +99,78 @@ describe('التقرير الإداري الأسبوعي (spec/127)', () => {
     expect(notes(report({ facts: f })).some((t) => t.startsWith('*'))).toBe(true);
     expect(notes(report({ facts: facts('أ', 'hifz', { marks: 3 }) })).some((t) => t.startsWith('*'))).toBe(false);
     expect(reportPages(report({ facts: f, hidden: ['hifz'] })).flat().some((b) => b.type === 'facts')).toBe(false);
+  });
+
+  // spec/128
+  const TYPES = ['reading', 'qualifying', 'advanced', 'tafsir', 'sanad_prep', 'sanad', 'other'] as const;
+  const manual = ['sard_events', 'sard_students'];
+  /** أرقام شهر أو سنة كما ترجعها القاعدة */
+  const big = (center: string, kind: Kind, v: Partial<Record<Metric, number>> = {}, edited: Partial<Record<Metric, number>> = {}): Fact[] =>
+    (kind === 'hifz' ? [...METRICS, 'sard_events', 'sard_students', 'other_events'] : [...METRICS.filter((m) => m !== 'circles'), 'other_events', ...TYPES.flatMap((t) => [`c_${t}`, `g_${t}`])] as string[])
+      .map((m) => m as Metric).map((metric) => ({ ...facts(center, kind, v, edited)[0]!, metric, site: manual.includes(metric) ? null : v[metric] ?? 0, edited: edited[metric] ?? null, site_at_edit: null }));
+  const year = (p: Partial<WeeklyReport> = {}) => report({ period_type: 'year', week_start: '2026-01-01', week_end: '2026-12-31', records_from: '2026-10-28', ...p });
+
+  it('الفترات: الشهر والسنة وعناوينها واسم الملف', () => {
+    expect(recentPeriods('month', '2027-01-15', 3)).toEqual(['2027-01-01', '2026-12-01', '2026-11-01']);
+    expect(recentPeriods('year', '2027-01-15', 2)).toEqual(['2027-01-01', '2026-01-01']);
+    expect(['2028-02-01', '2026-12-01'].map((d) => periodEnd('month', d))).toEqual(['2028-02-29', '2026-12-31']);
+    expect(periodEnd('year', '2026-01-01')).toBe('2026-12-31');
+    expect(reportTitle({ period_type: 'month', scope: 'hifz' })).toBe('التقرير الإداري الشهري: حلقات التحفيظ');
+    expect(reportTitle({ period_type: 'week', scope: 'both' })).toBe('التقرير الإداري الأسبوعي');
+    expect(reportFileBase({ period_type: 'year', scope: 'course', week_start: '2026-01-01' })).toBe('التقرير الإداري السنوي الدورات 2026');
+  });
+
+  it('السنوي: عدد الدورات مجموع أنواعها، والفارغ «—» لا صفر', () => {
+    const [hifz, course] = kindTables(year({ facts: [...big('أ', 'hifz', { circles: 3 }, { sard_events: 2 }), ...big('ب', 'hifz'), ...big('أ', 'course', { c_reading: 5, c_other: 2, g_reading: 11 }, { c_reading: 6 })] }));
+    expect(course!.rows[0]!.values.circles).toBe(8);
+    expect(course!.views.map((v) => v.key)).toEqual(['types', 'attendance']);
+    expect(course!.views[0]!.computed.map((c) => c.get(course!.total))).toEqual(['8', '11']);
+    expect(hifz!.rows[1]!.values.sard_events).toBeNull();
+    expect([hifz!.total.sard_events, hifz!.total.sard_students]).toEqual([2, null]);
+    const v = course!.rows[0]!.values;
+    expect(rowProblem({ ...v, recorded: 8 }, 'course', ['recorded'])).toBeNull();
+    expect(rowProblem({ ...v, recorded: 8, c_other: 1 }, 'course', ['c_other'])).toContain('الدورات');
+    expect(rowProblem(hifz!.rows[1]!.values, 'hifz', ['sard_events'], ['sard_events'])).toBeNull();
+    expect(rowProblem(hifz!.rows[1]!.values, 'hifz', ['sard_events'])).toContain('أعداداً');
+  });
+
+  it('نقل الأعمال: لا يكرر ما نُقل ولا المتطابق', () => {
+    const w = (title: string, details = '') => ({ title, details, status: 'done' as const, period_type: 'week' as const, scope: 'both' as const, start: '2026-12-05', end: '2026-12-11' });
+    expect(pendingWorks([w('أ'), w('ب', 'س'), w('أ'), w('ج')], [{ title: 'ج ', details: '', status: 'ongoing' }]).map((x) => x.title)).toEqual(['أ', 'ب']);
+  });
+
+  it('PDF السنوي: الدورات في صفحة عرضية وحدها، ولا تجاوز، ولا يضيع صف، والسطور الموضّحة', () => {
+    for (const n of [1, 8, 9, 14, 30]) for (const hidden of [[], ['course-attendance'], ['hifz'], ['hifz', 'course-attendance']]) for (const works of [0, 6]) {
+      const r = year({ hidden, works: Array.from({ length: works }, (_, i) => ({ title: `عمل ${i}`, details: 'نص '.repeat(60), status: 'done' as const })),
+        facts: [...Array.from({ length: n }, (_, i) => big(`م${i}`, 'hifz')), ...Array.from({ length: n }, (_, i) => big(`م${i}`, 'course'))].flat() });
+      const pages = reportPages(r);
+      const at = `n=${n} hidden=${hidden} works=${works}`;
+      pages.forEach((p, i) => {
+        expect(p.reduce((a, b) => a + b.h, i ? 0 : 18), at).toBeLessThanOrEqual((isLandscape(p) ? LAND_MM : PAGE_MM) + 0.001);
+        if (isLandscape(p)) expect(p.every((b) => ['heading', 'note', 'sign'].includes(b.type) || (b.type === 'facts' && b.view.key === 'types')), at).toBe(true);
+      });
+      if (pages.length > 1) expect(pages.at(-1)!.some((b) => b.type !== 'note' && b.type !== 'sign'), at).toBe(true);
+      const all = pages.flat();
+      expect(all.reduce((a, b) => a + (b.type === 'facts' && b.view.key === 'types' ? b.rows.length : 0), 0), at).toBe(n);
+      expect(all.filter((b) => b.type === 'facts' && b.total), at).toHaveLength(4 - (hidden.includes('hifz') ? 2 : 0) - (hidden.includes('course-attendance') ? 1 : 0));
+    }
+    const notes = (r: WeeklyReport) => reportPages(r).flat().flatMap((b) => (b.type === 'note' ? [b.text] : [])).join('\n');
+    const text = notes(year({ facts: [...big('أ', 'hifz', {}, { sard_events: 2 }), ...big('أ', 'course')] }));
+    for (const part of ['الأرقام حتى 26 ديسمبر 2026', 'تبدأ من أكتوبر 2026', 'إفادة المراكز', '«—»', 'الخريج']) expect(text).toContain(part);
+    expect(text).not.toContain('* قيمة');
+    expect(notes(year({ facts: big('أ', 'course', {}, { c_other: 1 }) }))).toContain('* قيمة');
+  });
+
+  it('Excel على النموذج: ورقة لكل جدول ظاهر، والقيم النهائية والمجموع', async () => {
+    const r = year({ hidden: ['course-attendance', 'course:ج'], facts: [...big('أ', 'hifz', { circles: 3 }), ...big('أ', 'course', { c_reading: 5, g_reading: 11 }, { c_reading: 6 }), ...big('ب', 'course', { c_reading: 1 }), ...big('ج', 'course', { c_reading: 100 })] });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await buildAdminReportWorkbook(r).xlsx.writeBuffer()) as ArrayBuffer);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['التحفيظ', 'السرد والفعاليات', 'الدورات']);
+    const ws = wb.getWorksheet('الدورات')!;
+    expect([ws.getCell('C4').value, ws.getCell('C5').value, ws.getCell('D5').value, ws.getCell('N5').value]).toEqual(['القراءة\nالعربية', 'العدد', 'الخريجون', 'أتموا']);
+    expect(ws.getRow(6).values).toEqual([undefined, 1, 'أ', 6, 11, ...Array(12).fill(0), 0, 6, 11]);
+    expect([ws.getCell('B8').value, ws.getCell('C8').value, ws.getCell('R8').value]).toEqual(['المجموع', 7, 7]);
+    expect(wb.getWorksheet('السرد والفعاليات')!.getCell('C5').value).toBe('—');
+    expect(ws.getCell('A4').fill).toMatchObject({ fgColor: { argb: argb(BRAND.gold) } });
   });
 });
