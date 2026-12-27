@@ -6,7 +6,7 @@ import { cairoDay, longDay, PERIOD_AR, periodEnd, periodLabel, recentPeriods, SC
 import { requireSession } from '@/lib/server/session';
 import { NewReport } from './NewReport';
 
-interface Row { id: string; period_type: PeriodType; scope: Scope; week_start: string; week_end: string; status: 'draft' | 'approved'; works: number; author: string | null; printed_at: string | null; printed_by: string | null; printed_stale: boolean }
+interface Row { id: string; period_type: PeriodType; scope: Scope; week_start: string; week_end: string; status: 'draft' | 'approved'; works: number; author: string | null; printed_at: string | null; printed_by: string | null; printed_stale: boolean; version: number; facts_at: string; edits: number; can_delete: boolean }
 
 const TYPES = Object.keys(PERIOD_AR) as PeriodType[];
 const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-xs font-bold ${on ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy hover:bg-navy-50'}`;

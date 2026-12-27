@@ -1,10 +1,11 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { PdfDownload } from '@/components/PdfDownload';
-import { btnGhost, btnGold, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
+import { btnDanger, btnGhost, btnGold, btnPrimary, Card, Field, inputCls, Notice } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
-import { kindTables, pendingSteps, pendingWorks, PERIOD_AR, periodLabel, SCOPE_AR, STATUS_AR, toggleHidden, type SourceWork, type StepRow, type WeeklyReport, type WorkRow, type WorkStatus } from '@/lib/reports/weekly-admin';
+import { draftLoss, factsTime, kindTables, pendingSteps, pendingWorks, PERIOD_AR, periodLabel, SCOPE_AR, STATUS_AR, toggleHidden, type SourceWork, type StepRow, type WeeklyReport, type WorkRow, type WorkStatus } from '@/lib/reports/weekly-admin';
 import { useAction } from '@/lib/use-action';
 import { FactsTable } from './FactsTable';
 
@@ -25,6 +26,7 @@ function RowTools({ i, n, move, remove }: { i: number; n: number; move: (to: num
 
 /** نسخة التقرير تُتابَع هنا: كل عملية ترسل النسخة التي يراها المستخدم وتستلم الجديدة، فلا يمحو حفظٌ حفظَ مستخدم آخر */
 export function WeeklyEditor({ report }: { report: WeeklyReport }) {
+  const router = useRouter();
   const { busy, error, done, ready, run } = useAction();
   const [version, setVersion] = useState(report.version);
   const [summary, setSummary] = useState(report.summary ?? '');
@@ -49,6 +51,13 @@ export function WeeklyEditor({ report }: { report: WeeklyReport }) {
       success, onOk: (d) => { setVersion(d.version); onOk?.(); },
     });
   const save = () => act('save_weekly_admin_report', { p_summary: summary, p_works: works, p_next_steps: steps, p_notes: notes }, 'حُفظ التقرير', () => setDirty(false));
+
+  const remove = () => {
+    if (!window.confirm(`حذف مسودة التقرير؟ ${draftLoss({ works: report.works.length, edits: report.edits })}`)) return;
+    void run(() => rpc<{ ok: boolean }>('delete_weekly_admin_report', { p_report: report.id, p_version: version }), {
+      refresh: false, onOk: () => { setDirty(false); router.push('/reports/weekly'); router.refresh(); },
+    });
+  };
 
   const edit = <T,>(set: (fn: (rows: T[]) => T[]) => void) => ({
     patch: (i: number, p: Partial<T>) => { set((rows) => rows.map((x, k) => (k === i ? { ...x, ...p } : x))); setDirty(true); },
@@ -125,7 +134,7 @@ export function WeeklyEditor({ report }: { report: WeeklyReport }) {
         action={editable ? <button type="button" className={btnGhost} disabled={busy || !ready} onClick={() => act('refresh_weekly_admin_facts', {}, 'حُدِّثت الأرقام من الموقع، وبقيت القيم المعدّلة')}>تحديث الأرقام من الموقع</button> : undefined}
       >
         <p className="mb-4 text-xs leading-6 text-ink-muted">
-          جُلبت في {new Date(report.facts_at).toLocaleString('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' })}. التعديل هنا داخل التقرير وحده، ولا يغيّر سجلات الحضور ولا الحلقات.
+          جُلبت في {factsTime(report.facts_at)}. التعديل هنا داخل التقرير وحده، ولا يغيّر سجلات الحضور ولا الحلقات.
           {report.period_type === 'week' ? null : <> وتشمل كل ما عمل خلال {noun} ولو انتهى بعدها، وما لا مصدر له في الموقع يظهر «—» فاكتبه من إفادة المراكز.</>}
         </p>
         <div className="space-y-6">
@@ -167,6 +176,7 @@ export function WeeklyEditor({ report }: { report: WeeklyReport }) {
               ) : null}
             </>
           )}
+          {editable && report.can_delete ? <button type="button" className={`${btnDanger} ms-auto`} disabled={busy || !ready} onClick={remove}>حذف المسودة</button> : null}
         </div>
         {editable && !dirty && report.can_approve && !report.works.length ? <p className="text-xs text-ink-muted">الاعتماد بعد إضافة عمل واحد على الأقل.</p> : null}
         {!editable && report.can_approve ? (
