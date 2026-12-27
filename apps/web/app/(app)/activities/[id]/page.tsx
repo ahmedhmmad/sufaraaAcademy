@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Badge, Card, Notice, PageHeader } from '@/components/ui';
+import { SetUp } from '@/components/UpTarget';
 import { ACTIVITY_STATUS, slashDay, timeRange, type Activity } from '@/lib/activities';
 import { circleHref } from '@/lib/circle-href';
 import { can } from '@/lib/me';
@@ -42,6 +43,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
+      <SetUp href={`${circleHref(a.circle)}?tab=activities`} label={a.circle.name} />
       <PageHeader title={a.title} subtitle={`${a.kind_ar} · ${a.circle.name} · ${a.center}`} actions={<Badge tone={st.tone}>{st.label}</Badge>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
