@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { buildCoursesListWorkbook, LIST_TEXT, type ListKind } from '@/lib/reports/courses-list-xlsx';
 import { loadCirclesList } from '@/lib/server/circles-list';
+import { requireSession } from '@/lib/server/session';
 import { createSupabaseServer } from '@/lib/supabase/server';
 
 export async function GET(request: Request) {
@@ -12,7 +13,9 @@ export async function GET(request: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ code: 'unauthenticated' }, { status: 401 });
-  const rows = await loadCirclesList(supabase, kind);
+  // الدور النشط يقصّ النطاق كما في الشاشة (D167)
+  const { me } = await requireSession();
+  const rows = await loadCirclesList(supabase, me, kind);
   const today = new Date().toISOString().slice(0, 10);
   const buffer = await buildCoursesListWorkbook(rows, today, kind).xlsx.writeBuffer();
   return new NextResponse(buffer as ArrayBuffer, {

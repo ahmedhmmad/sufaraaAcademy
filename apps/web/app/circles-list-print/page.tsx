@@ -16,8 +16,8 @@ export default async function CirclesListPrint({ searchParams }: { searchParams:
   const sp = await searchParams;
   const kind: ListKind = sp.type === 'hifz' ? 'hifz' : 'course';
   const t = LIST_TEXT[kind];
-  const { supabase } = await requireSession();
-  const rows = await loadCirclesList(supabase, kind);
+  const { supabase, me } = await requireSession();
+  const rows = await loadCirclesList(supabase, me, kind);
   const cells = courseListCells(rows);
   const today = new Date().toISOString().slice(0, 10);
   const pages = paginate(cells, { first: 18, rest: 21, lastReserve: 1 });
