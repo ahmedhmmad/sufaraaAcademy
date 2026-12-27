@@ -1,6 +1,7 @@
 // صفحة الاطلاع على كتاب أو تعميم أو محضر (spec/48، D131): للمستلم القراءة والإقرار، وللإدارة متابعة الاطلاع وكشف التوقيعات.
 import { notFound } from 'next/navigation';
 import { Badge, Card, PageHeader } from '@/components/ui';
+import { SetUp } from '@/components/UpTarget';
 import { requireSession } from '@/lib/server/session';
 import { LETTER_KIND_AR, letterMessageTemplate } from '@/lib/letter-message';
 import { sendWhatsConfig } from '@/lib/server/sendwhats';
@@ -27,6 +28,7 @@ export default async function ReadLetterPage({ params }: { params: Promise<{ id:
 
   return (
     <>
+      <SetUp href={back} label={l.kind === 'minutes' ? 'المحاضر' : 'التعاميم والكتب'} />
       <PageHeader title={`${kind}: ${l.title}`} subtitle={[l.ref_number, l.subject].filter(Boolean).join(' · ')} />
       {l.status === 'cancelled' ? <div className="mb-4"><Badge tone="red">هذا {kind} ملغى</Badge></div> : null}
       <div className="space-y-6">
