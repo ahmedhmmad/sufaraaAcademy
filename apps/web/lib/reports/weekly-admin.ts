@@ -62,6 +62,8 @@ export function metricLabel(m: Metric, kind: Kind, period: PeriodType = 'week'):
   const type = COURSE_TYPES.find((t) => m === `c_${t.key}` || m === `g_${t.key}`);
   if (type) return `${type.label.replace('\n', ' ')}\n${m.startsWith('c_') ? 'العدد' : type.done}`;
   const active = period === 'week';
+  // صياغة المالك لنموذج الدورات (D292)
+  if (m === 'students' && c && !active) return `عدد الطلاب الملتحقين\nبالدورات خلال ${period === 'year' ? 'العام' : 'الشهر'}`;
   const of = period === 'year' ? 'التقارير الشهرية' : 'تقارير الشهر';
   return ({
     circles: active ? (c ? 'الدورات\nالنشطة' : 'الحلقات\nالنشطة') : c ? 'عدد\nالدورات' : 'عدد\nالحلقات',
@@ -145,10 +147,10 @@ function viewsOf(kind: Kind, period: PeriodType, hidden: string[]): View[] {
   }
   return [
     view({
-      key: 'types', title: `الدورات وخريجوها خلال ${PERIOD_AR[period].noun}`, metrics: [...TYPE_METRICS, 'other_events'], hideKey: 'course',
+      key: 'types', title: `الدورات وخريجوها خلال ${PERIOD_AR[period].noun}`, metrics: ['students', ...TYPE_METRICS, 'other_events'], hideKey: 'course',
       computed: [{ label: 'مجموع\nالدورات', get: (v) => showValue(v.circles) }, { label: 'مجموع\nالخريجين', get: (v) => showValue(add(COURSE_TYPES.map((t) => v[`g_${t.key}`]))) }],
     }),
-    view({ key: 'attendance', title: `حضور الدورات وتقاريرها ${during}`, metrics: ATTENDANCE.filter((m) => m !== 'circles'), computed: [RATE], hideKey: 'course-attendance' }),
+    view({ key: 'attendance', title: `حضور الدورات وتقاريرها ${during}`, metrics: ATTENDANCE.filter((m) => m !== 'circles' && m !== 'students'), computed: [RATE], hideKey: 'course-attendance' }),
   ];
 }
 
@@ -248,7 +250,7 @@ function chunks(p: string, max = 900): string[] {
 const workH = ({ row }: { row: WorkRow }) => Math.max(lines(row.title, 24), lines(row.details, 56)) * CELL_LINE + CELL_PAD;
 const stepH = ({ row }: { row: StepRow }) => Math.max(lines(row.title, 44), lines(row.owner, 20), lines(row.due, 16)) * CELL_LINE + CELL_PAD;
 
-/** جدول أنواع الدورات 18 عموداً: صفحته عرضية */
+/** جدول أنواع الدورات 19 عموداً: صفحته عرضية */
 export const isLandscape = (blocks: Block[]) => blocks.some((b) => b.type === 'facts' && b.view.key === 'types');
 const factHead = (v: View) => (v.key === 'types' ? TYPES_HEAD_MM : FACT_HEAD_MM);
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { argb, BRAND } from '@/lib/brand';
 import { buildAdminReportWorkbook } from './admin-report-xlsx';
-import { attendanceRate, isLandscape, kindTables, LAND_MM, METRICS, PAGE_MM, paperTitle, pendingSteps, pendingWorks, periodEnd, recentPeriods, recentWeeks, reportFileBase, reportPages, reportTitle, rowProblem, siteMoved, statusLabel, toggleHidden, weekStartOf, type Fact, type Kind, type Metric, type Values, type WeeklyReport } from './weekly-admin';
+import { attendanceRate, isLandscape, kindTables, LAND_MM, metricLabel, METRICS, PAGE_MM, paperTitle, pendingSteps, pendingWorks, periodEnd, recentPeriods, recentWeeks, reportFileBase, reportPages, reportTitle, rowProblem, siteMoved, statusLabel, toggleHidden, weekStartOf, type Fact, type Kind, type Metric, type Values, type WeeklyReport } from './weekly-admin';
 
 const facts = (center: string, kind: Kind, v: Partial<Record<Metric, number>>, edited: Partial<Record<Metric, number>> = {}): Fact[] =>
   METRICS.map((metric) => ({ center_id: center, center, kind, metric, site: v[metric] ?? 0, edited: edited[metric] ?? null, site_at_edit: metric in edited ? v[metric] ?? 0 : null, note: null, by: null, at: null }));
@@ -132,6 +132,9 @@ describe('التقرير الإداري الأسبوعي (spec/127)', () => {
     const [hifz, course] = kindTables(year({ facts: [...big('أ', 'hifz', { circles: 3 }, { sard_events: 2 }), ...big('ب', 'hifz'), ...big('أ', 'course', { c_reading: 5, c_other: 2, g_reading: 11 }, { c_reading: 6 })] }));
     expect(course!.rows[0]!.values.circles).toBe(8);
     expect(course!.views.map((v) => v.key)).toEqual(['types', 'attendance']);
+    expect(course!.views.map((v) => v.metrics.includes('students'))).toEqual([true, false]);
+    expect(metricLabel('students', 'course', 'month')).toBe('عدد الطلاب الملتحقين\nبالدورات خلال الشهر');
+    expect([metricLabel('students', 'course'), metricLabel('students', 'hifz', 'year')]).toEqual(['الطلاب\nالمنضمون', 'الطلاب\nالملتحقون']);
     expect(course!.views[0]!.computed.map((c) => c.get(course!.total))).toEqual(['8', '11']);
     expect(hifz!.rows[1]!.values.sard_events).toBeNull();
     expect([hifz!.total.sard_events, hifz!.total.sard_students]).toEqual([2, null]);
@@ -170,14 +173,15 @@ describe('التقرير الإداري الأسبوعي (spec/127)', () => {
   });
 
   it('Excel على النموذج: ورقة لكل جدول ظاهر، والقيم النهائية والمجموع', async () => {
-    const r = year({ hidden: ['course-attendance', 'course:ج'], facts: [...big('أ', 'hifz', { circles: 3 }), ...big('أ', 'course', { c_reading: 5, g_reading: 11 }, { c_reading: 6 }), ...big('ب', 'course', { c_reading: 1 }), ...big('ج', 'course', { c_reading: 100 })] });
+    const r = year({ hidden: ['course-attendance', 'course:ج'], facts: [...big('أ', 'hifz', { circles: 3 }), ...big('أ', 'course', { students: 40, c_reading: 5, g_reading: 11 }, { c_reading: 6 }), ...big('ب', 'course', { c_reading: 1 }), ...big('ج', 'course', { c_reading: 100 })] });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await buildAdminReportWorkbook(r).xlsx.writeBuffer()) as ArrayBuffer);
     expect(wb.worksheets.map((w) => w.name)).toEqual(['التحفيظ', 'السرد والفعاليات', 'الدورات']);
     const ws = wb.getWorksheet('الدورات')!;
-    expect([ws.getCell('C4').value, ws.getCell('C5').value, ws.getCell('D5').value, ws.getCell('N5').value]).toEqual(['القراءة\nالعربية', 'العدد', 'الخريجون', 'أتموا']);
-    expect(ws.getRow(6).values).toEqual([undefined, 1, 'أ', 6, 11, ...Array(12).fill(0), 0, 6, 11]);
-    expect([ws.getCell('B8').value, ws.getCell('C8').value, ws.getCell('R8').value]).toEqual(['المجموع', 7, 7]);
+    expect([ws.getCell('C4').value, ws.getCell('D4').value, ws.getCell('D5').value, ws.getCell('E5').value, ws.getCell('O5').value]).toEqual(['عدد الطلاب الملتحقين\nبالدورات خلال العام', 'القراءة\nالعربية', 'العدد', 'الخريجون', 'أتموا']);
+    expect(JSON.stringify(ws.getSheetValues())).not.toMatch(/سرد/);
+    expect(ws.getRow(6).values).toEqual([undefined, 1, 'أ', 40, 6, 11, ...Array(12).fill(0), 0, 6, 11]);
+    expect([ws.getCell('B8').value, ws.getCell('C8').value, ws.getCell('D8').value, ws.getCell('S8').value]).toEqual(['المجموع', 40, 7, 7]);
     expect(wb.getWorksheet('السرد والفعاليات')!.getCell('C5').value).toBe('—');
     expect(ws.getCell('A4').fill).toMatchObject({ fgColor: { argb: argb(BRAND.gold) } });
   });
