@@ -45,11 +45,18 @@ export interface WeeklyReport {
   status: 'draft' | 'approved'; version: number; approved_at: string | null; approved_by: string | null; reopen_reason: string | null; can_approve: boolean;
   /** آخر طباعة من مدير القسم (spec/129)، وهل تغيّر التقرير بعدها */
   printed_at: string | null; printed_by: string | null; printed_stale: boolean;
+  /** حذف المسودة والبدء من جديد (D293)، وعدد الأرقام المعدّلة التي ستُمحى */
+  can_delete: boolean; edits: number;
 }
 
 export const STATUS_AR: Record<WorkStatus, string> = { done: 'منجز', ongoing: 'مستمر', postponed: 'مؤجل' };
 /** ما طبعه مدير القسم خرج من يده، فهو بانتظار الاعتماد لا مسودة (spec/129) */
 export const statusLabel = (r: Pick<WeeklyReport, 'status' | 'printed_at'>) => (r.status === 'approved' ? 'معتمد' : r.printed_at ? 'بانتظار الاعتماد' : 'مسودة');
+/** تنبيه حذف المسودة: ما سيُمحى فعلاً (D293) */
+export function draftLoss(r: { works: number; edits: number }): string {
+  const parts = [r.works ? `الأعمال المكتوبة (${r.works})` : '', r.edits ? `الأرقام المعدّلة يدوياً (${r.edits})` : ''].filter(Boolean);
+  return `${parts.length ? `سيُحذف نهائياً كل ما كُتب في المسودة، ومنه ${parts.join(' و')}` : 'سيُحذف نهائياً كل ما كُتب في المسودة'}، ولا يمكن التراجع.`;
+}
 export const KIND_TITLE: Record<Kind, string> = { hifz: 'حلقات التحفيظ', course: 'الدورات' };
 export const SCOPE_AR: Record<Scope, string> = { both: 'التحفيظ والدورات', hifz: 'حلقات التحفيظ', course: 'الدورات' };
 export const PERIOD_AR: Record<PeriodType, { adj: string; noun: string }> = {
@@ -92,6 +99,8 @@ const DAY = new Intl.DateTimeFormat('ar-u-nu-latn', { day: 'numeric', month: 'lo
 export const longDay = (s: string) => DAY.format(at(s));
 /** يوم اللحظة بتوقيت القاهرة */
 export const cairoDay = (t: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(t));
+/** وقت جلب الأرقام بتوقيت القاهرة */
+export const factsTime = (t: string) => new Date(t).toLocaleString('ar-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' });
 export const weekLabel = (start: string, end: string) => `من السبت ${longDay(start)} إلى الجمعة ${longDay(end)}`;
 const MONTH = new Intl.DateTimeFormat('ar-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const monthLabel = (s: string) => MONTH.format(at(s));

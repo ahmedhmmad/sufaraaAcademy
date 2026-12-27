@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { argb, BRAND } from '@/lib/brand';
 import { buildAdminReportWorkbook } from './admin-report-xlsx';
-import { attendanceRate, isLandscape, kindTables, LAND_MM, metricLabel, METRICS, PAGE_MM, paperTitle, pendingSteps, pendingWorks, periodEnd, recentPeriods, recentWeeks, reportFileBase, reportPages, reportTitle, rowProblem, siteMoved, statusLabel, toggleHidden, weekStartOf, type Fact, type Kind, type Metric, type Values, type WeeklyReport } from './weekly-admin';
+import { attendanceRate, draftLoss, isLandscape, kindTables, LAND_MM, metricLabel, METRICS, PAGE_MM, paperTitle, pendingSteps, pendingWorks, periodEnd, recentPeriods, recentWeeks, reportFileBase, reportPages, reportTitle, rowProblem, siteMoved, statusLabel, toggleHidden, weekStartOf, type Fact, type Kind, type Metric, type Values, type WeeklyReport } from './weekly-admin';
 
 const facts = (center: string, kind: Kind, v: Partial<Record<Metric, number>>, edited: Partial<Record<Metric, number>> = {}): Fact[] =>
   METRICS.map((metric) => ({ center_id: center, center, kind, metric, site: v[metric] ?? 0, edited: edited[metric] ?? null, site_at_edit: metric in edited ? v[metric] ?? 0 : null, note: null, by: null, at: null }));
 const report = (p: Partial<WeeklyReport> = {}): WeeklyReport => ({
   id: 'r', period_type: 'week', scope: 'both', source_works: [], records_from: null, week_start: '2026-12-19', week_end: '2026-12-25', summary: null, notes: null, works: [], next_steps: [], previous_steps: [], hidden: [], facts: [], facts_at: '2026-12-26T10:00:00Z',
-  status: 'draft', version: 1, approved_at: null, approved_by: null, reopen_reason: null, can_approve: false, printed_at: null, printed_by: null, printed_stale: false, ...p,
+  status: 'draft', version: 1, approved_at: null, approved_by: null, reopen_reason: null, can_approve: false, printed_at: null, printed_by: null, printed_stale: false, can_delete: false, edits: 0, ...p,
 });
 
 describe('التقرير الإداري الأسبوعي (spec/127)', () => {
@@ -25,6 +25,11 @@ describe('التقرير الإداري الأسبوعي (spec/127)', () => {
     expect(paperTitle(report(printed))).toBe('التقرير الإداري الأسبوعي: حلقات التحفيظ (بانتظار الاعتماد)');
     expect(paperTitle(report({ ...printed, status: 'approved' }))).toBe('التقرير الإداري الأسبوعي: حلقات التحفيظ');
     expect(statusLabel(report({ ...printed, status: 'approved' }))).toBe('معتمد');
+  });
+
+  it('تنبيه حذف المسودة يذكر ما سيُمحى فعلاً (D293)', () => {
+    expect(draftLoss({ works: 0, edits: 0 })).toBe('سيُحذف نهائياً كل ما كُتب في المسودة، ولا يمكن التراجع.');
+    expect(draftLoss({ works: 3, edits: 2 })).toBe('سيُحذف نهائياً كل ما كُتب في المسودة، ومنه الأعمال المكتوبة (3) والأرقام المعدّلة يدوياً (2)، ولا يمكن التراجع.');
   });
 
   it('المجموع والنسبة من القيم النهائية، والمخفي مستثنى، والنوعان منفصلان', () => {
