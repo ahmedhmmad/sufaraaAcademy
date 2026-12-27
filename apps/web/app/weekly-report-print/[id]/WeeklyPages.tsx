@@ -19,6 +19,7 @@ function FactsBlock({ b }: { b: Extract<Block, { type: 'facts' }> }) {
         <thead>
           <tr>
             <th rowSpan={2} className={th}>المركز</th>
+            <th rowSpan={2} className={th}>{metricLabel('students', kind, period)}</th>
             {COURSE_TYPES.map((t) => <th key={t.key} colSpan={2} className={th}>{t.label}</th>)}
             <th rowSpan={2} className={th}>{metricLabel('other_events', kind, period)}</th>
             {computed.map((c) => <th key={c.label} rowSpan={2} className={th}>{c.label}</th>)}
