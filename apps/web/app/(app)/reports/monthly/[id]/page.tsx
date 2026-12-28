@@ -81,7 +81,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
         <Kpi label="ملاحظات المعلم" value={noted} unit={`من ${rows.length}`} hint={noted < rows.length ? 'أضف ملاحظة لكل طالب قبل الاعتماد' : 'لكل طالب ملاحظة'} icon="clipboard" accent="info" />
       </div>
 
-      <Section title="تفاصيل الطلاب" subtitle={r.status === 'approved' ? 'التقرير معتمد ولا يُعدَّل' : 'راجع الأرقام وأضف ملاحظاتك، ثم اعتمد التقرير'}>
+      <Section title="تفاصيل الطلاب" subtitle={r.status === 'approved' ? 'التقرير معتمد، ولا يُعدَّل إلا بإلغاء اعتماده' : 'راجع الأرقام وأضف ملاحظاتك، ثم اعتمد التقرير'}>
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
           <ReportEditor report={report} starts={starts} />
         </div>

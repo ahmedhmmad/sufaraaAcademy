@@ -8,13 +8,14 @@ import { rowIssues } from '@/lib/reports/circle-export';
 import { useAction } from '@/lib/use-action';
 
 export interface ReportData {
-  report: { id: string; period: string; status: string; version: number; memorization_time: string | null; approved_at: string | null; lessons_done: string | null; meetings_count: number | null };
+  report: { id: string; period: string; status: string; version: number; memorization_time: string | null; approved_at: string | null; lessons_done: string | null; meetings_count: number | null; reopen_reason: string | null };
   suggested_meetings: number;
   circle: { id: string; name: string; type: string };
   center: { id: string; name: string } | null;
   teacher: string | null;
   rows: { student_id: string; name: string; new_quarters: number; review_quarters: number; attendance_days: number; completed_quran: boolean; teacher_notes: string | null }[];
   can_manage: boolean;
+  month_ended: boolean;
   can_edit: boolean;
 }
 
@@ -92,7 +93,8 @@ function SummaryCard({ report, editable }: { report: ReportData; editable: boole
 }
 
 export function ReportEditor({ report, starts = {} }: { report: ReportData; starts?: Record<string, string> }) {
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, done, ready, run } = useAction();
+  const [reason, setReason] = useState('');
   const totals = report.rows.reduce(
     (t, r) => ({ n: t.n + r.new_quarters, v: t.v + r.review_quarters, c: t.c + (r.completed_quran ? 1 : 0) }),
     { n: 0, v: 0, c: 0 },
@@ -101,6 +103,18 @@ export function ReportEditor({ report, starts = {} }: { report: ReportData; star
   const problems = report.rows.map((r) => ({ name: r.name, issues: rowIssues(r.teacher_notes) })).filter((p) => p.issues.length);
   return (
     <div className="space-y-4">
+      {report.report.status === 'draft' && report.report.reopen_reason ? <Notice>أُلغي اعتماد التقرير: {report.report.reopen_reason}</Notice> : null}
+      {/* D295: أرقام المسودة من وقت إعدادها، فيحدّثها من يسجّل قبل المراجعة */}
+      {editable ? (
+        <button
+          type="button"
+          className={btnGhost}
+          disabled={busy || !ready}
+          onClick={() => run(() => rpc('build_monthly_report', { p_circle: report.circle.id, p_period: report.report.period }), { success: 'حُدّثت الأرقام من السجلات' })}
+        >
+          تحديث الأرقام من السجلات
+        </button>
+      ) : null}
       <SummaryCard report={report} editable={editable} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-xl bg-navy-50 p-3"><div className="text-xs text-ink-muted">الطلاب</div><b className="text-2xl tabular-nums">{report.rows.length}</b></div>
@@ -140,17 +154,36 @@ export function ReportEditor({ report, starts = {} }: { report: ReportData; star
           <button
             type="button"
             className={btnPrimary}
-            disabled={busy || !ready || problems.length > 0}
+            disabled={busy || !ready || problems.length > 0 || !report.month_ended}
             onClick={() => run(() => rpc('approve_monthly_report', { p_report: report.report.id, p_expected: report.report.version }), { success: 'اعتُمد التقرير' })}
           >
             {busy ? '…' : 'اعتماد التقرير'}
           </button>
-          {/* D173 م-3: لا يُعتمد تقرير فيه خطأ في نطاق الحفظ (بعد الاعتماد لا يُصحَّح) */}
+          {/* D173 م-3: لا يُعتمد تقرير فيه خطأ في نطاق الحفظ (بعد الاعتماد لا يُصحَّح إلا بإلغائه، D295) */}
           <span className="text-xs text-ink-muted">
-            {problems.length ? `صحّح الأخطاء أعلاه أولاً (${problems.length} طالباً): لا يُعتمد تقرير فيه خطأ.` : 'بعد الاعتماد لا يُعدَّل التقرير ولا يُعاد حسابه.'}
+            {!report.month_ended ? 'يُعتمد التقرير بعد نهاية الشهر، حتى يدخل فيه كل ما يُسجَّل.' : problems.length ? `صحّح الأخطاء أعلاه أولاً (${problems.length} طالباً): لا يُعتمد تقرير فيه خطأ.` : 'عند الاعتماد تُحدَّث الأرقام من السجلات وتثبت، ولا يُعدَّل التقرير إلا بإلغاء اعتماده.'}
           </span>
         </div>
       ) : null}
+      {report.can_manage && report.report.status === 'approved' ? (
+        <div className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
+          <div className="w-full max-w-md">
+            <Field label="سبب إلغاء الاعتماد" htmlFor="mr-reason">
+              <input id="mr-reason" maxLength={500} className={inputCls} value={reason} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+          </div>
+          <button
+            type="button"
+            className={btnGhost}
+            disabled={busy || !ready || reason.trim().length < 3}
+            onClick={() => run(() => rpc('unapprove_monthly_report', { p_report: report.report.id, p_reason: reason, p_expected: report.report.version }), { success: 'أُلغي الاعتماد وعاد التقرير مسودة', onOk: () => setReason('') })}
+          >
+            إلغاء الاعتماد
+          </button>
+          <p className="w-full text-xs text-ink-muted">يعود التقرير مسودة بملاحظاته، وتُحدَّث أرقامه من السجلات، ثم يُعتمد من جديد بعد نهاية الشهر.</p>
+        </div>
+      ) : null}
+      {done ? <Notice kind="success">{done}</Notice> : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
     </div>
   );
