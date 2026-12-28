@@ -62,6 +62,14 @@ export function renderOrigin(requestUrl: string): string {
   return `http://127.0.0.1:${process.env.PORT || '3000'}`;
 }
 
+/** لماذا لم تُفتح صفحة الطباعة: null إن فُتحت. من لم يحدّث بياناته يُحوَّل إلى /complete-profile (D277)، فيُقال له ذلك لا «لا صلاحية» */
+export function printBlock(status: number, landedPath: string, wantedPath: string): { status: 403 | 404; reason?: string } | null {
+  if (status === 404) return { status: 404 };
+  if (landedPath === '/complete-profile') return { status: 403, reason: 'teacher_profile_pending' };
+  if (status >= 400 || !landedPath.startsWith(wantedPath)) return { status: 403 };
+  return null;
+}
+
 /** يرسم مسار طباعة (مُتحقَّق منه بـ safePrintPath) إلى PDF بكوكيز جلسة المستخدم */
 export async function renderPrintPdf(origin: string, path: string, cookies: { name: string; value: string }[]): Promise<{ pdf: Uint8Array; name: string }> {
   const batch = isBatchPrint(path);
@@ -77,7 +85,8 @@ export async function renderPrintPdf(origin: string, path: string, cookies: { na
     // خطأ في الصفحة نفسها ليس منعاً: يصل المستخدم «تعذّر إنشاء الملف»
     if (status >= 500) throw new Error(`print page status ${status}`);
     // لا يحق له الصفحة أو انتهت جلسته (حُوِّل إلى الدخول)
-    if (status >= 400 || !new URL(page.url()).pathname.startsWith(path.split('?')[0]!)) throw Object.assign(new Error('forbidden'), { status: status === 404 ? 404 : 403 });
+    const block = printBlock(status, new URL(page.url()).pathname, path.split('?')[0]!);
+    if (block) throw Object.assign(new Error('forbidden'), block);
     await page.waitForSelector('html[data-pdf-ready="1"]', { state: 'attached', timeout: batch ? BATCH_TIMEOUT : READY_TIMEOUT });
     const name = (await page.evaluate(() => document.documentElement.dataset.pdfName || document.title)) || 'تقرير';
     const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });

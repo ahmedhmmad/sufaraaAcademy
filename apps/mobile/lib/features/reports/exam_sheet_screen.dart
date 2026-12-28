@@ -9,6 +9,7 @@ import '../../core/offline_actions.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../exams/course_exam_screens.dart' show CourseExamScreen, courseExamsProvider;
 import 'program_exam.dart';
 
 /// معاينة المجموع في الشاشة بنفس صيغة compute_exam_result في الخادم (للعرض فقط؛ المعتمد ما يحسبه الخادم).
@@ -37,6 +38,8 @@ class ExamSheetScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(examSheetProvider(id));
+    // اختبار دورة ليس قيد الرصد (من إشعار مثلاً): صفحته بحالته بدل رسالة خطأ
+    if (data.hasError && (ref.watch(courseExamsProvider).value ?? const []).any((e) => e['id'] == id && e['status'] != 'scoring')) return CourseExamScreen(id: id);
     return Scaffold(
       body: Column(children: [
         AppHeader(title: 'رصد اختبار', onBack: () => context.pop()),
@@ -82,8 +85,9 @@ class ExamSheetScreen extends ConsumerWidget {
                               )
                           : null,
                     ),
-                  if (exam['kind'] == 'program_final' && scoring)
-                    _SubmitProgramExam(
+                  if ((exam['kind'] == 'program_final' || '${exam['kind']}'.startsWith('course')) && scoring)
+                    _SubmitExam(
+                      course: exam['kind'] != 'program_final',
                       examId: id,
                       version: (exam['version'] as num?)?.toInt() ?? 1,
                       rows: rows,
@@ -99,19 +103,20 @@ class ExamSheetScreen extends ConsumerWidget {
   }
 }
 
-/// «إرسال الكشف» لاختبار البرنامج (spec/107): بعد رصد الجميع وإرسال درجاتهم من الجهاز؛ يحتاج اتصالاً.
-class _SubmitProgramExam extends ConsumerStatefulWidget {
-  const _SubmitProgramExam({required this.examId, required this.version, required this.rows, required this.offline});
+/// «إرسال الكشف» لاختبار البرنامج (spec/107)، و«إنهاء الرصد» لاختبار الدورة (D296): بعد رصد الجميع وإرسال درجاتهم من الجهاز؛ يحتاج اتصالاً.
+class _SubmitExam extends ConsumerStatefulWidget {
+  const _SubmitExam({required this.course, required this.examId, required this.version, required this.rows, required this.offline});
+  final bool course;
   final String examId;
   final int version;
   final List<Map<String, dynamic>> rows;
   final bool offline;
 
   @override
-  ConsumerState<_SubmitProgramExam> createState() => _SubmitProgramExamState();
+  ConsumerState<_SubmitExam> createState() => _SubmitExamState();
 }
 
-class _SubmitProgramExamState extends ConsumerState<_SubmitProgramExam> {
+class _SubmitExamState extends ConsumerState<_SubmitExam> {
   bool _busy = false;
   String? _error;
 
@@ -122,7 +127,7 @@ class _SubmitProgramExamState extends ConsumerState<_SubmitProgramExam> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('إرسال الكشف إلى مشرف المركز'),
+        title: Text(widget.course ? 'إنهاء الرصد وإرسال النتائج' : 'إرسال الكشف إلى مشرف المركز'),
         content: Text('ناجحون: ${summary.passed.length}\nراسبون: ${summary.failed.length}\nلا يُعدَّل الرصد بعد الإرسال.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
@@ -136,11 +141,16 @@ class _SubmitProgramExamState extends ConsumerState<_SubmitProgramExam> {
       _error = null;
     });
     try {
-      await ref.read(apiProvider).submitProgramExam(widget.examId, widget.version);
+      if (widget.course) {
+        await ref.read(apiProvider).setExamStatus(widget.examId, 'scored', widget.version);
+        ref.invalidate(courseExamsProvider);
+      } else {
+        await ref.read(apiProvider).submitProgramExam(widget.examId, widget.version);
+      }
       ref.invalidate(examsToScoreProvider);
       await ref.read(syncProvider.notifier).syncNow(force: true);
       if (mounted) {
-        showToast(context, 'أُرسل الكشف إلى مشرف المركز');
+        showToast(context, widget.course ? 'أُرسلت النتائج إلى مشرف المركز' : 'أُرسل الكشف إلى مشرف المركز');
         context.pop();
       }
     } catch (e) {
@@ -157,7 +167,7 @@ class _SubmitProgramExamState extends ConsumerState<_SubmitProgramExam> {
     ]);
     final pending = widget.rows.any((r) => (r['result'] as Map?)?['pending'] == true);
     final String? hint = widget.offline
-        ? 'يحتاج اتصالاً: إرسال الكشف عبر الإنترنت'
+        ? 'يحتاج اتصالاً: الإرسال عبر الإنترنت'
         : pending
             ? 'درجات بانتظار الإرسال من الجهاز، انتظر اكتمال المزامنة'
             : summary.missing.isNotEmpty
@@ -168,7 +178,7 @@ class _SubmitProgramExamState extends ConsumerState<_SubmitProgramExam> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (hint != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(hint, style: const TextStyle(color: Brand.inkMuted))),
         if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: TextStyle(color: StatusColors.bad.fg))),
-        PrimaryButton(label: 'إرسال الكشف', icon: Icons.send, busy: _busy, onPressed: hint == null ? _send : null),
+        PrimaryButton(label: widget.course ? 'إنهاء الرصد وإرسال النتائج' : 'إرسال الكشف', icon: Icons.send, busy: _busy, onPressed: hint == null ? _send : null),
       ]),
     );
   }
@@ -237,6 +247,7 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
 
   /// اختبار البرنامج بلجنة: درجة واحدة من 100 والتقدير من حدود القالب (بلا أخطاء ولا تنبيهات).
   bool get _isProgram => widget.exam['kind'] == 'program_final';
+  bool get _isCourse => '${widget.exam['kind']}'.startsWith('course');
 
   @override
   void initState() {
@@ -301,7 +312,7 @@ class _ScoreSheetState extends ConsumerState<_ScoreSheet> {
     final preview = previewExamTotal(_snapshot, _values, _mistakes, _hesitations);
     final passMark = ((_snapshot['criteria'] as Map?)?['pass_mark'] as num?) ?? 60;
     final bands = (_snapshot['grade_bands'] as List? ?? const []).cast<Map<String, dynamic>>();
-    final programResult = _isProgram ? gradeFromBands(preview.total, bands, passMark) : null;
+    final programResult = _isProgram || _isCourse ? gradeFromBands(preview.total, bands, passMark) : null;
     final pen = (_snapshot['criteria'] as Map?)?['penalties'] as Map?;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),

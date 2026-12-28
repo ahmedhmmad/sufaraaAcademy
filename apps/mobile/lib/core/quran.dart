@@ -29,6 +29,10 @@ class Quran {
   final List<Surah> surahs;
   final int totalAyahs;
 
+  /// السور بترتيب قائمة الاختيار (D296): «تصاعدي» (desc) من الناس إلى الفاتحة، وغيره من الفاتحة إلى الناس.
+  /// للعرض وحده؛ الوصول برقم السورة يبقى من [surahs].
+  List<Surah> surahsFor(String? direction) => direction == 'desc' ? surahs.reversed.toList() : surahs;
+
   /// صفحة كل آية في مصحف المدينة من ref.quran_ayahs (D174)، وعدد آيات كل صفحة؛ فارغة إن لم يُحمَّل الملف
   final List<int> _pageOf;
   final List<int> _onPage;

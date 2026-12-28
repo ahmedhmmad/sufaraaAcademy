@@ -87,12 +87,11 @@ select is(pg_temp.err(format($$select public.set_course_exam_items(%L, 99, null)
 select pg_temp.login('04');
 select is(pg_temp.err(format($$select public.set_course_exam_items(%L, 1, null)$$, (pg_temp.ex('مقسم')).id)), 'forbidden|exams.create', 'وغيرها لا');
 select pg_temp.login('02');
-select lives_ok($$select public.review_exam((pg_temp.ex('مقسم')).id, true, (pg_temp.ex('مقسم')).version)$$, 'المشرفة تعتمد الإنشاء');
+select is((pg_temp.ex('مقسم')).status, 'scheduled', 'جاهز بلا اعتماد إنشاء (D296)');
 select pg_temp.login('03');
-select is(pg_temp.err(format($$select public.set_course_exam_items(%L, %s, null)$$, (pg_temp.ex('مقسم')).id, (pg_temp.ex('مقسم')).version)), 'forbidden|exams.create', 'وبعده لا تعدّل المعلمة');
+select is(pg_temp.err(format($$select public.set_course_exam_items(%L, %s, null)$$, (pg_temp.ex('مقسم')).id, (pg_temp.ex('مقسم')).version)), 'ok', 'وتبقى المعلمة تعدّل حتى يبدأ الرصد');
 select pg_temp.login('02');
 select lives_ok($$select public.set_course_exam_items((pg_temp.ex('مقسم')).id, (pg_temp.ex('مقسم')).version, '[{"label":"الاختبار النظري","max":30},{"label":"الاختبار العملي","max":60},{"label":"الالتزام","max":10}]')$$, 'والمشرفة تعدّل');
-select pg_temp.go('مقسم', 'scheduled');
 select pg_temp.go('مقسم', 'scoring');
 select is(pg_temp.err(format($$select public.set_course_exam_items(%L, %s, null)$$, (pg_temp.ex('مقسم')).id, (pg_temp.ex('مقسم')).version)), 'invalid_state|exam_items_locked', 'وتُقفل بعد بدء الرصد');
 

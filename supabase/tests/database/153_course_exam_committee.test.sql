@@ -74,17 +74,17 @@ select is(pg_temp.mk('وحدها', '{a0000000-0000-0000-0000-000000000003}'), 'o
 select is(pg_temp.mk('خارجي', '{}', '{ "د. ضيفة" }'), 'ok', 'أسماء خارجية فقط');
 select is((pg_temp.ex('خارجي')).examiner_id, 'a0000000-0000-0000-0000-000000000003'::uuid, 'وترصد عنها معلمة الدورة');
 select is(pg_temp.mk('النهائي', '{a0000000-0000-0000-0000-000000000003,a0000000-0000-0000-0000-000000000004}', '{"د. ضيفة"}'), 'ok', 'لجنة من مركزين واسم خارجي');
-select is((pg_temp.ex('النهائي')).status, 'pending_approval', 'إنشاء المعلمة بانتظار المشرفة');
-select is(pg_temp.ntf('04', 'exam_assigned'), 0, 'لا إشعار للجنة قبل الاعتماد');
+select is((pg_temp.ex('النهائي')).status, 'scheduled', 'إنشاء المعلمة جاهز بلا انتظار (D296)');
+select is(pg_temp.ntf('04', 'exam_assigned'), 1, 'والعضو يُشعَر فوراً');
 
 -- المشرفة تعتمد الإنشاء بعد تعديل اللجنة
 select pg_temp.login('04');
 select is(pg_temp.err(format($$select public.set_course_exam_committee(%L, '{a0000000-0000-0000-0000-000000000004}', 1)$$, (pg_temp.ex('النهائي')).id)), 'forbidden|exams.create', 'العضو لا يغيّر اللجنة');
 select pg_temp.login('02');
 select lives_ok($$select public.set_course_exam_committee((pg_temp.ex('النهائي')).id, '{a0000000-0000-0000-0000-000000000003,a0000000-0000-0000-0000-000000000005}', (pg_temp.ex('النهائي')).version, '{"د. ضيفة"}')$$, 'المشرفة تعدّل اللجنة');
-select lives_ok($$select public.review_exam((pg_temp.ex('النهائي')).id, true, (pg_temp.ex('النهائي')).version)$$, 'وتعتمد الإنشاء');
+select is((pg_temp.ex('النهائي')).status, 'scheduled', 'وتعديلها لا يغيّر الحالة');
 select is(pg_temp.ntf('05', 'exam_assigned'), 1, 'العضو من المركز الآخر يُشعَر');
-select lives_ok($$select public.set_exam_status((pg_temp.ex('النهائي')).id, 'scheduled', (pg_temp.ex('النهائي')).version)$$, 'الجدولة');
+select is(pg_temp.err(format($$select public.review_exam(%L, true, %s)$$, (pg_temp.ex('النهائي')).id, (pg_temp.ex('النهائي')).version)), 'invalid_state|exam_not_pending_approval', 'ولا خطوة اعتماد إنشاء');
 
 -- عضو من مركز آخر يرصد؛ والمستبعد لا
 select pg_temp.login('04');

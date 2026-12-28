@@ -87,8 +87,6 @@ select throws_ok($$select public.admin_staff_wa_claim('b')$$, '42501', null, 'و
 select pg_temp.login('03');
 select lives_ok($$select public.create_course_exam('c1000000-0000-0000-0000-000000000001', 'النهائي', 'course_final', null, '{a0000000-0000-0000-0000-000000000003}', '{}', now())$$, 'اختبار الدورة');
 select pg_temp.login('02');
-select public.review_exam((pg_temp.ex('النهائي')).id, true, (pg_temp.ex('النهائي')).version);
-select pg_temp.go('النهائي', 'scheduled');
 select pg_temp.login('03');
 select pg_temp.go('النهائي', 'scoring');
 select public.submit_exam_scores((pg_temp.ex('النهائي')).id, '[{"student_id":"51000000-0000-0000-0000-000000000011","scores":{"total":96}},{"student_id":"51000000-0000-0000-0000-000000000012","scores":{"total":30}},{"student_id":"51000000-0000-0000-0000-000000000013","scores":{"total":70}}]');

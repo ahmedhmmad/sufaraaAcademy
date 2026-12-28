@@ -120,7 +120,7 @@ class _OpenRequestState extends ConsumerState<_OpenRequest> {
     return CardBox(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Expanded(child: Text('طلب نقل قائم', style: TextStyle(color: Brand.navy, fontSize: 17, fontWeight: FontWeight.w800))),
+          Expanded(child: Text(r['kind'] == 'join' ? 'طلب ضم إلى دورة' : 'طلب نقل قائم', style: const TextStyle(color: Brand.navy, fontSize: 17, fontWeight: FontWeight.w800))),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(color: Brand.goldSoft, borderRadius: BorderRadius.circular(20)),

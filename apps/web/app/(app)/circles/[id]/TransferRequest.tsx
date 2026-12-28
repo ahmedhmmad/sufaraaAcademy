@@ -49,7 +49,7 @@ export function TransferRequestButton({ enrollmentId, studentName, targets, pend
 }
 
 export interface TransferRequestRow {
-  id: string; status: 'pending' | 'pending_target' | 'approved' | 'rejected' | 'cancelled' | 'void'; from: string; to: string; program: string | null; reason: string;
+  id: string; kind?: 'transfer' | 'join'; status: 'pending' | 'pending_target' | 'approved' | 'rejected' | 'cancelled' | 'void'; from: string; to: string; program: string | null; reason: string;
   requested_by: string | null; requested_at: string; decided_by: string | null; decided_at: string | null; note: string | null; mine: boolean; can_decide: boolean;
   student_id: string; student: string; from_center: string; to_center: string; cross_center: boolean; from_decided_by: string | null; from_decided_at: string | null;
 }
@@ -58,6 +58,10 @@ const ST: Record<TransferRequestRow['status'], { label: string; tone: 'gold' | '
   cancelled: { label: 'ألغاه المعلم', tone: 'gray' }, void: { label: 'سقط', tone: 'gray' },
 };
 
+/** الضم إلى دورة (D296): الطالب يبقى في مركزه وحلقته، فلا يقال «نُقل» */
+const JOIN_LABEL: Partial<Record<TransferRequestRow['status'], string>> = { pending: 'ينتظر مشرف مركز الطالب', pending_target: 'ينتظر مشرف مركز الدورة', approved: 'انضم إلى الدورة' };
+const isJoin = (r: TransferRequestRow) => r.kind === 'join';
+
 function Decide({ r }: { r: TransferRequestRow }) {
   const { busy, error, ready, run } = useAction();
   return (
@@ -65,8 +69,8 @@ function Decide({ r }: { r: TransferRequestRow }) {
       {r.can_decide ? (
         <>
           <button type="button" className={btnPrimary} disabled={busy || !ready}
-            onClick={() => window.confirm(`اعتماد نقل ${r.student} من «${r.from}» إلى «${r.to}»${r.cross_center ? ` في ${r.to_center}` : ''}؟`) && run(() => rpc('decide_transfer_request', { p_id: r.id, p_approve: true }), { success: r.cross_center && r.status === 'pending' ? 'أُرسل للمركز المستقبِل' : 'نُقل الطالب' })}>
-            اعتماد النقل
+            onClick={() => window.confirm(isJoin(r) ? `الموافقة على ضم ${r.student} (${r.from_center}) إلى دورة «${r.to}» في ${r.to_center}؟ يبقى في مركزه وحلقته.` : `اعتماد نقل ${r.student} من «${r.from}» إلى «${r.to}»${r.cross_center ? ` في ${r.to_center}` : ''}؟`) && run(() => rpc('decide_transfer_request', { p_id: r.id, p_approve: true }), { success: r.cross_center && r.status === 'pending' ? (isJoin(r) ? 'سُجّلت موافقتك' : 'أُرسل للمركز المستقبِل') : isJoin(r) ? 'انضم الطالب إلى الدورة' : 'نُقل الطالب' })}>
+            {isJoin(r) ? 'الموافقة على الضم' : 'اعتماد النقل'}
           </button>
           <button type="button" className={btnDanger} disabled={busy || !ready}
             onClick={() => { const n = window.prompt('سبب الرفض (يُبلَّغ به مقدّم الطلب):'); if (n) void run(() => rpc('decide_transfer_request', { p_id: r.id, p_approve: false, p_note: n }), { success: 'رُفض الطلب' }); }}>
@@ -90,7 +94,8 @@ export function TransferRequests({ rows, withStudent = false }: { rows: Transfer
       {rows.map((r) => (
         <li key={r.id} className={`rounded-xl border p-3 text-sm ${open(r) ? 'border-gold bg-gold-soft' : 'border-line bg-white'}`}>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={ST[r.status].tone}>{ST[r.status].label}</Badge>
+            {isJoin(r) ? <Badge tone="gold">ضم إلى دورة</Badge> : null}
+            <Badge tone={ST[r.status].tone}>{(isJoin(r) && JOIN_LABEL[r.status]) || ST[r.status].label}</Badge>
             {withStudent ? (
               // المركز المستقبِل لا يرى الطالب قبل نقله، فاسمه بلا رابط
               r.status === 'pending_target' && r.can_decide ? (
@@ -100,7 +105,7 @@ export function TransferRequests({ rows, withStudent = false }: { rows: Transfer
               )
             ) : null}
             <b className="text-navy">{r.from} ← {r.to}</b>
-            {r.cross_center ? <span className="font-bold text-gold-700">({r.from_center} ← {r.to_center})</span> : null}
+            {r.cross_center ? <span className="font-bold text-gold-700">({isJoin(r) ? r.to_center : `${r.from_center} ← ${r.to_center}`})</span> : null}
             {r.program ? <span className="text-ink-muted">· تحفيظ - {r.program}</span> : null}
           </div>
           <p className="mt-1 text-ink">السبب: {r.reason}</p>

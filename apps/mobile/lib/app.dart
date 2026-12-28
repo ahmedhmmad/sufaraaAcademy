@@ -16,6 +16,8 @@ import 'features/messages/conversation_screen.dart';
 import 'features/messages/messages_screen.dart';
 import 'features/messages/notifications_screen.dart';
 import 'features/reports/exam_sheet_screen.dart';
+import 'features/courses/course_requests_screen.dart';
+import 'features/exams/course_exam_screens.dart';
 import 'features/exams/exams_screen.dart';
 import 'features/reports/program_exam_create_screen.dart';
 import 'features/reports/monthly_report_screen.dart';
@@ -134,6 +136,16 @@ final _router = GoRouter(
     GoRoute(path: '/conversation/:id', builder: (_, s) => ConversationScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/report/:id', builder: (_, s) => MonthlyReportScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/exam/new', builder: (_, _) => const ProgramExamCreateScreen()),
+    // الدورات (D296): طلب الفتح واختبار الدورة
+    GoRoute(path: '/course-requests', builder: (_, _) => const CourseRequestsScreen()),
+    GoRoute(path: '/course-requests/new', builder: (_, _) => const CourseRequestFormScreen()),
+    GoRoute(
+      path: '/course-requests/:id',
+      builder: (_, s) => CourseRequestScreen(id: s.pathParameters['id']!),
+      routes: [GoRoute(path: 'edit', builder: (_, s) => CourseRequestFormScreen(id: s.pathParameters['id']!))],
+    ),
+    GoRoute(path: '/course-exam/new', builder: (_, _) => const CourseExamCreateScreen()),
+    GoRoute(path: '/course-exam/:id', builder: (_, s) => CourseExamScreen(id: s.pathParameters['id']!)),
     GoRoute(path: '/exams', builder: (_, _) => const ExamsScreen()),
     GoRoute(path: '/exam/:id', builder: (_, s) => ExamSheetScreen(id: s.pathParameters['id']!)),
     GoRoute(

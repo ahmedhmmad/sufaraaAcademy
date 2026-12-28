@@ -94,6 +94,50 @@ class OfflineActions {
     await _done();
   }
 
+  /// D296: أسبوع الدورة كاملاً (record_course_week). حفظ ثانٍ للأسبوع نفسه قبل إرسال الأول يستبدل حمولته، وبعد إرساله يُصفّ بعده.
+  Future<void> saveCourseWeek({
+    required String circleId,
+    required String weekEnd,
+    required String lessons,
+    required int? surah,
+    required int sessions,
+    required List<({String studentId, int present, int absent, String? note})> items,
+  }) async {
+    final store = await _store;
+    final views = await _views;
+    final prev = views.courseWeekOps(circleId, weekEnd).lastOrNull;
+    Map<String, dynamic> payload({required int? base, required bool chained}) => {
+          'p_circle': circleId,
+          'p_week_end': weekEnd,
+          'p_lessons': lessons.trim(),
+          'p_surah': surah,
+          'p_sessions': sessions,
+          'p_base_version': base,
+          'p_items': [
+            for (final i in items)
+              {
+                'student_id': i.studentId,
+                'days_present': i.present,
+                'days_absent': i.absent,
+                'note': i.note,
+                // بعد حفظ سابق لم تصل لقطته: إصدار الأسبوع وحده يحرس التعارض
+                if (!chained) 'base_version': ?views.weeklyVersion(circleId, weekEnd, i.studentId),
+              },
+          ],
+        };
+    final fresh = payload(base: views.courseWeekVersion(circleId, weekEnd), chained: false);
+    if (prev == null) {
+      await store.enqueue(OutboxOp.courseWeek, fresh, circleId: circleId, workDate: weekEnd);
+    } else {
+      // يبقى إصدار الأساس كما قرأه الحفظ السابق، فهو ما سيراه الخادم أولاً
+      final merged = {...payload(base: null, chained: true), 'p_base_version': prev.payload['p_base_version']};
+      if (!await store.rewriteUnsent(prev.opId, merged)) {
+        await store.enqueue(OutboxOp.courseWeek, payload(base: nextCourseWeekVersion(prev), chained: true), circleId: circleId, workDate: weekEnd);
+      }
+    }
+    await _done();
+  }
+
   /// D243: تغيير حالة تسجيل طالب في حلقة المعلم، مباشرة دون موافقة (يُبلَّغ المشرف من الخادم).
   /// [expectedReturn] للإجازة المؤقتة فقط (أقل من شهر، ويتحقق الخادم).
   Future<void> setEnrollmentState({
@@ -292,6 +336,15 @@ class OfflineActions {
               'base_version': ?views.weeklyVersion(op.circleId!, op.workDate!, it['student_id'] as String),
             },
         ];
+      case OutboxOp.courseWeek:
+        p['p_base_version'] = views.courseWeekVersion(op.circleId!, op.workDate!);
+        p['p_items'] = [
+          for (final it in ((p['p_items'] as List?) ?? const []).cast<Map>())
+            {
+              ...(Map<String, dynamic>.of(it.cast<String, dynamic>())..remove('base_version')),
+              'base_version': ?views.weeklyVersion(op.circleId!, op.workDate!, it['student_id'] as String),
+            },
+        ];
       case OutboxOp.workVoid || OutboxOp.workUpdate:
         if (p['p_work'] is String) p['p_expected_version'] = views.workVersion(p['p_work'] as String);
       case OutboxOp.examScores:
@@ -330,5 +383,9 @@ class OfflineActions {
     await _done();
   }
 }
+
+/// إصدار سجل الأسبوع بعد تطبيق [op]: من إيصال الخادم، وإلا المتوقع (1 للجديد، والأساس + 1 للتعديل)
+int nextCourseWeekVersion(OutboxOp op) =>
+    ((op.result?['row'] as Map?)?['version'] as num?)?.toInt() ?? ((op.payload['p_base_version'] as num?)?.toInt() ?? 0) + 1;
 
 final offlineActionsProvider = Provider<OfflineActions>(OfflineActions.new);

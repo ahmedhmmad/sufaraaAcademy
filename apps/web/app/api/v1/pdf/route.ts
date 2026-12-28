@@ -48,8 +48,8 @@ export async function GET(request: NextRequest) {
     });
   } catch (e) {
     if (e instanceof PdfBusyError) return fail(429, 'rate_limited', 'pdf_busy');
-    const status = (e as { status?: number }).status;
-    if (status === 403 || status === 404) return fail(status, status === 404 ? 'not_found' : 'forbidden');
+    const { status, reason } = e as { status?: number; reason?: string };
+    if (status === 403 || status === 404) return fail(status, status === 404 ? 'not_found' : 'forbidden', reason);
     console.error('pdf render failed', path, e);
     return fail(500, 'internal', 'pdf_render_failed');
   }

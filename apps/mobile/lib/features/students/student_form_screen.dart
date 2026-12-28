@@ -87,9 +87,13 @@ class _AddStudentState extends ConsumerState<_AddStudent> {
       Padding(
         padding: const EdgeInsets.fromLTRB(17, 8, 17, 4),
         child: SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('طالب جديد'), icon: Icon(Icons.person_add_alt)),
-            ButtonSegment(value: true, label: Text('طالب مسجَّل سابقاً'), icon: Icon(Icons.badge_outlined)),
+          segments: [
+            const ButtonSegment(value: false, label: Text('طالب جديد'), icon: Icon(Icons.person_add_alt)),
+            ButtonSegment(
+              value: true,
+              label: Text(circles.any((c) => c['type'] == 'course') ? 'من طلاب المراكز' : 'طالب مسجَّل سابقاً'),
+              icon: const Icon(Icons.badge_outlined),
+            ),
           ],
           selected: {_existing},
           showSelectedIcon: false,
@@ -369,10 +373,18 @@ class _FormState extends ConsumerState<_Form> {
         _F(
           'اتجاه الحفظ',
           _drop<String>(_direction, const {'asc': 'تنازلي (من سورة الفاتحة نزولاً)', 'desc': 'تصاعدي (من سورة الناس صعوداً)'},
-              locked ? null : (v) => setState(() => _direction = v ?? 'asc')),
+              locked ? null : (v) => setState(() {
+                    _direction = v ?? 'asc';
+                    // جزء البداية يتبع الطرف الجديد إن كان على الطرف الآخر، وغيره يبقى كما اختاره المعلم
+                    if (_direction == 'desc' && _startJuz == 1) {
+                      _startJuz = 30;
+                    } else if (_direction == 'asc' && _startJuz == 30) {
+                      _startJuz = 1;
+                    }
+                  })),
         ),
         _F('جزء البداية', _drop<int>(_startJuz, {for (var j = 1; j <= 30; j++) j: 'الجزء $j'}, locked ? null : (v) => setState(() => _startJuz = v ?? 1))),
-        _F('آخر سورة وصلها', _drop<int?>(_lastSurah, {null: '— لم يُحدَّد —', for (final s in Quran.instance.surahs) s.number: '${s.number}. ${s.name}'},
+        _F('آخر سورة وصلها', _drop<int?>(_lastSurah, {null: '— لم يُحدَّد —', for (final s in Quran.instance.surahsFor(_direction)) s.number: '${s.number}. ${s.name}'},
             locked ? null : (v) => setState(() => _lastSurah = v))),
         if (_lastSurah != null)
           _F('آخر آية وصلها', TextField(controller: _lastAyah, enabled: !locked, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly])),

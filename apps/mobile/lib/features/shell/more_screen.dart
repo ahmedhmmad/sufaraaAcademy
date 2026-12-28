@@ -7,6 +7,7 @@ import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/privacy_policy_link.dart';
 import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
+import '../courses/course_requests_screen.dart' show courseRequestCentersProvider;
 import '../home/home_screen.dart' show StudentAvatar;
 import 'account_screen.dart';
 import 'top_bar.dart';
@@ -27,8 +28,11 @@ class MoreScreen extends ConsumerWidget {
     final queued = ref.watch(syncProvider).queued;
     // D191: افتتاح حلقة تحفيظ (D186) هنا بدل شاشة الطلاب، لمن يعيد له الخادم مراكز
     final canOpen = ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false;
+    // D296: طلب فتح دورة لمعلمي الدورات وحدهم (الخادم يعيد لهم مراكزهم)
+    final canRequestCourse = ref.watch(courseRequestCentersProvider).value?.isNotEmpty ?? false;
     final links = <(IconData, String, String)>[
       if (canOpen) (Icons.add_circle_outline, 'افتتاح حلقة تحفيظ', '/open-circle'),
+      if (canRequestCourse) (Icons.co_present_outlined, 'طلبات فتح الدورات', '/course-requests'),
       (Icons.contact_page_outlined, 'بياناتي', '/my-profile'),
       (Icons.bar_chart_rounded, 'التقارير', '/reports'),
       (Icons.quiz_outlined, 'الاختبارات', '/exams'),

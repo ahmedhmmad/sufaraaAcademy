@@ -49,17 +49,15 @@ set local role authenticated;
 select pg_temp.login('03');
 select public.create_course_exam('c1000000-0000-0000-0000-000000000001', 'النهائي', 'course_final', null, '{a0000000-0000-0000-0000-000000000003}', '{}', now());
 
--- 1) اعتماد الإنشاء: مشرفة المركز وحدها
+-- 1) الإنشاء لا ينتظر أحداً (D296)
 select pg_temp.login('02');
-select is(pg_temp.pending('exam'), 1, 'الإنشاء عند مشرفة المركز');
+select is(pg_temp.pending('exam'), 0, 'الإنشاء لا يظهر عند مشرفة المركز');
 select pg_temp.login('06');
 select is(pg_temp.pending('exam'), 0, 'لا عند مشرف الدورات');
 select pg_temp.login('01');
 select is(pg_temp.pending('exam'), 0, 'ولا عند مدير الأكاديمية');
 
 select pg_temp.login('02');
-select public.review_exam((pg_temp.ex()).id, true, (pg_temp.ex()).version);
-select pg_temp.go('scheduled');
 select pg_temp.login('03');
 select pg_temp.go('scoring');
 select public.submit_exam_scores((pg_temp.ex()).id, '[{"student_id":"51000000-0000-0000-0000-000000000011","scores":{"total":96}}]');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/config.dart';
+import '../core/profile_gate.dart';
 import '../core/snapshot_delta.dart';
 import '../core/errors.dart';
 
@@ -157,6 +159,47 @@ class TeacherApi {
 
   Future<List<dynamic>> submitExamScores(String examId, List<Map<String, dynamic>> items) async =>
       (await _rpc<Object?>('submit_exam_scores', {'p_exam': examId, 'p_items': items}) as List?) ?? const [];
+
+  static List<Map<String, dynamic>> _rows(Object? v) => ((v as List?) ?? const []).cast<Map<String, dynamic>>();
+
+  // الدورات (D296، spec/130): طلب الفتح، وطلاب الدورة، واختبارها
+  Future<List<Map<String, dynamic>>> courseRequestOptions() async => _rows(await _rpc<Object?>('course_request_options'));
+  Future<List<Map<String, dynamic>>> myCourseRequests() async => _rows(await _rpc<Object?>('my_course_requests'));
+  Future<Map<String, dynamic>> courseRequest(String id) => _rpc<Map<String, dynamic>>('get_course_request', {'p_id': id});
+  Future<Map<String, dynamic>> submitCourseRequest(Map<String, dynamic> args) => _rpc<Map<String, dynamic>>('submit_course_request', args);
+  Future<Object?> cancelCourseRequest(String id) => _rpc<Object?>('cancel_course_request', {'p_id': id});
+
+  Future<Map<String, dynamic>> courseCenterStudents(String circleId, String query) =>
+      _rpc<Map<String, dynamic>>('course_center_students', {'p_circle': circleId, 'p_query': query.trim().isEmpty ? null : query.trim()});
+  Future<Object?> enrollCourseStudents(String circleId, List<String> students) =>
+      _rpc<Object?>('enroll_course_students', {'p_circle': circleId, 'p_students': students});
+  Future<Object?> requestCourseJoin(String circleId, String studentId, String reason) =>
+      _rpc<Object?>('request_course_join', {'p_circle': circleId, 'p_student': studentId, 'p_reason': reason});
+
+  Future<List<Map<String, dynamic>>> myCourseExams() async => _rows(await _rpc<Object?>('my_course_exams'));
+  Future<List<Map<String, dynamic>>> courseExamStaff(String circleId) async => _rows(await _rpc<Object?>('course_exam_staff', {'p_circle': circleId}));
+  Future<Map<String, dynamic>> createCourseExam(Map<String, dynamic> args) => _rpc<Map<String, dynamic>>('create_course_exam', args);
+  Future<Object?> setCourseExamItems(String examId, int version, List<Map<String, dynamic>>? items) =>
+      _rpc<Object?>('set_course_exam_items', {'p_exam': examId, 'p_expected_version': version, 'p_items': items});
+  Future<Object?> setCourseExamCommittee(String examId, int version, List<String> members, List<String> external) =>
+      _rpc<Object?>('set_course_exam_committee', {'p_exam': examId, 'p_expected_version': version, 'p_committee': members, 'p_external': external});
+  Future<Object?> setExamStatus(String examId, String status, int version) =>
+      _rpc<Object?>('set_exam_status', {'p_exam': examId, 'p_status': status, 'p_expected_version': version});
+
+  /// المختبَرون = المسجَّلون في الدورة الآن (من سُجّل بعد إنشاء الاختبار يدخل)
+  Future<Object?> refreshCourseExamCandidates(String examId, String circleId, int version) async {
+    final List<Map<String, dynamic>> rows;
+    try {
+      rows = await _db.from('enrollments').select('student_id').eq('circle_id', circleId).eq('status', 'active').limit(1000);
+    } catch (e) {
+      throw ApiError.from(e);
+    }
+    return _rpc<Object?>('set_exam_candidates', {
+      'p_exam': examId,
+      'p_candidates': {for (final r in rows) r['student_id'] as String}.toList(),
+      'p_expected_version': version,
+    });
+  }
 
   // اختبار البرنامج بلجنة (spec/107): يحتاج اتصالاً
   /// الحلقة (بالبرامج) وطلابها المسجَّلون الآن ومعلمو مركزها لاختيار اللجنة.
@@ -326,6 +369,7 @@ class TeacherApi {
       (await _rpc<Object?>('transfer_destinations', {'p_enrollment': enrollmentId}) as List?) ?? const [];
   Future<Map<String, dynamic>> requestTransfer(String enrollmentId, String toCircle, String? program, String reason) =>
       _rpc<Map<String, dynamic>>('request_student_transfer', {'p_enrollment': enrollmentId, 'p_to_circle': toCircle, 'p_program': program, 'p_reason': reason});
+  Future<List<Map<String, dynamic>>> myTransferRequests() async => _rows(await _rpc<Object?>('my_transfer_requests'));
   Future<Object?> cancelTransfer(String id) => _rpc<Object?>('cancel_transfer_request', {'p_id': id});
 
   /// مسارات خادم التطبيق نفسها التي يستعملها الويب (Admin API وتشفير رقم الهوية)، بتوكن الجلسة
@@ -414,10 +458,19 @@ class TeacherApi {
   }
 
   /// رسالة الخطأ العربية من استجابة مسارات الكتب والتوقيع ({code, message_ar})
-  static ApiError _routeError(http.Response res) {
+  ApiError _routeError(http.Response res) {
+    final e = parseRouteError(res);
+    // D296: من لم يحدّث بياناته تُفتح له شاشة «بياناتي» مباشرة (الموقع يمنع تقاريره حتى يحدّثها، D277)
+    final uid = _db.auth.currentUser?.id;
+    if (e.reason == 'teacher_profile_pending' && uid != null) unawaited(setProfilePending(uid, true));
+    return e;
+  }
+
+  static ApiError parseRouteError(http.Response res) {
     try {
-      final j = (jsonDecode(res.body) as Map).cast<String, dynamic>();
-      if (j['message_ar'] is String) return ApiError('${j['code'] ?? 'internal'}', text: j['message_ar'] as String);
+      final j = (jsonDecode(utf8.decode(res.bodyBytes)) as Map).cast<String, dynamic>();
+      final reason = (j['details'] as Map?)?['reason'] as String?;
+      if (j['message_ar'] is String) return ApiError('${j['code'] ?? 'internal'}', reason: reason, text: j['message_ar'] as String);
       final code = j['code'] as String? ?? 'internal';
       return ApiError(ErrorDictionary.instance.codes.containsKey(code) ? code : 'internal');
     } catch (_) {

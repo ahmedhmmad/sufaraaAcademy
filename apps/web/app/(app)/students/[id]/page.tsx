@@ -422,7 +422,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       )}
 
       {transfers.length ? (
-        <Section title="طلبات النقل" subtitle={openTransfer ? 'طلب ينتظر الاعتماد' : 'سجل طلبات نقل الطالب'}>
+        <Section title="طلبات النقل والضم" subtitle={openTransfer ? 'طلب ينتظر الاعتماد' : 'سجل طلبات نقل الطالب'}>
           <TransferRequests rows={transfers} />
         </Section>
       ) : null}

@@ -1,6 +1,7 @@
 'use client';
 
 // D186 (spec/79): المعلم يضيف إلى حلقته طالباً موجوداً في مركزه بلا تسجيل نشط (منسحب، أو مستورد بلا حلقة).
+// وفي الدورة (D296): يختار من أسماء طلاب المركز، أو يطلب ضم طالب مركز آخر بهويته.
 // البحث بمطابقة تامة لرقم الهوية عبر خادم التطبيق (البصمة بمفتاحه)، ولا تصفُّح. ومن في حلقة أخرى يُنقل بطلب نقل (D154).
 import { defaultProgramOf } from '@/lib/default-program';
 import { useRouter } from 'next/navigation';
@@ -8,15 +9,18 @@ import { useState, type FormEvent } from 'react';
 import { btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { adminApi, rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
+import { CourseStudentPicker } from './CourseStudentPicker';
+import { JoinRequest } from './JoinRequest';
 import type { TeacherFormCircle } from './TeacherStudentForm';
 
 interface Found { id: string; full_name: string; gender: string | null; last_circle: string | null; ended_on: string | null }
-type FindResult = { found: true; student: Found } | { found: false; reason?: 'in_other_circle' | 'already_in_circle' | 'student_inactive' };
+type FindResult = { found: true; student: Found } | { found: false; reason?: 'in_other_circle' | 'already_in_circle' | 'student_inactive' | 'join_request_pending' | 'other_center'; student?: { id: string; full_name: string; center: string } };
 
 const REASON: Record<string, string> = {
   in_other_circle: 'الطالب مسجَّل في حلقة أخرى: يُنقل بطلب نقل من مشرف المركز.',
   already_in_circle: 'الطالب مسجَّل في هذه الحلقة.',
   student_inactive: 'حساب الطالب موقوف: راجع مشرف المركز.',
+  join_request_pending: 'أُرسل طلب ضمه من قبل، وينتظر الموافقة.',
 };
 
 export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: TeacherFormCircle[]; hifzPrograms: { code: string; name: string }[] }) {
@@ -50,9 +54,9 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
     });
   }
 
+  const isCourse = circle?.type === 'course';
   return (
     <div className="space-y-4">
-      <form onSubmit={onFind} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" noValidate>
         {circles.length > 1 ? (
           <Field label="الحلقة" htmlFor="ex-circle">
             <select id="ex-circle" value={circleId} onChange={(e) => { setCircleId(e.target.value); setResult(null); }} className={inputCls}>
@@ -60,7 +64,10 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
             </select>
           </Field>
         ) : null}
-        <Field label="رقم هوية الطالب" htmlFor="ex-nid" hint="مطابقة تامة، في طلاب مركزك">
+      {isCourse ? <CourseStudentPicker key={circleId} circleId={circleId} circleName={circle?.name ?? ''} /> : null}
+      {isCourse ? <h3 className="border-t border-line pt-4 font-bold text-navy">طالب من مركز آخر</h3> : null}
+      <form onSubmit={onFind} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" noValidate>
+        <Field label="رقم هوية الطالب" htmlFor="ex-nid" hint={isCourse ? 'مطابقة تامة لرقم الهوية' : 'مطابقة تامة، في طلاب مركزك'}>
           <input id="ex-nid" value={nid} onChange={(e) => setNid(e.target.value)} inputMode="numeric" dir="ltr" maxLength={40} required className={inputCls} />
         </Field>
         <button type="submit" className={btnPrimary} disabled={busy || !ready || !nid.trim() || !circleId}>
@@ -68,8 +75,10 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
         </button>
       </form>
 
-      {result && !result.found ? (
-        <Notice kind="error">{(result.reason && REASON[result.reason]) || 'لا طالب بهذا الرقم في مركزك. أضفه طالباً جديداً.'}</Notice>
+      {result && !result.found && result.reason === 'other_center' && result.student ? (
+        <JoinRequest key={result.student.id} circleId={circleId} circleName={circle?.name ?? ''} student={result.student} />
+      ) : result && !result.found ? (
+        <Notice kind="error">{(result.reason && REASON[result.reason]) || (isCourse ? 'لا طالب بهذا الرقم. أضفه طالباً جديداً.' : 'لا طالب بهذا الرقم في مركزك. أضفه طالباً جديداً.')}</Notice>
       ) : null}
 
       {result?.found ? (

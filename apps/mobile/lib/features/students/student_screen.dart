@@ -58,7 +58,7 @@ class StudentScreen extends ConsumerWidget {
     final enrollments = (d['enrollments'] as List? ?? const []).cast<Map<String, dynamic>>();
     final main = enrollments.firstOrNull;
     final transfers = (d['transfers'] as List? ?? const []).cast<Map<String, dynamic>>();
-    final openTransfer = transfers.any((r) => r['status'] == 'pending' || r['status'] == 'pending_target');
+    final openTransfer = transfers.any((r) => r['kind'] != 'join' && (r['status'] == 'pending' || r['status'] == 'pending_target'));
     final rank = d['rank'] as Map<String, dynamic>?;
     final exams = d['exams'] as Map<String, dynamic>? ?? const {};
     final last = exams['last'] as Map<String, dynamic>?;

@@ -730,7 +730,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   /// تعديل عمل مرصود (كالويب TeacherBoard: الموضع والمقدار والملاحظة)، على الإنترنت ودونه
   Future<void> _edit(Map<String, dynamic> w, int? bookPages) async {
-    final edit = await showDialog<WorkEdit>(context: context, builder: (_) => EditWorkDialog(w: w, bookPages: bookPages));
+    final edit = await showDialog<WorkEdit>(context: context, builder: (_) => EditWorkDialog(w: w, bookPages: bookPages, direction: _dir));
     if (edit == null || !mounted) return;
     try {
       final done = await ref.read(offlineActionsProvider).updateWork(w, edit, widget.circleId, ref.read(selectedYmdProvider));
@@ -1060,6 +1060,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       );
     }
     final surahs = _q.surahs;
+    final ordered = _q.surahsFor(_dir); // D296: الأقرب إلى موضع الطالب أولاً بحسب اتجاهه
     DropdownMenuItem<int> item(Surah s) => DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'));
     final r = sec.range(_q);
     // D185: عدد الصفحات يُملأ مباشرة من صفحات الآيات في مصحف المدينة (لا «مقترح» يُضغط)، ما لم يكتب المعلم غيره
@@ -1091,7 +1092,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           isExpanded: true,
           menuMaxHeight: 420,
           decoration: const InputDecoration(labelText: 'السورة'),
-          items: [for (final s in surahs) item(s)],
+          items: [for (final s in ordered) item(s)],
           onChanged: (v) => setState(() {
             sec.surah = v;
             sec.extend = false;
@@ -1126,7 +1127,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                   isExpanded: true,
                   menuMaxHeight: 420,
                   decoration: const InputDecoration(labelText: 'تمتد إلى سورة'),
-                  items: [for (final s in surahs.where((s) => s.number != sec.surah)) item(s)],
+                  items: [for (final s in ordered.where((s) => s.number != sec.surah)) item(s)],
                   onChanged: (v) => setState(() => sec.endSurah = v),
                 ),
               ),
@@ -1438,9 +1439,12 @@ class _ErrorBox extends StatelessWidget {
 /// نموذج تعديل عمل مرصود (كالويب): المصحف بالسورة والآيات (فارغة تمسح الموضع، إلا الحفظ الجديد)،
 /// (كالويب)، والكتاب من صفحة إلى صفحة (المقدار منها)، ومعهما عدد الصفحات والملاحظة.
 class EditWorkDialog extends StatefulWidget {
-  const EditWorkDialog({super.key, required this.w, this.bookPages});
+  const EditWorkDialog({super.key, required this.w, this.bookPages, this.direction});
   final Map<String, dynamic> w;
   final int? bookPages;
+
+  /// اتجاه حفظ الطالب، لترتيب قائمة السور
+  final String? direction;
 
   @override
   State<EditWorkDialog> createState() => EditWorkDialogState();
@@ -1526,7 +1530,7 @@ class EditWorkDialogState extends State<EditWorkDialog> {
         isExpanded: true,
         menuMaxHeight: 420,
         decoration: InputDecoration(labelText: label),
-        items: [for (final s in _q.surahs) DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'))],
+        items: [for (final s in _q.surahsFor(widget.direction)) DropdownMenuItem(value: s.number, child: Text('${s.number}. ${s.name} (${s.count})'))],
         onChanged: (v) => setState(() => onChanged(v)),
       );
 
