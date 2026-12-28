@@ -142,9 +142,9 @@ String? notificationRoute(String? link) {
   final parts = uri.pathSegments;
   if (parts.isEmpty) return null;
   if (parts.first == 'correspondence') return parts.length == 1 ? '/messages' : '/letters';
-  if (parts.length == 1 && const ['requests', 'exams', 'students', 'messages', 'letters'].contains(parts.first)) return uri.path;
+  if (parts.length == 1 && const ['requests', 'course-requests', 'exams', 'students', 'messages', 'letters'].contains(parts.first)) return uri.path;
   if (parts.length != 2 || !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(parts.last)) return null;
-  const routes = {'requests': 'requests', 'circles': 'circle', 'students': 'student', 'exams': 'exam', 'letters': 'letters'};
+  const routes = {'requests': 'requests', 'course-requests': 'course-requests', 'circles': 'circle', 'students': 'student', 'exams': 'exam', 'letters': 'letters'};
   final route = routes[parts.first];
   return route == null ? null : '/$route/${parts.last}';
 }

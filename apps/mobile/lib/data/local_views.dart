@@ -14,6 +14,9 @@ class LocalViews {
 
   List<Map<String, dynamic>> get _circles => ((snapshot['circles'] as List?) ?? const []).cast<Map<String, dynamic>>();
 
+  /// حلقات المعلم ودوراته في اللقطة، بنوع معيّن إن طُلب
+  List<Map<String, dynamic>> circlesOf(String type) => _circles.where((c) => c['type'] == type).toList();
+
   DateTime get generatedAt => DateTime.parse(snapshot['generated_at'] as String).toLocal();
 
   /// أقدم يوم يُسمح بالتسجيل فيه: «المرساة − نافذة المركز» (ف-3).
@@ -95,13 +98,14 @@ class LocalViews {
     for (final a in ((c['weekly_attendance'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
       (out[a['student_id'] as String] ??= {})[a['week_end'] as String] = Map.of(a);
     }
-    for (final o in ops.where((o) => o.opType == OutboxOp.weeklyAttendance && o.circleId == c['id'])) {
+    for (final o in ops.where((o) => (o.opType == OutboxOp.weeklyAttendance || o.opType == OutboxOp.courseWeek) && o.circleId == c['id'])) {
       for (final it in ((o.payload['p_items'] as List?) ?? const []).cast<Map>()) {
         final sid = it['student_id'] as String;
         final prev = out[sid]?[o.workDate];
         (out[sid] ??= {})[o.workDate!] = {
           'days_present': it['days_present'],
           'days_absent': it['days_absent'],
+          'note': it.containsKey('note') ? it['note'] : prev?['note'],
           'version': prev?['version'],
           'pending': o.isQueued,
         };
@@ -123,13 +127,8 @@ class LocalViews {
 
   /// موعد تسجيل الحلقة الأسبوعية (spec/101): بعد 7 أيام من آخر أسبوع، وأول أسبوع مستحق فوراً.
   Map<String, dynamic> weekStatus(Map<String, dynamic> c, String today) {
-    String? last;
-    for (final byWeek in _weeks(c).values) {
-      for (final end in byWeek.keys) {
-        if (last == null || end.compareTo(last) > 0) last = end;
-      }
-    }
-    final due = last == null ? today : ymd(dateOnly(last).add(const Duration(days: 7)));
+    final last = _lastWeek(_weeks(c));
+    final due = _nextDue(c, last) ?? today;
     final overdue = dateOnly(today).difference(dateOnly(due)).inDays;
     return {
       'id': c['id'],
@@ -141,6 +140,102 @@ class LocalViews {
       'due': overdue >= 0,
       'recorded_today': last == today,
       'days_overdue': overdue > 0 ? overdue : 0,
+    };
+  }
+
+  static String? _lastWeek(Map<String, Map<String, Map<String, dynamic>>> weeks) {
+    String? last;
+    for (final byWeek in weeks.values) {
+      for (final end in byWeek.keys) {
+        if (last == null || end.compareTo(last) > 0) last = end;
+      }
+    }
+    return last;
+  }
+
+  static Map<String, dynamic>? _courseInfo(Map<String, dynamic> c) =>
+      _weekly(c) && c['type'] == 'course' ? (c['course_week'] as Map?)?.cast<String, dynamic>() : null;
+
+  /// موعد الأسبوع التالي؛ والدورة تحسب أيضاً حضورها اليومي السابق (course_week_due في الخادم). null = لم يُسجَّل شيء
+  static String? _nextDue(Map<String, dynamic> c, String? last) {
+    final week = last == null ? null : ymd(dateOnly(last).add(const Duration(days: 7)));
+    final server = _courseInfo(c)?['next_due'] as String?;
+    if (week == null || server == null) return week ?? server;
+    return server.compareTo(week) > 0 ? server : week;
+  }
+
+  /// عمليات أسبوع الدورة المعلّقة أو المطبَّقة لأسبوع، بترتيبها
+  List<OutboxOp> courseWeekOps(String circleId, String weekEnd) =>
+      ops.where((o) => o.opType == OutboxOp.courseWeek && o.circleId == circleId && o.workDate == weekEnd).toList();
+
+  Map<String, dynamic>? _courseRecord(Map<String, dynamic> c, String weekEnd) => ((_courseInfo(c)?['records'] as List?) ?? const [])
+      .cast<Map<String, dynamic>>()
+      .where((r) => r['week_end'] == weekEnd)
+      .firstOrNull;
+
+  /// إصدار سجل أسبوع الدورة في اللقطة (للتعارض)
+  int? courseWeekVersion(String circleId, String weekEnd) {
+    final c = circle(circleId);
+    return c == null ? null : (_courseRecord(c, weekEnd)?['version'] as num?)?.toInt();
+  }
+
+  /// D296: أسبوع الدورة المعروض (كـ get_course_week): آخر أسبوع مسجَّل حتى موعد التالي فيُعدَّل، وإلا الأسبوع المنتهي اليوم.
+  /// null للتحفيظ وللحلقة اليومية. [date] يوم آخر لمن له التسجيل المتأخر.
+  Map<String, dynamic>? _courseWeek(Map<String, dynamic> c, Map<String, Map<String, Map<String, dynamic>>> weeks, String date, String today) {
+    final info = _courseInfo(c);
+    if (info == null) return null;
+    final past = snapshot['can_record_past_day'] == true;
+    final last = _lastWeek(weeks);
+    final ends = {for (final w in weeks.values) ...w.keys};
+    final due = _nextDue(c, last);
+    var end = last != null && today.compareTo(ymd(dateOnly(last).add(const Duration(days: 7)))) < 0 ? last : today;
+    final otherDay = past && date.compareTo(today) < 0;
+    if (otherDay) {
+      final to = ymd(dateOnly(date).add(const Duration(days: 6)));
+      final hit = ends.where((e) => e.compareTo(date) >= 0 && e.compareTo(to) <= 0).toList()..sort();
+      end = hit.firstOrNull ?? date;
+    }
+    final recorded = ends.contains(end);
+    final op = courseWeekOps(c['id'] as String, end).lastOrNull;
+    final saved = _courseRecord(c, end);
+    final record = op == null
+        ? saved
+        : <String, dynamic>{
+            'week_end': end,
+            'lessons': op.payload['p_lessons'],
+            'current_surah': op.payload['p_surah'],
+            'sessions_count': op.payload['p_sessions'],
+            'version': saved?['version'],
+            'pending': op.isQueued,
+          };
+    // سورة آخر أسبوع قبل المعروض: من السجلات والطابور، وإلا آخر سورة في الخادم
+    int? previous;
+    String? previousEnd;
+    void consider(Object? weekEnd, Object? surah) {
+      if (weekEnd is! String || surah is! num || weekEnd.compareTo(end) >= 0) return;
+      if (previousEnd != null && weekEnd.compareTo(previousEnd!) < 0) return;
+      previousEnd = weekEnd;
+      previous = surah.toInt();
+    }
+
+    final lastSurah = info['last_surah'] as Map?;
+    consider(lastSurah?['week_end'], lastSurah?['surah']);
+    for (final r in ((info['records'] as List?) ?? const []).cast<Map>()) {
+      consider(r['week_end'], r['current_surah']);
+    }
+    for (final o in ops.where((o) => o.opType == OutboxOp.courseWeek && o.circleId == c['id'])) {
+      consider(o.workDate, o.payload['p_surah']);
+    }
+    return {
+      'end': end,
+      'next_due': due,
+      'recorded': recorded,
+      'open': recorded || otherDay || due == null || end.compareTo(due) >= 0,
+      'can_edit': past || !recorded || (end == last && today.compareTo(ymd(dateOnly(end).add(const Duration(days: 7)))) < 0),
+      'has_surah': info['has_surah'] == true,
+      'sessions_default': (info['sessions_default'] as num?)?.toInt() ?? 1,
+      'previous_surah': previous,
+      'record': record,
     };
   }
 
@@ -198,6 +293,10 @@ class LocalViews {
     // الحلقة الأسبوعية لا تشترط إقرار الحضور اليومي (spec/101)
     final blocked = locked(now) || (!weeklyMode && _teaches(c, date) && !canPast && !_acknowledged(date));
     final weeks = weeklyMode ? _weeks(c) : const <String, Map<String, Map<String, dynamic>>>{};
+    final course = _courseWeek(c, weeks, date, ymd(now));
+    // نهاية الأسبوع المعروض: في الدورة قد يكون آخر أسبوع سُجّل (للتعديل) لا اليوم المختار
+    final weekEnd = course?['end'] as String? ?? date;
+    final weekStart = ymd(dateOnly(weekEnd).subtract(const Duration(days: 6)));
 
     final attendance = <String, Map<String, dynamic>>{
       for (final a in ((c['attendance'] as List?) ?? const []).cast<Map<String, dynamic>>())
@@ -280,7 +379,7 @@ class LocalViews {
     }
     final rejected=<Object?>{};
     for(final op in reviews){
-      if(op.circleId!=circleId || op.workDate!=date)continue;
+      if(op.circleId!=circleId || (op.workDate!=date && op.workDate!=weekEnd))continue;
       rejected.add(op.payload['p_student']);
       for(final row in op.payload['p_items'] as List? ?? const []){
         if(row is Map)rejected.add(row['student_id']);
@@ -288,7 +387,10 @@ class LocalViews {
     }
     final students = <Map<String, dynamic>>[];
     for (final s in ((c['students'] as List?) ?? const []).cast<Map<String, dynamic>>()) {
-      if (!_inRange(date, s['start_date'], s['end_date'])) continue;
+      // طلاب أسبوع الدورة: من كان مسجَّلاً في أي يوم منه (كالخادم)
+      if (course != null && !_inRange(weekEnd, s['start_date'], null)) continue;
+      if (course != null && !_inRange(weekStart, null, s['end_date'])) continue;
+      if (course == null && !_inRange(date, s['start_date'], s['end_date'])) continue;
       final sid = s['student_id'] as String;
       if (onlyStudent != null && sid != onlyStudent) continue;
       students.add({
@@ -315,7 +417,7 @@ class LocalViews {
         'progress': s['progress'],
         if(rejected.contains(sid))'sync_review':true,
         'attendance': attendance[sid],
-        if (weeklyMode) 'weekly': weeks[sid]?[date],
+        if (weeklyMode) 'weekly': weeks[sid]?[weekEnd],
         'work': [
           for (final w in byStudent[sid] ?? const <Map<String,dynamic>>[]) (edits[w['id']] ?? const <OutboxOp>[]).fold(
               w['op_id'] == null ? w : {...w, 'program': s['program']}, _edited),
@@ -332,22 +434,23 @@ class LocalViews {
       'recording_mode': weeklyMode ? 'weekly' : 'daily',
       if (weeklyMode)
         'week': {
-          'start': ymd(dateOnly(date).subtract(const Duration(days: 6))),
-          'end': date,
+          'start': weekStart,
+          'end': weekEnd,
           'last_week_end': () {
             String? last;
             for (final byWeek in weeks.values) {
               for (final end in byWeek.keys) {
-                if (end.compareTo(date) < 0 && (last == null || end.compareTo(last) > 0)) last = end;
+                if (end.compareTo(weekEnd) < 0 && (last == null || end.compareTo(last) > 0)) last = end;
               }
             }
             return last;
           }(),
-          'scheduled_days': _scheduledDays(c, date),
+          'scheduled_days': _scheduledDays(c, weekEnd),
+          'course': ?course,
         },
       'scheduled': weeklyMode || _scheduled(c, date),
       'cancelled': !weeklyMode && _cancellation(c, date) != null,
-      'closed': _closed(c, date),
+      'closed': _closed(c, course == null ? date : weekEnd),
       'students': blocked ? <Map<String, dynamic>>[] : students,
     };
   }

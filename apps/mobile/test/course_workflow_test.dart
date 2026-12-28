@@ -1,0 +1,397 @@
+// D296 (spec/130): سير عمل الدورة في التطبيق، وترتيب السور بحسب الاتجاه، وفتح «بياناتي» عند منع التقرير.
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:sufaraa_app/core/course_exam.dart';
+import 'package:sufaraa_app/core/course_request.dart';
+import 'package:sufaraa_app/core/course_week.dart';
+import 'package:sufaraa_app/core/offline_actions.dart';
+import 'package:sufaraa_app/core/providers.dart';
+import 'package:sufaraa_app/core/quran.dart';
+import 'package:sufaraa_app/data/api.dart';
+import 'package:sufaraa_app/data/local_views.dart';
+import 'package:sufaraa_app/data/outbox_op.dart';
+import 'package:sufaraa_app/features/courses/course_requests_screen.dart';
+import 'package:sufaraa_app/features/exams/course_exam_screens.dart';
+import 'package:sufaraa_app/features/messages/notifications_screen.dart';
+import 'package:sufaraa_app/features/students/course_students.dart';
+import 'package:sufaraa_app/features/today/course_week_form.dart';
+import 'package:sufaraa_app/features/today/work_screen.dart';
+
+import 'local_views_test.dart' as lv;
+
+Map<String, dynamic> _snapshot(DateTime gen, {List<Map<String, dynamic>> weeks = const [], Map<String, dynamic>? info, bool past = false}) {
+  final s = lv.snapshot(gen);
+  s['can_record_past_day'] = past;
+  final c = (s['circles'] as List).single as Map<String, dynamic>;
+  c['type'] = 'course';
+  c['recording_mode'] = 'weekly';
+  c['weekly_attendance'] = weeks;
+  c['course_week'] = info ?? {'has_surah': true, 'next_due': null, 'sessions_default': 2, 'last_surah': null, 'records': []};
+  return s;
+}
+
+Map<String, dynamic> _course(LocalViews v, String date, DateTime now) => ((v.circleDay(lv.circle, date, now)['week'] as Map)['course'] as Map).cast<String, dynamic>();
+
+OutboxOp _weekOp(String end, {String status = 'pending', Map<String, dynamic>? result, int? base, int? surah = 5}) {
+  final o = lv.op(
+    OutboxOp.courseWeek,
+    {
+      'p_circle': lv.circle,
+      'p_week_end': end,
+      'p_lessons': 'أحكام النون',
+      'p_surah': surah,
+      'p_sessions': 3,
+      'p_base_version': base,
+      'p_items': [
+        {'student_id': lv.s1, 'days_present': 2, 'days_absent': 1, 'note': 'تحسّن'},
+      ],
+    },
+    circleId: lv.circle,
+    date: end,
+    status: status,
+  );
+  return result == null
+      ? o
+      : OutboxOp(seq: o.seq, opId: o.opId, opType: o.opType, payload: o.payload, status: status, createdAt: o.createdAt, circleId: o.circleId, workDate: o.workDate, result: result);
+}
+
+class _Actions extends Fake implements OfflineActions {
+  final saved = <Map<String, dynamic>>[];
+  @override
+  Future<void> saveCourseWeek({
+    required String circleId,
+    required String weekEnd,
+    required String lessons,
+    required int? surah,
+    required int sessions,
+    required List<({String studentId, int present, int absent, String? note})> items,
+  }) async =>
+      saved.add({'end': weekEnd, 'lessons': lessons, 'surah': surah, 'sessions': sessions, 'items': items});
+}
+
+class _Api extends Fake implements TeacherApi {
+  final joins = <List<String>>[];
+  final queries = <String>[];
+  @override
+  Future<Map<String, dynamic>> courseCenterStudents(String circleId, String query) async {
+    queries.add(query);
+    return {
+      'items': [
+        {'id': 'a', 'full_name': 'أحمد سالم', 'gender': 'm'},
+        {'id': 'b', 'full_name': 'بلال عمر', 'gender': 'm'},
+      ],
+      'more': true,
+    };
+  }
+
+  @override
+  Future<Object?> requestCourseJoin(String circleId, String studentId, String reason) async {
+    joins.add([circleId, studentId, reason]);
+    return null;
+  }
+}
+
+Widget _app(Widget child, {OfflineActions? actions, TeacherApi? api}) => ProviderScope(
+      overrides: [
+        if (actions != null) offlineActionsProvider.overrideWithValue(actions),
+        if (api != null) apiProvider.overrideWithValue(api),
+      ],
+      child: MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
+        home: Scaffold(body: child),
+      ),
+    );
+
+void _phone(WidgetTester t, {double height = 1800}) {
+  t.view.physicalSize = Size(390, height);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(Quran.load);
+  final gen = DateTime(2026, 11, 20, 8);
+  final now = DateTime(2026, 11, 20, 10);
+
+  group('ترتيب السور', () {
+    test('«تصاعدي» من الناس إلى الفاتحة، وغيره من الفاتحة إلى الناس', () {
+      final q = Quran.instance;
+      expect([q.surahsFor('desc').first.number, q.surahsFor('desc').last.number], [114, 1]);
+      expect([q.surahsFor('asc').first.number, q.surahsFor(null).first.number], [1, 1]);
+      expect(q.surahs.first.number, 1); // الأصل لا ينقلب، فالوصول برقم السورة سليم
+    });
+
+    testWidgets('نموذج التعديل يعرضها باتجاه الطالب', (t) async {
+      final q = Quran.instance;
+      await t.pumpWidget(_app(EditWorkDialog(w: {'id': 'w', 'kind': 'review', 'quarters': 4, 'start_idx': q.index(2, 1), 'end_idx': q.index(2, 5)}, direction: 'desc')));
+      final drop = t.widgetList<DropdownButton<int>>(find.byType(DropdownButton<int>)).first;
+      expect(drop.items!.first.value, 114);
+    });
+  });
+
+  test('منع PDF بسبب البيانات يصل بسببه، فتُفتح شاشة «بياناتي»', () {
+    final e = TeacherApi.parseRouteError(http.Response.bytes(
+        utf8.encode(jsonEncode({'code': 'forbidden', 'message_ar': 'حدّث بياناتك', 'details': {'reason': 'teacher_profile_pending'}})), 403));
+    expect([e.code, e.reason, e.message], ['forbidden', 'teacher_profile_pending', 'حدّث بياناتك']);
+    expect(TeacherApi.parseRouteError(http.Response('<html>', 401)).code, 'unauthenticated');
+  });
+
+  test('إشعار طلب الدورة يفتح الطلب', () {
+    const id = '051bf42e-a159-4f35-834a-47fc55985c21';
+    expect(notificationRoute('/course-requests/$id'), '/course-requests/$id');
+    expect(notificationRoute('/course-requests'), '/course-requests');
+  });
+
+  group('حساب الأسبوع', () {
+    test('حاضر وغائب وجزئي ذهاباً وإياباً', () {
+      expect(countsOf((status: 'present', attended: 0), 3), (present: 3, absent: 0));
+      expect(countsOf((status: 'absent', attended: 0), 3), (present: 0, absent: 3));
+      expect(countsOf((status: 'partial', attended: 1), 3), (present: 1, absent: 2));
+      expect(markOf({'days_present': 1, 'days_absent': 2}), (status: 'partial', attended: 1));
+      expect(markOf(null), isNull);
+    });
+    test('الجزئي لا يصلح إن قل عدد اللقاءات، والعدد من 1 إلى 7', () {
+      expect(countsOf((status: 'partial', attended: 2), 2), isNull);
+      expect(countsOf((status: 'present', attended: 0), 8), isNull);
+      expect(countsOf(null, 2), isNull);
+    });
+    test('أول خطأ في الحفظ', () {
+      expect(courseWeekError(lessons: ' ', sessions: 2, remaining: const []), contains('الدروس'));
+      expect(courseWeekError(lessons: 'x', sessions: null, remaining: const []), contains('من 1 إلى 7'));
+      expect(courseWeekError(lessons: 'x', sessions: 2, remaining: const ['أ', 'ب', 'ج', 'د']), 'حدّد حضور: أ، ب، ج و1 غيرهم');
+      expect(courseWeekError(lessons: 'x', sessions: 2, remaining: const []), isNull);
+    });
+  });
+
+  group('أسبوع الدورة دون اتصال', () {
+    test('أول أسبوع ينتهي اليوم ومفتوح', () {
+      final w = _course(LocalViews(_snapshot(gen), const []), '2026-11-20', now);
+      expect([w['end'], w['open'], w['can_edit'], w['recorded'], w['sessions_default']], ['2026-11-20', true, true, false, 2]);
+    });
+
+    test('قبل موعد التالي: يُعرض آخر أسبوع للتعديل بسجله', () {
+      final v = LocalViews(
+        _snapshot(gen, weeks: [
+          {'student_id': lv.s1, 'week_end': '2026-11-17', 'days_present': 1, 'days_absent': 1, 'note': 'ن', 'version': 4},
+        ], info: {
+          'has_surah': true,
+          'next_due': '2026-11-24',
+          'sessions_default': 2,
+          'last_surah': {'surah': 7, 'week_end': '2026-11-17'},
+          'records': [
+            {'week_end': '2026-11-10', 'lessons': 'أول', 'current_surah': 6, 'sessions_count': 2, 'version': 1},
+            {'week_end': '2026-11-17', 'lessons': 'ثان', 'current_surah': 7, 'sessions_count': 2, 'version': 3},
+          ],
+        }),
+        const [],
+      );
+      final w = _course(v, '2026-11-20', now);
+      expect([w['end'], w['recorded'], w['can_edit'], w['open'], w['previous_surah']], ['2026-11-17', true, true, true, 6]);
+      expect((w['record'] as Map)['lessons'], 'ثان');
+      expect(v.courseWeekVersion(lv.circle, '2026-11-17'), 3);
+      final d = v.circleDay(lv.circle, '2026-11-20', now);
+      expect(((d['students'] as List).cast<Map>().firstWhere((s) => s['student_id'] == lv.s1)['weekly'] as Map)['note'], 'ن');
+      // الطالب الذي التحق بعد نهاية الأسبوع ليس في كشفه (الخادم يرفضه)
+      expect((d['students'] as List).cast<Map>().any((s) => s['student_id'] == lv.s2), false);
+    });
+
+    test('موعد الخادم من الحضور اليومي السابق يؤخر أول أسبوع', () {
+      final v = LocalViews(_snapshot(gen, info: {'has_surah': false, 'next_due': '2026-11-23', 'sessions_default': 1, 'records': []}), const []);
+      expect(_course(v, '2026-11-20', now)['open'], false);
+      expect(v.weeklyDue(now).single['due'], false);
+    });
+
+    test('المعلّق يظهر فوراً بسورته وحضوره وموعده', () {
+      final v = LocalViews(_snapshot(gen), [_weekOp('2026-11-20')]);
+      final w = _course(v, '2026-11-20', now);
+      expect([w['recorded'], (w['record'] as Map)['pending'], (w['record'] as Map)['current_surah'], w['next_due']], [true, true, 5, '2026-11-27']);
+      expect(v.weeklyDue(now).single['due'], false);
+      // الأسبوع التالي يبدأ بسورة السابق
+      final next = _course(v, '2026-11-27', DateTime(2026, 11, 27, 9));
+      expect([next['end'], next['recorded'], next['previous_surah']], ['2026-11-27', false, 5]);
+    });
+
+    test('من له التسجيل المتأخر يفتح أسبوع اليوم الذي اختاره', () {
+      final v = LocalViews(_snapshot(gen, past: true, weeks: [
+        {'student_id': lv.s1, 'week_end': '2026-11-12', 'days_present': 1, 'days_absent': 0, 'version': 1},
+      ]), const []);
+      expect(_course(v, '2026-11-10', now)['end'], '2026-11-12');
+      expect(_course(v, '2026-11-20', now)['end'], '2026-11-20');
+    });
+
+    test('إصدار الحفظ التالي: من الإيصال، وإلا المتوقع', () {
+      expect(nextCourseWeekVersion(_weekOp('2026-11-20')), 1);
+      expect(nextCourseWeekVersion(_weekOp('2026-11-20', base: 3)), 4);
+      expect(nextCourseWeekVersion(_weekOp('2026-11-20', status: 'applied', result: {'row': {'version': 9}})), 9);
+    });
+
+    test('حلقة التحفيظ الأسبوعية بلا نموذج الدورة', () {
+      final s = _snapshot(gen);
+      ((s['circles'] as List).single as Map)['type'] = 'hifz';
+      expect((LocalViews(s, const []).circleDay(lv.circle, '2026-11-20', now)['week'] as Map)['course'], isNull);
+    });
+  });
+
+  testWidgets('نموذج الأسبوع: يطلب الناقص، والجزئي «حضر 1 من 2»، ويحفظ الكل معاً', (t) async {
+    _phone(t);
+    final actions = _Actions();
+    final v = LocalViews(_snapshot(gen), const []);
+    final day = v.circleDay(lv.circle, '2026-11-20', now);
+    day['students'] = [
+      ...(day['students'] as List),
+      {'student_id': lv.s2, 'name': 'بلال'},
+    ];
+    final students = (day['students'] as List).cast<Map<String, dynamic>>();
+    var dirty = false;
+    await t.pumpWidget(_app(CourseWeekForm(circleId: lv.circle, day: day, students: students, onDirty: (x) => dirty = x), actions: actions));
+    await t.pumpAndSettle();
+    await t.tap(find.text('حفظ الأسبوع'));
+    await t.pump();
+    expect(find.textContaining('اكتب الدروس المنجزة'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('week-lessons')), 'أحكام الميم');
+    await t.pump();
+    expect(dirty, true);
+    await t.tap(find.text('الجميع حضور'));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('partial-${lv.s1}')));
+    await t.pump();
+    expect(find.text('من 2 لقاءات هذا الأسبوع'), findsOneWidget);
+    await t.tap(find.text('حفظ الأسبوع'));
+    await t.pumpAndSettle();
+    expect(actions.saved.single['lessons'], 'أحكام الميم');
+    expect(actions.saved.single['sessions'], 2);
+    expect(actions.saved.single['items'], [
+      (studentId: lv.s1, present: 1, absent: 1, note: null),
+      (studentId: lv.s2, present: 2, absent: 0, note: null),
+    ]);
+    expect(dirty, false);
+    expect(t.takeException(), isNull);
+  });
+
+  group('طلب فتح دورة', () {
+    ({Map<String, dynamic>? args, List<String> fields}) args({String students = '20', String end = '2027-02-01', String to = '18:00', String name = '', String link = '', String? id}) => courseRequestArgs(
+        center: 'c', program: 'p', name: name, students: students, startDate: '2027-01-01', endDate: end, weekdays: const [3, 1, 3], startTime: '16:00', endTime: to,
+        gender: 'mixed', deliveryMode: 'online', location: ' ', meetingLink: link, opId: 'op', requestId: id);
+
+    test('المعاملات كما في الموقع', () {
+      final a = args().args!;
+      expect([a['p_expected_students'], a['p_weekdays'], a['p_name'], a['p_location'], a['p_client_op_id'], a['p_id']], [20, [1, 3], null, null, 'op', null]);
+      final edit = args(id: 'r').args!;
+      expect([edit['p_id'], edit['p_client_op_id']], ['r', null]);
+    });
+    test('يرفض الخاطئ بأسماء الحقول', () {
+      expect(args(students: '501', end: '2026-12-01', to: '16:00', name: 'د', link: 'meet').fields, ['اسم الدورة في المركز', 'عدد الطلاب', 'تاريخ النهاية', 'إلى الساعة', 'رابط اللقاء']);
+    });
+    test('المراكز الصالحة وسبب المنع', () {
+      expect(courseRequestBlock([{'has_supervisor': false, 'programs': [{}]}]), contains('مشرف يعتمد'));
+      expect(courseRequestBlock([{'has_supervisor': true, 'programs': []}]), contains('برنامج دورة'));
+      expect(courseRequestBlock([{'has_supervisor': true, 'programs': [{}]}]), isNull);
+      expect(timeRange('16:00:00', '18:00:00'), 'من 16:00 إلى 18:00');
+    });
+
+    testWidgets('المُعاد يُفتح ببياناته ويُرسل بمعرّفه', (t) async {
+      _phone(t);
+      Map<String, dynamic>? sent;
+      await t.pumpWidget(_app(CourseRequestForm(
+        centers: const [
+          {'id': 'c', 'name': 'مركز', 'has_supervisor': true, 'programs': [{'id': 'p', 'name': 'تجويد', 'gender': null, 'capacity': null, 'delivery_mode': null}]},
+        ],
+        current: const {
+          'id': 'r', 'center_id': 'c', 'program_id': 'p', 'name': 'تجويد 1', 'expected_students': 12, 'start_date': '2027-01-01', 'end_date': '2027-02-01',
+          'weekdays': [6, 1], 'start_time': '16:00:00', 'end_time': '18:00:00', 'gender': 'f', 'delivery_mode': 'in_person', 'location': null, 'meeting_link': null,
+        },
+        submit: (a) async => sent = a,
+        onSent: (_) {},
+      )));
+      await t.tap(find.text('إرسال للاعتماد'));
+      await t.pumpAndSettle();
+      expect([sent!['p_id'], sent!['p_start_time'], sent!['p_weekdays'], sent!['p_gender']], ['r', '16:00', [1, 6], 'f']);
+      expect(t.takeException(), isNull);
+    });
+  });
+
+  group('اختبار الدورة', () {
+    test('البنود: المقترحة 100، والأخطاء، والحمولة', () {
+      expect(examItemsTotal(suggestedExamItems), 100);
+      expect(examItemsError(suggestedExamItems), isNull);
+      expect(examItemsError(const [(label: 'أ', max: '50')]), contains('100'));
+      expect(examItemsError(const [(label: 'أ', max: '50'), (label: ' أ ', max: '50')]), contains('لا يتكرر'));
+      expect(examItemsError(const [(label: 'أ', max: '0'), (label: 'ب', max: '100')]), contains('أكبر من 0'));
+      expect(examItemsPayload(false, suggestedExamItems), isNull);
+      expect(examItemsPayload(true, const [(label: ' نظري  عام ', max: '١٠٠')]), [{'label': 'نظري عام', 'max': 100.0}]);
+      expect(examItemsOf({'items': [{'label': 'أ', 'max': 40}, {'label': 'ب', 'max': 60.5}]}).items, [(label: 'أ', max: '40'), (label: 'ب', max: '60.5')]);
+      expect(examItemsOf({'items': [{'label': 'الدرجة', 'max': 100}]}).split, false);
+    });
+    test('اللجنة: المبدئي والبحث والأسماء الخارجية', () {
+      final staff = [
+        {'user_id': 'me', 'name': 'سامي', 'group': 1},
+        {'user_id': 't2', 'name': 'رامي', 'group': 1},
+        {'user_id': 'x', 'name': 'هاني', 'group': 3, 'centers': 'مركز الفرقان'},
+      ];
+      expect(defaultCommittee(staff, 'me'), {'me'});
+      expect(defaultCommittee(staff, 'other'), {'me', 't2'});
+      expect(filterStaff(staff, 'الفرقان', {'me'}).map((s) => s['user_id']), ['me', 'x']);
+      expect(parseExternal(' أ  ب \n\nأ ب\r\nج'), ['أ ب', 'ج']);
+    });
+
+    testWidgets('دورة واحدة تُختار وحدها، والإنشاء بلجنة المعلم ودرجة من 100', (t) async {
+      _phone(t);
+      Map<String, dynamic>? sent;
+      Map<String, dynamic>? made;
+      await t.pumpWidget(_app(CourseExamForm(
+        courses: const [{'id': 'c1', 'name': 'دورة التجويد'}],
+        myId: 'me',
+        loadStaff: (_) async => [{'user_id': 'me', 'name': 'سامي', 'group': 1, 'centers': null}, {'user_id': 'x', 'name': 'هاني', 'group': 3, 'centers': 'مركز'}],
+        create: (a) async => {'id': 'e', ...sent = a},
+        onCreated: (e) => made = e,
+      )));
+      await t.pumpAndSettle();
+      await t.tap(find.text('إنشاء الاختبار'));
+      await t.pump();
+      expect(find.text('أكمل: عنوان الاختبار'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('exam-title')), 'النهائي');
+      await t.tap(find.byKey(const ValueKey('member-x')));
+      await t.pump();
+      await t.tap(find.text('إنشاء الاختبار'));
+      await t.pumpAndSettle();
+      expect([sent!['p_circle'], sent!['p_kind'], sent!['p_items'], sent!['p_committee'], sent!['p_scheduled_at']], ['c1', 'course_final', null, ['me', 'x'], null]);
+      expect(made?['id'], 'e');
+      expect(t.takeException(), isNull);
+    });
+  });
+
+  testWidgets('اختيار طلاب المركز: البحث لا يُضيع المختارين', (t) async {
+    _phone(t, height: 1000);
+    final api = _Api();
+    await t.pumpWidget(_app(const SingleChildScrollView(child: CourseStudentPicker(circleId: 'c1', circleName: 'دورة')), api: api));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('pick-a')));
+    await t.enterText(find.byKey(const ValueKey('picker-search')), 'بلال');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(api.queries, ['', 'بلال']);
+    expect(find.text('تسجيل المختارين (1)'), findsOneWidget);
+    expect(find.textContaining('أول 50'), findsOneWidget);
+  });
+
+  testWidgets('طالب من مركز آخر: طلب ضم بسبب', (t) async {
+    final api = _Api();
+    await t.pumpWidget(_app(const JoinRequestCard(circleId: 'c1', circleName: 'دورة', student: {'id': 's', 'full_name': 'علي', 'center': 'مركز الهدى'}), api: api));
+    await t.tap(find.text('طلب ضمه إلى «دورة»'));
+    await t.pump();
+    expect(api.joins, isEmpty);
+    await t.enterText(find.byKey(const ValueKey('join-reason')), 'طلب ولي أمره');
+    await t.tap(find.text('طلب ضمه إلى «دورة»'));
+    await t.pumpAndSettle();
+    expect(api.joins.single, ['c1', 's', 'طلب ولي أمره']);
+    expect(find.text('أُرسل طلب الضم'), findsOneWidget);
+  });
+}

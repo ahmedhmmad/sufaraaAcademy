@@ -351,3 +351,4 @@ erDiagram
 - `weekly_admin_report_facts`: U(report_id, kind, center_id, metric)، و`site_value` (`null` لما لا مصدر له: `sard_events` و`sard_students`)، وفي الشهري والسنوي `c_<نوع>` عدد الدورات و`g_<نوع>` خريجوها (وعدد الدورات مجموعها فلا يُخزَّن)، و`edited_value`، و`site_at_edit`، و`edit_note` والمنفذ والوقت. القيمة النهائية = `coalesce(edited_value, site_value)`. و`center_id` بلا مفتاح أجنبي عمداً (لقطة باسم المركز لا تمنع حذفه). والتدقيق لتغيّر `edited_value` وحده.
 - الجدولان بلا سياسات قراءة: الوصول بالدوال فقط (05).
 - `weekly_admin_report_prints` (D291): آخر طباعة من مدير القسم لكل تقرير (`printed_at`، `printed_by`، و`content` بصمة ما طُبع). جدول مستقل حتى لا تتغير `version` التقرير، ولا يُقرأ إلا بالدوال.
+- `transfer_requests.kind` (D296): `transfer` نقل، أو `join` ضم طالب مركز آخر إلى دورة (بلا تسجيل ولا حلقة مصدر، و`center_id` مركز الطالب)؛ طلب ضم قائم واحد لكل طالب ودورة.

@@ -27,7 +27,7 @@ function TransfersSection({ rows }: { rows: TransferRequestRow[] }) {
   return (
     <section id="transfers" className="space-y-3 rounded-2xl border border-line bg-white p-5 shadow-card">
       <h2 className="flex items-center gap-2 text-lg font-extrabold text-navy">
-        طلبات النقل {open.length ? <Badge tone="gold">{open.length}</Badge> : null}
+        طلبات النقل والضم {open.length ? <Badge tone="gold">{open.length}</Badge> : null}
       </h2>
       {open.length ? <TransferRequests rows={open} withStudent /> : <p className="text-sm text-ink-muted">لا طلب قائم.</p>}
       {closed.length ? (

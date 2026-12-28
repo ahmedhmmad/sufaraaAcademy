@@ -19,7 +19,7 @@ export function TeacherAddStudent(props: {
         {(
           [
             ['new', 'طالب جديد'],
-            ['existing', 'طالب مسجَّل سابقاً'],
+            ['existing', props.circles.some((c) => c.type === 'course') ? 'طالب من المركز أو مركز آخر' : 'طالب مسجَّل سابقاً'],
           ] as const
         ).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)}

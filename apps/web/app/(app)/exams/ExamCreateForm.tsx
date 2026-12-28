@@ -17,7 +17,7 @@ interface Props {
   centers: { id: string; name: string }[];
   staff: { user_id: string; name: string; center_id: string }[];
   students: { id: string; name: string; center_id: string }[];
-  /** معلم: حلقاته فقط، وهو المختبِر مبدئياً، والاختبار بانتظار اعتماد المشرف */
+  /** معلم: حلقاته فقط، وهو المختبِر مبدئياً، واختبار التحفيظ بانتظار اعتماد المشرف (اختبار الدورة جاهز للرصد: D296) */
   teacherId?: string;
 }
 
@@ -165,7 +165,7 @@ export function ExamCreateForm({ templates, circles, centers, staff, students, t
               </select>
             </Field>
           )}
-          <Field label="موعد الاختبار (اختياري الآن، ويلزم للجدولة)" htmlFor="x-at">
+          <Field label={isCourse ? 'موعد الاختبار (اختياري)' : 'موعد الاختبار (اختياري الآن، ويلزم للجدولة)'} htmlFor="x-at">
             <input id="x-at" name="scheduled_at" type="datetime-local" className={inputCls} />
           </Field>
         </div>

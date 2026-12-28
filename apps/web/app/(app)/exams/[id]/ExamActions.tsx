@@ -7,7 +7,7 @@ import { approvalMessage } from '@/lib/course-committee';
 import { useAction } from '@/lib/use-action';
 
 /** إجراءات الحالة: الانتقالات والاعتماد وإعادة الفتح. الفرض الفعلي (الصلاحية والنسخة) في الخادم. */
-export function ExamActions({ examId, status, version, scheduledAt, examiners = [], examinerId, canReview = examiners.length > 0, departmentStep = false, returnable = true }: { departmentStep?: boolean; returnable?: boolean; examId: string; status: string; version: number; scheduledAt: string | null; examiners?: { id: string; name: string }[]; examinerId?: string; canReview?: boolean }) {
+export function ExamActions({ examId, status, version, scheduledAt, examiners = [], examinerId, canReview = examiners.length > 0, departmentStep = false, returnable = true, cancellable = false }: { cancellable?: boolean; departmentStep?: boolean; returnable?: boolean; examId: string; status: string; version: number; scheduledAt: string | null; examiners?: { id: string; name: string }[]; examinerId?: string; canReview?: boolean }) {
   const { busy, error, done, ready, run, setDone } = useAction();
   const [reopening, setReopening] = useState(false);
   const [needDate, setNeedDate] = useState(false);
@@ -104,6 +104,11 @@ export function ExamActions({ examId, status, version, scheduledAt, examiners = 
       {status === 'scheduled' ? (
         <button type="button" className={btnPrimary} disabled={busy || !ready} onClick={() => move('scoring')}>
           بدء الرصد
+        </button>
+      ) : null}
+      {status === 'scheduled' && cancellable ? (
+        <button type="button" className={btnDanger} disabled={busy || !ready} onClick={() => window.confirm('إلغاء هذا الاختبار؟') && move('cancelled')}>
+          إلغاء الاختبار
         </button>
       ) : null}
       {status === 'reopened' ? (

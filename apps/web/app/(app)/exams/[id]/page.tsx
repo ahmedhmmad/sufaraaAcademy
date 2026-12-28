@@ -93,8 +93,16 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
     const { data: m } = await supabase.from('center_memberships').select('user_id, profiles(full_name)').eq('center_id', e.center_id).eq('active', true);
     examiners = (m ?? []).map((x) => ({ id: x.user_id, name: (x.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
   }
+  // منشئ اختبار الدورة يعدّله ويلغيه حتى يبدأ الرصد (D296)؛ والفرض في الخادم
+  const owner = isCourse && ['pending_approval', 'draft', 'scheduled'].includes(e.status) && (exam as { created_by: string | null }).created_by === me.profile.id;
   let centerStudents: { id: string; name: string }[] = [];
-  if (['draft', 'scheduled'].includes(e.status) && can(me, 'exams.create', e.center_id)) {
+  if (isCourse && e.circle_id && ['draft', 'scheduled'].includes(e.status) && (owner || can(me, 'exams.create', e.center_id))) {
+    // طلاب الدورة، ومنهم المنضم من مركز آخر
+    const { data: en } = await supabase.from('enrollments').select('student_id, students(profiles!students_profile_id_fkey(full_name))').eq('circle_id', e.circle_id).eq('status', 'active');
+    centerStudents = (en ?? [])
+      .map((x) => ({ id: x.student_id as string, name: (x.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name ?? '—' }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  } else if (['draft', 'scheduled'].includes(e.status) && can(me, 'exams.create', e.center_id)) {
     const { data: st } = await supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('home_center_id', e.center_id).eq('status', 'active');
     centerStudents = (st ?? [])
       .map((s) => ({ id: s.id as string, name: (s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }))
@@ -122,7 +130,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
   if (isCourse && e.circle_id) {
     const mayEdit =
       (['pending_approval', 'draft', 'scheduled'].includes(e.status) && can(me, 'exams.create', e.center_id)) ||
-      (e.status === 'pending_approval' && (exam as { created_by: string | null }).created_by === me.profile.id);
+      owner;
     const [{ data: comm }, { data: staff }] = await Promise.all([
       supabase.rpc('exam_committee_names', { p_exam: id }),
       mayEdit ? supabase.rpc('course_exam_staff', { p_circle: e.circle_id }) : Promise.resolve({ data: [] }),
@@ -158,8 +166,8 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
         ['approved', 'معتمد', 'النتائج ظاهرة للطلاب وأوليائهم'],
       ]
     : [
-    ['draft', 'الإعداد', 'تحديد المختبَرين والموعد'],
-    ['scheduled', 'مجدول', 'بانتظار موعد الاختبار'],
+    ...(isCourse && e.status !== 'draft' && e.status !== 'pending_approval' ? [] : [['draft', 'الإعداد', 'تحديد المختبَرين والموعد'] as [string, string, string]]),
+    ['scheduled', isCourse ? 'جاهز' : 'مجدول', isCourse ? 'اللجنة والبنود تُعدَّل حتى يبدأ الرصد' : 'بانتظار موعد الاختبار'],
     ['scoring', 'الرصد', 'إدخال درجات كل مختبَر'],
     ['scored', 'المراجعة', 'اعتماد النتائج من مشرف المركز'],
     ['pending_department', 'مدير القسم', isCourse ? 'اعتماد مشرف الدورات' : 'اعتماد مشرف التحفيظ'],
@@ -225,7 +233,7 @@ export default async function ExamPage({ params, searchParams }: { params: Promi
         )}
         {e.status === 'pending_approval' ? <p className="mt-3 text-sm font-bold text-gold-700">بانتظار اعتماد المشرف لإنشاء الاختبار.</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
-          {isProgram && e.status !== 'pending_department' ? null : <ExamActions departmentStep={departmentStep} returnable={!isProgram} examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} canReview={canReview} />}
+          {isProgram && e.status !== 'pending_department' ? null : <ExamActions cancellable={isCourse && (owner || can(me, 'exams.create', e.center_id))} departmentStep={departmentStep} returnable={!isProgram} examId={e.id} status={e.status} version={e.version} scheduledAt={e.scheduled_at} examiners={examiners} examinerId={e.examiner_id} canReview={canReview} />}
         </div>
         {committeeStaff.length ? (
           <div className="mt-4 flex flex-wrap items-start gap-3 border-t border-line pt-4">

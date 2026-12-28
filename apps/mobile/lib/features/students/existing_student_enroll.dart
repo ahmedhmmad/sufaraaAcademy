@@ -6,12 +6,14 @@ import '../../core/errors.dart';
 import '../../core/providers.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import 'course_students.dart';
 
 /// D186 (spec/79): إضافة طالب موجود في مركز المعلم بلا تسجيل نشط (منسحب، أو مستورد بلا حلقة) إلى حلقته،
 /// بمطابقة تامة لرقم الهوية عبر خادم التطبيق. ومن في حلقة أخرى يُنقل بطلب نقل (D154). كـ ExistingStudentEnroll في الويب.
 const _reasons = {
   'in_other_circle': 'الطالب مسجَّل في حلقة أخرى: يُنقل بطلب نقل من مشرف المركز.',
   'already_in_circle': 'الطالب مسجَّل في هذه الحلقة.',
+  'join_request_pending': 'طلب ضمه إلى هذه الدورة قائم، بانتظار الموافقة.',
   'student_inactive': 'حساب الطالب موقوف: راجع مشرف المركز.',
 };
 
@@ -95,7 +97,10 @@ class _ExistingStudentEnrollState extends ConsumerState<ExistingStudentEnroll> {
   @override
   Widget build(BuildContext context) {
     final st = (_result?['student'] as Map?)?.cast<String, dynamic>();
-    final notFound = _result != null && _result!['found'] != true;
+    // D296: في الدورة، طالب المركز الآخر يُطلب ضمه ولا يُسجَّل مباشرة
+    final other = _result?['reason'] == 'other_center' ? st : null;
+    final notFound = _result != null && _result!['found'] != true && other == null;
+    final course = _circle?['type'] == 'course';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.circles.length > 1) ...[
         _label('الحلقة'),
@@ -110,12 +115,18 @@ class _ExistingStudentEnrollState extends ConsumerState<ExistingStudentEnroll> {
         ),
         const SizedBox(height: 14),
       ],
+      if (course) ...[
+        CourseStudentPicker(key: ValueKey('picker-$_circleId'), circleId: _circleId!, circleName: _circle?['name'] as String? ?? ''),
+        const SizedBox(height: 22),
+        const Text('طالب من مركز آخر، أو بحث برقم الهوية', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: 16)),
+        const SizedBox(height: 10),
+      ],
       _label('رقم هوية الطالب'),
       TextField(
         controller: _nid,
         textDirection: TextDirection.ltr,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(hintText: 'مطابقة تامة، في طلاب مركزك'),
+        decoration: InputDecoration(hintText: course ? 'مطابقة تامة، في كل المراكز' : 'مطابقة تامة، في طلاب مركزك'),
         onSubmitted: (_) => _find(),
       ),
       const SizedBox(height: 12),
@@ -124,7 +135,8 @@ class _ExistingStudentEnrollState extends ConsumerState<ExistingStudentEnroll> {
       if (notFound)
         Text(_reasons[_result!['reason']] ?? 'لا طالب بهذا الرقم في مركزك. أضفه طالباً جديداً.',
             style: TextStyle(color: StatusColors.bad.fg, fontWeight: FontWeight.w700)),
-      if (st != null)
+      if (other != null) JoinRequestCard(key: ValueKey('join-${other['id']}'), circleId: _circleId!, circleName: _circle?['name'] as String? ?? '', student: other),
+      if (st != null && other == null)
         CardBox(
           color: Brand.goldSoft,
           stripe: Brand.gold,
@@ -156,6 +168,7 @@ class _ExistingStudentEnrollState extends ConsumerState<ExistingStudentEnroll> {
           padding: const EdgeInsets.only(top: 12),
           child: Text(_error!, style: TextStyle(color: StatusColors.bad.fg, fontWeight: FontWeight.w700)),
         ),
+      if (course) ...[const SizedBox(height: 22), const JoinRequestsList()],
     ]);
   }
 }

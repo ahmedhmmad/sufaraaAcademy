@@ -47,6 +47,8 @@ class OutboxOp {
   static const enrollmentState = 'enrollment_state.set';
   /// spec/101 (D245): حضور الأسبوع (عدد أيام الحضور والغياب) في الحلقة الأسبوعية
   static const weeklyAttendance = 'weekly_attendance.record';
+  /// D296 (spec/130): أسبوع الدورة كاملاً: الدروس والسورة وعدد اللقاءات وحضور الطلاب معاً
+  static const courseWeek = 'course_week.record';
   /// D246: نشاط للحلقة: المختارون حاضرون بنشاط، والباقون غائبون
   static const circleActivity = 'circle_activity.record';
   /// مسح حضور طلاب في يوم (ضغطة ثانية على الحالة الحالية، طلب المالك 2026-12-08)

@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import 'course_exam_screens.dart';
 
 /// الاختبارات (من «المزيد»): إنشاء اختبار برنامج بلجنة، والاختبارات بانتظار رصدي (my_exams_to_score).
 class ExamsScreen extends ConsumerWidget {
@@ -14,6 +15,10 @@ class ExamsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final exams = ref.watch(examsToScoreProvider);
+    final courses = ref.watch(myCoursesProvider);
+    final courseExams = ref.watch(courseExamsProvider);
+    // اختبارات الدورات في قسمها بحالاتها؛ وبلا اتصال تبقى في «بانتظار رصدك»
+    final listed = {for (final e in courseExams.value ?? const <Map<String, dynamic>>[]) e['id']};
     final circles = (ref.watch(teacherDayProvider).value?['circles'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     return Scaffold(
       body: Column(children: [
@@ -24,6 +29,7 @@ class ExamsScreen extends ConsumerWidget {
             onRefresh: () async {
               await ref.read(syncProvider.notifier).syncNow(force: true);
               ref.invalidate(examsToScoreProvider);
+              ref.invalidate(courseExamsProvider);
             },
             child: ListView(padding: const EdgeInsets.all(16), children: [
               if (circles.any((c) => c['type'] == 'hifz'))
@@ -31,16 +37,29 @@ class ExamsScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 14),
                   child: PrimaryButton(label: 'اختبار برنامج بلجنة', icon: Icons.add, onPressed: () => context.push('/exam/new')),
                 ),
+              if (courses.isNotEmpty) ...[
+                PrimaryButton(label: 'اختبار دورة جديد', icon: Icons.add, onPressed: () => context.push('/course-exam/new')),
+                const SizedBox(height: 14),
+              ],
+              if (listed.isNotEmpty) ...[
+                SectionHeading(kicker: 'دوراتك', title: 'اختبارات الدورات', trailing: CountBadge('${listed.length}')),
+                const SizedBox(height: 10),
+                for (final e in courseExams.value!) CourseExamCard(e),
+                const SizedBox(height: 14),
+              ],
               ...exams.when(
                 loading: () => const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
                 error: (e, _) => [AsyncBody.error(e, onRetry: () => ref.invalidate(examsToScoreProvider))],
-                data: (list) => list.isEmpty
-                    ? const <Widget>[AsyncBody.empty('لا اختبارات بانتظار رصدك')]
+                data: (all) {
+                  final list = all.where((e) => !listed.contains(e['id'])).toList();
+                  return list.isEmpty
+                    ? <Widget>[if (listed.isEmpty) const AsyncBody.empty('لا اختبارات بانتظار رصدك')]
                     : [
                         SectionHeading(kicker: 'بانتظار رصدك', title: 'الاختبارات', trailing: CountBadge('${list.length}')),
                         const SizedBox(height: 10),
                         for (final e in list) _ExamCard(e),
-                      ],
+                      ];
+                },
               ),
             ]),
           ),

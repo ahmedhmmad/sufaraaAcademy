@@ -12,6 +12,7 @@ import '../../data/api.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import '../../widgets/enrollment_state.dart';
+import 'course_week_form.dart';
 
 StatusColor statusColor(String s) => switch (s) {
       'present' => StatusColors.ok,
@@ -59,8 +60,10 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   /// spec/101: حضور الأسبوع غير المحفوظ (الحضور، الغياب)
   final Map<String, (int, int)> _pendingWeek = {};
   bool _saving = false;
+  /// D296: في نموذج أسبوع الدورة تعديل لم يُحفظ
+  bool _courseDirty = false;
 
-  bool get _dirty => _pending.isNotEmpty || _pendingWeek.isNotEmpty;
+  bool get _dirty => _pending.isNotEmpty || _pendingWeek.isNotEmpty || _courseDirty;
 
   (int, int)? _weekOf(Map<String, dynamic> s) {
     final p = _pendingWeek[s['student_id']];
@@ -354,6 +357,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
         if (leave == true && context.mounted) {
           _pending.clear();
           _pendingWeek.clear();
+          _courseDirty = false;
           context.pop();
         }
       },
@@ -368,7 +372,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
             ),
           ),
         ]),
-        bottomNavigationBar: day.value == null || (day.value!['students'] as List).isEmpty || day.value!['closed'] == true
+        bottomNavigationBar: day.value == null || (day.value!['students'] as List).isEmpty || day.value!['closed'] == true || (day.value!['week'] as Map?)?['course'] != null
             ? null
             : SafeArea(
                 child: Padding(
@@ -401,6 +405,15 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
 
     if (d['attendance_required'] == true) {
       return const AsyncBody.empty('أقرّ حضورك أولاً من الرئيسية لتظهر أسماء الطلاب');
+    }
+    if ((d['week'] as Map?)?['course'] != null) {
+      return CourseWeekForm(
+        circleId: widget.circleId,
+        day: d,
+        students: students,
+        onDirty: (v) => setState(() => _courseDirty = v),
+        onBook: (s) => context.push('/circle/${widget.circleId}/work/${s['student_id']}'),
+      );
     }
     if (d['week'] != null) return _weekBody(d, (d['week'] as Map).cast<String, dynamic>());
     final counts = {for (final k in attendanceLabels.keys) k: students.where((s) => _statusOf(s) == k).length};
