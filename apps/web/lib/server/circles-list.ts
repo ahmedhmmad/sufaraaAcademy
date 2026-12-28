@@ -1,13 +1,17 @@
 // بيانات كشف الحلقات/الدورات القائمة (D112) بصلاحيات المستخدم (RLS): الاسم والمركز والمعلم الرئيسي،
 // وتاريخا البداية والنهاية المتوقعة (من بيانات الدورة، وإلا من ملف الحلقة)، وعدد الطلاب النشطين، والنظام.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { splitCourses } from '@/lib/course-states';
+import type { MeFull } from '@/lib/me';
 import type { CourseListRow, ListKind } from '@/lib/reports/courses-list-xlsx';
+import { loadCourseStates } from './course-states';
 
-export async function loadCirclesList(supabase: SupabaseClient, kind: ListKind): Promise<CourseListRow[]> {
-  const [circles, teachers, enrolled] = await Promise.all([
+export async function loadCirclesList(supabase: SupabaseClient, me: MeFull, kind: ListKind): Promise<CourseListRow[]> {
+  const [circles, teachers, enrolled, states] = await Promise.all([
     supabase.from('circles').select('id, name, start_date, plan_end_date, delivery_mode, centers(name), courses(start_date, end_date), programs(code, short_name), sub_code').eq('type', kind).eq('active', true),
     supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     supabase.from('enrollments').select('circle_id').eq('status', 'active'),
+    kind === 'course' ? loadCourseStates(supabase, me) : null,
   ]);
   const err = circles.error ?? teachers.error ?? enrolled.error;
   if (err) throw new Error(err.message);
@@ -18,8 +22,10 @@ export async function loadCirclesList(supabase: SupabaseClient, kind: ListKind):
   for (const e of enrolled.data ?? []) count.set(e.circle_id, (count.get(e.circle_id) ?? 0) + 1);
 
   type Dates = { start_date: string | null; end_date: string | null };
-  // «القائمة» = نشطة وفيها طلاب مسجَّلون الآن؛ النشطة الفارغة لا تظهر (بطلب المالك، فلا حاجة لتعطيلها)
-  return (circles.data ?? []).filter((c) => (count.get(c.id) ?? 0) > 0).map((c) => {
+  // الدورة القائمة = غير المنتهية ولو بلا طلاب (D294)، بتعريف القاعدة نفسه وعدد الرئيسية.
+  // والحلقة القائمة = نشطة وفيها طلاب مسجَّلون الآن؛ النشطة الفارغة لا تظهر (بطلب المالك، فلا حاجة لتعطيلها)
+  const running = states && new Set(splitCourses(states).running.map((c) => c.circle_id));
+  return (circles.data ?? []).filter((c) => (running ? running.has(c.id) : (count.get(c.id) ?? 0) > 0)).map((c) => {
     const raw = c.courses as unknown as Dates[] | Dates | null;
     const k = Array.isArray(raw) ? raw[0] : raw;
     return {
