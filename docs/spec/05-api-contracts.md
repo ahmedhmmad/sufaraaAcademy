@@ -401,6 +401,7 @@
 ## رسائل الواتساب (D298، spec/131)
 الصلاحية `whatsapp.send` لكل ما يلي. ومن مُنحها لمركز يُقصر عليه، ولا يعدّل القوالب، ويرى في الأرشيف ما أرسله.
 - القراءة: `wa_unrecorded(p_days)`، و`wa_staff_options()`، و`wa_circle_options()`، و`wa_circle_students(p_circles)`، و`wa_preview(p_audience, p_users, p_students, p_body, p_days)`، و`wa_templates_list()`، و`wa_archive(p_days, p_status, p_source, p_q, p_limit, p_offset)` ← `{counts, total, items}`. و`p_audience`: `unrecorded` أو `staff` أو `guardians`.
+- (D299) `wa_unrecorded` ← `{teachers, no_teacher}`؛ ولكل معلم `state` (`never` أو `none` أو `partial` أو `weekly` أو `no_schedule`) و`last_seen` بدل `no_entry`. وحُذف `no_schedule` من الجذر: صار حالة.
 - الكتابة: `wa_save_template(p_id, p_title, p_body)`، و`wa_delete_template(p_id)`، و`wa_mark_opened(p_id)`.
 - الإرسال من الخادم وحده: `POST /api/v1/whatsapp/send` بـ`{id, title, audience, users, students, body, days}` (تكرار `id` لا يرسل ثانية)، و`/retry` بـ`{ids}` للفاشلة، و`/refresh` لتحديث الحالات. ورد الإرسال: `{queued, rejected, failed, unconfirmed, no_phone, duplicate, error}` (ومع `/retry` عدد `skipped` لما لم يعد قابلاً للإعادة).
 - أسباب `validation_failed`: `wa_unknown_field`، و`wa_incomplete_text` (بقي «…» في النص).
