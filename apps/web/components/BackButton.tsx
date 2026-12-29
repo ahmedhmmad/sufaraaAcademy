@@ -2,10 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { BACK_ROOTS } from '@/lib/back-button';
 import { useUp } from './UpTarget';
-
-// صفحات رئيسية في القائمة الجانبية وإن كان عنوانها من جزأين (أقسام الحلقات، والتقارير)
-const ROOTS = [/^\/sections\/[^/]+$/, /^\/reports\/[^/]+$/];
 
 /** المستوى الأعلى من العنوان وحده: آخر جزء منه يُحذف */
 function parentOf(path: string): string {
@@ -23,7 +21,7 @@ export function BackButton() {
   const declared = useUp();
   const depth = pathname.split('/').filter(Boolean).length;
   // تبويبات الصفحة وتصفيتها (?…) في المستوى نفسه، فلا زر إلا إن أعلنت الصفحة مستواها الأعلى
-  if (!declared && (depth < 2 || ROOTS.some((r) => r.test(pathname)))) return null;
+  if (!declared && (depth < 2 || BACK_ROOTS.some((r) => r.test(pathname)))) return null;
   const up = declared ?? { href: parentOf(pathname), label: '' };
 
   return (
