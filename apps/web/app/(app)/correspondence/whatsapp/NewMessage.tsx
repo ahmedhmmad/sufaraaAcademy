@@ -12,8 +12,8 @@ import {
 } from '@/lib/wa-messages';
 
 const WHO: { key: Audience; title: string; hint: string }[] = [
-  { key: 'unrecorded', title: 'من لم يرصد', hint: 'المعلمون الذين تركوا حصصاً بلا تسجيل' },
   { key: 'staff', title: 'العاملون', hint: 'معلمون ومشرفون وإدارة' },
+  { key: 'unrecorded', title: 'من لم يرصد', hint: 'المعلمون الذين تركوا حصصاً بلا تسجيل' },
   { key: 'guardians', title: 'أولياء الأمور', hint: 'أهالي طلاب حلقة أو دورة' },
 ];
 const card = 'rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5';
