@@ -19,7 +19,8 @@ export interface OutMessage {
 }
 export type SendResult =
   | { ok: true; queued: number; alreadyKnown: number; rejected: { externalId: string; reason: string }[] }
-  | { ok: false; error: string };
+  /** unconfirmed: انقطع الاتصال بعد الإرسال أو ردّت الخدمة بخطأ داخلي، فقد تكون استلمت الدفعة (تُحسم بـ fetchBatch) */
+  | { ok: false; error: string; unconfirmed?: true };
 
 const TIMEOUT_MS = 15_000;
 
@@ -47,6 +48,12 @@ export function arabicError(raw: string, status: number): string {
   return `خدمة الواتساب: ${raw}`.slice(0, 300);
 }
 
+/** لم يُفتح الاتصال أصلاً: لم يصل الخدمة شيء */
+function neverConnected(e: unknown): boolean {
+  const cause = e instanceof Error ? (e.cause as { code?: string } | undefined) : undefined;
+  return /ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH/.test(`${cause?.code ?? ''} ${e instanceof Error ? e.message : ''}`);
+}
+
 /** دفعة رسائل (حتى 500): إعادة الإرسال بالدفعة نفسها آمنة، فما سبق استلامه لا يتكرر */
 export async function sendBatch(cfg: SendWhatsConfig, batchId: string, messages: OutMessage[]): Promise<SendResult> {
   try {
@@ -63,9 +70,10 @@ export async function sendBatch(cfg: SendWhatsConfig, batchId: string, messages:
     if (status === 400 && /valid phone/i.test(errorText(json, status))) {
       return { ok: true, queued: 0, alreadyKnown: 0, rejected: messages.map((m) => ({ externalId: m.externalId, reason: 'رقم غير صالح' })) };
     }
-    return { ok: false, error: arabicError(errorText(json, status), status) };
+    return { ok: false, error: arabicError(errorText(json, status), status), ...(status >= 500 ? { unconfirmed: true as const } : {}) };
   } catch (e) {
-    return { ok: false, error: `تعذّر الاتصال بخدمة الواتساب${e instanceof Error && e.name === 'TimeoutError' ? ' (انتهت المهلة)' : ''}` };
+    const timeout = e instanceof Error && e.name === 'TimeoutError';
+    return { ok: false, error: `تعذّر الاتصال بخدمة الواتساب${timeout ? ' (انتهت المهلة)' : ''}`, ...(neverConnected(e) ? {} : { unconfirmed: true as const }) };
   }
 }
 
@@ -77,13 +85,19 @@ export interface BatchMessage {
   error: string | null;
 }
 
-/** حالة رسائل دفعة؛ null إن تعذّر */
-export async function getBatch(cfg: SendWhatsConfig, batchId: string): Promise<BatchMessage[] | null> {
+/** حالة دفعة: موجودة برسائلها، أو لا تعرفها الخدمة (لم تصلها)، أو تعذّر السؤال */
+export async function fetchBatch(cfg: SendWhatsConfig, batchId: string): Promise<{ state: 'found'; messages: BatchMessage[] } | { state: 'missing' } | { state: 'error' }> {
   try {
     const { status, json } = await call(cfg, `/batches/${encodeURIComponent(batchId)}`);
-    if (status !== 200 || !Array.isArray(json.messages)) return null;
-    return json.messages as BatchMessage[];
+    if (status === 200 && Array.isArray(json.messages)) return { state: 'found', messages: json.messages as BatchMessage[] };
+    return { state: status === 404 ? 'missing' : 'error' };
   } catch {
-    return null;
+    return { state: 'error' };
   }
+}
+
+/** حالة رسائل دفعة؛ null إن تعذّر */
+export async function getBatch(cfg: SendWhatsConfig, batchId: string): Promise<BatchMessage[] | null> {
+  const r = await fetchBatch(cfg, batchId);
+  return r.state === 'found' ? r.messages : null;
 }

@@ -18,7 +18,7 @@ export const SCREENS: readonly Screen[] = [
   { code: 'requests', label: 'الطلبيات', group: 'الإدارة والتواصل', prefixes: ['/requests', '/settings/workflows'] },
   { code: 'finance', label: 'المالية', group: 'الإدارة والتواصل', prefixes: ['/finance'] },
   { code: 'correspondence', label: 'المراسلات', group: 'الإدارة والتواصل', prefixes: ['/correspondence'] },
-  { code: 'archive', label: 'الأرشيف (المحاضر والتعاميم)', group: 'الإدارة والتواصل', prefixes: ['/correspondence/minutes', '/correspondence/circulars'] },
+  { code: 'archive', label: 'الأرشيف (المحاضر والتعاميم والواتساب)', group: 'الإدارة والتواصل', prefixes: ['/correspondence/minutes', '/correspondence/circulars', '/correspondence/whatsapp'] },
   { code: 'import', label: 'الاستيراد من Excel', group: 'الأدوات', prefixes: ['/import'] },
   { code: 'sync', label: 'مرفوضات التطبيق', group: 'الأدوات', prefixes: ['/sync-rejections'] },
   { code: 'settings', label: 'الإعدادات', group: 'الأدوات', prefixes: ['/settings'] },

@@ -25,6 +25,8 @@ export const AUDIT_TABLES: Record<string, string> = {
   course_committee_members: 'لجان الدورات',
   course_grades: 'درجات الدورات',
   weekly_attendance: 'الحضور الأسبوعي',
+  wa_campaigns: 'رسالة واتساب',
+  wa_templates: 'قالب واتساب',
   weekly_admin_reports: 'التقرير الإداري',
   weekly_admin_report_facts: 'أرقام التقرير الإداري',
   course_week_records: 'أسابيع الدورات',

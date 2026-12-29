@@ -169,6 +169,8 @@ permissions:
   # spec/127: التقرير الإداري الأسبوعي. الإعداد لمدير النظام والمشرف العام (ومدير الأكاديمية بالوراثة) والسكرتير، والاعتماد للثلاثة الأوائل
   - {code: weekly_report.manage,      since: 289, AD: G, GS: G, SE: G, HS: "G h", CS: "G c", grants_since: {HS: 291, CS: 291}}   # spec/129: مدير القسم يُعدّ تقارير قسمه وحده
   - {code: weekly_report.approve,     since: 289, AD: G, GS: G}
+  # spec/131: رسائل الواتساب (الإرسال والقوالب والأرشيف)
+  - {code: whatsapp.send,            since: 298, AD: G, GS: G, SE: G}
   # D147 (spec/60): المعلم يضيف طلاب حلقاته ويعدّلهم (الاسم والبرنامج الفرعي والرقمان وخطة الشهر)
   - {code: students.teacher_edit,     since: 147, T: O}
   - {code: stats.read,                AD: G, GS: G, SE: G, HS: "G h", CS: "G c", AC: "G finance", CSup: C, T: O, St: S, Gu: K}

@@ -93,7 +93,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const messagesItem: NavEntry = { href: '/correspondence', label: unread ? `المراسلات (${unread})` : 'المراسلات', icon: 'mail', match: ['/correspondence'] };
   // D153: المراسلات تصعد إلى أعلى قائمة المعلم
   if (!teacherOnly) admin.push(messagesItem);
-  if (isStaffUser) admin.push({ href: '/correspondence/minutes', label: 'الأرشيف', icon: 'book', match: ['/correspondence/minutes', '/correspondence/circulars'] });
+  if (isStaffUser) admin.push({ href: '/correspondence/minutes', label: 'الأرشيف', icon: 'book', match: ['/correspondence/minutes', '/correspondence/circulars', '/correspondence/whatsapp'] });
 
   const tools: NavGroup['items'] = [];
   if (canImport) tools.push({ href: '/import', label: 'استيراد من Excel', icon: 'import', match: ['/import'] });
@@ -129,10 +129,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const sections: Section[] = [
     {
-      match: ['/correspondence/minutes', '/correspondence/circulars'],
+      match: ['/correspondence/minutes', '/correspondence/circulars', '/correspondence/whatsapp'],
       tabs: [
         { href: '/correspondence/minutes', label: 'محاضر الاجتماعات' },
         { href: '/correspondence/circulars', label: 'التعاميم والكتب' },
+        ...(can(me, 'whatsapp.send') ? [{ href: '/correspondence/whatsapp', label: 'رسائل الواتساب' }] : []),
       ],
     },
     {

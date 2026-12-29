@@ -186,7 +186,9 @@ select is(
         -- spec/121: واتساب الطاقم (المشغّل يقصره على الموظفين)
         'staff_wa_queue.user_id',
         -- spec/125: طلب الدورة من المعلم (موظف)
-        'course_requests.teacher_id')),
+        'course_requests.teacher_id',
+        -- spec/131: رسائل الواتساب (المستخدم فيها عامل؛ ورسائل أولياء الأمور بـstudent_ids وتمحوها erase_student)
+        'wa_templates.updated_by', 'wa_campaigns.created_by', 'wa_messages.user_id')),
   '', 'كل مرجع إلى ملف المستخدم مصنَّف (يُمسح مع الطالب أو خاص بالموظفين)');
 
 select * from finish();

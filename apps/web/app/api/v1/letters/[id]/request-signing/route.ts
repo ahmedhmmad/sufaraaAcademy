@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { mapPgError, REASON_AR } from '@/lib/errors';
 import { withHonorific } from '@/lib/honorific';
 import { fillName, letterSignMessageTemplate } from '@/lib/letter-message';
+import { createAdminClient } from '@/lib/server/admin-client';
 import { sendBatch, sendWhatsConfig } from '@/lib/server/sendwhats';
 import { createSupabaseServer } from '@/lib/supabase/server';
 import { UUID_RE } from '@/lib/uuid';
@@ -40,7 +41,14 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
 
   const template = letterSignMessageTemplate(r);
   const batch = `S${id.replace(/-/g, '').slice(0, 12)}-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 6)}`;
-  const res = await sendBatch(cfg, batch, r.signers.map((s) => ({ externalId: s.user_id, phone: s.phone, text: fillName(template, withHonorific(s.name, s.honorific)) })));
+  const texts = r.signers.map((s) => ({ user_id: s.user_id, name: withHonorific(s.name, s.honorific), phone: s.phone, text: fillName(template, withHonorific(s.name, s.honorific)) }));
+  // spec/131: تُسجَّل في أرشيف الواتساب قبل خروجها. وتعذّر التسجيل لا يمنع الإرسال للتوقيع
+  const admin = createAdminClient();
+  const { data: logged, error: logError } = await admin.rpc('admin_wa_log_sign', { p_letter: id, p_sender: user.id, p_batch: batch, p_messages: texts });
+  if (logError) console.error('wa_log_sign', logError.message);
+  const ids = (logged ?? {}) as Record<string, string>;
+  const res = await sendBatch(cfg, batch, texts.map((t) => ({ externalId: ids[t.user_id] ?? t.user_id, phone: t.phone, text: t.text })));
+  if (!logError) await admin.rpc('admin_wa_result', { p_batch: batch, p_rejected: res.ok ? res.rejected : [], p_error: res.ok ? null : res.error, p_unconfirmed: !res.ok && !!res.unconfirmed });
   if (!res.ok) return NextResponse.json({ requested: true, whatsapp: { configured: true, sent: 0, error: res.error } });
   return NextResponse.json({ requested: true, whatsapp: { configured: true, sent: res.queued + res.alreadyKnown, rejected: res.rejected.length } });
 }
