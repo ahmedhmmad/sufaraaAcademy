@@ -450,7 +450,7 @@ class _FormState extends ConsumerState<_Form> {
     final course = circle?['type'] == 'course';
     final birthHidden = _d['birth_set'] == true && _birth == null;
     final locked = _plan?['locked'] == true;
-    // D297: الطالب الجديد في دورة: دورته محددة، فلا يُسأل عن قسم ولا دورة
+    // D297: الطالب الجديد في دورة: دورته محددة، فلا يُسأل عن قسم ولا دورة، ولا عن حقول التحفيظ
     final newInCourse = course && !_edit;
     return ListView(padding: EdgeInsets.fromLTRB(17, widget.header.isEmpty ? 8 : 12, 17, 28), children: [
       ...widget.header,
@@ -485,8 +485,8 @@ class _FormState extends ConsumerState<_Form> {
       ),
       _F('رقم الطالب', TextField(controller: _wa, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: _hint('whatsapp'), hintTextDirection: TextDirection.ltr))),
       _F('رقم ولي الأمر', TextField(controller: _gp, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: _hint('guardian_phone'), hintTextDirection: TextDirection.ltr))),
-      _F('نظام التسميع', _drop<String>(_deliveryMode, _delivery, (v) => setState(() => _deliveryMode = v))),
-      _F('عدد الأجزاء التي يحفظها', TextField(controller: _juz, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly])),
+      if (!newInCourse) _F('نظام التسميع', _drop<String>(_deliveryMode, _delivery, (v) => setState(() => _deliveryMode = v))),
+      if (!newInCourse) _F('عدد الأجزاء التي يحفظها', TextField(controller: _juz, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly])),
       _F(newInCourse ? 'تاريخ الالتحاق بالدورة' : 'تاريخ الالتحاق بالحلقة', _DateField(value: _start, onTap: () => _pickDate(_start, (v) => setState(() => _start = v)))),
       if (_showDirection) ...[
         _F(
@@ -513,7 +513,7 @@ class _FormState extends ConsumerState<_Form> {
             child: Text('تعديل الحفظ غير متاح لك (من «الصلاحيات»)', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
           ),
       ],
-      _F('خطة الشهر (صفحات)', TextField(controller: _planPages, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+      if (!newInCourse) _F('خطة الشهر (صفحات)', TextField(controller: _planPages, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
       const Text('الدورات الحاصل عليها', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [

@@ -425,7 +425,10 @@ void main() {
       expect(find.byKey(const ValueKey('pick-a')), findsOneWidget);
       await t.tap(find.text('طالب جديد'));
       await t.pumpAndSettle();
-      expect(find.text('البرنامج الفرعي :'), findsNothing);
+      // ولا حقل من حقول التحفيظ
+      for (final f in ['البرنامج الرئيسي', 'البرنامج الفرعي', 'نظام التسميع', 'عدد الأجزاء التي يحفظها', 'خطة الشهر (صفحات)']) {
+        expect(find.text('$f :'), findsNothing, reason: f);
+      }
       expect(find.text('الحلقة :'), findsNothing);
       expect(find.text('اسم الطالب :'), findsOneWidget);
       await t.tap(find.text('مركز آخر'));
@@ -452,6 +455,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('طالب مسجَّل سابقاً'), findsOneWidget);
       expect(find.text('البرنامج الفرعي :'), findsOneWidget);
+      expect(find.text('نظام التسميع :'), findsOneWidget);
+      expect(find.text('خطة الشهر (صفحات) :'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       await t.pumpWidget(screen(options([hifz]), circle: 'zz'));
       await t.pumpAndSettle();

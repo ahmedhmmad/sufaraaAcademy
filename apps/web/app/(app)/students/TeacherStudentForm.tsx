@@ -79,7 +79,7 @@ export function TeacherStudentForm({
   const canSwitch = !!student && !student.pending_identity && !!idLogin && idLogin !== student.login;
   const birthHidden = !!student?.birth_set && !student.birth_date && !birthFocus;
   const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
-  // D297: الطالب الجديد في دورة: دورته محددة، فلا يُسأل عن قسم ولا دورة
+  // D297: الطالب الجديد في دورة: دورته محددة، فلا يُسأل عن قسم ولا دورة، ولا عن حقول التحفيظ
   const newInCourse = !student && circle?.type === 'course';
   const [programCode, setProgramCode] = useState(student?.program ?? (circle?.type === 'hifz' ? defaultProgramOf(circle.programs, (circle as TeacherFormCircle).default_program) : '') ?? hifzPrograms[0]?.code ?? '');
   // برامج الحفظ بالمصحف (تحفيظ، تسميع، مراجعة، تثبيت) لا برامج الكتاب، ولا الدورات
@@ -322,6 +322,7 @@ export function TeacherStudentForm({
         <F label="رقم ولي الأمر :">
           <input name="guardian_phone" dir="ltr" inputMode="tel" placeholder={student?.guardian_hint ?? ''} className={inputCls} />
         </F>
+        {newInCourse ? null : <>
         <F label="نظام التسميع :">
           <select name="delivery_mode" defaultValue={student?.delivery_mode ?? ''} className={inputCls}>
             {student?.delivery_mode ? null : <option value="">اختر</option>}
@@ -333,6 +334,7 @@ export function TeacherStudentForm({
         <F label="عدد الأجزاء التي يحفظها :">
           <input name="memorized_juz" inputMode="numeric" defaultValue={student?.memorized_juz ?? ''} className={inputCls} />
         </F>
+        </>}
         <F label={newInCourse ? 'تاريخ الالتحاق بالدورة :' : 'تاريخ الالتحاق بالحلقة :'}>
           <input name="start_date" type="date" dir="ltr" defaultValue={student?.start_date ?? ''} className={inputCls} />
         </F>
@@ -384,9 +386,11 @@ export function TeacherStudentForm({
             </F>
           </>
         ) : null}
-        <F label="خطة الشهر (صفحات) :">
-          <input name="plan_pages" inputMode="decimal" defaultValue={student?.plan_pages ?? ''} className={inputCls} />
-        </F>
+        {newInCourse ? null : (
+          <F label="خطة الشهر (صفحات) :">
+            <input name="plan_pages" inputMode="decimal" defaultValue={student?.plan_pages ?? ''} className={inputCls} />
+          </F>
+        )}
       </div>
       <fieldset>
         <legend className="mb-1.5 text-sm font-bold text-gold-700">الدورات الحاصل عليها :</legend>
