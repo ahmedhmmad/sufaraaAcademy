@@ -6,7 +6,8 @@ import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { ViewAsBar, ViewAsForm, ViewAsSync } from '@/components/ViewAs';
 import { getRoleTitles } from '@/lib/server/role-titles';
 import { getPendingActions } from '@/lib/server/pending-actions';
-import { can, isAttendanceManager, isPermissionsManager, screenHidden, studentsView } from '@/lib/me';
+import { can, isAttendanceManager, screenHidden, studentsView } from '@/lib/me';
+import { canImport, settingsTools } from '@/lib/settings-tools';
 import { SCREENS, screenOfPath } from '@/lib/screens';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
@@ -40,7 +41,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const canAttendance = manager && can(me, 'teacher_attendance.read');
   const canStudentAttendance = students === 'full' && manager && can(me, 'attendance.read');
   const canTemplates = can(me, 'evaluation_templates.manage') || can(me, 'exams.create');
-  const canImport = can(me, 'users.create_student') || can(me, 'users.create_staff') || can(me, 'work.record_past_day') || can(me, 'teacher_attendance.correct');
+  const importAllowed = canImport(me);
   // المعلم وحده (لا مشرف ولا إدارة): قائمته بترتيب D153
   const teacherOnly = isTeacher && !manager;
   const teacherCenters = [...new Set(me.memberships.filter((m) => m.role === 'teacher').map((m) => m.center_id))];
@@ -95,14 +96,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!teacherOnly) admin.push(messagesItem);
   if (isStaffUser) admin.push({ href: '/correspondence/minutes', label: 'الأرشيف', icon: 'book', match: ['/correspondence/minutes', '/correspondence/circulars', '/correspondence/whatsapp'] });
 
-  const tools: NavGroup['items'] = [];
-  if (canImport) tools.push({ href: '/import', label: 'استيراد من Excel', icon: 'import', match: ['/import'] });
-  if (isStaffUser && can(me, 'sync.review')) tools.push({ href: '/sync-rejections', label: 'مرفوضات التطبيق', icon: 'alert', match: ['/sync-rejections'] });
-  if (can(me, 'settings.manage')) tools.push({ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings'] });
-  // D197: سجل التعديلات لمن يملك audit.read
-  if (isStaffUser && can(me, 'audit.read')) tools.push({ href: '/audit-log', label: 'سجل التعديلات', icon: 'clipboard', match: ['/audit-log'] });
-  // D160: الصلاحيات (الأدوار والشاشات والمستخدمون) لمدير النظام ومدير الأكاديمية
-  if (isPermissionsManager(me)) tools.push({ href: '/settings/permissions', label: 'الصلاحيات', icon: 'shield', match: ['/settings/permissions'] });
+  // D301 (spec/133): رابط «الإعدادات» وحده، وتحته أدوات النظام؛ يظهر لمن له أداة أو settings.manage
+  const hasSettings = settingsTools(me, isStaffUser).length > 0 || (can(me, 'settings.manage') && !screenHidden(me, 'settings'));
+  const tools: NavGroup['items'] = hasSettings
+    ? [{ href: '/settings', label: 'الإعدادات', icon: 'shield', match: ['/settings', '/import', '/sync-rejections', '/audit-log'] }]
+    : [];
 
   const mine: NavGroup['items'] = [];
   if (isStaffUser) mine.push({ href: '/my-payslips', label: 'كشف راتبي', icon: 'clipboard', match: ['/my-payslips'] });
@@ -123,7 +121,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     { title: 'المراكز', items: structure.filter((i) => shown(i.href)) },
     { title: 'التقييم والإنجاز', items: evaluation.filter((i) => shown(i.href)) },
     { title: 'الإدارة والتواصل', items: admin.filter((i) => shown(i.href)) },
-    { title: 'الأدوات', items: tools.filter((i) => shown(i.href)) },
+    { title: 'الأدوات', items: tools },
     { title: 'حسابي', items: mine },
   ].filter((g) => g.items.length);
 
@@ -193,7 +191,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (canCenters && me.global_roles.length) quick.push({ href: '/centers', label: 'إضافة مركز' });
   if (canStudents && can(me, 'users.create_student')) quick.push({ href: '/students', label: 'إضافة طالب' });
   if (can(me, 'exams.create')) quick.push({ href: '/exams', label: 'اختبار جديد' });
-  if (canImport) quick.push({ href: '/import', label: 'استيراد من Excel' });
+  if (importAllowed) quick.push({ href: '/import', label: 'استيراد من Excel' });
 
   const roleOptions = (me.available_roles ?? []).map((r) => ({ key: r, label: RT[r] ?? r }));
   const roles = me.available_roles?.length ? me.available_roles.map((r) => RT[r] ?? r).join('، ') : 'طالب أو ولي أمر';
