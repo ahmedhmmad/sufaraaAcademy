@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FIELDS, FIELD_LABEL, messagesCount, outcomeText, recentlyReminded, remindedLabel, templatesFor, textProblem, waLink, type WaTemplate } from './wa-messages';
+import { FIELDS, FIELD_LABEL, MISSED_STATES, agoLabel, autoSelected, messagesCount, outcomeText, recentlyReminded, remindedLabel, templatesFor, textProblem, waLink, type MissedTeacher, type WaTemplate } from './wa-messages';
 
 const sql = readFileSync(resolve(__dirname, '../../../supabase/migrations/20261230000201_whatsapp_messages.sql'), 'utf8');
 const t = (body: string, code: string | null = null): WaTemplate => ({ id: body, code, title: 'ق', body, updated_by: null });
@@ -34,6 +34,22 @@ describe('رسائل الواتساب (spec/131)', () => {
     expect(remindedLabel('2026-12-28T20:00:00Z', now)).toBe('ذُكِّر أمس');
     expect(recentlyReminded('2026-12-28T20:00:00Z', now)).toBe(true);
     expect(recentlyReminded('2026-12-27T20:00:00Z', now)).toBe(false);
+  });
+  it('حالات «من لم يرصد» هي حالات القاعدة، وكل حالة لها عنوان', () => {
+    const states = readFileSync(resolve(__dirname, '../../../supabase/migrations/20261230000301_wa_unrecorded_states.sql'), 'utf8');
+    const inSql = new Set([...states.matchAll(/(?:then|else) '([a-z_]+)'/g)].map((m) => m[1]));
+    expect(new Set(MISSED_STATES.map((s) => s.key))).toEqual(inSql);
+    expect(agoLabel('2026-12-24T12:00:00Z', Date.parse('2026-12-29T12:00:00Z'))).toBe('قبل 5 أيام');
+  });
+  it('التحديد التلقائي: المعروض وحده، بلا من ذُكِّر اليوم ولا من لا يُعرف ما فاته', () => {
+    const now = Date.parse('2026-12-29T12:00:00Z');
+    const m = (user_id: string, state: MissedTeacher['state'], center = 'أ', reminded_at: string | null = null): MissedTeacher =>
+      ({ user_id, name: user_id, details: '', centers: [center], kinds: ['hifz'], state, last_seen: null, has_phone: true, reminded_at });
+    const list = [m('1', 'never'), m('2', 'partial', 'ب'), m('3', 'partial'), m('4', 'partial', 'أ', '2026-12-29T08:00:00Z'), m('5', 'no_schedule')];
+    expect([...autoSelected(list, '', '', now)]).toEqual(['1', '2', '3']);
+    expect([...autoSelected(list, 'partial', '', now)]).toEqual(['2', '3']);
+    expect([...autoSelected(list, 'partial', 'أ', now)]).toEqual(['3']);
+    expect([...autoSelected(list, 'no_schedule', '', now)]).toEqual([]);
   });
   it('نتيجة الإرسال لا تقول «خرجت» لما لم يخرج', () => {
     expect(outcomeText({ ...base, queued: 5 })).toEqual({ ok: true, text: 'خرجت 5 رسائل' });

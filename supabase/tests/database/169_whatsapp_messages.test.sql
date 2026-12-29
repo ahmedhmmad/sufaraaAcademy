@@ -1,6 +1,6 @@
 -- spec/131: رسائل الواتساب في الأرشيف (AC-WM1 إلى AC-WM9)
 begin;
-select plan(66);
+select plan(78);
 
 create function pg_temp.u(n int) returns uuid language sql as $$ select ('a0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.c(n int) returns uuid language sql as $$ select ('c1000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -31,11 +31,12 @@ insert into public.profiles (id, full_name, username, account_kind, phone, must_
   (pg_temp.u(5), 'معلم جديد', 'teacher.c', 'staff', '+970590000005', false),
   (pg_temp.u(6), 'معلم بلا رقم', 'teacher.d', 'staff', null, false),
   (pg_temp.u(7), 'معلم منته', 'teacher.e', 'staff', '+970590000007', false),
-  (pg_temp.u(8), 'معلم ب', 'teacher.f', 'staff', '+970590000008', false);
+  (pg_temp.u(8), 'معلم ب', 'teacher.f', 'staff', '+970590000008', false),
+  (pg_temp.u(9), 'معلم بلا جدول', 'teacher.g', 'staff', '+970590000009', false);
 insert into public.user_global_roles (user_id, role) values (pg_temp.u(1), 'admin');
 insert into public.center_memberships (user_id, center_id, role) values (pg_temp.u(2), 'c0000000-0000-0000-0000-00000000000a', 'center_supervisor');
 insert into public.center_memberships (user_id, center_id, role)
-select pg_temp.u(n), 'c0000000-0000-0000-0000-00000000000a', 'teacher' from generate_series(3, 7) n;
+select pg_temp.u(n), 'c0000000-0000-0000-0000-00000000000a', 'teacher' from unnest(array[3, 4, 5, 6, 7, 9]) n;
 insert into public.center_memberships (user_id, center_id, role) values (pg_temp.u(8), 'c0000000-0000-0000-0000-00000000000b', 'teacher');
 
 -- 1 و2 للمقصر (يومية وأسبوعية) | 3 للملتزم | 4 للجديد | 5 لمن بلا رقم | 6 دورة منتهية | 7 في مركز ب | 8 بلا معلم | 9 بلا جدول | 10 بلا طلاب
@@ -49,7 +50,7 @@ insert into public.circle_teachers (circle_id, user_id, kind, valid_from) values
   (pg_temp.c(1), pg_temp.u(3), 'main', current_date - 90), (pg_temp.c(2), pg_temp.u(3), 'main', current_date - 90),
   (pg_temp.c(3), pg_temp.u(4), 'main', current_date - 90), (pg_temp.c(4), pg_temp.u(5), 'main', current_date - 2),
   (pg_temp.c(5), pg_temp.u(6), 'main', current_date - 90), (pg_temp.c(6), pg_temp.u(7), 'main', current_date - 90),
-  (pg_temp.c(7), pg_temp.u(8), 'main', current_date - 90), (pg_temp.c(9), pg_temp.u(4), 'main', current_date - 90),
+  (pg_temp.c(7), pg_temp.u(8), 'main', current_date - 90), (pg_temp.c(9), pg_temp.u(9), 'main', current_date - 90),
   (pg_temp.c(10), pg_temp.u(4), 'main', current_date - 90);
 insert into public.circle_schedule_slots (circle_id, weekday, valid_from)
 select pg_temp.c(n), w, current_date - 60 from unnest(array[1, 3, 4, 5, 7, 8, 10]) n, generate_series(1, 7) w;
@@ -90,9 +91,28 @@ select ok(pg_temp.t(3) ->> 'details' like '%دورة اسم 2: تأخر رصد �
 select is(pg_temp.t(4), null, 'الملتزم لا يظهر، وحلقته بلا طلاب لا تُحسب');
 select ok(pg_temp.t(5) ->> 'details' like '%حصتان%', 'المعلم الجديد: من تولّيه فقط');
 select is((pg_temp.t(6) ->> 'has_phone')::boolean, false, 'من بلا رقم معلَّم');
-select is((pg_temp.t(3) ->> 'no_entry')::boolean, true, 'لا دخول له في الفترة');
+select is(pg_temp.t(3) ->> 'state', 'never', 'لا دخول له ولا عمل قط: لم يدخل، ولو كان رصد بعض الأيام مسجَّلاً باسم غيره');
+select is(pg_temp.t(9) ->> 'state', 'never', 'ومن لم يدخل قط يظهر ولو كانت حلقته بلا جدول');
+select pg_temp.svc($$insert into auth.users (id, last_sign_in_at) select pg_temp.u(n), now() - interval '40 days' from unnest(array[3, 5, 6, 7, 9]) n
+  on conflict (id) do update set last_sign_in_at = excluded.last_sign_in_at$$);
+select is(left(pg_temp.t(3) ->> 'last_seen', 10), left(to_jsonb(now() - interval '40 days') #>> '{}', 10), 'آخر دخول له');
+select is(pg_temp.t(3) ->> 'state', 'partial', 'رصد بعض الحصص وترك بعضها');
+select ok(pg_temp.t(3) ->> 'details' like '%حصتان لم تُرصد من أصل 6 (%' || to_char(current_date - 2, 'DD/MM') || '، %' || to_char(current_date - 1, 'DD/MM') || ')%', 'وأيامه الفائتة بتواريخها');
+select ok(pg_temp.t(3) ->> 'details' like '%ولم يُرصد أي أسبوع بعد%', 'والأسبوعية التي لم تُرصد قط');
+select is(pg_temp.t(6) ->> 'state', 'none', 'دخل ولم يرصد شيئاً');
+select is(pg_temp.t(6) ->> 'details', 'حلقة اسم 5: 7 حصص لم تُرصد، وهي كل حصص الفترة', 'وبيانه بلا سرد أيامه كلها');
+select is(pg_temp.t(7) ->> 'state', 'weekly', 'تسجيله أسبوعي ومتأخر');
+select is(pg_temp.t(9) ->> 'state', 'no_schedule', 'دخل ولم يرصد وحلقته بلا جدول: لا يُحسب عليه حصص');
+select ok(pg_temp.t(9) ->> 'details' like '%ولا أيام لها في الجدول%', 'وبيانه يقول ذلك');
+-- حلقته الثانية المرصودة كاملة لا تظهر في بيانه، لكنها تنقله من «لم يرصد شيئاً»
+select pg_temp.svc($$insert into public.circle_teachers (circle_id, user_id, kind, valid_from) values (pg_temp.c(8), pg_temp.u(6), 'main', current_date - 90)$$);
+select pg_temp.att(8, 8, current_date - d) from generate_series(1, 7) d;
+select is(pg_temp.t(6) ->> 'state', 'partial', 'رصد حلقة كاملة وترك الأخرى: رصد بعضاً');
+select ok(pg_temp.t(6) ->> 'details' not like '%اسم 8%', 'ولا تُذكر حلقته المرصودة');
+select pg_temp.svc($$delete from public.student_attendance where circle_id = pg_temp.c(8)$$);
+select pg_temp.svc($$delete from public.circle_teachers where circle_id = pg_temp.c(8)$$);
+select throws_ok('select private.wa_missed_teachers(7)', '42501', null, 'والدوال الداخلية مغلقة على المتصفح');
 select is((select jsonb_agg(x) from jsonb_array_elements_text(public.wa_unrecorded(7) -> 'no_teacher') x), '["حلقة اسم 8 (مركز أ)"]'::jsonb, 'حلقة بلا معلم في التنبيه');
-select is((select jsonb_agg(x) from jsonb_array_elements_text(public.wa_unrecorded(7) -> 'no_schedule') x), '["حلقة اسم 9 (مركز أ)"]'::jsonb, 'وحلقة بلا جدول لا يُحكم عليها');
 -- لا يُتهم معلم قبل موعده: نظام يومي بدأ أمس، ودورة أول طلابها اليوم، ونظام أسبوعي لم يمض عليه أسبوع
 select pg_temp.svc($$update public.circles set recording_mode_since = current_date - 1 where id = pg_temp.c(1)$$);
 select ok(pg_temp.t(3) ->> 'details' like '%حلقة اسم 1: حصة واحدة لم تُرصد%', 'ما قبل التحويل إلى اليومي لا يُحسب حصصاً فائتة');

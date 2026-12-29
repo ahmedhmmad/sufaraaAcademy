@@ -7,19 +7,18 @@ import { useHydrated } from '@/components/useHydrated';
 import { arabicIncludes } from '@/lib/arabic';
 import { describe, rpc } from '@/lib/client-api';
 import {
-  FIELDS, FIELD_LABEL, messagesCount, outcomeText, recentlyReminded, remindedLabel, templatesFor, textProblem,
-  type Audience, type CircleOption, type Preview, type SendOutcome, type StaffOption, type StudentOption, type Unrecorded, type WaTemplate,
+  FIELDS, FIELD_LABEL, MISSED_STATES, agoLabel, autoSelected, messagesCount, missedShown, outcomeText, remindedLabel, templatesFor, textProblem,
+  type Audience, type CircleOption, type MissedState, type Preview, type SendOutcome, type StaffOption, type StudentOption, type Unrecorded, type WaTemplate,
 } from '@/lib/wa-messages';
 
 const WHO: { key: Audience; title: string; hint: string }[] = [
-  { key: 'unrecorded', title: 'من لم يرصد', hint: 'المعلمون الذين تركوا حصصاً بلا تسجيل' },
   { key: 'staff', title: 'العاملون', hint: 'معلمون ومشرفون وإدارة' },
+  { key: 'unrecorded', title: 'من لم يرصد', hint: 'المعلمون الذين تركوا حصصاً بلا تسجيل' },
   { key: 'guardians', title: 'أولياء الأمور', hint: 'أهالي طلاب حلقة أو دورة' },
 ];
 const card = 'rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5';
 const small = 'inline-flex h-10 items-center rounded-xl border border-line bg-white px-3.5 text-sm font-bold text-navy hover:border-gold disabled:opacity-50';
 const select = 'h-11 min-w-36 rounded-xl border-[1.5px] border-line bg-white px-3 text-sm';
-const autoSelected = (u: Unrecorded) => new Set(u.teachers.filter((t) => !recentlyReminded(t.reminded_at)).map((t) => t.user_id));
 const toggled = (set: Set<string>, id: string) => { const n = new Set(set); if (!n.delete(id)) n.add(id); return n; };
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -53,10 +52,11 @@ export function NewMessage({ templates, initial }: { templates: WaTemplate[]; in
   const [circles, setCircles] = useState<CircleOption[] | null>(null);
   const [circleSel, setCircleSel] = useState<Set<string>>(new Set());
   const [students, setStudents] = useState<StudentOption[]>([]);
-  const [picked, setPicked] = useState<Record<Audience, Set<string>>>({ unrecorded: autoSelected(initial), staff: new Set(), guardians: new Set() });
+  const [picked, setPicked] = useState<Record<Audience, Set<string>>>({ unrecorded: autoSelected(initial.teachers), staff: new Set(), guardians: new Set() });
   const [q, setQ] = useState('');
   const [title, setTitle] = useState('');
   const [center, setCenter] = useState('');
+  const [state, setState] = useState<MissedState | ''>('');
   const [name, setName] = useState(reminder?.title ?? '');
   const [text, setText] = useState(reminder?.body ?? '');
   const [busy, setBusy] = useState(false);
@@ -73,16 +73,18 @@ export function NewMessage({ templates, initial }: { templates: WaTemplate[]; in
   const usable = templatesFor(templates, who);
   const problem = textProblem(text, who);
   const shownStaff = (staff ?? []).filter((s) => (!title || s.titles.includes(title)) && (!center || s.centers.includes(center)) && arabicIncludes(s.name, q));
-  const shownMissed = missed.teachers.filter((t) => (!center || t.centers.includes(center)) && arabicIncludes(t.name, q));
+  const inCenter = missedShown(missed.teachers, '', center);
+  const states = MISSED_STATES.map((s) => ({ ...s, n: inCenter.filter((t) => t.state === s.key).length })).filter((s) => s.n);
+  const shownMissed = missedShown(missed.teachers, state, center).filter((t) => arabicIncludes(t.name, q));
   const shownCircles = (circles ?? []).filter((c) => (!center || c.center === center) && arabicIncludes(c.name, q));
   const centers = [...new Set(who === 'staff' ? (staff ?? []).flatMap((s) => s.centers) : who === 'guardians' ? (circles ?? []).map((c) => c.center) : missed.teachers.flatMap((t) => t.centers))].sort((a, b) => a.localeCompare(b, 'ar'));
   const setSel = (next: Set<string>) => setPicked((p) => ({ ...p, [who]: next }));
 
   async function choose(next: Audience) {
-    setWho(next); setQ(''); setTitle(''); setCenter(''); setError(null); setResult(null);
+    setWho(next); setQ(''); setTitle(''); setCenter(''); setState(''); setError(null); setResult(null);
     // تحديد جديد مع كل نوع: تحديد قديم لا يظهر على الشاشة قد يرسل لمئات بلا قصد
     wanted.current = ''; setLoadingStudents(false); setCircleSel(new Set()); setStudents([]);
-    setPicked({ unrecorded: autoSelected(missed), staff: new Set(), guardians: new Set() });
+    setPicked({ unrecorded: autoSelected(missed.teachers), staff: new Set(), guardians: new Set() });
     // نص قالب لا يصلح للمستلمين الجدد يُستبدل؛ وما كتبه المستخدم بيده يبقى
     const untouched = templates.some((t) => t.body === text);
     if (untouched || !text.trim()) {
@@ -98,13 +100,19 @@ export function NewMessage({ templates, initial }: { templates: WaTemplate[]; in
       if (r.ok) setCircles(r.data); else setError(r.message);
     }
   }
+  // المحدَّد هو المعروض: اختيار حالة أو مركز يحدد أهله وحدهم، فلا يُرسَل لمن لا يظهر
+  function show(nextState: MissedState | '', nextCenter: string) {
+    const s = missedShown(missed.teachers, nextState, nextCenter).length ? nextState : '';
+    setState(s); setCenter(nextCenter); setQ('');
+    setPicked((p) => ({ ...p, unrecorded: autoSelected(missed.teachers, s, nextCenter) }));
+  }
   async function changeDays(d: number) {
     setDays(d); setBusy(true); setError(null);
     const r = await rpc<Unrecorded>('wa_unrecorded', { p_days: d });
     setBusy(false);
     if (!r.ok) return setError(r.message);
-    setMissed(r.data);
-    setPicked((p) => ({ ...p, unrecorded: autoSelected(r.data) }));
+    setMissed(r.data); setState(''); setCenter('');
+    setPicked((p) => ({ ...p, unrecorded: autoSelected(r.data.teachers) }));
   }
   async function changeCircles(next: Set<string>) {
     setCircleSel(next); setError(null);
@@ -208,6 +216,16 @@ export function NewMessage({ templates, initial }: { templates: WaTemplate[]; in
           ))}
         </div>
 
+        {who === 'unrecorded' && states.length > 1 ? (
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="حالة المعلم">
+            {[{ key: '' as const, title: 'الكل', n: inCenter.length }, ...states].map((s) => (
+              <button key={s.key} type="button" aria-pressed={state === s.key} disabled={!ready || busy} onClick={() => show(s.key, center)}
+                className={`h-10 rounded-full border px-4 text-sm font-bold text-navy ${state === s.key ? 'border-gold bg-gold-soft' : 'border-line bg-white hover:border-gold'}`}>
+                {s.title} ({s.n})
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {who === 'unrecorded' ? (
             <select aria-label="الفترة" value={days} disabled={busy} onChange={(e) => void changeDays(Number(e.target.value))} className={select}>
@@ -221,7 +239,7 @@ export function NewMessage({ templates, initial }: { templates: WaTemplate[]; in
             </select>
           ) : null}
           {centers.length > 1 ? (
-            <select aria-label="المركز" value={center} onChange={(e) => setCenter(e.target.value)} className={select}>
+            <select aria-label="المركز" value={center} onChange={(e) => (who === 'unrecorded' ? show(state, e.target.value) : setCenter(e.target.value))} className={select}>
               <option value="">كل المراكز</option>
               {centers.map((c) => <option key={c}>{c}</option>)}
             </select>
@@ -239,17 +257,24 @@ export function NewMessage({ templates, initial }: { templates: WaTemplate[]; in
         <div className="mt-3 max-h-[26rem] overflow-y-auto">
           {who === 'unrecorded' ? (
             shownMissed.length ? (
-              <div className="grid gap-2 lg:grid-cols-2">
-                {shownMissed.map((t) => (
-                  <Pick key={t.user_id} on={sel.has(t.user_id)} onChange={() => setSel(toggled(sel, t.user_id))}>
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-bold text-navy">{t.name}</span>
-                      {t.reminded_at ? <Badge tone="info">{remindedLabel(t.reminded_at)}</Badge> : null}
-                      {t.no_entry ? <Badge>لم يدخل الموقع</Badge> : null}
-                      {t.has_phone ? null : <Badge tone="red">بلا رقم</Badge>}
-                    </span>
-                    <span className="mt-1 block whitespace-pre-line leading-6 text-ink-muted">{t.details}</span>
-                  </Pick>
+              <div className="space-y-4">
+                {MISSED_STATES.map((s) => ({ ...s, teachers: shownMissed.filter((t) => t.state === s.key) })).filter((s) => s.teachers.length).map((s) => (
+                  <section key={s.key} aria-label={s.title}>
+                    <h3 className="mb-2 text-sm leading-6"><b className="text-navy">{s.title} ({s.teachers.length})</b> <span className="text-ink-muted">{s.hint}</span></h3>
+                    <div className="grid gap-2 lg:grid-cols-2">
+                      {s.teachers.map((t) => (
+                        <Pick key={t.user_id} on={sel.has(t.user_id)} onChange={() => setSel(toggled(sel, t.user_id))}>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-navy">{t.name}</span>
+                            {t.reminded_at ? <Badge tone="info">{remindedLabel(t.reminded_at)}</Badge> : null}
+                            {t.has_phone ? null : <Badge tone="red">بلا رقم</Badge>}
+                          </span>
+                          {t.last_seen ? <span className="block text-xs leading-5 text-gold-700">آخر دخول: {agoLabel(t.last_seen)}</span> : null}
+                          <span className="mt-1 block whitespace-pre-line leading-6 text-ink-muted">{t.details}</span>
+                        </Pick>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
             ) : <p className="py-6 text-center text-sm font-bold text-ok-fg">{missed.teachers.length ? 'لا أحد بهذا البحث.' : 'كل المعلمين رصدوا حصصهم في هذه الفترة.'}</p>
@@ -284,11 +309,10 @@ export function NewMessage({ templates, initial }: { templates: WaTemplate[]; in
             </div>
           </details>
         ) : null}
-        {who === 'unrecorded' && missed.no_teacher.length + missed.no_schedule.length ? (
+        {who === 'unrecorded' && missed.no_teacher.length ? (
           <details className="mt-3 text-sm text-ink-muted">
-            <summary className="cursor-pointer font-bold text-gold-700">حلقات لا تظهر في القائمة ({missed.no_teacher.length + missed.no_schedule.length})</summary>
-            {missed.no_teacher.length ? <p className="mt-2 leading-7"><b>لم تُرصد ولا معلم رئيسي لها:</b> {missed.no_teacher.join('، ')}</p> : null}
-            {missed.no_schedule.length ? <p className="mt-2 leading-7"><b>بلا أيام محددة في الجدول، فلا يُعرف هل فاتتها حصة:</b> {missed.no_schedule.join('، ')}</p> : null}
+            <summary className="cursor-pointer font-bold text-gold-700">حلقات لم تُرصد ولا معلم رئيسي لها ({missed.no_teacher.length})</summary>
+            <p className="mt-2 leading-7">{missed.no_teacher.join('، ')}</p>
           </details>
         ) : null}
       </Step>

@@ -1,8 +1,17 @@
 // رسائل الواتساب في الأرشيف (spec/131): الأنواع المشتركة، وفحص النص قبل إرساله، وأسماء الحالات.
 
 export type Audience = 'unrecorded' | 'staff' | 'guardians';
-export interface MissedTeacher { user_id: string; name: string; details: string; centers: string[]; kinds: string[]; has_phone: boolean; no_entry: boolean; reminded_at: string | null }
-export interface Unrecorded { teachers: MissedTeacher[]; no_teacher: string[]; no_schedule: string[] }
+export type MissedState = 'never' | 'none' | 'partial' | 'weekly' | 'no_schedule';
+export interface MissedTeacher { user_id: string; name: string; details: string; centers: string[]; kinds: string[]; state: MissedState; last_seen: string | null; has_phone: boolean; reminded_at: string | null }
+export interface Unrecorded { teachers: MissedTeacher[]; no_teacher: string[] }
+/** حالات «من لم يرصد» بترتيب عرضها (تطابق private.wa_missed_teachers وwa_unrecorded)؛ وكل معلم في واحدة منها */
+export const MISSED_STATES: { key: MissedState; title: string; hint: string }[] = [
+  { key: 'never', title: 'لم يدخلوا الموقع قط', hint: 'لا دخول لهم ولا عمل باسمهم، في الموقع ولا التطبيق' },
+  { key: 'none', title: 'دخلوا ولم يرصدوا', hint: 'لم يسجّلوا شيئاً في هذه الفترة' },
+  { key: 'partial', title: 'رصدوا بعض الأيام', hint: 'سجّلوا بعض الحصص وتركوا بعضها' },
+  { key: 'weekly', title: 'رصدهم أسبوعي ومتأخر', hint: 'فات موعد رصد الأسبوع' },
+  { key: 'no_schedule', title: 'حلقاتهم بلا جدول', hint: 'لم يسجّلوا شيئاً، ولا يُعرف ما فاتهم حتى تُحدَّد أيام الحلقة. لا يُختارون إلا بيدك' },
+];
 export interface StaffOption { user_id: string; name: string; titles: string[]; centers: string[]; has_phone: boolean }
 export interface CircleOption { id: string; name: string; kind: 'hifz' | 'course'; center: string; students: number }
 export interface StudentOption { id: string; name: string; circle: string }
@@ -55,14 +64,21 @@ export function messagesCount(n: number): string {
   return `${n} ${n >= 3 && n <= 10 ? 'رسائل' : 'رسالة'}`;
 }
 
-/** «ذُكِّر اليوم»، «ذُكِّر أمس»، «ذُكِّر قبل 5 أيام» */
-export function remindedLabel(at: string, now = Date.now()): string {
+/** «اليوم»، «أمس»، «قبل 5 أيام» */
+export function agoLabel(at: string, now = Date.now()): string {
   const day = (ms: number) => Math.floor((ms + 2 * 3_600_000) / 86_400_000); // توقيت القاهرة شتاءً يكفي لتمييز اليوم
   const d = day(now) - day(Date.parse(at));
-  return d <= 0 ? 'ذُكِّر اليوم' : d === 1 ? 'ذُكِّر أمس' : d === 2 ? 'ذُكِّر قبل يومين' : `ذُكِّر قبل ${d} ${d <= 10 ? 'أيام' : 'يوماً'}`;
+  return d <= 0 ? 'اليوم' : d === 1 ? 'أمس' : d === 2 ? 'قبل يومين' : `قبل ${d} ${d <= 10 ? 'أيام' : 'يوماً'}`;
 }
+export const remindedLabel = (at: string, now = Date.now()) => `ذُكِّر ${agoLabel(at, now)}`;
 /** من ذُكِّر خلال 24 ساعة لا يُحدَّد تلقائياً */
 export const recentlyReminded = (at: string | null, now = Date.now()) => !!at && now - Date.parse(at) < 86_400_000;
+
+/** من يظهر من القائمة بالحالة والمركز، ومن يُحدَّد منهم تلقائياً: لا من ذُكِّر اليوم، ولا من لا يُعرف ما فاته */
+export const missedShown = (list: MissedTeacher[], state: MissedState | '', center: string) =>
+  list.filter((t) => (!state || t.state === state) && (!center || t.centers.includes(center)));
+export const autoSelected = (list: MissedTeacher[], state: MissedState | '' = '', center = '', now = Date.now()) =>
+  new Set(missedShown(list, state, center).filter((t) => t.state !== 'no_schedule' && !recentlyReminded(t.reminded_at, now)).map((t) => t.user_id));
 
 export type Source = 'manual' | 'letters' | 'exams' | 'summary' | 'learning';
 export const SOURCE_LABEL: Record<Source, string> = {
