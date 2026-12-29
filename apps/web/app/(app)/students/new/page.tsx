@@ -2,17 +2,52 @@ import { getTeachingKinds } from '@/lib/server/teaching-kinds';
 import { circleLabel } from '@/lib/circle-label';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { btnPrimary, Card, PageHeader } from '@/components/ui';
+import { btnGhost, btnPrimary, Card, PageHeader } from '@/components/ui';
 import { can, centersWith, isAttendanceManager, screenHidden, studentsView } from '@/lib/me';
 import { loadTeacherFormOptions } from '@/lib/server/teacher-student-form';
 import { TeacherAddStudent } from '../TeacherAddStudent';
+import { CourseStudents } from '../CourseStudents';
+import type { CourseState } from '@/lib/course-states';
+import type { TeacherFormCircle } from '../TeacherStudentForm';
+import { KindTag } from '@/components/CircleKind';
+import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStudentNew } from './FigmaStudentNew';
 
+/** «طلاب الدورة» (D297): المسجَّلون الآن، ثم الإضافة، ثم العودة إلى الدورة */
+async function CourseStudentsPage({ circle }: { circle: TeacherFormCircle }) {
+  const { supabase } = await requireSession();
+  const [{ data: rows }, { data: info }] = await checkedAll([
+    supabase.from('enrollments').select('id, students(profiles!students_profile_id_fkey(full_name))').eq('circle_id', circle.id).eq('status', 'active'),
+    supabase.from('circles').select('capacity').eq('id', circle.id).maybeSingle(),
+  ]);
+  const names = (rows ?? [])
+    .map((r) => ({ id: r.id as string, name: (r.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name ?? '—' }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+  return (
+    <>
+      <PageHeader title="طلاب الدورة" subtitle={circle.name} actions={<Link href={`/courses/${circle.id}`} className={btnGhost}>صفحة الدورة</Link>} />
+      <div className="space-y-6">
+        <Card title={`المسجَّلون في الدورة: ${names.length}${info?.capacity ? ` من ${info.capacity}` : ''}`}>
+          {names.length ? (
+            <ul className="grid gap-x-6 gap-y-1 text-sm font-bold text-navy sm:grid-cols-2 lg:grid-cols-3">
+              {names.map((s) => <li key={s.id}>{s.name}</li>)}
+            </ul>
+          ) : (
+            <p className="text-sm text-ink-muted">لم يُسجَّل أحد بعد. أضف الطلاب من الأسفل.</p>
+          )}
+        </Card>
+        <CourseStudents circle={circle} />
+      </div>
+    </>
+  );
+}
+
 /** إضافة طالب: صفحة كاملة بتصميم Figma (D76). في القالب الكلاسيكي تُستعمل النموذج داخل قائمة الطلاب. */
-export default async function NewStudentPage() {
+export default async function NewStudentPage({ searchParams }: { searchParams: Promise<{ circle?: string }> }) {
+  const { circle: circleParam } = await searchParams;
   const { supabase, me } = await requireSession();
   // المعلم وحده (D147): يضيف طالباً في حلقته بنموذجه
   if ((me.memberships.some((m) => m.role === 'teacher') && !isAttendanceManager(me)) || studentsView(me) === 'own') {
@@ -36,10 +71,32 @@ export default async function NewStudentPage() {
         </>
       );
     }
+    // D297: الدورة محددة من الرابط (أو هي الوحيدة) فتُفتح شاشتها مباشرة؛ ومن له أكثر من واحدة يختار أولاً
+    const chosen = opts.circles.find((c) => c.id === circleParam) ?? (opts.circles.length === 1 ? opts.circles[0]! : null);
+    if (circleParam && UUID_RE.test(circleParam) && !chosen) notFound();
+    if (chosen?.type === 'course') return <CourseStudentsPage circle={chosen} />;
+    if (!chosen && opts.circles.some((c) => c.type === 'course')) {
+      const { data: states } = await supabase.rpc('course_states');
+      const finished = new Set(((states ?? []) as CourseState[]).filter((s) => s.state === 'finished').map((s) => s.circle_id));
+      return (
+        <>
+          <PageHeader title="إضافة طلاب" subtitle="إلى أي حلقة أو دورة؟" />
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {opts.circles.filter((c) => !finished.has(c.id)).map((c) => (
+              <li key={c.id}>
+                <Link href={`/students/new?circle=${c.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-5 font-bold text-navy shadow-card hover:border-gold">
+                  {c.name} <KindTag type={c.type} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      );
+    }
     return (
       <>
         <PageHeader title="إضافة طالب" />
-        <TeacherAddStudent {...opts} />
+        <TeacherAddStudent {...opts} circles={chosen ? [chosen] : opts.circles} />
       </>
     );
   }

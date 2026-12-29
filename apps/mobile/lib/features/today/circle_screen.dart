@@ -364,6 +364,14 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
       child: Scaffold(
         body: Column(children: [
           AppHeader(title: day.value?['week'] != null ? 'رصد الأسبوع' : 'الحلقة اليوم', onBack: () => Navigator.maybePop(context)),
+          if ((day.value?['circle'] as Map?)?['type'] == 'course')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlineBtn(label: 'إضافة طلاب الدورة', icon: Icons.group_add_outlined, height: 44, onPressed: () => context.push('/student/new?circle=${widget.circleId}')),
+              ),
+            ),
           Expanded(
             child: day.when(
               loading: () => const AsyncBody.loading(),

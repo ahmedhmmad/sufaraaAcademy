@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { KindTag } from '@/components/CircleKind';
-import { Badge, btnPrimary, Card, PageHeader } from '@/components/ui';
+import { Badge, btnGhost, btnPrimary, Card, PageHeader } from '@/components/ui';
 import { REQUEST_STATUS, timeRange, type CourseRequest } from '@/lib/course-request';
 import { DELIVERY_MODE, WEEKDAY_AR } from '@/lib/labels';
 import { UUID_RE } from '@/lib/uuid';
@@ -49,7 +49,13 @@ export default async function CourseRequestPage({ params }: { params: Promise<{ 
           </dl>
         </Card>
         {r.status === 'pending' && r.workflow?.step_name ? <p className="text-sm text-ink-muted">الطلب الآن عند: {r.workflow.step_name}</p> : null}
-        {r.status === 'approved' && r.circle_id ? <Link href={`/circles/${r.circle_id}`} className={btnPrimary}>فتح صفحة الدورة</Link> : null}
+        {r.status === 'approved' && r.circle_id ? (
+          <div className="flex flex-wrap gap-3">
+            {/* D297: الخطوة التالية للمعلم من الطلب نفسه */}
+            {mine ? <Link href={`/students/new?circle=${r.circle_id}`} className={btnPrimary}>إضافة طلاب الدورة</Link> : null}
+            <Link href={`/courses/${r.circle_id}`} className={mine ? btnGhost : btnPrimary}>صفحة الدورة</Link>
+          </div>
+        ) : null}
         <Decision
           requestId={r.id}
           workflow={r.status === 'pending' && r.workflow?.can_act ? { id: r.workflow.id, step: r.workflow.step_no, version: r.workflow.version } : null}

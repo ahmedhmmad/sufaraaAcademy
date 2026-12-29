@@ -79,6 +79,8 @@ export function TeacherStudentForm({
   const canSwitch = !!student && !student.pending_identity && !!idLogin && idLogin !== student.login;
   const birthHidden = !!student?.birth_set && !student.birth_date && !birthFocus;
   const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
+  // D297: الطالب الجديد في دورة: دورته محددة، فلا يُسأل عن قسم ولا دورة
+  const newInCourse = !student && circle?.type === 'course';
   const [programCode, setProgramCode] = useState(student?.program ?? (circle?.type === 'hifz' ? defaultProgramOf(circle.programs, (circle as TeacherFormCircle).default_program) : '') ?? hifzPrograms[0]?.code ?? '');
   // برامج الحفظ بالمصحف (تحفيظ، تسميع، مراجعة، تثبيت) لا برامج الكتاب، ولا الدورات
   const showDirection = !!student?.plan && circle?.type === 'hifz' && (hifzPrograms.find((p) => p.code === programCode)?.measure ?? 'quran') !== 'book';
@@ -204,7 +206,11 @@ export function TeacherStudentForm({
         if (!sv.ok) return sv;
         return { ok: true as const, data: { studentId: id } };
       },
-      { refresh: false, onOk: (d) => { setPending(null); setCreated({ login: pending?.login ?? login, password: password.value, studentId: d.studentId }); } },
+      { refresh: false, onOk: (d) => {
+        setPending(null);
+        setCreated({ login: pending?.login ?? login, password: password.value, studentId: d.studentId });
+        if (newInCourse) router.refresh();
+      } },
     );
   }
 
@@ -224,9 +230,13 @@ export function TeacherStudentForm({
     return (
       <div className="card space-y-4">
         <CredentialsBox title={student ? 'اكتملت بيانات الطالب وفُعِّل حسابه: سلّمه اسم الدخول وكلمة المرور' : 'أُنشئ حساب الطالب'} login={created.login} password={created.password} onClose={() => setCreated(null)} />
-        <Link className="gold-button inline-flex" href={`/students/${created.studentId}`}>
-          فتح ملف الطالب
-        </Link>
+        {newInCourse ? (
+          <button type="button" className={btnPrimary} onClick={() => { setCreated(null); setTypedId(''); }}>إضافة طالب آخر</button>
+        ) : (
+          <Link className="gold-button inline-flex" href={`/students/${created.studentId}`}>
+            فتح ملف الطالب
+          </Link>
+        )}
       </div>
     );
 
@@ -252,6 +262,7 @@ export function TeacherStudentForm({
             </select>
           </F>
         ) : null}
+        {newInCourse ? null : <>
         <F label="البرنامج الرئيسي :">
           <input readOnly value={circle ? (circle.type === 'course' ? 'قسم الدورات' : 'قسم التحفيظ') : '—'} className={`${inputCls} bg-paper`} />
         </F>
@@ -271,6 +282,7 @@ export function TeacherStudentForm({
             </select>
           )}
         </F>
+        </>}
         {student || pending ? (
           <F label="اسم الدخول :">
             <input readOnly dir="ltr" value={student?.login ?? pending?.login ?? '—'} className={`${inputCls} bg-paper`} />
@@ -321,7 +333,7 @@ export function TeacherStudentForm({
         <F label="عدد الأجزاء التي يحفظها :">
           <input name="memorized_juz" inputMode="numeric" defaultValue={student?.memorized_juz ?? ''} className={inputCls} />
         </F>
-        <F label="تاريخ الالتحاق بالحلقة :">
+        <F label={newInCourse ? 'تاريخ الالتحاق بالدورة :' : 'تاريخ الالتحاق بالحلقة :'}>
           <input name="start_date" type="date" dir="ltr" defaultValue={student?.start_date ?? ''} className={inputCls} />
         </F>
         {showDirection && student?.plan ? (
@@ -388,12 +400,12 @@ export function TeacherStudentForm({
         </div>
       </fieldset>
       {error ? <p role="alert" className="rounded-xl border border-bad-bd bg-bad-bg px-4 py-2.5 text-sm font-bold text-bad-fg">{error}</p> : null}
-      {error && !student ? <p className="text-sm text-ink-muted">إن كان الطالب مسجَّلاً من قبل فابحث عنه برقم هويته في «طالب مسجَّل سابقاً»، وإن كان من مركز آخر فيضيفه المشرف.</p> : null}
+      {error && !student ? <p className="text-sm text-ink-muted">{newInCourse ? 'إن كان الطالب مسجَّلاً من قبل فاختره من «من طلاب المركز»، أو اطلب ضمه من «من مركز آخر».' : 'إن كان الطالب مسجَّلاً من قبل فابحث عنه برقم هويته في «طالب مسجَّل سابقاً»، وإن كان من مركز آخر فيضيفه المشرف.'}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy || !ready} className={btnPrimary}>
           {busy ? 'جارٍ الحفظ…' : student ? 'حفظ' : 'إضافة الطالب'}
         </button>
-        <Link href={student ? `/students/${student.id}` : '/students'} className="text-sm font-bold text-ink-muted hover:text-navy">
+        <Link href={student ? `/students/${student.id}` : newInCourse ? `/courses/${circle.id}` : '/students'} className="text-sm font-bold text-ink-muted hover:text-navy">
           إلغاء
         </Link>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-// «إضافة طالب» للمعلم (D147 + D186): طالب جديد بنموذجه، أو طالب مسجَّل سابقاً في مركزه بلا حلقة (بالهوية).
+// «إضافة طالب» في حلقة التحفيظ للمعلم (D147 + D186)؛ والدورة لها CourseStudents (D297): طالب جديد بنموذجه، أو طالب مسجَّل سابقاً في مركزه بلا حلقة (بالهوية).
 import { useState } from 'react';
 import { ExistingStudentEnroll } from './ExistingStudentEnroll';
 import { TeacherStudentForm, type TeacherFormCircle } from './TeacherStudentForm';
@@ -19,7 +19,7 @@ export function TeacherAddStudent(props: {
         {(
           [
             ['new', 'طالب جديد'],
-            ['existing', props.circles.some((c) => c.type === 'course') ? 'طالب من المركز أو مركز آخر' : 'طالب مسجَّل سابقاً'],
+            ['existing', 'طالب مسجَّل سابقاً'],
           ] as const
         ).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)}

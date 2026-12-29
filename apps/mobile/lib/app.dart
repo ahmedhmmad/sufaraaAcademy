@@ -94,7 +94,7 @@ final _router = GoRouter(
     GoRoute(path: '/today', builder: (_, _) => const TodayScreen()),
     GoRoute(path: '/reports', builder: (_, _) => const ReportsScreen()),
     // الطالب (D158 م-ب): الإضافة، والصفحة ببطاقاتها، وسجل التقدم، والتعديل، والنقل
-    GoRoute(path: '/student/new', builder: (_, _) => const StudentFormScreen()),
+    GoRoute(path: '/student/new', builder: (_, s) => StudentFormScreen(circleId: s.uri.queryParameters['circle'])),
     GoRoute(path: '/open-circle', builder: (_, _) => const OpenCircleScreen()),
     GoRoute(
       path: '/student/:id',

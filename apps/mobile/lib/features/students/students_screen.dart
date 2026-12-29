@@ -43,7 +43,8 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     return Scaffold(
       appBar: const TopBar(subtitle: 'الطلاب'),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/student/new'),
+        // D297: من صفّى بحلقة أو دورة يضيف إليها مباشرة
+        onPressed: () => context.push(_circle == null ? '/student/new' : '/student/new?circle=$_circle'),
         backgroundColor: Brand.gold,
         foregroundColor: Brand.navy,
         icon: const Icon(Icons.add),
