@@ -5,8 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import { btnGhost, btnPrimary, Card, PageHeader } from '@/components/ui';
 import { can, centersWith, isAttendanceManager, screenHidden, studentsView } from '@/lib/me';
 import { loadTeacherFormOptions } from '@/lib/server/teacher-student-form';
-import { TeacherAddStudent } from '../TeacherAddStudent';
-import { CourseStudents } from '../CourseStudents';
+import { CircleStudents } from '../CircleStudents';
 import type { CourseState } from '@/lib/course-states';
 import type { TeacherFormCircle } from '../TeacherStudentForm';
 import { KindTag } from '@/components/CircleKind';
@@ -16,8 +15,10 @@ import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaStudentNew } from './FigmaStudentNew';
 
-/** «طلاب الدورة» (D297): المسجَّلون الآن، ثم الإضافة، ثم العودة إلى الدورة */
-async function CourseStudentsPage({ circle }: { circle: TeacherFormCircle }) {
+/** «طلاب الدورة» (D297) و«طلاب الحلقة» (D300): المسجَّلون الآن، ثم الإضافة، ثم العودة إلى صفحتها */
+async function CircleStudentsPage({ circle, hifzPrograms, coursePrograms }: { circle: TeacherFormCircle } & Pick<Awaited<ReturnType<typeof loadTeacherFormOptions>>, 'hifzPrograms' | 'coursePrograms'>) {
+  const course = circle.type === 'course';
+  const where = course ? 'الدورة' : 'الحلقة';
   const { supabase } = await requireSession();
   const [{ data: rows }, { data: info }] = await checkedAll([
     supabase.from('enrollments').select('id, students(profiles!students_profile_id_fkey(full_name))').eq('circle_id', circle.id).eq('status', 'active'),
@@ -28,9 +29,9 @@ async function CourseStudentsPage({ circle }: { circle: TeacherFormCircle }) {
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
   return (
     <>
-      <PageHeader title="طلاب الدورة" subtitle={circle.name} actions={<Link href={`/courses/${circle.id}`} className={btnGhost}>صفحة الدورة</Link>} />
+      <PageHeader title={`طلاب ${where}`} subtitle={circle.name} actions={<Link href={`/${course ? 'courses' : 'circles'}/${circle.id}`} className={btnGhost}>صفحة {where}</Link>} />
       <div className="space-y-6">
-        <Card title={`المسجَّلون في الدورة: ${names.length}${info?.capacity ? ` من ${info.capacity}` : ''}`}>
+        <Card title={`المسجَّلون في ${where}: ${names.length}${info?.capacity ? ` من ${info.capacity}` : ''}`}>
           {names.length ? (
             <ul className="grid gap-x-6 gap-y-1 text-sm font-bold text-navy sm:grid-cols-2 lg:grid-cols-3">
               {names.map((s) => <li key={s.id}>{s.name}</li>)}
@@ -39,7 +40,7 @@ async function CourseStudentsPage({ circle }: { circle: TeacherFormCircle }) {
             <p className="text-sm text-ink-muted">لم يُسجَّل أحد بعد. أضف الطلاب من الأسفل.</p>
           )}
         </Card>
-        <CourseStudents circle={circle} />
+        <CircleStudents circle={circle} hifzPrograms={hifzPrograms} coursePrograms={coursePrograms} />
       </div>
     </>
   );
@@ -71,32 +72,24 @@ export default async function NewStudentPage({ searchParams }: { searchParams: P
         </>
       );
     }
-    // D297: الدورة محددة من الرابط (أو هي الوحيدة) فتُفتح شاشتها مباشرة؛ ومن له أكثر من واحدة يختار أولاً
+    // D297، D300: الحلقة أو الدورة محددة من الرابط (أو هي الوحيدة) فتُفتح شاشتها مباشرة؛ ومن له أكثر من واحدة يختار أولاً
     const chosen = opts.circles.find((c) => c.id === circleParam) ?? (opts.circles.length === 1 ? opts.circles[0]! : null);
     if (circleParam && UUID_RE.test(circleParam) && !chosen) notFound();
-    if (chosen?.type === 'course') return <CourseStudentsPage circle={chosen} />;
-    if (!chosen && opts.circles.some((c) => c.type === 'course')) {
-      const { data: states } = await supabase.rpc('course_states');
-      const finished = new Set(((states ?? []) as CourseState[]).filter((s) => s.state === 'finished').map((s) => s.circle_id));
-      return (
-        <>
-          <PageHeader title="إضافة طلاب" subtitle="إلى أي حلقة أو دورة؟" />
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {opts.circles.filter((c) => !finished.has(c.id)).map((c) => (
-              <li key={c.id}>
-                <Link href={`/students/new?circle=${c.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-5 font-bold text-navy shadow-card hover:border-gold">
-                  {c.name} <KindTag type={c.type} />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      );
-    }
+    if (chosen) return <CircleStudentsPage circle={chosen} hifzPrograms={opts.hifzPrograms} coursePrograms={opts.coursePrograms} />;
+    const { data: states } = await supabase.rpc('course_states');
+    const finished = new Set(((states ?? []) as CourseState[]).filter((s) => s.state === 'finished').map((s) => s.circle_id));
     return (
       <>
-        <PageHeader title="إضافة طالب" />
-        <TeacherAddStudent {...opts} circles={chosen ? [chosen] : opts.circles} />
+        <PageHeader title="إضافة طلاب" subtitle="إلى أي حلقة أو دورة؟" />
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {opts.circles.filter((c) => !finished.has(c.id)).map((c) => (
+            <li key={c.id}>
+              <Link href={`/students/new?circle=${c.id}`} className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white p-5 font-bold text-navy shadow-card hover:border-gold">
+                {c.name} <KindTag type={c.type} />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </>
     );
   }

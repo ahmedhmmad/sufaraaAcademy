@@ -72,7 +72,11 @@ export function EnrollMany({ circleId, students, capacityLeft, programs = [] }: 
       return n;
     });
 
+  // D300: من كان في حلقة تحفيظ أخرى بالمركز ينتقل منها، فيُؤكَّد أولاً
+  const moving = students.filter((s) => sel.has(s.id) && s.hint);
+
   async function submit() {
+    if (moving.length && !window.confirm(`${moving.length} من المحددين في حلقات تحفيظ أخرى بالمركز، وسينتقلون منها إلى هذه الحلقة (وتبقى دوراتهم):\n${moving.slice(0, 15).map((s) => `${s.name} (${s.hint})`).join('\n')}${moving.length > 15 ? '\n…' : ''}\nهل تتابع؟`)) return;
     setBusy(true);
     setReport(null);
     let ok = 0;

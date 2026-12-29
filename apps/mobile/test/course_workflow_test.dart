@@ -12,6 +12,7 @@ import 'package:sufaraa_app/core/course_week.dart';
 import 'package:sufaraa_app/core/offline_actions.dart';
 import 'package:sufaraa_app/core/providers.dart';
 import 'package:sufaraa_app/core/quran.dart';
+import 'package:sufaraa_app/core/sync.dart';
 import 'package:sufaraa_app/data/api.dart';
 import 'package:sufaraa_app/data/local_views.dart';
 import 'package:sufaraa_app/data/outbox_op.dart';
@@ -84,18 +85,50 @@ class _Api extends Fake implements TeacherApi {
     queries.add(query);
     return {
       'items': [
-        {'id': 'a', 'full_name': 'أحمد سالم', 'gender': 'm'},
+        {'id': 'a', 'full_name': 'أحمد سالم', 'gender': 'm', 'current_circle': circleId == 'h1' ? 'حلقة العصر' : null},
         {'id': 'b', 'full_name': 'بلال عمر', 'gender': 'm'},
       ],
       'more': true,
     };
   }
 
+  final enrolls = <List<String?>>[];
+  final transfers = <List<String?>>[];
+
+  @override
+  Future<Object?> enrollStudent(String studentId, String circleId, String? program) async {
+    enrolls.add([studentId, circleId, program]);
+    return null;
+  }
+
+  @override
+  Future<Map<String, dynamic>> findStudent(String circleId, String nationalId) async => nationalId == '900000001'
+      ? {'found': true, 'student': {'id': 'c', 'full_name': 'زيد علي', 'current_circle': null}}
+      : {'found': false, 'reason': 'other_center_transfer', 'transfer': {'id': 'd', 'full_name': 'عمر خالد', 'center': 'مركز الهدى'}};
+
+  @override
+  Future<Object?> requestHifzTransferIn(String circleId, String studentId, String? program, String reason) async {
+    transfers.add([circleId, studentId, program, reason]);
+    return null;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> myTransferRequests() async => const [];
+
   @override
   Future<Object?> requestCourseJoin(String circleId, String studentId, String reason) async {
     joins.add([circleId, studentId, reason]);
     return null;
   }
+}
+
+/// بلا مزامنة ولا مؤقتات في اختبارات الشاشات
+class _NoSync extends SyncController {
+  @override
+  SyncState build() => const SyncState();
+
+  @override
+  Future<void> syncNow({bool force = false, bool quiet = false}) async {}
 }
 
 Widget _app(Widget child, {OfflineActions? actions, TeacherApi? api}) => ProviderScope(
@@ -386,7 +419,7 @@ void main() {
 
   testWidgets('طالب من مركز آخر: طلب ضم بسبب', (t) async {
     final api = _Api();
-    await t.pumpWidget(_app(const JoinRequestCard(circleId: 'c1', circleName: 'دورة', student: {'id': 's', 'full_name': 'علي', 'center': 'مركز الهدى'}), api: api));
+    await t.pumpWidget(_app(const JoinRequestCard(circle: {'id': 'c1', 'name': 'دورة', 'type': 'course'}, student: {'id': 's', 'full_name': 'علي', 'center': 'مركز الهدى'}), api: api));
     await t.tap(find.text('طلب ضمه إلى «دورة»'));
     await t.pump();
     expect(api.joins, isEmpty);
@@ -405,9 +438,10 @@ void main() {
           'hifz_programs': [{'code': 'hifz', 'name': 'تحفيظ', 'measure': 'quran'}],
           'course_programs': [{'id': 'p9', 'name': 'دورة من دليل الأكاديمية'}],
         };
-    Widget screen(Map<String, dynamic> o, {String? circle}) => ProviderScope(
+    Widget screen(Map<String, dynamic> o, {String? circle, _Api? api}) => ProviderScope(
           overrides: [
-            apiProvider.overrideWithValue(_Api()),
+            apiProvider.overrideWithValue(api ?? _Api()),
+            syncProvider.overrideWith(_NoSync.new),
             appStudentsProvider.overrideWith((ref) async => [
                   {'student_id': 'x', 'circle_id': 'c1', 'name': 'سالم'},
                   {'student_id': 'y', 'circle_id': 'h1', 'name': 'ماجد'},
@@ -484,18 +518,115 @@ void main() {
       }
     });
 
-    testWidgets('حلقة التحفيظ كما كانت، والدورة الغريبة لا تُفتح', (t) async {
+    testWidgets('نموذج حلقة التحفيظ بحقولها، والدورة الغريبة لا تُفتح', (t) async {
       _phone(t, height: 1600);
       await t.pumpWidget(screen(options([hifz])));
       await t.pumpAndSettle();
-      expect(find.text('طالب مسجَّل سابقاً'), findsOneWidget);
+      await t.tap(find.text('طالب جديد'));
+      await t.pumpAndSettle();
       expect(find.text('البرنامج الفرعي :'), findsOneWidget);
       expect(find.text('نظام التسميع :'), findsOneWidget);
       expect(find.text('خطة الشهر (صفحات) :'), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       await t.pumpWidget(screen(options([hifz]), circle: 'zz'));
       await t.pumpAndSettle();
-      expect(find.textContaining('ليست من دوراتك'), findsOneWidget);
+      expect(find.textContaining('ليست من حلقاتك ودوراتك'), findsOneWidget);
+    });
+
+    testWidgets('حلقة التحفيظ (D300): بحث بالاسم أو الهوية، والحلقة الحالية ظاهرة، والنقل فوري', (t) async {
+      _phone(t, height: 1400);
+      final api = _Api();
+      await t.pumpWidget(screen(options([course, hifz]), circle: 'h1', api: api));
+      await t.pumpAndSettle();
+      expect(find.text('المسجَّلون في الحلقة: 1'), findsOneWidget);
+      expect(find.text('ماجد'), findsOneWidget);
+      expect(find.text('سالم'), findsNothing); // طالب الدورة لا يختلط بطلاب الحلقة
+      expect(find.text('في حلقة: حلقة العصر'), findsOneWidget);
+      expect(find.text('ليس في حلقة'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('picker-search')), 'سالم');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(api.queries.last, 'سالم');
+      await t.tap(find.byKey(const ValueKey('pick-a')));
+      await t.pumpAndSettle();
+      expect(find.textContaining('ينتقل إلى حلقتك فوراً بلا موافقة'), findsOneWidget);
+      expect(api.enrolls, isEmpty);
+      await t.tap(find.text('نقله إلى «حلقة الفجر»'));
+      await t.pumpAndSettle();
+      expect(api.enrolls, [['a', 'h1', 'hifz']]);
+      await t.enterText(find.byKey(const ValueKey('picker-search')), '900000001');
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(find.text('زيد علي'), findsOneWidget);
+      await t.pump(const Duration(seconds: 5));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('حلقة التحفيظ (D300): طالب مركز آخر بطلب نقل وسبب', (t) async {
+      _phone(t, height: 1400);
+      final api = _Api();
+      await t.pumpWidget(screen(options([hifz]), api: api));
+      await t.pumpAndSettle();
+      await t.tap(find.text('مركز آخر'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).first, '900000002');
+      await t.tap(find.text('بحث'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('فينتقل إلى مركزك وحلقتك'), findsOneWidget);
+      await t.tap(find.text('طلب نقله إلى «حلقة الفجر»'));
+      await t.pumpAndSettle();
+      expect(find.text('اكتب سبب النقل'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('join-reason')), 'انتقل سكنه');
+      await t.tap(find.text('طلب نقله إلى «حلقة الفجر»'));
+      await t.pumpAndSettle();
+      expect(api.transfers, [['h1', 'd', 'hifz', 'انتقل سكنه']]);
+      expect(api.joins, isEmpty);
+    });
+
+    testWidgets('تاريخ الالتحاق يفتح على اليوم، والميلاد على سنة أقدم (D300)', (t) async {
+      _phone(t, height: 2600);
+      await t.pumpWidget(screen(options([course]), circle: 'c1'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('طالب جديد'));
+      await t.pumpAndSettle();
+      DateTime opened() => t.widget<DatePickerDialog>(find.byType(DatePickerDialog)).initialDate!;
+      Finder field(String label) => find.descendant(of: find.ancestor(of: find.text('$label :'), matching: find.byType(Column)).first, matching: find.byType(InkWell));
+      await t.tap(field('تاريخ الالتحاق بالدورة').first);
+      await t.pumpAndSettle();
+      expect(DateTime.now().difference(opened()).inDays, 0);
+      Navigator.of(t.element(find.byType(DatePickerDialog))).pop();
+      await t.pumpAndSettle();
+      await t.tap(field('تاريخ الميلاد').first);
+      await t.pumpAndSettle();
+      expect(opened().year, 2012);
+    });
+
+    testWidgets('طلب الدورة: تاريخ الاعتماد بارز، وكل قرار بتاريخه (D300)', (t) async {
+      _phone(t, height: 1400);
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          currentUidProvider.overrideWithValue('t1'),
+          courseRequestProvider('r1').overrideWith((ref) async => {
+                'id': 'r1', 'name': 'دورة التجويد', 'status': 'approved', 'teacher_id': 't1', 'circle_id': 'c1', 'center': 'مركز', 'program': 'تجويد',
+                'expected_students': 10, 'start_date': '2026-12-01', 'end_date': '2027-01-01', 'weekdays': [1], 'start_time': '16:00:00', 'end_time': '18:00:00',
+                'gender': 'm', 'delivery_mode': 'in_person',
+                'workflow': {
+                  'actions': [
+                    {'action': 'return', 'actor': 'هدى', 'at': '2026-12-20T09:00:00Z', 'comment': 'عدّل الوقت'},
+                    {'action': 'approve', 'actor': 'سعاد', 'at': '2026-12-22T09:00:00Z', 'comment': null},
+                  ],
+                },
+              }),
+        ],
+        child: const MaterialApp(home: Directionality(textDirection: TextDirection.rtl, child: CourseRequestScreen(id: 'r1'))),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('تاريخ الاعتماد :'), findsOneWidget);
+      expect(find.textContaining('22 ديسمبر 2026'), findsNWidgets(2));
+      expect(find.textContaining('20 ديسمبر 2026'), findsOneWidget);
+      expect(find.text('الملاحظة: عدّل الوقت'), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
   });
 }

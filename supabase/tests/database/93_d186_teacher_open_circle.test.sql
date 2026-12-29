@@ -92,17 +92,17 @@ select is(public.teacher_find_student((select (r ->> 'id')::uuid from opened), '
   'يجد المنسحب باسم الدخول = رقم الهوية، مع آخر حلقة');
 select is(public.teacher_find_student((select (r ->> 'id')::uuid from opened), null, repeat('ab', 32)) -> 'student' ->> 'full_name', 'طالب ببصمة',
   'ويجده ببصمة رقم الهوية');
-select is(public.teacher_find_student((select (r ->> 'id')::uuid from opened), '1000000002', null), '{"found": false, "reason": "in_other_circle"}'::jsonb,
-  'طالب في حلقة نشطة: السبب وحده بلا بيانات');
-select is(public.teacher_find_student((select (r ->> 'id')::uuid from opened), '1000000003', null), '{"found": false}'::jsonb,
-  'لا يجد طالب مركز آخر');
+select is(public.teacher_find_student((select (r ->> 'id')::uuid from opened), '1000000002', null) -> 'student' ->> 'current_circle', 'حلقة زميل',
+  'طالب في حلقة أخرى بالمركز: يُعاد باسم حلقته (D300)');
+select is(public.teacher_find_student((select (r ->> 'id')::uuid from opened), '1000000003', null) ->> 'reason', 'other_center_transfer',
+  'وطالب مركز آخر يُطلب نقله (D300)');
 select is(pg_temp.err($$select public.teacher_find_student('c1000000-0000-0000-0000-00000000000b', '1000000001', null)$$) like '%forbidden%', true,
   'لا يبحث في حلقة زميله');
 
 select is(public.enroll_student(p_student => '51000000-0000-0000-0000-000000000001', p_circle => (select (r ->> 'id')::uuid from opened),
   p_client_op_id => 'e0000000-0000-0000-0000-000000000002') ->> 'status', 'active', 'يسجّل المنسحب في حلقته');
-select is(pg_temp.err($$select public.enroll_student(p_student => '51000000-0000-0000-0000-000000000002', p_circle => (select (r ->> 'id')::uuid from opened), p_client_op_id => 'e0000000-0000-0000-0000-000000000003')$$) like '%forbidden%', true,
-  'ولا يسجّل طالب حلقة نشطة (يُنقل بطلب نقل)');
+select is(pg_temp.err($$select public.enroll_student(p_student => '51000000-0000-0000-0000-000000000002', p_circle => (select (r ->> 'id')::uuid from opened), p_client_op_id => 'e0000000-0000-0000-0000-000000000003')$$), 'no_error',
+  'ويسجّل طالب حلقة أخرى بالمركز فيُنقل (D300)');
 reset role;
 
 -- ---------------------------------------------------------------- سحب الصلاحية (D160)

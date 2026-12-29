@@ -196,7 +196,26 @@ class _CourseRequestScreenState extends ConsumerState<CourseRequestScreen> {
       if (r['location'] != null) ('المكان', '${r['location']}'),
       if (r['meeting_link'] != null) ('الرابط', '${r['meeting_link']}'),
     ];
+    // تاريخ الاعتماد بارزاً (D300): آخر موافقة في السلسلة
+    final approvedAt = status == 'approved' ? parseDate(actions.where((a) => a['action'] == 'approve').lastOrNull?['at'])?.toLocal() : null;
     return ListView(padding: const EdgeInsets.all(16), children: [
+      if (approvedAt != null) ...[
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: Brand.goldSoft, borderRadius: BorderRadius.circular(16), border: Border.all(color: Brand.gold, width: 2)),
+          child: Row(children: [
+            const Icon(Icons.event_available, color: Brand.goldText),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('تاريخ الاعتماد :', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+                Text(_when(approvedAt), style: const TextStyle(color: Brand.navy, fontSize: 17, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
+      ],
       CardBox(
         stripe: kindStripe('course'),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -218,22 +237,7 @@ class _CourseRequestScreenState extends ConsumerState<CourseRequestScreen> {
       ),
       if (actions.isNotEmpty) ...[
         const SizedBox(height: 14),
-        CardBox(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('سجل القرارات', style: Theme.of(context).textTheme.titleMedium),
-            for (final a in actions)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                    '${a['actor']} ${courseRequestActions[a['action']] ?? a['action']}${parseDate(a['at']) == null ? '' : ' · ${arabicDay(parseDate(a['at'])!.toLocal())}'}',
-                    style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700),
-                  ),
-                  if (a['comment'] != null) Text('${a['comment']}'),
-                ]),
-              ),
-          ]),
-        ),
+        _DecisionLog(actions),
       ],
       const SizedBox(height: 14),
       if (status == 'approved' && r['circle_id'] != null)
@@ -251,6 +255,51 @@ class _CourseRequestScreenState extends ConsumerState<CourseRequestScreen> {
         OutlineBtn(label: 'إلغاء الطلب', icon: Icons.close, onPressed: _busy ? null : _cancel),
       ],
     ]);
+  }
+}
+
+String _when(DateTime d) => '${arabicDay(d)} ${d.year}، الساعة ${hhmm(d.toIso8601String())}';
+
+/// «سجل القرارات» (D300): كل قرار في سطر مستقل، بلونه ومن اتخذه وتاريخه.
+class _DecisionLog extends StatelessWidget {
+  const _DecisionLog(this.actions);
+  final List<Map> actions;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: Brand.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Brand.navy)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            color: Brand.gold,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: const Text('سجل القرارات', style: TextStyle(color: Brand.navy, fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          for (final (i, a) in actions.indexed) _row(a, i.isOdd),
+        ]),
+      );
+
+  Widget _row(Map a, bool shaded) {
+    final tone = _tone(switch (a['action']) { 'approve' => 'approved', 'reject' => 'rejected', _ => 'returned' });
+    final at = parseDate(a['at'])?.toLocal();
+    return Container(
+      color: shaded ? Brand.navyLight : Brand.white,
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(99), border: Border.all(color: tone.bd)),
+            child: Text('${courseRequestActions[a['action']] ?? a['action']}', style: TextStyle(color: tone.fg, fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text('${a['actor']}', style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800))),
+        ]),
+        if (at != null)
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(_when(at), style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700))),
+        if (a['comment'] != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('الملاحظة: ${a['comment']}')),
+      ]),
+    );
   }
 }
 

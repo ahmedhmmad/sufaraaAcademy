@@ -169,7 +169,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
     }));
   const canCross = can(me, 'enrollments.cross_center') && can(me, 'students.manage', centerId);
   const { data: otherCenters } = canCross ? await supabase.from('centers').select('id, name').eq('active', true).neq('id', centerId).order('name') : { data: [] as { id: string; name: string }[] };
-  const activeEnrollOpts = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => ({ id: e.id as string, name: circleName(e.circles) }));
+  const activeEnrollOpts = (enrollments ?? []).filter((e) => e.status === 'active').map((e) => ({ id: e.id as string, name: circleName(e.circles), type: (e.circles as unknown as { type: string } | null)?.type ?? '' }));
   const { data: progressRaw, error: progressError } = await supabase.rpc('get_student_progress', { p_student: id });
   if (progressError && progressError.message !== 'forbidden') throw new Error(progressError.message);
   const { data: attendanceRaw, error: attendanceError } = await supabase.rpc('get_student_attendance_summary', { p_student: id });
@@ -657,8 +657,8 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
                   </ul>
                 </div>
               ) : null}
-              {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <EnrollInCircle studentId={id} circles={circleOptions} /> : null}
-              {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <TransferStudentCircle studentId={id} enrollments={activeEnrollOpts} circles={circleOptions.map((c) => ({ id: c.id, name: c.name }))} /> : null}
+              {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <EnrollInCircle studentId={id} circles={circleOptions} hifzNow={activeEnrollOpts.find((e) => e.type === 'hifz')?.name ?? null} /> : null}
+              {can(me, 'enrollments.manage', centerId) && student.status === 'active' ? <TransferStudentCircle studentId={id} enrollments={activeEnrollOpts} circles={circleOptions.map((c) => ({ id: c.id, name: c.name, type: c.type as string }))} /> : null}
               {canCross && student.status === 'active' ? <TransferStudentCenter studentId={id} version={student.version} centers={otherCenters ?? []} /> : null}
             </Section>
           </div>

@@ -99,25 +99,22 @@ void main() {
     expect(find.text('أكمل أو صحّح: اسم الحلقة'), findsOneWidget);
   });
 
-  testWidgets('طالب مسجَّل سابقاً: الحلقة ورقم الهوية وزر البحث', (t) async {
+  testWidgets('مركز آخر: رقم الهوية وزر البحث', (t) async {
     await pump(
       t,
       const ExistingStudentEnroll(
-        circles: [
-          {'id': 'c1', 'name': 'حلقة الفجر', 'type': 'hifz', 'programs': ['hifz']},
-          {'id': 'c2', 'name': 'حلقة العصر', 'type': 'hifz', 'programs': ['hifz']},
-        ],
+        circle: {'id': 'c1', 'name': 'حلقة الفجر', 'type': 'hifz', 'programs': ['hifz']},
         hifzPrograms: [
           {'code': 'hifz', 'name': 'تحفيظ'},
         ],
       ),
     );
-    expect(find.text('الحلقة'), findsOneWidget);
+    expect(find.textContaining('طلب نقله'), findsOneWidget);
     expect(find.text('رقم هوية الطالب'), findsOneWidget);
     expect(find.text('بحث'), findsOneWidget);
   });
 
-  testWidgets('إضافة طالب: «طالب جديد» افتراضياً، و«طالب مسجَّل سابقاً» يفتح البحث بالهوية', (t) async {
+  testWidgets('إضافة طالب إلى الحلقة: من المركز افتراضياً، ثم طالب جديد أو مركز آخر (D300)', (t) async {
     t.view.physicalSize = const Size(860, 5200);
     t.view.devicePixelRatio = 2;
     await t.pumpWidget(ProviderScope(
@@ -137,9 +134,11 @@ void main() {
       ),
     ));
     await t.pumpAndSettle();
-    expect(find.text('طالب جديد'), findsOneWidget);
+    expect(find.text('طلاب المركز'), findsOneWidget);
+    await t.tap(find.text('طالب جديد'));
+    await t.pumpAndSettle();
     expect(find.text('اسم الطالب :'), findsOneWidget);
-    await t.tap(find.text('طالب مسجَّل سابقاً'));
+    await t.tap(find.text('مركز آخر'));
     await t.pumpAndSettle();
     expect(find.text('رقم هوية الطالب'), findsOneWidget);
     expect(find.text('اسم الطالب :'), findsNothing);

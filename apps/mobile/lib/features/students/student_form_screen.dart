@@ -16,6 +16,7 @@ import '../../widgets/common.dart';
 import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
 import 'course_students.dart';
 import 'existing_student_enroll.dart';
+import 'hifz_students.dart';
 import 'student_screen.dart' show appStudentProvider;
 
 /// نموذج المعلم لإضافة طالب في حلقته أو تعديله (D147، D148، D153؛ نقلٌ لـ TeacherStudentForm في الويب، D158 م-ب):
@@ -66,9 +67,8 @@ class StudentFormScreen extends ConsumerWidget {
   }
 }
 
-/// «إضافة طالب» (D147 + D186): طالب جديد بالنموذج، أو طالب مسجَّل سابقاً في المركز بلا حلقة (بالهوية).
+/// «إضافة طلاب» إلى حلقة أو دورة محددة، وشاشتها [CircleStudentsView] (D297، D300)؛ ومن له أكثر من واحدة يختار أولاً.
 /// وبلا حلقة: افتتاح حلقة تحفيظ أولاً لمن له الصلاحية.
-/// وللدورة شاشتها [CourseStudentsView]، ومن له أكثر من حلقة ودورة يختار أولاً (D297).
 class AddStudentBody extends ConsumerStatefulWidget {
   const AddStudentBody({super.key, required this.options, this.circleId});
   final Map<String, dynamic> options;
@@ -79,16 +79,15 @@ class AddStudentBody extends ConsumerStatefulWidget {
 }
 
 class _AddStudentState extends ConsumerState<AddStudentBody> {
-  bool _existing = false;
   late String? _chosen = widget.circleId;
 
   @override
   Widget build(BuildContext context) {
     final all = (widget.options['circles'] as List).cast<Map<String, dynamic>>();
     final one = all.where((c) => c['id'] == _chosen).firstOrNull ?? (all.length == 1 ? all.first : null);
-    if (_chosen != null && all.isNotEmpty && one?['id'] != _chosen) return const AsyncBody.empty('هذه الدورة ليست من دوراتك الآن.');
-    if (one?['type'] == 'course') return CourseStudentsView(circle: one!, options: widget.options);
-    if (one == null && all.any((c) => c['type'] == 'course')) {
+    if (_chosen != null && all.isNotEmpty && one?['id'] != _chosen) return const AsyncBody.empty('هذه الحلقة أو الدورة ليست من حلقاتك ودوراتك الآن.');
+    if (one != null) return CircleStudentsView(circle: one, options: widget.options);
+    if (all.isNotEmpty) {
       final finished = ref.watch(finishedCoursesProvider).value ?? const <String>{};
       return ListView(padding: const EdgeInsets.all(17), children: [
         const Text('إلى أي حلقة أو دورة؟', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: 18)),
@@ -107,42 +106,11 @@ class _AddStudentState extends ConsumerState<AddStudentBody> {
           ),
       ]);
     }
-    final circles = one == null ? all : [one];
-    final options = {...widget.options, 'circles': circles};
-    if (circles.isEmpty) {
-      final canOpen = ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false;
-      return ListView(padding: const EdgeInsets.all(17), children: [
-        const Text('ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w700, fontSize: 16)),
-        const SizedBox(height: 16),
-        if (canOpen) PrimaryButton(label: 'افتتاح حلقة تحفيظ', icon: Icons.add_circle_outline, onPressed: () => context.pushReplacement('/open-circle')),
-      ]);
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(17, 8, 17, 4),
-        child: SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('طالب جديد'), icon: Icon(Icons.person_add_alt)),
-            ButtonSegment(value: true, label: Text('طالب مسجَّل سابقاً'), icon: Icon(Icons.badge_outlined)),
-          ],
-          selected: {_existing},
-          showSelectedIcon: false,
-          onSelectionChanged: (v) => setState(() => _existing = v.first),
-          style: SegmentedButton.styleFrom(
-            selectedBackgroundColor: Brand.navy,
-            selectedForegroundColor: Brand.white,
-            foregroundColor: Brand.navy,
-            side: const BorderSide(color: Brand.line),
-          ),
-        ),
-      ),
-      Expanded(
-        child: _existing
-            ? ListView(padding: const EdgeInsets.fromLTRB(17, 12, 17, 28), children: [
-                ExistingStudentEnroll(circles: circles, hifzPrograms: (options['hifz_programs'] as List).cast<Map<String, dynamic>>()),
-              ])
-            : _Form(options: options),
-      ),
+    final canOpen = ref.watch(openCircleOptionsProvider).value?.isNotEmpty ?? false;
+    return ListView(padding: const EdgeInsets.all(17), children: [
+      const Text('ليست لك حلقة بعد. افتتح حلقة تحفيظ ثم أضف طلابها.', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w700, fontSize: 16)),
+      const SizedBox(height: 16),
+      if (canOpen) PrimaryButton(label: 'افتتاح حلقة تحفيظ', icon: Icons.add_circle_outline, onPressed: () => context.pushReplacement('/open-circle')),
     ]);
   }
 }
@@ -156,17 +124,17 @@ final finishedCoursesProvider = FutureProvider.autoDispose<Set<String>>((ref) as
   }
 });
 
-/// «طلاب الدورة» (D297): شاشة واحدة لدورة محددة: المسجَّلون الآن، وثلاث طرق للإضافة، بلا أي قائمة دورات.
-class CourseStudentsView extends ConsumerStatefulWidget {
-  const CourseStudentsView({super.key, required this.circle, required this.options});
+/// «طلاب الدورة» (D297) و«طلاب الحلقة» (D300): شاشة واحدة لحلقة أو دورة محددة: المسجَّلون الآن، وثلاث طرق للإضافة.
+class CircleStudentsView extends ConsumerStatefulWidget {
+  const CircleStudentsView({super.key, required this.circle, required this.options});
   final Map<String, dynamic> circle;
   final Map<String, dynamic> options;
 
   @override
-  ConsumerState<CourseStudentsView> createState() => _CourseStudentsViewState();
+  ConsumerState<CircleStudentsView> createState() => _CircleStudentsViewState();
 }
 
-class _CourseStudentsViewState extends ConsumerState<CourseStudentsView> {
+class _CircleStudentsViewState extends ConsumerState<CircleStudentsView> {
   String _way = 'center';
 
   /// يتغيّر بعد كل طالب جديد، فيعود النموذج فارغاً للذي بعده
@@ -176,14 +144,16 @@ class _CourseStudentsViewState extends ConsumerState<CourseStudentsView> {
   Widget build(BuildContext context) {
     final id = widget.circle['id'] as String;
     final name = widget.circle['name'] as String? ?? '';
+    final type = widget.circle['type'] as String;
+    final hifzPrograms = (widget.options['hifz_programs'] as List).cast<Map<String, dynamic>>();
     final enrolled = (ref.watch(appStudentsProvider).value ?? const []).where((s) => s['circle_id'] == id).map((s) => s['name'] as String? ?? '').toList()..sort();
     final header = [
       CardBox(
-        stripe: kindStripe('course'),
+        stripe: kindStripe(type),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name, style: Theme.of(context).textTheme.titleLarge),
+          Row(children: [Expanded(child: Text(name, style: Theme.of(context).textTheme.titleLarge)), KindTag(type)]),
           const SizedBox(height: 4),
-          Text('المسجَّلون في الدورة: ${enrolled.length}', style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+          Text('المسجَّلون في ${type == 'course' ? 'الدورة' : 'الحلقة'}: ${enrolled.length}', style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
           Text(enrolled.isEmpty ? 'لم يُسجَّل أحد بعد. أضف الطلاب من الأسفل.' : enrolled.join('، '), style: const TextStyle(color: Brand.navy)),
         ]),
       ),
@@ -208,7 +178,7 @@ class _CourseStudentsViewState extends ConsumerState<CourseStudentsView> {
     ];
     if (_way == 'new') {
       return _Form(
-        key: ValueKey('course-new-$_form'),
+        key: ValueKey('new-$_form'),
         options: {...widget.options, 'circles': [widget.circle]},
         header: header,
         onCreated: () => setState(() => _form++),
@@ -216,10 +186,12 @@ class _CourseStudentsViewState extends ConsumerState<CourseStudentsView> {
     }
     return ListView(padding: const EdgeInsets.fromLTRB(17, 12, 17, 28), children: [
       ...header,
-      if (_way == 'center')
+      if (_way == 'other')
+        ExistingStudentEnroll(circle: widget.circle, hifzPrograms: hifzPrograms)
+      else if (type == 'course')
         CourseStudentPicker(circleId: id, circleName: name)
       else
-        ExistingStudentEnroll(circles: [widget.circle], hifzPrograms: const []),
+        HifzStudentPicker(circle: widget.circle, hifzPrograms: hifzPrograms),
     ]);
   }
 }
@@ -444,8 +416,9 @@ class _FormState extends ConsumerState<_Form> {
     }
   }
 
-  Future<void> _pickDate(String? current, ValueChanged<String> set) async {
-    final init = DateTime.tryParse(current ?? '') ?? DateTime(2012);
+  /// بلا قيمة يفتح التقويم على اليوم؛ وتاريخ الميلاد وحده على سنة أقدم ([empty])
+  Future<void> _pickDate(String? current, ValueChanged<String> set, {DateTime? empty}) async {
+    final init = DateTime.tryParse(current ?? '') ?? empty ?? DateTime.now();
     final d = await showDatePicker(context: context, firstDate: DateTime(1940), lastDate: DateTime.now().add(const Duration(days: 60)), initialDate: init);
     if (d != null) set('${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
   }
@@ -487,7 +460,7 @@ class _FormState extends ConsumerState<_Form> {
         ),
       _F(
         'تاريخ الميلاد',
-        _DateField(value: birthHidden ? '••••-••-••' : _birth, onTap: () => _pickDate(_birth, (v) => setState(() => _birth = v))),
+        _DateField(value: birthHidden ? '••••-••-••' : _birth, onTap: () => _pickDate(_birth, (v) => setState(() => _birth = v), empty: DateTime(2012))),
       ),
       _F('رقم الطالب', TextField(controller: _wa, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: _hint('whatsapp'), hintTextDirection: TextDirection.ltr))),
       _F('رقم ولي الأمر', TextField(controller: _gp, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: _hint('guardian_phone'), hintTextDirection: TextDirection.ltr))),

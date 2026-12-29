@@ -1,9 +1,10 @@
 'use client';
 
-// «طلاب الدورة» (D297): شاشة واحدة لدورة محددة مسبقاً، بثلاث طرق للإضافة وبلا أي قائمة دورات.
+// «إضافة طلاب» لحلقة تحفيظ أو دورة محددة مسبقاً (D297، D300): من طلاب المركز، أو طالب جديد، أو من مركز آخر؛ بلا قائمة حلقات أو دورات.
 import { useState } from 'react';
 import { CourseStudentPicker } from './CourseStudentPicker';
 import { ExistingStudentEnroll } from './ExistingStudentEnroll';
+import { HifzStudentPicker } from './HifzStudentPicker';
 import { TeacherStudentForm, type TeacherFormCircle } from './TeacherStudentForm';
 
 const WAYS = [
@@ -12,7 +13,11 @@ const WAYS = [
   ['other', 'من مركز آخر'],
 ] as const;
 
-export function CourseStudents({ circle }: { circle: TeacherFormCircle }) {
+export function CircleStudents({ circle, hifzPrograms, coursePrograms }: {
+  circle: TeacherFormCircle;
+  hifzPrograms: { code: string; name: string; measure?: string }[];
+  coursePrograms: { id: string; name: string }[];
+}) {
   const [way, setWay] = useState<(typeof WAYS)[number][0]>('center');
   return (
     <section className="space-y-4">
@@ -26,13 +31,15 @@ export function CourseStudents({ circle }: { circle: TeacherFormCircle }) {
         ))}
       </div>
       {way === 'new' ? (
-        <TeacherStudentForm circles={[circle]} hifzPrograms={[]} coursePrograms={[]} />
+        <TeacherStudentForm circles={[circle]} hifzPrograms={hifzPrograms} coursePrograms={coursePrograms} />
       ) : (
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-          {way === 'center' ? (
+          {way === 'other' ? (
+            <ExistingStudentEnroll circle={circle} hifzPrograms={hifzPrograms} />
+          ) : circle.type === 'course' ? (
             <CourseStudentPicker circleId={circle.id} circleName={circle.name} />
           ) : (
-            <ExistingStudentEnroll circles={[circle]} hifzPrograms={[]} />
+            <HifzStudentPicker circle={circle} hifzPrograms={hifzPrograms} />
           )}
         </div>
       )}

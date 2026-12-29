@@ -101,7 +101,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   // صلاحية المعلم نطاقها «الحلقة» فلا تظهر في effective_permissions (عامة ومركز فقط): معلم الحلقة صراحةً
   const canState = can(me, 'enrollments.state', centerId) || (teachers ?? []).some((t) => t.user_id === me.profile.id);
   const STATE_ORDER: Record<string, number> = { regular: 0, paused: 1, lapsed: 2 };
-  // طلب النقل للمعلم (D130): معلم الحلقة بلا صلاحية النقل المباشر يطلبه، ويعتمده مشرف المركز
+  // نقل المعلم طالبه داخل المركز (D130، D300): فوري بلا موافقة
   const canRequestTransfer = !canEnroll && (teachers ?? []).some((t) => t.user_id === me.profile.id);
   const studentIds = (enrollments ?? []).map((e) => (e.students as unknown as { id: string } | null)?.id).filter(Boolean) as string[];
 
@@ -109,7 +109,7 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   // سجلات الحلقة لقرار الحذف (D113، D115): تُحسب لمن يديرها فقط
   const headCount = (table: string) => supabase.from(table).select('*', { count: 'exact', head: true }).eq('circle_id', id);
   const none = <T,>(data: T) => Promise.resolve({ data, error: null, count: 0 });
-  const [{ data: targetRaw }, { data: pendingRows }, centerTeachersRes, centerStudentsRes, progRes, ...counts] = await Promise.all([
+  const [{ data: targetRaw }, { data: pendingRows }, centerTeachersRes, centerStudentsRes, hifzNowRes, progRes, ...counts] = await Promise.all([
     // الوجهات بدالة في الخادم: المعلم لا يرى حلقات غيره بقراءة الجدول
     canRequestTransfer ? supabase.rpc('transfer_targets', { p_circle: id }) : none(null),
     canRequestTransfer ? supabase.from('transfer_requests').select('from_enrollment_id').eq('from_circle_id', id).eq('status', 'pending') : none([] as { from_enrollment_id: string }[]),
@@ -120,10 +120,14 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
     canEnroll
       ? supabase.from('students').select('id, profiles!students_profile_id_fkey(full_name)').eq('home_center_id', centerId).eq('status', 'active')
       : none([] as { id: string; profiles: unknown }[]),
+    // D300: حلقة كل طالب الحالية في المركز، فتسجيله هنا ينقله منها
+    canEnroll && circle.type === 'hifz'
+      ? supabase.from('enrollments').select('student_id, circles!inner(name, type)').eq('center_id', centerId).eq('status', 'active').eq('circles.type', 'hifz').neq('circle_id', id)
+      : none([] as { student_id: string; circles: unknown }[]),
     studentIds.length ? supabase.from('student_progress').select('student_id, current_juz').in('student_id', studentIds) : none([] as { student_id: string; current_juz: number }[]),
     ...(manage ? ['student_attendance', 'student_work', 'monthly_reports', 'exams', 'weekly_attendance'].map(headCount) : []),
   ]);
-  const [{ data: centerTeachers }, { data: centerStudents }, { data: prog }] = await checkedAll([centerTeachersRes, centerStudentsRes, progRes]);
+  const [{ data: centerTeachers }, { data: centerStudents }, { data: hifzNow }, { data: prog }] = await checkedAll([centerTeachersRes, centerStudentsRes, hifzNowRes, progRes]);
   const [attendance = 0, work = 0, reports = 0, exams = 0, weekly = 0] = counts.map((c) => c.count ?? 0);
   const records = { attendance: attendance + weekly, work, reports, exams };
   const targetRows = (targetRaw as { id: string; name: string; type: string; programs: string[] | null; sub_code: string | null; group_note: string | null }[] | null) ?? [];
@@ -140,9 +144,10 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
     .filter((t) => !assigned.has(t.user_id))
     .map((t) => ({ user_id: t.user_id, name: (t.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
   const enrolledStudents = new Set((enrollments ?? []).map((e) => (e.students as unknown as { id: string } | null)?.id));
+  const hifzOf = new Map((hifzNow ?? []).map((e) => [e.student_id as string, (e.circles as unknown as { name: string } | null)?.name ?? '']));
   const studentOptions = (centerStudents ?? [])
     .filter((s) => !enrolledStudents.has(s.id))
-    .map((s) => ({ id: s.id, name: (s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—' }));
+        .map((s) => ({ id: s.id, name: (s.profiles as unknown as { full_name: string } | null)?.full_name ?? '—', hint: hifzOf.has(s.id) ? `في حلقة: ${hifzOf.get(s.id)}` : undefined }));
 
   const row = circle as unknown as CircleRow & { centers: { name: string } | null };
   const mainTeacher = (teachers ?? []).find((t) => t.kind === 'main');
@@ -170,8 +175,8 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const finished = graduates?.state?.state === 'finished' ? graduates.state : null;
   const gradRows = graduates?.rows ?? [];
   const isAdmin = me.global_roles.includes('admin');
-  // D297: معلم الدورة يضيف طلابها من صفحتها؛ والمشرف له «تسجيل طلاب» هنا
-  const canAddCourse = circle.type === 'course' && circle.active === true && !finished && canRequestTransfer;
+  // D297، D300: المعلم يضيف الطلاب من صفحة حلقته أو دورته؛ والمشرف له «تسجيل طلاب» هنا
+  const canAdd = circle.active === true && !finished && canRequestTransfer;
 
   const archivedAt = (circle.archived_at as string | null) ?? null;
   return (
@@ -303,8 +308,8 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
               </div>
             </details>
           ) : null}
-          {canAddCourse ? (
-            <Link href={`/students/new?circle=${id}`} className={btnPrimary}>إضافة طلاب الدورة</Link>
+          {canAdd ? (
+            <Link href={`/students/new?circle=${id}`} className={btnPrimary}>{circle.type === 'course' ? 'إضافة طلاب الدورة' : 'إضافة طلاب الحلقة'}</Link>
           ) : null}
           {canEnroll && circle.type === 'hifz' && count ? (
             <details className="rounded-2xl border border-line bg-white p-4 shadow-card">

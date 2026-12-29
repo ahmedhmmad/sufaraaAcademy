@@ -212,7 +212,7 @@ export function TeacherStudentForm({
       { refresh: false, onOk: (d) => {
         setPending(null);
         setCreated({ login: pending?.login ?? login, password: password.value, studentId: d.studentId });
-        if (newInCourse) router.refresh();
+        router.refresh();
       } },
     );
   }
@@ -233,9 +233,10 @@ export function TeacherStudentForm({
     return (
       <div className="card space-y-4">
         <CredentialsBox title={student ? 'اكتملت بيانات الطالب وفُعِّل حسابه: سلّمه اسم الدخول وكلمة المرور' : 'أُنشئ حساب الطالب'} login={created.login} password={created.password} onClose={() => setCreated(null)} />
-        {newInCourse ? (
+        {!student ? (
           <button type="button" className={btnPrimary} onClick={() => { setCreated(null); setTypedId(''); }}>إضافة طالب آخر</button>
-        ) : (
+        ) : null}
+        {newInCourse ? null : (
           <Link className="gold-button inline-flex" href={`/students/${created.studentId}`}>
             فتح ملف الطالب
           </Link>
@@ -407,7 +408,7 @@ export function TeacherStudentForm({
         </div>
       </fieldset>
       {error ? <p role="alert" className="rounded-xl border border-bad-bd bg-bad-bg px-4 py-2.5 text-sm font-bold text-bad-fg">{error}</p> : null}
-      {error && !student ? <p className="text-sm text-ink-muted">{newInCourse ? 'إن كان الطالب مسجَّلاً من قبل فاختره من «من طلاب المركز»، أو اطلب ضمه من «من مركز آخر».' : 'إن كان الطالب مسجَّلاً من قبل فابحث عنه برقم هويته في «طالب مسجَّل سابقاً»، وإن كان من مركز آخر فيضيفه المشرف.'}</p> : null}
+      {error && !student ? <p className="text-sm text-ink-muted">{newInCourse ? 'إن كان الطالب مسجَّلاً من قبل فاختره من «من طلاب المركز»، أو اطلب ضمه من «من مركز آخر».' : 'إن كان الطالب مسجَّلاً من قبل فاختره من «من طلاب المركز»، أو اطلب نقله من «من مركز آخر».'}</p> : null}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy || !ready} className={btnPrimary}>
           {busy ? 'جارٍ الحفظ…' : student ? 'حفظ' : 'إضافة الطالب'}

@@ -352,6 +352,7 @@ erDiagram
 - الجدولان بلا سياسات قراءة: الوصول بالدوال فقط (05).
 - `weekly_admin_report_prints` (D291): آخر طباعة من مدير القسم لكل تقرير (`printed_at`، `printed_by`، و`content` بصمة ما طُبع). جدول مستقل حتى لا تتغير `version` التقرير، ولا يُقرأ إلا بالدوال.
 - `transfer_requests.kind` (D296): `transfer` نقل، أو `join` ضم طالب مركز آخر إلى دورة (بلا تسجيل ولا حلقة مصدر، و`center_id` مركز الطالب)؛ طلب ضم قائم واحد لكل طالب ودورة.
+- `transfer_requests` (D300): طلب `transfer` بلا تسجيل ولا حلقة مصدر جائز بين المراكز وحدها (طالب ليست له حلقة تحفيظ الآن).
 
 ## رسائل الواتساب (D298، spec/131)
 - `wa_templates`: `code` (للثابت `recording_reminder`، ولا يُحذف)، و`title`، و`body`، و`updated_by`.

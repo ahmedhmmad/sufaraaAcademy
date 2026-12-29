@@ -8,7 +8,16 @@ import { UUID_RE } from '@/lib/uuid';
 import { requireSession } from '@/lib/server/session';
 import { Decision } from './Decision';
 
-const ACTION: Record<string, string> = { approve: 'اعتمد', reject: 'رفض', return: 'أعاد للتعديل' };
+const ACTION: Record<string, { label: string; tone: 'green' | 'red' | 'gold' }> = {
+  approve: { label: 'اعتماد', tone: 'green' },
+  reject: { label: 'رفض', tone: 'red' },
+  return: { label: 'إعادة للتعديل', tone: 'gold' },
+};
+const when = (iso: string) => {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' });
+  return `${day}، الساعة ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Cairo' })}`;
+};
 const GENDER_AR: Record<string, string> = { m: 'ذكور', f: 'إناث', mixed: 'مختلطة' };
 
 export default async function CourseRequestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,6 +28,8 @@ export default async function CourseRequestPage({ params }: { params: Promise<{ 
   if (error || !data) notFound();
   const r = data as CourseRequest;
   const mine = r.teacher_id === me.profile.id;
+  // تاريخ الاعتماد بارزاً (D300): آخر موافقة في السلسلة
+  const approvedAt = r.status === 'approved' ? r.workflow?.actions.filter((a) => a.action === 'approve').at(-1)?.at : undefined;
   const rows: [string, string][] = [
     ['المركز', r.center],
     ['المعلم', r.teacher],
@@ -37,6 +48,12 @@ export default async function CourseRequestPage({ params }: { params: Promise<{ 
     <>
       <PageHeader title={r.name} subtitle="طلب دورة جديدة" actions={<Badge tone={REQUEST_STATUS[r.status].tone}>{REQUEST_STATUS[r.status].label}</Badge>} />
       <div className="space-y-4">
+        {approvedAt ? (
+          <div className="rounded-2xl border-2 border-gold bg-gold-soft px-5 py-4">
+            <div className="text-sm font-bold text-gold-700">تاريخ الاعتماد :</div>
+            <div className="text-xl font-extrabold text-navy">{when(approvedAt)}</div>
+          </div>
+        ) : null}
         <Card>
           <div className="mb-3"><KindTag type="course" /></div>
           <dl className="grid gap-3 sm:grid-cols-2">
@@ -63,17 +80,19 @@ export default async function CourseRequestPage({ params }: { params: Promise<{ 
           canCancel={mine && (r.status === 'pending' || r.status === 'returned')}
         />
         {r.workflow?.actions.length ? (
-          <Card title="سجل القرارات">
-            <ul className="divide-y divide-line">
+          <section className="overflow-hidden rounded-2xl border border-navy bg-white shadow-card">
+            <h2 className="bg-gold px-5 py-3 text-lg font-extrabold text-navy">سجل القرارات</h2>
+            <ol className="divide-y divide-line">
               {r.workflow.actions.map((a) => (
-                <li key={a.at} className="py-2 text-sm">
-                  <span className="font-bold text-navy">{a.actor}</span> {ACTION[a.action] ?? a.action}
-                  <span className="text-ink-muted"> · {new Date(a.at).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' })}</span>
-                  {a.comment ? <p className="text-ink">{a.comment}</p> : null}
+                <li key={a.at} className="grid gap-2 px-5 py-3 even:bg-navy-50 sm:grid-cols-[9rem_1fr_auto] sm:items-center">
+                  <div><Badge tone={ACTION[a.action]?.tone ?? 'gray'}>{ACTION[a.action]?.label ?? a.action}</Badge></div>
+                  <div className="font-bold text-navy">{a.actor}</div>
+                  <time dateTime={a.at} className="text-sm font-bold text-gold-700">{when(a.at)}</time>
+                  {a.comment ? <p className="text-sm text-ink sm:col-span-3"><span className="font-bold text-gold-700">الملاحظة :</span> {a.comment}</p> : null}
                 </li>
               ))}
-            </ul>
-          </Card>
+            </ol>
+          </section>
         ) : null}
       </div>
     </>

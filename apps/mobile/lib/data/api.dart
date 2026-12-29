@@ -356,6 +356,10 @@ class TeacherApi {
   Future<Object?> enrollStudent(String studentId, String circleId, String? program) =>
       _rpc<Object?>('enroll_student', {'p_student': studentId, 'p_circle': circleId, 'p_client_op_id': newOpId(), 'p_program': program});
 
+  /// D300: طلب نقل طالب مركز آخر إلى حلقة التحفيظ
+  Future<Object?> requestHifzTransferIn(String circleId, String studentId, String? program, String reason) =>
+      _rpc<Object?>('request_hifz_transfer_in', {'p_circle': circleId, 'p_student': studentId, 'p_program': program, 'p_reason': reason});
+
   /// D186: مراكز المعلم التي يفتتح فيها حلقة تحفيظ وبرامج الكتالوج لكلٍّ منها ([] = لا صلاحية circles.teacher_open)
   Future<List<Map<String, dynamic>>> openCircleOptions() async =>
       ((await _rpc<Object?>('teacher_open_circle_options') as List?) ?? const []).cast<Map<String, dynamic>>();
