@@ -6,7 +6,8 @@ import { Icon } from '@/components/icons';
 import { Badge, Notice } from '@/components/ui';
 import { ListHeader } from '@/components/ListKit';
 import { Section } from '@/components/PageKit';
-import { can, centersWith } from '@/lib/me';
+import { can, centersWith, screenHidden } from '@/lib/me';
+import { settingsTools } from '@/lib/settings-tools';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { TemplateForm } from './TemplateForm';
@@ -22,17 +23,41 @@ interface Policy {
   mfa_mode: string;
 }
 
+function TileGrid({ tiles }: { tiles: { href: string; title: string; text: string; icon: keyof typeof Icon }[] }) {
+  return (
+    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {tiles.map((t) => (
+        <li key={t.href}>
+          <Link href={t.href} className="group flex h-full gap-4 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy group-hover:bg-gold-soft group-hover:text-gold-700">{Icon[t.icon]('h-5 w-5')}</span>
+            <span className="min-w-0">
+              <span className="block text-base font-extrabold text-navy group-hover:underline">{t.title}</span>
+              <span className="mt-1 block text-sm leading-6 text-ink-muted">{t.text}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * الإعدادات (إعادة هيكلة بطلب المالك، spec/32): مركز واحد لكل ما يُضبط في النظام، وكان متفرقاً في صفحاته:
  * بطاقة لكل إعداد بوصف ما يفعله ورابطه، ثم القالب والأمان.
  */
 export default async function SettingsPage() {
   const { supabase, me } = await requireSession();
-  if (!can(me, 'settings.manage')) {
+  const tools = settingsTools(me, me.global_roles.length > 0 || me.memberships.length > 0);
+  const toolsSection = tools.length ? (
+    <Section title="أدوات النظام">
+      <TileGrid tiles={tools} />
+    </Section>
+  ) : null;
+  if (!can(me, 'settings.manage') || screenHidden(me, 'settings')) {
     return (
-      <div className="space-y-5">
-        <ListHeader title="الإعدادات" subtitle="إعدادات النظام" />
-        <Notice kind="error">إعدادات النظام للإدارة (المدير والمشرف العام والسكرتير).</Notice>
+      <div className="space-y-6">
+        <ListHeader title="الإعدادات" subtitle="أدوات النظام المتاحة لك" />
+        {toolsSection ?? <Notice kind="error">إعدادات النظام للإدارة (المدير والمشرف العام والسكرتير).</Notice>}
       </div>
     );
   }
@@ -54,30 +79,16 @@ export default async function SettingsPage() {
     { href: '/settings/purge', title: 'حذف البيانات بين تاريخين', text: 'حذف نهائي لما أُدخل في مدة تختارها: حضور الطلاب أو المعلمين، أو أعمال التسميع، أو سجلات التسجيل، بعد معاينة ونسخة Excel', icon: 'alert', show: me.global_roles.includes('admin') },
     // D231: مزامنة مدرسة الركيزة عبر واجهة تصديرها (المفتاح، وربط الشعب والمحفّظين والطلاب، وسجل التشغيلات)
     { href: '/settings/rakeeza', title: 'التكامل مع الركيزة', text: 'مفتاح واجهة الركيزة، والمزامنة اليومية للشعب والمحفّظين والطلاب والحضور، وربط ما يحتاج قراراً', icon: 'import', show: can(me, 'settings.rakeeza') },
-    { href: '/import', title: 'الاستيراد من Excel', text: 'المعلمون والطلاب (مع حلقاتهم)، وأعمال الطلاب، وحضور المعلمين', icon: 'import', show: can(me, 'users.create_student') || can(me, 'users.create_staff') },
   ];
 
   return (
     <div className="space-y-6">
       <ListHeader title="الإعدادات" subtitle="كل ما يُضبط في الأكاديمية في مكان واحد" />
+      {toolsSection}
       <Link href="/settings/mobile" className="block rounded-xl border bg-white p-4 font-bold">صحة تطبيق الجوال وإدارة التحديثات ←</Link>
 
       <Section title="إعدادات الأكاديمية">
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {tiles
-            .filter((t) => t.show)
-            .map((t) => (
-              <li key={t.href}>
-                <Link href={t.href} className="group flex h-full gap-4 rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-gold hover:shadow-hover">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy group-hover:bg-gold-soft group-hover:text-gold-700">{Icon[t.icon]('h-5 w-5')}</span>
-                  <span className="min-w-0">
-                    <span className="block text-base font-extrabold text-navy group-hover:underline">{t.title}</span>
-                    <span className="mt-1 block text-sm leading-6 text-ink-muted">{t.text}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-        </ul>
+        <TileGrid tiles={tiles.filter((t) => t.show)} />
       </Section>
 
       <Section title="برامج التحفيظ" subtitle="البرامج التي يُسجَّل فيها طالب حلقة التحفيظ (تحفيظ، قراءة عربية، تثبيت…)، وطريقة قياس كل برنامج">

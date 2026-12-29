@@ -336,7 +336,8 @@ export function AppShell({
   const crumb = groups.flatMap((g) => g.items).find((it) => isActive(pathname, it.match))?.label ?? '';
   const tabs = section && section.tabs.length > 1 ? section.tabs : null;
   const activeTab = tabs?.filter(t => isActive(pathname, [t.href])).sort((a, b) => b.href.length - a.href.length)[0];
-  const hidden = hiddenScreens.includes(screenOfPath(pathname) ?? '');
+  // D301: صفحة «الإعدادات» نفسها تحرس أقسامها (أدوات النظام تبقى لمن أُخفيت عنه الإعدادات)
+  const hidden = pathname !== '/settings' && hiddenScreens.includes(screenOfPath(pathname) ?? '');
   const router = useRouter();
   const warmCenters = pathname === '/programs' && tabs?.some(tab => tab.href === '/centers');
   const warmExport = pathname === '/reports/monthly' && tabs?.some(tab => tab.href === '/reports/export');
