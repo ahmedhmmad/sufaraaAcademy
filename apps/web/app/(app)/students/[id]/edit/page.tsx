@@ -37,6 +37,9 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
   const active = (enrollments ?? []).filter((e) => e.status === 'active');
   const en = active.find((e) => opts.circles.some((c) => c.id === e.circle_id)) ?? active[0];
   if (!en) notFound();
+  // D297: من يدرّسه في دورة وحدها لا يرى حقول التحفيظ
+  const taught = active.map((e) => opts.circles.find((c) => c.id === e.circle_id)).filter((c) => !!c);
+  const courseOnly = taught.length > 0 && taught.every((c) => c.type === 'course');
   const enCircle = en.circles as unknown as { name: string; type: 'hifz' | 'course'; programs: string[] | null; center_id: string };
   const circle = opts.circles.find((c) => c.id === en.circle_id) ?? { id: en.circle_id as string, name: enCircle.name, center: enCircle.center_id, type: enCircle.type, programs: enCircle.programs ?? [] };
   const d = details as StudentDetailsData;
@@ -62,6 +65,7 @@ export default async function StudentEditPage({ params }: { params: Promise<{ id
           pending_identity: !!student.pending_identity,
           birth_date: d.birth_date,
           birth_set: !!d.birth_set,
+          course_only: courseOnly,
           delivery_mode: d.delivery_mode,
           memorized_juz: d.memorized_juz,
           ahkam_courses: d.ahkam_courses,

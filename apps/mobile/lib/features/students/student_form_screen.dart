@@ -248,6 +248,12 @@ class _FormState extends ConsumerState<_Form> {
       ?.cast<Map<String, dynamic>>()
       .where((e) => _circles.any((c) => c['id'] == e['circle_id']))
       .firstOrNull;
+  /// حلقات المعلم ودوراته التي فيها الطالب
+  List<Map<String, dynamic>> get _taught {
+    final ids = ((widget.student?['enrollments'] as List?) ?? const []).map((e) => (e as Map)['circle_id']).toSet();
+    return _circles.where((c) => ids.contains(c['id'])).toList();
+  }
+
   Map<String, dynamic>? get _plan => (widget.student?['plan'] as Map?)?.cast<String, dynamic>();
   bool get _edit => widget.student != null;
 
@@ -450,16 +456,16 @@ class _FormState extends ConsumerState<_Form> {
     final course = circle?['type'] == 'course';
     final birthHidden = _d['birth_set'] == true && _birth == null;
     final locked = _plan?['locked'] == true;
-    // D297: الطالب الجديد في دورة: دورته محددة، فلا يُسأل عن قسم ولا دورة، ولا عن حقول التحفيظ
-    final newInCourse = course && !_edit;
+    // D297: معلم الدورة لا يرى قسماً ولا دورة يختارها، ولا حقول التحفيظ (مسؤولية معلم التحفيظ)؛ وقيمها تبقى كما هي
+    final courseOnly = _edit ? _taught.isNotEmpty && _taught.every((c) => c['type'] == 'course') : course;
     return ListView(padding: EdgeInsets.fromLTRB(17, widget.header.isEmpty ? 8 : 12, 17, 28), children: [
       ...widget.header,
       _F('اسم الطالب', TextField(controller: _name)),
       _F('الجنس', _drop<String>(_gender, {'m': 'ذكر', 'f': 'أنثى'}, (v) => setState(() => _gender = v))),
       if (!_edit && _circles.length > 1)
         _F('الحلقة', _drop<String>(_circleId, {for (final c in _circles) c['id'] as String: c['name'] as String}, (v) => setState(() => _circleId = v))),
-      if (!newInCourse) _F('البرنامج الرئيسي', _ReadOnly(circle == null ? '—' : (course ? 'قسم الدورات' : 'قسم التحفيظ'))),
-      if (!newInCourse) _F(
+      if (!courseOnly) _F('البرنامج الرئيسي', _ReadOnly(circle == null ? '—' : (course ? 'قسم الدورات' : 'قسم التحفيظ'))),
+      if (!courseOnly) _F(
         'البرنامج الفرعي',
         course
             ? _drop<String?>(_courseProgram, {null: 'دورة الحلقة', for (final p in _courses) p['id'] as String: p['name'] as String}, (v) => setState(() => _courseProgram = v))
@@ -485,9 +491,9 @@ class _FormState extends ConsumerState<_Form> {
       ),
       _F('رقم الطالب', TextField(controller: _wa, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: _hint('whatsapp'), hintTextDirection: TextDirection.ltr))),
       _F('رقم ولي الأمر', TextField(controller: _gp, textDirection: TextDirection.ltr, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: _hint('guardian_phone'), hintTextDirection: TextDirection.ltr))),
-      if (!newInCourse) _F('نظام التسميع', _drop<String>(_deliveryMode, _delivery, (v) => setState(() => _deliveryMode = v))),
-      if (!newInCourse) _F('عدد الأجزاء التي يحفظها', TextField(controller: _juz, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly])),
-      _F(newInCourse ? 'تاريخ الالتحاق بالدورة' : 'تاريخ الالتحاق بالحلقة', _DateField(value: _start, onTap: () => _pickDate(_start, (v) => setState(() => _start = v)))),
+      if (!courseOnly) _F('نظام التسميع', _drop<String>(_deliveryMode, _delivery, (v) => setState(() => _deliveryMode = v))),
+      if (!courseOnly) _F('عدد الأجزاء التي يحفظها', TextField(controller: _juz, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly])),
+      _F(courseOnly ? 'تاريخ الالتحاق بالدورة' : 'تاريخ الالتحاق بالحلقة', _DateField(value: _start, onTap: () => _pickDate(_start, (v) => setState(() => _start = v)))),
       if (_showDirection) ...[
         _F(
           'اتجاه الحفظ',
@@ -513,7 +519,7 @@ class _FormState extends ConsumerState<_Form> {
             child: Text('تعديل الحفظ غير متاح لك (من «الصلاحيات»)', style: TextStyle(color: Brand.inkMuted, fontSize: 12)),
           ),
       ],
-      if (!newInCourse) _F('خطة الشهر (صفحات)', TextField(controller: _planPages, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+      if (!courseOnly) _F('خطة الشهر (صفحات)', TextField(controller: _planPages, keyboardType: const TextInputType.numberWithOptions(decimal: true))),
       const Text('الدورات الحاصل عليها', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [

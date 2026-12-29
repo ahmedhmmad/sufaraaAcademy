@@ -20,6 +20,7 @@ import 'package:sufaraa_app/features/exams/course_exam_screens.dart';
 import 'package:sufaraa_app/features/messages/notifications_screen.dart';
 import 'package:sufaraa_app/features/students/course_students.dart';
 import 'package:sufaraa_app/features/students/student_form_screen.dart';
+import 'package:sufaraa_app/features/students/student_screen.dart' show appStudentProvider;
 import 'package:sufaraa_app/features/today/course_week_form.dart';
 import 'package:sufaraa_app/features/today/work_screen.dart';
 
@@ -447,6 +448,40 @@ void main() {
       await t.tap(find.text('دورة التجويد'));
       await t.pumpAndSettle();
       expect(find.text('المسجَّلون في الدورة: 1'), findsOneWidget);
+    });
+
+    testWidgets('التعديل: معلم الدورة لا يرى حقول التحفيظ، ومن يدرّسه التحفيظ أيضاً يراها', (t) async {
+      _phone(t, height: 2200);
+      Widget edit(List<Map<String, dynamic>> mine) => ProviderScope(
+            overrides: [
+              apiProvider.overrideWithValue(_Api()),
+              formOptionsProvider.overrideWith((ref) async => options(mine)),
+              appStudentProvider('s').overrideWith((ref) async => {
+                    'student': {'id': 's', 'name': 'سالم', 'gender': 'm', 'username': '900'},
+                    'details': {'delivery_mode': 'in_person', 'memorized_juz': 3, 'month_plan': 80},
+                    'plan': {'direction': 'asc', 'start_juz': 1},
+                    // مسجَّل في الاثنتين
+                    'enrollments': [
+                      {'id': 'e1', 'circle_id': 'c1', 'type': 'course'},
+                      {'id': 'e2', 'circle_id': 'h1', 'type': 'hifz', 'program': 'hifz'},
+                    ],
+                  }),
+            ],
+            child: const MaterialApp(home: Directionality(textDirection: TextDirection.rtl, child: StudentFormScreen(studentId: 's'))),
+          );
+      const fields = ['البرنامج الفرعي', 'نظام التسميع', 'عدد الأجزاء التي يحفظها', 'خطة الشهر (صفحات)'];
+      await t.pumpWidget(edit([course]));
+      await t.pumpAndSettle();
+      expect(find.text('رقم ولي الأمر :'), findsOneWidget);
+      for (final f in [...fields, 'اتجاه الحفظ']) {
+        expect(find.text('$f :'), findsNothing, reason: f);
+      }
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(edit([course, hifz]));
+      await t.pumpAndSettle();
+      for (final f in fields) {
+        expect(find.text('$f :'), findsOneWidget, reason: f);
+      }
     });
 
     testWidgets('حلقة التحفيظ كما كانت، والدورة الغريبة لا تُفتح', (t) async {

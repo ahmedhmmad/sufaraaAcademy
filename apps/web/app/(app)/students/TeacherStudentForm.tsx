@@ -31,6 +31,8 @@ export interface TeacherFormStudent {
   whatsapp_hint: string | null;
   guardian_hint: string | null;
   plan_pages: string;
+  /** D297: الفاعل يدرّسه في دورة لا في حلقة تحفيظ، فتُخفى حقول التحفيظ */
+  course_only?: boolean;
   national_id_hint: string | null;
   /** D228: سُجِّل من تقرير المعلم باسم مستخدم مؤقت، وحسابه موقوف حتى رقم هويته */
   pending_identity?: boolean;
@@ -79,8 +81,9 @@ export function TeacherStudentForm({
   const canSwitch = !!student && !student.pending_identity && !!idLogin && idLogin !== student.login;
   const birthHidden = !!student?.birth_set && !student.birth_date && !birthFocus;
   const circle = student?.circle ?? circles.find((c) => c.id === circleId) ?? null;
-  // D297: الطالب الجديد في دورة: دورته محددة، فلا يُسأل عن قسم ولا دورة، ولا عن حقول التحفيظ
+  // D297: معلم الدورة لا يرى قسماً ولا دورة يختارها، ولا حقول التحفيظ (مسؤولية معلم التحفيظ)؛ وما لا يُرسل يبقى كما هو
   const newInCourse = !student && circle?.type === 'course';
+  const courseOnly = newInCourse || !!student?.course_only;
   const [programCode, setProgramCode] = useState(student?.program ?? (circle?.type === 'hifz' ? defaultProgramOf(circle.programs, (circle as TeacherFormCircle).default_program) : '') ?? hifzPrograms[0]?.code ?? '');
   // برامج الحفظ بالمصحف (تحفيظ، تسميع، مراجعة، تثبيت) لا برامج الكتاب، ولا الدورات
   const showDirection = !!student?.plan && circle?.type === 'hifz' && (hifzPrograms.find((p) => p.code === programCode)?.measure ?? 'quran') !== 'book';
@@ -262,7 +265,7 @@ export function TeacherStudentForm({
             </select>
           </F>
         ) : null}
-        {newInCourse ? null : <>
+        {courseOnly ? null : <>
         <F label="البرنامج الرئيسي :">
           <input readOnly value={circle ? (circle.type === 'course' ? 'قسم الدورات' : 'قسم التحفيظ') : '—'} className={`${inputCls} bg-paper`} />
         </F>
@@ -322,7 +325,7 @@ export function TeacherStudentForm({
         <F label="رقم ولي الأمر :">
           <input name="guardian_phone" dir="ltr" inputMode="tel" placeholder={student?.guardian_hint ?? ''} className={inputCls} />
         </F>
-        {newInCourse ? null : <>
+        {courseOnly ? null : <>
         <F label="نظام التسميع :">
           <select name="delivery_mode" defaultValue={student?.delivery_mode ?? ''} className={inputCls}>
             {student?.delivery_mode ? null : <option value="">اختر</option>}
@@ -335,7 +338,7 @@ export function TeacherStudentForm({
           <input name="memorized_juz" inputMode="numeric" defaultValue={student?.memorized_juz ?? ''} className={inputCls} />
         </F>
         </>}
-        <F label={newInCourse ? 'تاريخ الالتحاق بالدورة :' : 'تاريخ الالتحاق بالحلقة :'}>
+        <F label={courseOnly ? 'تاريخ الالتحاق بالدورة :' : 'تاريخ الالتحاق بالحلقة :'}>
           <input name="start_date" type="date" dir="ltr" defaultValue={student?.start_date ?? ''} className={inputCls} />
         </F>
         {showDirection && student?.plan ? (
@@ -386,7 +389,7 @@ export function TeacherStudentForm({
             </F>
           </>
         ) : null}
-        {newInCourse ? null : (
+        {courseOnly ? null : (
           <F label="خطة الشهر (صفحات) :">
             <input name="plan_pages" inputMode="decimal" defaultValue={student?.plan_pages ?? ''} className={inputCls} />
           </F>
