@@ -143,6 +143,8 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const creatable = centersWith(me, 'users.create_student');
   const alertOf = new Map(((alertRows ?? []) as { student_id: string; alert: PlanAlert | null }[]).filter((a) => a.alert).map((a) => [a.student_id, a.alert!]));
 
+  // D297: من صفّى بحلقة أو دورة يضيف إليها مباشرة
+  const addHref = circleSel ? `/students/new?circle=${circleSel}` : '/students/new';
   const planOnly = teacherOnly && plan === 'review';
   const myIds = new Set(myCircles.map((c) => c.id));
   const mine = new Set((enrollments ?? []).filter((e) => myIds.has(e.circle_id)).map((e) => e.student_id));
@@ -219,7 +221,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
           subtitle={teacherOnly ? undefined : 'طلاب مراكزك: أين يدرس كل طالب، وجزؤه الحالي، وحفظه هذا الشهر'}
           action={teacherOnly ? (
             <div className="flex flex-wrap gap-2">
-              <Link href="/students/new" className={primaryLink}>إضافة طالب</Link>
+              <Link href={addHref} className={primaryLink}>إضافة طالب</Link>
             </div>
           ) : can(me, 'users.create_student') ? (
             <Suspense><CreateInCenter allowed={creatable}><Link href="/students/new" className={primaryLink}>إضافة طالب</Link></CreateInCenter></Suspense>
@@ -288,7 +290,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         subtitle={teacherOnly ? 'طلاب حلقاتك: اضغط اسم الطالب لعرض إنجازه وبياناته واختباراته وحضوره' : 'الطلاب في مراكزك. يدخل الطالب باسم المستخدم، وكلمته المؤقتة تُسلَّم يدوياً'}
         actions={teacherOnly ? (
           <div className="flex flex-wrap gap-2">
-            <Link href="/students/new" className={btnPrimary}>إضافة طالب</Link>
+            <Link href={addHref} className={btnPrimary}>إضافة طالب</Link>
           </div>
         ) : undefined}
       />

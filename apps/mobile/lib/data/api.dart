@@ -165,6 +165,8 @@ class TeacherApi {
   // الدورات (D296، spec/130): طلب الفتح، وطلاب الدورة، واختبارها
   Future<List<Map<String, dynamic>>> courseRequestOptions() async => _rows(await _rpc<Object?>('course_request_options'));
   Future<List<Map<String, dynamic>>> myCourseRequests() async => _rows(await _rpc<Object?>('my_course_requests'));
+  /// حالات دورات المعلم (spec/116): «منتهية» لا يُضاف إليها
+  Future<List<Map<String, dynamic>>> courseStates() async => _rows(await _rpc<Object?>('course_states'));
   Future<Map<String, dynamic>> courseRequest(String id) => _rpc<Map<String, dynamic>>('get_course_request', {'p_id': id});
   Future<Map<String, dynamic>> submitCourseRequest(Map<String, dynamic> args) => _rpc<Map<String, dynamic>>('submit_course_request', args);
   Future<Object?> cancelCourseRequest(String id) => _rpc<Object?>('cancel_course_request', {'p_id': id});

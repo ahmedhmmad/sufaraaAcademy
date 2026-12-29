@@ -1,7 +1,7 @@
 'use client';
 
 // D186 (spec/79): المعلم يضيف إلى حلقته طالباً موجوداً في مركزه بلا تسجيل نشط (منسحب، أو مستورد بلا حلقة).
-// وفي الدورة (D296): يختار من أسماء طلاب المركز، أو يطلب ضم طالب مركز آخر بهويته.
+// وفي الدورة (D296): يطلب ضم طالب مركز آخر بهويته (وطلاب مركزها في CourseStudentPicker).
 // البحث بمطابقة تامة لرقم الهوية عبر خادم التطبيق (البصمة بمفتاحه)، ولا تصفُّح. ومن في حلقة أخرى يُنقل بطلب نقل (D154).
 import { defaultProgramOf } from '@/lib/default-program';
 import { useRouter } from 'next/navigation';
@@ -9,7 +9,6 @@ import { useState, type FormEvent } from 'react';
 import { btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { adminApi, rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
-import { CourseStudentPicker } from './CourseStudentPicker';
 import { JoinRequest } from './JoinRequest';
 import type { TeacherFormCircle } from './TeacherStudentForm';
 
@@ -25,13 +24,15 @@ const REASON: Record<string, string> = {
 
 export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: TeacherFormCircle[]; hifzPrograms: { code: string; name: string }[] }) {
   const router = useRouter();
-  const { busy, error, ready, run } = useAction();
+  const { busy, error, done, ready, run } = useAction();
   const [circleId, setCircleId] = useState(circles[0]?.id ?? '');
   const [nid, setNid] = useState('');
   const [result, setResult] = useState<FindResult | null>(null);
   const [program, setProgram] = useState('');
   const circle = circles.find((c) => c.id === circleId) ?? null;
   const offered = circle?.type === 'hifz' ? hifzPrograms.filter((p) => circle.programs.includes(p.code)) : [];
+
+  const isCourse = circle?.type === 'course';
 
   async function onFind(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -49,12 +50,18 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
     if (!result?.found) return;
     const id = result.student.id;
     await run(() => rpc('enroll_student', { p_student: id, p_circle: circleId, p_client_op_id: crypto.randomUUID(), p_program: program || null }), {
+      ...(isCourse ? { success: `سُجِّل ${result.student.full_name} في «${circle?.name ?? ''}»` } : {}),
       refresh: false,
-      onOk: () => router.push(`/students/${id}`),
+      onOk: () => {
+        // في الدورة يبقى المعلم في الشاشة ليضيف غيره
+        if (!isCourse) return router.push(`/students/${id}`);
+        setResult(null);
+        setNid('');
+        router.refresh();
+      },
     });
   }
 
-  const isCourse = circle?.type === 'course';
   return (
     <div className="space-y-4">
         {circles.length > 1 ? (
@@ -64,8 +71,7 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
             </select>
           </Field>
         ) : null}
-      {isCourse ? <CourseStudentPicker key={circleId} circleId={circleId} circleName={circle?.name ?? ''} /> : null}
-      {isCourse ? <h3 className="border-t border-line pt-4 font-bold text-navy">طالب من مركز آخر</h3> : null}
+      {isCourse ? <p className="text-sm text-ink-muted">اكتب رقم هوية الطالب، ثم أرسل طلب ضمه. ينضم بعد موافقة مشرف مركزه ثم مشرف مركزك، ويبقى في مركزه وحلقته.</p> : null}
       <form onSubmit={onFind} className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" noValidate>
         <Field label="رقم هوية الطالب" htmlFor="ex-nid" hint={isCourse ? 'مطابقة تامة لرقم الهوية' : 'مطابقة تامة، في طلاب مركزك'}>
           <input id="ex-nid" value={nid} onChange={(e) => setNid(e.target.value)} inputMode="numeric" dir="ltr" maxLength={40} required className={inputCls} />
@@ -104,7 +110,7 @@ export function ExistingStudentEnroll({ circles, hifzPrograms }: { circles: Teac
         </div>
       ) : null}
 
-      {error ? <Notice kind="error">{error}</Notice> : null}
+      {error ? <Notice kind="error">{error}</Notice> : done && !result ? <Notice kind="success">{done}</Notice> : null}
     </div>
   );
 }

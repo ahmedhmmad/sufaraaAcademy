@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Badge, btnPrimary, Card, Empty, PageHeader } from '@/components/ui';
+import { Badge, btnGhost, btnPrimary, Card, Empty, PageHeader } from '@/components/ui';
 import { REQUEST_STATUS, sentAt, type CourseRequest } from '@/lib/course-request';
 import { requireSession } from '@/lib/server/session';
 import { CancelRequest } from './CancelRequest';
@@ -33,6 +33,7 @@ export default async function CourseRequestsPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <Badge tone={REQUEST_STATUS[r.status].tone}>{REQUEST_STATUS[r.status].label}</Badge>
+                  {r.status === 'approved' && r.circle_id ? <Link href={`/students/new?circle=${r.circle_id}`} className={btnGhost}>إضافة الطلاب</Link> : null}
                   {/* القائمة طلبات صاحبها وحده، فيلغي كل ما لم يُحسم */}
                   {r.status === 'pending' || r.status === 'returned' ? <CancelRequest requestId={r.id} /> : null}
                 </div>

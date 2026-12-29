@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/errors.dart';
 import '../../core/providers.dart';
+import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import 'course_students.dart';
@@ -80,7 +83,15 @@ class _ExistingStudentEnrollState extends ConsumerState<ExistingStudentEnroll> {
       await ref.read(apiProvider).enrollStudent(st['id'] as String, _circleId!, _program);
       ref.invalidate(appStudentsProvider);
       if (!mounted) return;
-      showToast(context, 'سُجِّل ${st['full_name'] ?? 'الطالب'} في الحلقة');
+      final course = _circle?['type'] == 'course';
+      showToast(context, 'سُجِّل ${st['full_name'] ?? 'الطالب'} في ${course ? 'الدورة' : 'الحلقة'}');
+      if (course) {
+        // في الدورة يبقى المعلم في الشاشة ليضيف غيره
+        _nid.clear();
+        setState(() => _result = null);
+        unawaited(ref.read(syncProvider.notifier).syncNow(force: true));
+        return;
+      }
       context.pushReplacement('/student/${st['id']}');
     } catch (e) {
       setState(() => _error = ApiError.from(e).message);
@@ -116,10 +127,8 @@ class _ExistingStudentEnrollState extends ConsumerState<ExistingStudentEnroll> {
         const SizedBox(height: 14),
       ],
       if (course) ...[
-        CourseStudentPicker(key: ValueKey('picker-$_circleId'), circleId: _circleId!, circleName: _circle?['name'] as String? ?? ''),
-        const SizedBox(height: 22),
-        const Text('طالب من مركز آخر، أو بحث برقم الهوية', style: TextStyle(color: Brand.navy, fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 10),
+        const Text('اكتب رقم هوية الطالب، ثم أرسل طلب ضمه. ينضم بعد موافقة مشرف مركزه ثم مشرف مركزك، ويبقى في مركزه وحلقته.', style: TextStyle(color: Brand.inkMuted)),
+        const SizedBox(height: 12),
       ],
       _label('رقم هوية الطالب'),
       TextField(

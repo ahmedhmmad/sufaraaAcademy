@@ -19,6 +19,7 @@ import 'package:sufaraa_app/features/courses/course_requests_screen.dart';
 import 'package:sufaraa_app/features/exams/course_exam_screens.dart';
 import 'package:sufaraa_app/features/messages/notifications_screen.dart';
 import 'package:sufaraa_app/features/students/course_students.dart';
+import 'package:sufaraa_app/features/students/student_form_screen.dart';
 import 'package:sufaraa_app/features/today/course_week_form.dart';
 import 'package:sufaraa_app/features/today/work_screen.dart';
 
@@ -393,5 +394,68 @@ void main() {
     await t.pumpAndSettle();
     expect(api.joins.single, ['c1', 's', 'طلب ولي أمره']);
     expect(find.text('أُرسل طلب الضم'), findsOneWidget);
+  });
+
+  group('طلاب الدورة (D297)', () {
+    const course = {'id': 'c1', 'name': 'دورة التجويد', 'type': 'course', 'center': 'm', 'programs': <String>[]};
+    const hifz = {'id': 'h1', 'name': 'حلقة الفجر', 'type': 'hifz', 'center': 'm', 'programs': ['hifz']};
+    Map<String, dynamic> options(List<Map<String, dynamic>> circles) => {
+          'circles': circles,
+          'hifz_programs': [{'code': 'hifz', 'name': 'تحفيظ', 'measure': 'quran'}],
+          'course_programs': [{'id': 'p9', 'name': 'دورة من دليل الأكاديمية'}],
+        };
+    Widget screen(Map<String, dynamic> o, {String? circle}) => ProviderScope(
+          overrides: [
+            apiProvider.overrideWithValue(_Api()),
+            appStudentsProvider.overrideWith((ref) async => [
+                  {'student_id': 'x', 'circle_id': 'c1', 'name': 'سالم'},
+                  {'student_id': 'y', 'circle_id': 'h1', 'name': 'ماجد'},
+                ]),
+            finishedCoursesProvider.overrideWith((ref) async => {'c3'}),
+          ],
+          child: MaterialApp(home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: AddStudentBody(options: o, circleId: circle)))),
+        );
+
+    testWidgets('الدورة المحددة: مسجَّلوها وثلاث طرق، بلا قائمة دورات', (t) async {
+      _phone(t, height: 1400);
+      await t.pumpWidget(screen(options([course, hifz]), circle: 'c1'));
+      await t.pumpAndSettle();
+      expect(find.text('المسجَّلون في الدورة: 1'), findsOneWidget);
+      expect(find.text('سالم'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pick-a')), findsOneWidget);
+      await t.tap(find.text('طالب جديد'));
+      await t.pumpAndSettle();
+      expect(find.text('البرنامج الفرعي :'), findsNothing);
+      expect(find.text('الحلقة :'), findsNothing);
+      expect(find.text('اسم الطالب :'), findsOneWidget);
+      await t.tap(find.text('مركز آخر'));
+      await t.pumpAndSettle();
+      expect(find.text('رقم هوية الطالب'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pick-a')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('من له أكثر من واحدة يختار أولاً، والمنتهية لا تظهر', (t) async {
+      _phone(t, height: 1400);
+      await t.pumpWidget(screen(options([course, hifz, {...course, 'id': 'c3', 'name': 'دورة منتهية'}])));
+      await t.pumpAndSettle();
+      expect(find.text('دورة منتهية'), findsNothing);
+      expect(find.text('حلقة الفجر'), findsOneWidget);
+      await t.tap(find.text('دورة التجويد'));
+      await t.pumpAndSettle();
+      expect(find.text('المسجَّلون في الدورة: 1'), findsOneWidget);
+    });
+
+    testWidgets('حلقة التحفيظ كما كانت، والدورة الغريبة لا تُفتح', (t) async {
+      _phone(t, height: 1600);
+      await t.pumpWidget(screen(options([hifz])));
+      await t.pumpAndSettle();
+      expect(find.text('طالب مسجَّل سابقاً'), findsOneWidget);
+      expect(find.text('البرنامج الفرعي :'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(screen(options([hifz]), circle: 'zz'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('ليست من دوراتك'), findsOneWidget);
+    });
   });
 }

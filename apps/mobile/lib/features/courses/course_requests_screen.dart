@@ -91,6 +91,10 @@ class CourseRequestsScreen extends ConsumerWidget {
                                 Text('${r['center']} · من ${r['start_date']} إلى ${r['end_date']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
                                 if (r['status'] == 'pending' && (r['workflow'] as Map?)?['step_name'] != null)
                                   Text('الطلب الآن عند: ${(r['workflow'] as Map)['step_name']}', style: const TextStyle(color: Brand.navy, fontSize: 13)),
+                                if (r['status'] == 'approved' && r['circle_id'] != null) ...[
+                                  const SizedBox(height: 10),
+                                  OutlineBtn(label: 'إضافة طلاب الدورة', icon: Icons.group_add_outlined, onPressed: () => context.push('/student/new?circle=${r['circle_id']}')),
+                                ],
                                 if ((r['status'] == 'returned' || r['status'] == 'rejected') && _lastReason(r) != null)
                                   Text('السبب: ${_lastReason(r)}', style: TextStyle(color: _tone(r['status']).fg, fontSize: 13, fontWeight: FontWeight.w700)),
                               ]),
@@ -233,7 +237,14 @@ class _CourseRequestScreenState extends ConsumerState<CourseRequestScreen> {
       ],
       const SizedBox(height: 14),
       if (status == 'approved' && r['circle_id'] != null)
-        PrimaryButton(label: 'فتح الدورة', icon: Icons.co_present_outlined, busy: _busy, onPressed: () => _open(r['circle_id'] as String)),
+        ...[
+          // D297: الخطوة التالية من الطلب نفسه
+          if (mine) ...[
+            PrimaryButton(label: 'إضافة طلاب الدورة', icon: Icons.group_add_outlined, onPressed: () => context.push('/student/new?circle=${r['circle_id']}')),
+            const SizedBox(height: 10),
+          ],
+          OutlineBtn(label: 'صفحة الدورة', icon: Icons.co_present_outlined, onPressed: _busy ? null : () => _open(r['circle_id'] as String)),
+        ],
       if (mine && status == 'returned') PrimaryButton(label: 'تعديل وإعادة الإرسال', icon: Icons.edit_outlined, onPressed: () => context.push('/course-requests/${r['id']}/edit')),
       if (mine && (status == 'pending' || status == 'returned')) ...[
         const SizedBox(height: 10),

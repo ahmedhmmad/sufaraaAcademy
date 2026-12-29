@@ -17,7 +17,7 @@ import { UUID_RE } from '@/lib/uuid';
 import { checkedAll } from '@/lib/server/query';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Badge, Empty, Meter } from '@/components/ui';
+import { Badge, btnPrimary, Empty, Meter } from '@/components/ui';
 import { EntityHero, Kpi, Section, TabBar } from '@/components/PageKit';
 import { formatQuarters } from '@/lib/quarters';
 import { DELIVERY_MODE, WEEKDAYS_ORDERED } from '@/lib/labels';
@@ -170,6 +170,8 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
   const finished = graduates?.state?.state === 'finished' ? graduates.state : null;
   const gradRows = graduates?.rows ?? [];
   const isAdmin = me.global_roles.includes('admin');
+  // D297: معلم الدورة يضيف طلابها من صفحتها؛ والمشرف له «تسجيل طلاب» هنا
+  const canAddCourse = circle.type === 'course' && circle.active === true && !finished && canRequestTransfer;
 
   const archivedAt = (circle.archived_at as string | null) ?? null;
   return (
@@ -300,6 +302,9 @@ export default async function CirclePage({ params, searchParams }: { params: Pro
                 <EnrollMany circleId={id} students={studentOptions} capacityLeft={row.capacity ? Math.max(0, row.capacity - count) : null} programs={circle.type === 'hifz' ? ((circle.programs as string[] | null) ?? ['hifz']) : []} />
               </div>
             </details>
+          ) : null}
+          {canAddCourse ? (
+            <Link href={`/students/new?circle=${id}`} className={btnPrimary}>إضافة طلاب الدورة</Link>
           ) : null}
           {canEnroll && circle.type === 'hifz' && count ? (
             <details className="rounded-2xl border border-line bg-white p-4 shadow-card">
