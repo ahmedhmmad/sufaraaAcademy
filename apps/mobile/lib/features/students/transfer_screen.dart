@@ -8,12 +8,13 @@ import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import 'student_screen.dart' show appStudentProvider;
 
-/// «نقل الطالب» (D154، spec/64 §7؛ في التطبيق D158 م-ب): من تسجيله إلى حلقة أو دورة في مركزه أو في مركز آخر، مع البرنامج والسبب.
+/// «نقل الطالب» (D154، spec/64 §7؛ في التطبيق D158 م-ب): من حلقة إلى حلقة أو من دورة إلى دورة.
+/// داخل المركز فوري بلا موافقة (D300)، وبين المراكز بموافقة المشرفَين.
 /// الوجهات من الخادم (transfer_destinations)؛ وإن كان له طلب قائم يُعرض بدل النموذج، ولمقدّمه إلغاؤه.
 const _statusLabel = {
   'pending': 'ينتظر مشرف المركز',
   'pending_target': 'ينتظر المركز المستقبِل',
-  'approved': 'اعتُمد ونُقل',
+  'approved': 'نُقل',
   'rejected': 'رُفض',
   'cancelled': 'ألغاه المعلم',
   'void': 'سقط',
@@ -235,7 +236,7 @@ class _TransferFormState extends ConsumerState<_TransferForm> {
         _to = null;
         _program = null;
       })),
-      label('إلى حلقة أو دورة'),
+      label('إلى'),
       drop(_to, {for (final c in circles) c['id'] as String: '${c['type'] == 'course' ? 'دورة: ' : 'تحفيظ: '}${c['name']}'}, (v) => setState(() {
         _to = v;
         _program = null;
@@ -244,13 +245,13 @@ class _TransferFormState extends ConsumerState<_TransferForm> {
         label('البرنامج في الحلقة الجديدة'),
         drop(chosen, {for (final p in progs) p: names[p] ?? p}, (v) => setState(() => _program = v)),
       ],
-      label('سبب النقل'),
+      label(cross ? 'سبب النقل' : 'سبب النقل (اختياري)'),
       TextField(controller: _reason, maxLines: 2, onChanged: (_) => setState(() {})),
       const SizedBox(height: 10),
       Text(
         cross
             ? 'نقل إلى مركز آخر: يعتمده مشرف مركز الطالب ثم مشرف المركز المستقبِل، ثم يُنقل بسجله كاملاً.'
-            : 'يعتمده مشرف المركز، ثم يُنقل الطالب بسجله كاملاً.',
+            : 'ينتقل الطالب فوراً بسجله كاملاً بلا موافقة، ويُشعَر المشرف ومعلم الحلقة الأخرى. ولا تتأثر تسجيلاته الأخرى.',
         style: const TextStyle(color: Brand.inkMuted, fontSize: 13),
       ),
       if (_error != null) ...[
@@ -259,10 +260,10 @@ class _TransferFormState extends ConsumerState<_TransferForm> {
       ],
       const SizedBox(height: 16),
       PrimaryButton(
-        label: 'إرسال طلب النقل',
+        label: cross ? 'إرسال طلب النقل' : 'نقل الطالب الآن',
         icon: Icons.swap_horiz,
         busy: _busy,
-        onPressed: _to == null || _reason.text.trim().length < 3
+        onPressed: _to == null || (cross && _reason.text.trim().length < 3)
             ? null
             : () async {
                 setState(() {

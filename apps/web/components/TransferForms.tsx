@@ -9,8 +9,11 @@ import { useAction } from '@/lib/use-action';
 
 type Opt = { id: string; name: string };
 
-export function TransferStudentCircle({ studentId, enrollments, circles }: { studentId: string; enrollments: Opt[]; circles: Opt[] }) {
+export function TransferStudentCircle({ studentId, enrollments, circles }: { studentId: string; enrollments: (Opt & { type: string })[]; circles: (Opt & { type: string })[] }) {
   const { busy, error, done, ready, run } = useAction();
+  const [from, setFrom] = useState(enrollments.length === 1 ? enrollments[0]!.id : '');
+  // D300: من حلقة إلى حلقة، ومن دورة إلى دورة
+  const kind = enrollments.find((o) => o.id === from)?.type;
   if (!enrollments.length || !circles.length) return null;
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -20,15 +23,15 @@ export function TransferStudentCircle({ studentId, enrollments, circles }: { stu
   return (
     <form method="post" onSubmit={onSubmit} className="mt-4 flex flex-wrap items-end gap-2 border-t border-line-soft pt-4">
       <Field label="نقل من" htmlFor="tc-from">
-        <select id="tc-from" name="from" required defaultValue={enrollments.length === 1 ? enrollments[0]!.id : ''} className={`${inputCls} min-w-52`}>
+        <select id="tc-from" name="from" required value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} min-w-52`}>
           <option value="" disabled>اختر التسجيل الحالي</option>
           {enrollments.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </Field>
-      <Field label="إلى حلقة أو دورة" htmlFor="tc-to" hint="في المركز نفسه؛ ينتهي تسجيله القديم بحالة «منقول»">
-        <select id="tc-to" name="to" required defaultValue="" className={`${inputCls} min-w-52`}>
+      <Field label="إلى" htmlFor="tc-to" hint="في المركز نفسه ومن النوع نفسه؛ ينتهي هذا التسجيل بحالة «منقول» وتبقى تسجيلاته الأخرى">
+        <select key={kind} id="tc-to" name="to" required defaultValue="" className={`${inputCls} min-w-52`}>
           <option value="" disabled>اختر الوجهة</option>
-          {circles.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          {circles.filter((o) => o.type === kind).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </Field>
       <button type="submit" className={btnPrimary} disabled={busy || !ready}>{busy ? '…' : 'نقل'}</button>
@@ -43,7 +46,7 @@ export function TransferStudentCenter({ studentId, version, centers }: { student
   if (!centers.length) return null;
   return (
     <div className="mt-4 space-y-2 border-t border-line-soft pt-4">
-      <Field label="نقل إلى مركز آخر (للإدارة)" htmlFor="tcc-to" hint="ينتقل مركزه الأساسي وتُنهى كل تسجيلاته الحالية (منقول)، وتبقى أعماله السابقة محفوظة؛ ثم يُسجَّل في حلقة المركز الجديد">
+      <Field label="نقل إلى مركز آخر (للإدارة)" htmlFor="tcc-to" hint="ينتقل مركزه الأساسي وينتهي تسجيله في حلقة التحفيظ (منقول)، وتبقى دوراته وأعماله السابقة؛ ثم يُسجَّل في حلقة المركز الجديد">
         <select id="tcc-to" value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} min-w-52`}>
           <option value="">اختر المركز</option>
           {centers.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

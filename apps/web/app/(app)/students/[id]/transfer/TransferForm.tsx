@@ -1,7 +1,7 @@
 'use client';
 
-// نموذج «نقل الطالب» (D154، spec/64 §7): من أي تسجيل له يحق للمستخدم نقله، إلى حلقة أو دورة في مركزه أو في مركز آخر، مع البرنامج والسبب.
-// داخل المركز يعتمده مشرفه، وبين المراكز يعتمده بعده مشرف المركز المستقبِل؛ وما يملكه مقدّم الطلب من موافقات يُحتسب.
+// نموذج «نقل الطالب» (D154، spec/64 §7): من أي تسجيل له يحق للمستخدم نقله، إلى حلقة من النوع نفسه في مركزه أو في مركز آخر، مع البرنامج والسبب.
+// داخل المركز ينفَّذ فوراً بلا موافقة (D300)، وبين المراكز يعتمده مشرف مركزه ثم المستقبِل؛ وما يملكه مقدّم الطلب من موافقات يُحتسب.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -86,7 +86,7 @@ export function TransferForm({ studentId, sources }: { studentId: string; source
             {source.centers.map((c, i) => <option key={c.center_id} value={c.center_id}>{c.center}{i === 0 ? ' (مركزه الحالي)' : ''}</option>)}
           </select>
         </F>
-        <F label="إلى حلقة أو دورة :">
+        <F label="إلى :">
           <select required value={to} onChange={(e) => { setTo(e.target.value); setProgram(''); }} className={inputCls}>
             <option value="">اختر</option>
             {center?.circles.map((c) => <option key={c.id} value={c.id}>{c.type === 'course' ? 'دورة: ' : 'تحفيظ: '}{c.name}</option>)}
@@ -100,18 +100,18 @@ export function TransferForm({ studentId, sources }: { studentId: string; source
           </F>
         ) : null}
       </div>
-      <F label="سبب النقل :">
-        <textarea required minLength={3} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} />
+      <F label={cross ? 'سبب النقل :' : 'سبب النقل (اختياري) :'}>
+        <textarea required={cross} minLength={cross ? 3 : undefined} maxLength={500} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} />
       </F>
       <p className="text-sm text-ink-muted">
         {cross
           ? 'نقل إلى مركز آخر: يعتمده مشرف مركز الطالب ثم مشرف المركز المستقبِل، ثم يُنقل بسجله كاملاً.'
-          : 'يعتمده مشرف المركز، ثم يُنقل الطالب بسجله كاملاً.'}
+          : 'ينتقل الطالب فوراً بسجله كاملاً بلا موافقة، ويُشعَر المشرف ومعلم الحلقة الأخرى. ولا تتأثر تسجيلاته الأخرى.'}
       </p>
       {error ? <Notice kind="error">{error}</Notice> : null}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy || !ready || !to || reason.trim().length < 3} className={btnPrimary}>
-          {busy ? 'جارٍ الإرسال…' : 'إرسال طلب النقل'}
+        <button type="submit" disabled={busy || !ready || !to || (cross && reason.trim().length < 3)} className={btnPrimary}>
+          {busy ? (cross ? 'جارٍ الإرسال…' : 'جارٍ النقل…') : cross ? 'إرسال طلب النقل' : 'نقل الطالب الآن'}
         </button>
         <Link href={`/students/${studentId}`} className="text-sm font-bold text-ink-muted hover:text-navy">إلغاء</Link>
       </div>

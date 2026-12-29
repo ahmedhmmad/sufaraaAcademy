@@ -19,7 +19,7 @@ const sessionRoleHeaders = {'x-sufraa-role': 'teacher'};
 /// نسخة التطبيق للعرض في «حسابي» وللمقارنة مع min_app_version. كانت ثابتة على 1.3.1 منذ إصدارها فلم تتبع pubspec.
 /// test/config_test.dart يفشل إن اختلفت عن `version:` في pubspec.yaml، ويمكن تمريرها عند البناء:
 /// `flutter build --dart-define=APP_VERSION=x.y.z`.
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.5.5');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '1.5.6');
 
 /// إعداد العميل من GET /api/v1/config (D1): التطبيق لا يضمّن عنوان Supabase، ويحفظ آخر قيمة.
 class AppConfig {

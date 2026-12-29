@@ -106,7 +106,7 @@ describe('صفحة الحلقة: رحلات الشبكة المتتالية', ()
     console.info(`[latency] manager/info: ${r.waves} waves, ${r.elapsed}ms, ${r.names.length} calls`);
     expect(r.names).toEqual(
       [
-        'center_memberships', 'circle_schedule_slots', 'circle_teachers', 'circles', 'courses', 'enrollments', 'exams#count', 'monthly_reports#count',
+        'center_memberships', 'circle_schedule_slots', 'circle_teachers', 'circles', 'courses', 'enrollments', 'enrollments', 'exams#count', 'monthly_reports#count',
         'rpc:circle_achievement', 'rpc:circle_graduates', 'student_attendance#count', 'student_progress', 'student_work', 'student_work#count', 'students', 'weekly_attendance#count',
       ].sort(),
     );

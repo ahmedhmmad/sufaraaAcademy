@@ -1,6 +1,6 @@
 'use client';
 
-// طلب نقل طالب من المعلم (spec/49، D130): يعتمده مشرف المركز فيُنفَّذ النقل. وبين المراكز يعتمده بعده مشرف المركز المستقبِل (D154).
+// نقل طالب من معلمه (spec/49، D130): داخل المركز فوري بلا موافقة (D300)، وبين المراكز يعتمده مشرف مركزه ثم المستقبِل (D154).
 import Link from 'next/link';
 import { useState } from 'react';
 import { Badge, btnDanger, btnGhost, btnPrimary, inputCls, Notice } from '@/components/ui';
@@ -20,13 +20,13 @@ export function TransferRequestButton({ enrollmentId, studentName, targets, pend
   const target = targets.find((t) => t.id === to);
   const progs = target?.type === 'hifz' ? target.programs.filter((p) => rows.find((r) => r.code === p)?.active !== false) : [];
   if (pending) return <Badge tone="gold">طلب نقل ينتظر المشرف</Badge>;
-  if (done) return <Badge tone="green">أُرسل طلب النقل</Badge>;
-  if (!open) return <button type="button" className={btnGhost} onClick={() => setOpen(true)}>طلب نقل</button>;
+  if (done) return <Badge tone="green">نُقل الطالب</Badge>;
+  if (!open) return <button type="button" className={btnGhost} onClick={() => setOpen(true)}>نقل</button>;
   return (
     <div className="min-w-72 space-y-2 rounded-xl border border-gold bg-gold-soft p-3 text-sm">
       <p className="font-bold text-navy">نقل {studentName} إلى:</p>
       <select aria-label="الحلقة المنقول إليها" value={to} onChange={(e) => { setTo(e.target.value); setProgram(''); }} className={inputCls}>
-        <option value="">اختر حلقة أو دورة في المركز</option>
+        <option value="">اختر الوجهة في المركز</option>
         {targets.map((t) => <option key={t.id} value={t.id}>{t.type === 'course' ? 'دورة: ' : 'تحفيظ: '}{t.name}</option>)}
       </select>
       {progs.length > 1 ? (
@@ -34,15 +34,15 @@ export function TransferRequestButton({ enrollmentId, studentName, targets, pend
           {progs.map((p) => <option key={p} value={p}>تحفيظ - {name(p)}</option>)}
         </select>
       ) : null}
-      <textarea aria-label="سبب النقل" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="سبب النقل (يراه المشرف)" className={inputCls} />
+      <textarea aria-label="سبب النقل" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="سبب النقل (اختياري)" className={inputCls} />
       <div className="flex gap-2">
-        <button type="button" className={btnPrimary} disabled={busy || !ready || !to || reason.trim().length < 3}
-          onClick={() => run(() => rpc('request_student_transfer', { p_enrollment: enrollmentId, p_to_circle: to, p_program: progs.length ? program || (progs.includes('hifz') ? 'hifz' : progs[0]) : null, p_reason: reason }), { success: 'أُرسل' })}>
-          إرسال للمشرف
+        <button type="button" className={btnPrimary} disabled={busy || !ready || !to}
+          onClick={() => run(() => rpc('request_student_transfer', { p_enrollment: enrollmentId, p_to_circle: to, p_program: progs.length ? program || (progs.includes('hifz') ? 'hifz' : progs[0]) : null, p_reason: reason }), { success: 'نُقل' })}>
+          نقل الآن
         </button>
         <button type="button" className={btnGhost} onClick={() => setOpen(false)}>إلغاء</button>
       </div>
-      <p className="text-xs text-ink-muted">يبقى الطالب في حلقتك حتى يعتمد مشرف المركز النقل.</p>
+      <p className="text-xs text-ink-muted">ينتقل فوراً بسجله كاملاً، ويُشعَر المشرف ومعلم الحلقة الأخرى.</p>
       {error ? <Notice kind="error">{error}</Notice> : null}
     </div>
   );
@@ -54,7 +54,7 @@ export interface TransferRequestRow {
   student_id: string; student: string; from_center: string; to_center: string; cross_center: boolean; from_decided_by: string | null; from_decided_at: string | null;
 }
 const ST: Record<TransferRequestRow['status'], { label: string; tone: 'gold' | 'green' | 'red' | 'gray' }> = {
-  pending: { label: 'ينتظر مشرف المركز', tone: 'gold' }, pending_target: { label: 'ينتظر المركز المستقبِل', tone: 'gold' }, approved: { label: 'اعتُمد ونُقل', tone: 'green' }, rejected: { label: 'رُفض', tone: 'red' },
+  pending: { label: 'ينتظر مشرف المركز', tone: 'gold' }, pending_target: { label: 'ينتظر المركز المستقبِل', tone: 'gold' }, approved: { label: 'نُقل', tone: 'green' }, rejected: { label: 'رُفض', tone: 'red' },
   cancelled: { label: 'ألغاه المعلم', tone: 'gray' }, void: { label: 'سقط', tone: 'gray' },
 };
 

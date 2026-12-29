@@ -30,7 +30,7 @@ insert into public.center_memberships (user_id, center_id, role) values
   ('a0000000-0000-0000-0000-000000000006', 'c0000000-0000-0000-0000-00000000000a', 'teacher');
 insert into public.circles (id, center_id, name, type, gender) values
   ('c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', 'حلقة أ1', 'hifz', 'mixed'),
-  ('c1000000-0000-0000-0000-00000000000b', 'c0000000-0000-0000-0000-00000000000a', 'دورة أ2', 'course', 'mixed'),
+  ('c1000000-0000-0000-0000-00000000000b', 'c0000000-0000-0000-0000-00000000000a', 'حلقة أ2', 'hifz', 'mixed'),
   ('c1000000-0000-0000-0000-00000000000c', 'c0000000-0000-0000-0000-00000000000b', 'حلقة ب1', 'hifz', 'mixed');
 insert into public.circle_teachers (circle_id, user_id, kind, valid_from) values
   ('c1000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000006', 'main', current_date - 5);

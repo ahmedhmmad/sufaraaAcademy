@@ -144,7 +144,7 @@ export interface EnrollOption {
   default_program?: string | null;
 }
 
-export function EnrollInCircle({ studentId, circles }: { studentId: string; circles: EnrollOption[] }) {
+export function EnrollInCircle({ studentId, circles, hifzNow = null }: { studentId: string; circles: EnrollOption[]; hifzNow?: string | null }) {
   const { busy, error, ready, run } = useAction();
   const [circleId, setCircleId] = useState('');
   const chosen = circles.find((c) => c.id === circleId);
@@ -155,6 +155,8 @@ export function EnrollInCircle({ studentId, circles }: { studentId: string; circ
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const program = progs.length ? String(f.get('program') || progs[0]) : null;
+    // D300: للطالب حلقة تحفيظ واحدة في المركز
+    if (chosen?.type === 'hifz' && hifzNow && !window.confirm(`الطالب في حلقة «${hifzNow}»، وسينتقل منها إلى «${chosen.name}» (وتبقى دوراته). هل تتابع؟`)) return;
     await run(() => rpc('enroll_student', { p_student: studentId, p_circle: String(f.get('circle')), p_client_op_id: crypto.randomUUID(), ...(program ? { p_program: program } : {}) }));
   }
   if (!circles.length) return <p className="text-sm text-ink-muted">لا حلقات متاحة للتسجيل في مركزه.</p>;

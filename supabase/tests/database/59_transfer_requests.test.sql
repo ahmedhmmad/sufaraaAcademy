@@ -1,6 +1,6 @@
--- D130 (spec/49): المعلم يطلب نقل طالب من حلقاته داخل مركزه، ويعتمده مشرف المركز فيُنقل
+-- D130 (spec/49) كما عدّله D300: معلم الحلقة ينقل طالبه داخل المركز فوراً بلا موافقة، ويُشعَر المشرف
 begin;
-select plan(11);
+select plan(10);
 
 create function pg_temp.login(p uuid, p_aal text default 'aal1') returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'aal', p_aal, 'role', 'authenticated')::text, true)
@@ -43,15 +43,14 @@ set local role authenticated;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 select is(pg_temp.err($$select public.transfer_student('51000000-0000-0000-0000-000000000001', 'e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b')$$), 'forbidden', 'المعلم لا ينقل مباشرة');
 select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000a', null, 'إلى حلقته نفسها')$$), 'conflict|already_enrolled', 'ولا يطلب إلى الحلقة نفسها (وإلى مركز آخر صار جائزاً، D154)');
-select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', 'arabic_reading', 'يحتاج القراءة أولاً')$$), 'no_error', 'معلم الحلقة يطلب النقل');
-select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', null, 'مرة ثانية')$$), 'conflict|transfer_request_pending', 'طلب واحد قائم للطالب');
+select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', 'arabic_reading', 'يحتاج القراءة أولاً')$$), 'no_error', 'معلم الحلقة ينقل');
+select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', null, 'مرة ثانية')$$), 'invalid_state|enrollment_already_ended', 'ولا يتكرر بعد تنفيذه');
 create temp table tid as select id from public.transfer_requests;
 select pg_temp.login('a0000000-0000-0000-0000-000000000004');
-select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', null, 'ليس طالبي')$$), 'forbidden|not_your_circle', 'معلم آخر لا يطلب لطالب ليس في حلقته');
-select is(pg_temp.err($$select public.decide_transfer_request((select id from tid), true)$$), 'forbidden', 'ولا يعتمد إلا مشرف المركز');
+select is(pg_temp.err($$select public.request_student_transfer('e0000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-00000000000b', null, 'ليس طالبي')$$), 'invalid_state|enrollment_already_ended', 'والتسجيل المنتهي لا يُنقل');
+select is(pg_temp.err($$select public.decide_transfer_request((select id from tid), true)$$), 'invalid_state|transfer_request_closed', 'والطلب مغلق: لا اعتماد عليه');
 select pg_temp.login('a0000000-0000-0000-0000-000000000002');
-select is((select count(*)::int from jsonb_array_elements(public.my_pending_actions()) x where x ->> 'kind' = 'transfer'), 1, 'الطلب في «بانتظار إجرائي» للمشرف');
-select is(pg_temp.err($$select public.decide_transfer_request((select id from public.transfer_requests limit 1), true)$$), 'no_error', 'المشرف يعتمد');
+select is((select count(*)::int from jsonb_array_elements(public.my_pending_actions()) x where x ->> 'kind' = 'transfer'), 0, 'ولا شيء بانتظار المشرف');
 reset role;
 select is((select status from public.enrollments where id = 'e0000000-0000-0000-0000-000000000001'), 'transferred', 'التسجيل القديم «منقول»');
 select is((select program from public.enrollments where student_id = '51000000-0000-0000-0000-000000000001' and circle_id = 'c1000000-0000-0000-0000-00000000000b' and status = 'active'), 'arabic_reading', 'والجديد بالبرنامج المطلوب');

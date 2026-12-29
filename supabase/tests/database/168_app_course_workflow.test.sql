@@ -79,7 +79,7 @@ set local role authenticated;
 -- ---------------------------------------------------------------- (1) الاختيار بالاسم
 select pg_temp.login('04');
 select is(pg_temp.err($$select public.course_center_students('c1000000-0000-0000-0000-000000000001')$$), 'forbidden|students.teacher_edit', 'معلمة ليست للدورة لا ترى القائمة');
-select is(pg_temp.err($$select public.course_center_students('c1000000-0000-0000-0000-000000000002')$$), 'invalid_state|circle_not_course', 'ولا قائمة لحلقة التحفيظ');
+select is(pg_temp.err($$select public.course_center_students('c1000000-0000-0000-0000-000000000002')$$), 'ok', 'وحلقة التحفيظ لها القائمة (D300)');
 select is(pg_temp.err($$select public.enroll_course_students('c1000000-0000-0000-0000-000000000002', '{51000000-0000-0000-0000-000000000012}')$$), 'invalid_state|circle_not_course', 'ولا تسجيل بها');
 select pg_temp.login('03');
 select is(pg_temp.names(null), 'فاطمة عبد الله أحمد|مريم إبراهيم', 'النشطات من المركز وبنوع الدورة، بلا موقوفة ولا مركز آخر');
@@ -100,7 +100,7 @@ select is(public.teacher_find_student('c1000000-0000-0000-0000-000000000001', '2
 select is(public.teacher_find_student('c1000000-0000-0000-0000-000000000001', '29901010000015') -> 'student' ->> 'center', 'مركز ب', 'باسم مركزها');
 select is(public.teacher_find_student('c1000000-0000-0000-0000-000000000001', '2990101000001'), '{"found":false}'::jsonb, 'ولا نتيجة برقم ناقص');
 select pg_temp.login('04');
-select is(public.teacher_find_student('c1000000-0000-0000-0000-000000000002', '29901010000015'), '{"found":false}'::jsonb, 'وفي حلقة التحفيظ كما كان');
+select is(public.teacher_find_student('c1000000-0000-0000-0000-000000000002', '29901010000015') ->> 'reason', 'other_center_transfer', 'وفي حلقة التحفيظ يُطلب نقلها (D300)');
 select is(pg_temp.err($$select public.request_course_join('c1000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000015', 'رغبتها')$$), 'forbidden|students.teacher_edit', 'غير معلمة الدورة لا تطلب الضم');
 select pg_temp.login('03');
 select is(pg_temp.err($$select public.request_course_join('c1000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000013', 'سبب')$$), 'invalid_state|student_in_same_center', 'طالب المركز يُسجَّل ولا يُضم');

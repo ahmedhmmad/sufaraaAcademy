@@ -98,7 +98,7 @@ select is((public.decide_transfer_request(pg_temp.req(1), true) ->> 'status'), '
 reset role;
 select is((select home_center_id::text from public.students where id = '51000000-0000-0000-0000-000000000001'), 'c0000000-0000-0000-0000-00000000000b', 'الطالب صار في المركز المستقبِل');
 select is((select string_agg(status, ',' order by status) from public.enrollments where student_id = '51000000-0000-0000-0000-000000000001' and center_id = 'c0000000-0000-0000-0000-00000000000a'),
-  'transferred,transferred', 'وتسجيلاته في مركزه القديم «منقول»');
+  'active,transferred', 'وحلقته القديمة «منقول»، ودورته باقية (D300)');
 select is((select program from public.enrollments where student_id = '51000000-0000-0000-0000-000000000001' and circle_id = 'c1000000-0000-0000-0000-00000000000b' and status = 'active'),
   'tathbeet', 'ومسجَّل في الحلقة المطلوبة بالبرنامج المطلوب');
 select is((select count(*)::int from public.student_work where student_id = '51000000-0000-0000-0000-000000000001' and center_id = 'c0000000-0000-0000-0000-00000000000a'), 1, 'وسجله السابق باقٍ بمركزه');

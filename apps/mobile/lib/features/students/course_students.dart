@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import 'hifz_students.dart';
 
 /// D296: معلم الدورة يختار طلابها من أسماء طلاب مركزه (الاسم وحده)، ويبقى كل طالب في حلقته.
 class CourseStudentPicker extends ConsumerStatefulWidget {
@@ -137,12 +138,12 @@ class _CourseStudentPickerState extends ConsumerState<CourseStudentPicker> {
   }
 }
 
-/// D296: طلب ضم طالب من مركز آخر: يوافق مشرف مركزه ثم مشرف مركز الدورة، ويبقى في مركزه وحلقته.
+/// طلب طالب من مركز آخر: إلى دورة ضمٌّ ويبقى في مركزه وحلقته (D296)، وإلى حلقة تحفيظ نقلٌ إلى المركز (D300).
 class JoinRequestCard extends ConsumerStatefulWidget {
-  const JoinRequestCard({super.key, required this.circleId, required this.circleName, required this.student});
-  final String circleId;
-  final String circleName;
+  const JoinRequestCard({super.key, required this.circle, required this.student, this.hifzPrograms = const []});
+  final Map<String, dynamic> circle;
   final Map<String, dynamic> student;
+  final List<Map<String, dynamic>> hifzPrograms;
 
   @override
   ConsumerState<JoinRequestCard> createState() => _JoinRequestCardState();
@@ -150,6 +151,10 @@ class JoinRequestCard extends ConsumerStatefulWidget {
 
 class _JoinRequestCardState extends ConsumerState<JoinRequestCard> {
   final _reason = TextEditingController();
+  late final _offered = offeredPrograms(widget.circle, widget.hifzPrograms);
+  late String? _program = _offered.firstOrNull?['code'] as String?;
+  bool get _course => widget.circle['type'] == 'course';
+  String get _what => _course ? 'الضم' : 'النقل';
   bool _busy = false;
   bool _sent = false;
   String? _error;
@@ -161,13 +166,20 @@ class _JoinRequestCardState extends ConsumerState<JoinRequestCard> {
   }
 
   Future<void> _send() async {
-    if (_reason.text.trim().length < 3) return setState(() => _error = 'اكتب سبب الضم');
+    if (_reason.text.trim().length < 3) return setState(() => _error = 'اكتب سبب $_what');
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(apiProvider).requestCourseJoin(widget.circleId, widget.student['id'] as String, _reason.text.trim());
+      final api = ref.read(apiProvider);
+      final circle = widget.circle['id'] as String;
+      final student = widget.student['id'] as String;
+      if (_course) {
+        await api.requestCourseJoin(circle, student, _reason.text.trim());
+      } else {
+        await api.requestHifzTransferIn(circle, student, _program, _reason.text.trim());
+      }
       ref.invalidate(joinRequestsProvider);
       if (mounted) setState(() => _sent = true);
     } catch (e) {
@@ -184,31 +196,33 @@ class _JoinRequestCardState extends ConsumerState<JoinRequestCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(widget.student['full_name'] as String? ?? '', style: const TextStyle(color: Brand.navy, fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Text('طالب في ${widget.student['center']}. يوافق مشرف مركزه ثم مشرف مركزك، فينضم إلى الدورة ويبقى في حلقته ومركزه.'),
+          Text('طالب في ${widget.student['center']}. يوافق مشرف مركزه ثم مشرف مركزك، ${_course ? 'فينضم إلى الدورة ويبقى في حلقته ومركزه.' : 'فينتقل إلى مركزك وحلقتك بسجله كاملاً، وتبقى دوراته كما هي.'}'),
           const SizedBox(height: 12),
           if (_sent)
-            Text('أُرسل طلب الضم', style: TextStyle(color: StatusColors.ok.fg, fontWeight: FontWeight.w700))
+            Text('أُرسل طلب $_what', style: TextStyle(color: StatusColors.ok.fg, fontWeight: FontWeight.w700))
           else ...[
+            ProgramField(offered: _offered, value: _program, onChanged: (v) => setState(() => _program = v)),
+            const SizedBox(height: 12),
             TextField(
               key: const ValueKey('join-reason'),
               controller: _reason,
               maxLength: 500,
               minLines: 1,
               maxLines: 3,
-              decoration: const InputDecoration(counterText: '', labelText: 'سبب الضم (يراه المشرفان)'),
+              decoration: InputDecoration(counterText: '', labelText: 'سبب $_what (يراه المشرفان)'),
             ),
             const SizedBox(height: 12),
-            PrimaryButton(label: 'طلب ضمه إلى «${widget.circleName}»', icon: Icons.send, busy: _busy, onPressed: _send),
+            PrimaryButton(label: '${_course ? 'طلب ضمه' : 'طلب نقله'} إلى «${widget.circle['name']}»', icon: Icons.send, busy: _busy, onPressed: _send),
           ],
           if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: StatusColors.bad.fg, fontWeight: FontWeight.w700))),
         ]),
       );
 }
 
-/// طلبات الضم التي أرسلتُها؛ فارغة بلا اتصال.
+/// طلبات طلاب المراكز الأخرى التي أرسلتُها (ضم إلى دورة أو نقل إلى حلقة)؛ فارغة بلا اتصال.
 final joinRequestsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   try {
-    return (await ref.watch(apiProvider).myTransferRequests()).where((r) => r['kind'] == 'join' && r['mine'] == true).toList();
+    return (await ref.watch(apiProvider).myTransferRequests()).where((r) => r['mine'] == true && r['cross_center'] == true).toList();
   } catch (_) {
     return const [];
   }
@@ -224,12 +238,13 @@ const _joinStatus = {
 };
 
 class JoinRequestsList extends ConsumerWidget {
-  const JoinRequestsList({super.key});
+  const JoinRequestsList({super.key, required this.circle});
+  final Map<String, dynamic> circle;
 
   Future<void> _cancel(BuildContext context, WidgetRef ref, String id) async {
     try {
       await ref.read(apiProvider).cancelTransfer(id);
-      if (context.mounted) showToast(context, 'أُلغي طلب الضم');
+      if (context.mounted) showToast(context, 'أُلغي الطلب');
     } catch (e) {
       if (context.mounted) showToast(context, ApiError.from(e).message, error: true);
     }
@@ -238,10 +253,12 @@ class JoinRequestsList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rows = ref.watch(joinRequestsProvider).value ?? const [];
+    final course = circle['type'] == 'course';
+    // لا تختلط طلبات الدورات بطلبات الحلقات
+    final rows = (ref.watch(joinRequestsProvider).value ?? const []).where((r) => (r['kind'] == 'join') == course).toList();
     if (rows.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('طلبات الضم التي أرسلتها', style: TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
+      Text(course ? 'طلبات الضم التي أرسلتها' : 'طلبات النقل التي أرسلتها', style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       for (final r in rows.take(20))
         Padding(
@@ -251,7 +268,7 @@ class JoinRequestsList extends ConsumerWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${r['student']}', style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w800)),
-                  Text('${r['to']} · ${_joinStatus[r['status']] ?? r['status']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
+                  Text('${r['to']} · ${r['status'] == 'approved' && !course ? 'انتقل إلى الحلقة' : _joinStatus[r['status']] ?? r['status']}', style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
                   if (r['status'] == 'rejected' && r['note'] != null) Text('السبب: ${r['note']}', style: TextStyle(color: StatusColors.bad.fg, fontSize: 13)),
                 ]),
               ),
