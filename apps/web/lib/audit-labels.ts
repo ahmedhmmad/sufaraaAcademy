@@ -129,6 +129,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   rakeeza_conflict_resolved: 'حسم تعارض في مزامنة الركيزة',
   student_created_from_rakeeza: 'إنشاء طالب من مزامنة الركيزة',
   teacher_sheet_imported: 'رفع تقرير شهر المعلم',
+  sheet_unsaved_dismissed: 'إزالة اسم من قائمة «لم يُحفظوا» في تقرير الشهر',
   insert: 'إضافة',
   update: 'تعديل',
   delete: 'حذف',

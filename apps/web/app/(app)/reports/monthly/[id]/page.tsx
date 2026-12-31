@@ -7,6 +7,7 @@ import { reportStarts } from '@/lib/server/report-starts';
 import { requireSession } from '@/lib/server/session';
 import { UUID_RE } from '@/lib/uuid';
 import { ReportEditor, type ReportData } from './ReportEditor';
+import { SheetUnsaved, type SheetUnsavedData } from './SheetUnsaved';
 import Link from 'next/link';
 import { slashDay, type MonthActivity } from '@/lib/activities';
 import { loadDayActivities } from '@/lib/server/month-activities';
@@ -33,6 +34,9 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
   if (r.status === 'draft' && report.circle.type !== 'course') {
     for (const [sid, s] of Object.entries(await reportStarts(supabase, report.circle.id, r.period))) starts[sid] = s.label;
   }
+  // D303: من لم يُحفظ من ملف المعلم (حلقات التحفيظ وحدها يُرفع لها)
+  const { data: lost } = report.circle.type === 'course' ? { data: null } : await supabase.rpc('monthly_report_unsaved', { p_report: id });
+  const unsaved = lost as SheetUnsavedData | null;
   const m = r.period.slice(0, 7);
   // فعاليات الشهر (D141): لقطة التقرير المعتمد أو الحالية
   const { data: actsRaw } = await supabase.rpc('circle_month_activities', { p_circle: report.circle.id, p_period: r.period });
@@ -80,6 +84,8 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
         <Kpi label="مجموع المراجعة" value={formatQuarters(sum('review_quarters'))} icon="check" accent="green" />
         <Kpi label="ملاحظات المعلم" value={noted} unit={`من ${rows.length}`} hint={noted < rows.length ? 'أضف ملاحظة لكل طالب قبل الاعتماد' : 'لكل طالب ملاحظة'} icon="clipboard" accent="info" />
       </div>
+
+      {unsaved?.rows.length ? <SheetUnsaved reportId={id} data={unsaved} /> : null}
 
       <Section title="تفاصيل الطلاب" subtitle={r.status === 'approved' ? 'التقرير معتمد، ولا يُعدَّل إلا بإلغاء اعتماده' : 'راجع الأرقام وأضف ملاحظاتك، ثم اعتمد التقرير'}>
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">

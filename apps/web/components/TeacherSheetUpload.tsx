@@ -10,7 +10,7 @@ import { Badge, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { adminApi, rpc } from '@/lib/client-api';
 import { sha256Hex } from '@/lib/import/work-xlsx';
 import {
-  aiCellsOf, applyCellFixes, buildPreview, endSuggestions, formatQuranEnd, interpretRow, matchStudent, parseTeacherSheetFile, toImportRow,
+  aiCellsOf, applyCellFixes, buildPreview, endSuggestions, formatQuranEnd, interpretRow, matchStudent, parseTeacherSheetFile, toImportRow, unsavedRows,
   type ImportRow, type Measure, type ParsedSheet, type PreviewRow, type ProgramCode,
 } from '@/lib/import/teacher-month-sheet';
 
@@ -207,6 +207,8 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
   const [file, setFile] = useState<{ name: string; sha: string } | null>(null);
   const [decisions, setDecisions] = useState<Record<number, Decision>>({});
   const [confirmed, setConfirmed] = useState(false);
+  /** قائمة «لن يُحفظوا» التي أُقرّت بنصها: تتغير القائمة فيلزم إقرارها من جديد */
+  const [ack, setAck] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -249,6 +251,12 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
   for (const e of rows) counts[e.state]++;
   const sendable = rows.filter((e) => e.payload && (e.state === 'ok' || e.state === 'warn'));
   const needsConfirm = sendable.some((e) => e.state === 'warn');
+  // D303: لا يسقط صف بصمت؛ القائمة تُقرّ قبل الحفظ وتبقى في التقرير الشهري
+  const unsaved = unsavedRows(rows.map((e) => ({
+    row: e.r.row, name: e.r.name, student_id: e.student?.id ?? null, state: e.state, kept: e.state === 'skip' && !decisions[e.r.row]?.skip, errors: e.errors,
+  })));
+  const unsavedKey = JSON.stringify([file?.sha, unsaved]);
+  const needsAck = unsaved.length > 0 && ack !== unsavedKey;
   const approved = ctx?.report_status === 'approved';
   const shown = rows.filter((e) => filter === 'all' || e.state === filter);
   const decide = (row: number, d: Partial<Decision>) => {
@@ -416,10 +424,13 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
         router.refresh();
         return;
       }
+      const notRegistered = sendable.filter((e) => pending(e.payload?.student_id)).map((e) => ({ row: e.r.row, name: e.r.name, reason: 'تعذّر تسجيله في الحلقة' }));
+      const lost = [...unsaved, ...notRegistered];
       const res = await rpc<{ applied: number; skipped: { row: number; reason: string }[] }>('import_teacher_month_sheet', {
         p_circle: circleId, p_period: `${month}-01`, p_file_sha256: file.sha, p_file_name: file.name.slice(0, 200),
         p_memorization_time: sheet.header.time,
-        p_rows: toSave.map((e) => (e.payload && ids.has(e.payload.student_id) ? { ...e.payload, student_id: ids.get(e.payload.student_id)! } : e.payload)),
+        p_rows: toSave.map((e) => ({ ...e.payload!, name: e.r.name, student_id: ids.get(e.payload!.student_id) ?? e.payload!.student_id })),
+        p_unsaved: lost,
       });
       if (!res.ok) return setError((res.row ? `الصف ${res.row}${(() => { const e = toSave.find((x) => x.r.row === res.row); return e ? ` («${e.r.name}»)` : ''; })()}: ` : '') + res.message + failNote + (made ? ` (سُجِّل ${ids.size} طالباً جديداً؛ يُربطون تلقائياً عند إعادة رفع الملف)` : ''));
       const perm = res.data.skipped.filter((s) => s.reason === 'progress_needs_permission');
@@ -428,7 +439,7 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
       const sk = (perm.length ? `؛ وتُخطّيت الأجزاء والخطة لـ${perm.length} (بلا صلاحية)` : '')
         + (inactive.length ? `؛ ولم يُرصد عمل للمتوقفين والمنقطعين في الصفوف ${inactive.join('، ')}` : '');
       const nw = made ? `، منهم ${made} طالباً جديداً «بيانات ناقصة» (يُكمل رقم هويته من ملفه)` : '';
-      setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${nw}${sk}. أعد رفع الملف بعد تصحيحه لإكمال الباقي.${failNote}`);
+      setDone(`حُفظ ${res.data.applied} طالباً في سجلات شهر ${monthNo}${nw}${sk}.${lost.length ? ` ولم يُحفظ ${lost.length}: تبقى أسماؤهم في التقرير الشهري حتى يُستكملوا، فأعد رفع الملف بعد تصحيحه.` : ''}${failNote}`);
       setSheet(null);
       router.refresh();
     } finally {
@@ -636,13 +647,27 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
               يُحفظ <b>{sendable.length}</b> طالباً؛ و{counts.error} لا يُكتبون حتى يُحسموا، و{counts.skip} متخطَّون. كل طالب: عمل واحد لكل نوع بتاريخ آخر الشهر،
               وسطره في التقرير الشهري (مسودة يكملها المعلم)، وموضعه وأجزاؤه وخطة الشهر التالي. إعادة رفع الملف بعد تصحيحه تستبدل ما رُفع ولا تكرره.
             </p>
+            {unsaved.length ? (
+              <div className="space-y-2 rounded-xl border border-bad-bd bg-bad-bg p-3 text-sm">
+                <p className="font-extrabold text-bad-fg">لن يُحفظوا ({unsaved.length})</p>
+                <ul className="max-h-60 space-y-1 overflow-y-auto">
+                  {unsaved.map((u) => (
+                    <li key={u.row}><b className="text-navy">{u.name || DASH}</b> <span className="text-ink-muted">(الصف {u.row})</span>: <span className="text-bad-fg">{u.reason}</span></li>
+                  ))}
+                </ul>
+                <label className="flex items-center gap-2 font-bold text-navy">
+                  <input type="checkbox" className="h-4 w-4 accent-gold" checked={!needsAck} onChange={(ev) => setAck(ev.target.checked ? unsavedKey : '')} />
+                  اطّلعت على القائمة، وأحفظ الباقين دونهم. تبقى أسماؤهم في التقرير الشهري حتى يُستكملوا
+                </label>
+              </div>
+            ) : null}
             {needsConfirm ? (
               <label className="flex items-center gap-2 text-sm font-bold text-navy">
                 <input type="checkbox" className="h-4 w-4 accent-gold" checked={confirmed} onChange={(ev) => setConfirmed(ev.target.checked)} />
                 راجعت الصفوف التي تحتاج تأكيداً (الأصفر) وأؤكدها
               </label>
             ) : null}
-            <button type="button" className={btnPrimary} disabled={busy || approved || !sendable.length || (needsConfirm && !confirmed)} onClick={() => void save()}>
+            <button type="button" className={btnPrimary} disabled={busy || approved || !sendable.length || (needsConfirm && !confirmed) || needsAck} onClick={() => void save()}>
               حفظ {sendable.length} طالباً
             </button>
           </div>

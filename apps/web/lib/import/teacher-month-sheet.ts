@@ -613,6 +613,8 @@ export type Measure = 'quran' | 'book' | 'pages';
 export interface ImportRow {
   row: number;
   student_id: string;
+  /** الاسم في الملف: يُزيله من قائمة «لم يُحفظوا» لرفع سابق (D303) */
+  name?: string;
   mode?: 'file_total';
   program?: string;
   new?: { start_idx: number; end_idx: number; quarters: number };
@@ -624,6 +626,27 @@ export interface ImportRow {
   attendance?: number;
   plan_quarters?: number;
   notes?: string;
+}
+
+/** صف من الملف لن يُحفظ: يُعرض قبل الحفظ ويبقى في التقرير الشهري حتى يُستكمل (D303، spec/135 ب-4) */
+export interface UnsavedRow {
+  row: number;
+  name: string;
+  student_id?: string;
+  reason: string;
+}
+
+/** من اختير له «أبقِ الرصد اليومي» بياناته في النظام، فليس ساقطاً */
+export function unsavedRows(rows: { row: number; name: string; student_id: string | null; state: 'ok' | 'warn' | 'error' | 'skip'; kept: boolean; errors: string[] }[]): UnsavedRow[] {
+  return rows
+    .filter((r) => r.state === 'error' || (r.state === 'skip' && !r.kept))
+    .map((r) => ({
+      row: r.row,
+      name: r.name,
+      // الطالب الجديد أو غير المسجل بعد («new:»، «ex:») يُذكر باسمه في الملف
+      ...(r.student_id && !r.student_id.includes(':') ? { student_id: r.student_id } : {}),
+      reason: r.state === 'skip' ? 'تخطّاه من رفع الملف' : r.errors.join('؛ ') || 'لم يُحسم',
+    }));
 }
 
 /** نطاق السور إلى فهرسي الآيات. «السورة تمت» في البداية: يبدأ الشهر بأول السورة التالية في اتجاه الحفظ */

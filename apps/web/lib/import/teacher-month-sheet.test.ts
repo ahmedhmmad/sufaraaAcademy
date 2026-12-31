@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { quranIndex } from '@/lib/quran';
 import {
-  aiCellsOf, applyCellFixes, endSuggestions,
+  aiCellsOf, applyCellFixes, endSuggestions, unsavedRows,
   quranRangePages,
   buildPreview, gridFromWorksheet, interpretRow, matchStudent, parseAmount, parseEnd, parseGrid, programOf, resolveSurah, toImportRow, matchCircle, namesMatch,
   type ParsedSheet, type RawRow, type RosterStudent,
@@ -369,6 +369,18 @@ describe('صفوف لا تسقط من الملف (spec/135 م-1)', () => {
     expect(sug({ from: '28', to: '35', pages: '8' })).toEqual([]);
     expect(sug({ from: 'التوبة 1', to: 'كلام 61', pages: '10' })).toEqual([]);
     expect(sug({ ...base })).toEqual([]);
+  });
+
+  it('من لن يُحفظ: الخطأ والمتخطّى بسببهما، لا من أُبقي رصده اليومي (AC-SG4)', () => {
+    const r = (row: number, state: 'ok' | 'warn' | 'error' | 'skip', x: Partial<{ kept: boolean; errors: string[]; student_id: string | null }> = {}) =>
+      ({ row, name: `طالب ${row}`, student_id: 'u1', kept: false, errors: [], state, ...x });
+    expect(unsavedRows([
+      r(1, 'ok'), r(2, 'warn'), r(3, 'error', { errors: ['خطأ أول', 'خطأ ثان'] }), r(4, 'skip', { student_id: null }), r(5, 'skip', { kept: true }), r(6, 'error', { student_id: 'new:6' }),
+    ])).toEqual([
+      { row: 3, name: 'طالب 3', student_id: 'u1', reason: 'خطأ أول؛ خطأ ثان' },
+      { row: 4, name: 'طالب 4', reason: 'تخطّاه من رفع الملف' },
+      { row: 6, name: 'طالب 6', reason: 'لم يُحسم' },
+    ]);
   });
 
   it('ملف فيه الحالات كلها: تدخل صفوفه كلها بعد قبول الاقتراحين (AC-SG5)', async () => {
