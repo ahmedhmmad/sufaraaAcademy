@@ -346,10 +346,14 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
   if (pagesWord) issues.push({ field: 'pages', level: 'warn', message: `«${pagesWord}» في عمود الصفحات: تُكتب في الملاحظات` });
   const pages = pagesWord ? null : amt('pages', 604);
   const review = amt('review', 604);
-  const juz = amt('juz', 30);
+  // الأجزاء المحفوظة معلومة جانبية لا تُسقط حفظ الشهر (spec/135): الكسر يُكتب منه المكتمل والأصل في الملاحظات، وغير المقروء لا يُكتب
+  const jr = parseAmount(c.juz, 30);
+  const juz = jr.error || jr.value === null ? null : Math.floor(jr.value);
+  const juzNote = juz !== null && juz !== jr.value ? `الأجزاء المحفوظة في الملف: ${jr.value}` : null;
+  if (jr.error) issues.push({ field: 'juz', level: 'warn', message: `الأجزاء المحفوظة لا تُكتب: ${jr.error}` });
+  if (juzNote) issues.push({ field: 'juz', level: 'warn', message: `الأجزاء المحفوظة ${jr.value}: يُكتب المكتمل منها (${juz})، والأصل في الملاحظات` });
   const attendance = amt('attendance', 31);
   const plan = amt('plan', 604);
-  if (juz !== null && !Number.isInteger(juz)) issues.push({ field: 'juz', level: 'error', message: `الأجزاء المحفوظة عدد صحيح (${juz})` });
   if (attendance !== null && !Number.isInteger(attendance)) issues.push({ field: 'attendance', level: 'error', message: `أيام الحضور عدد صحيح (${attendance})` });
   if (attendance !== null && workingDays !== null && attendance > workingDays) issues.push({ field: 'attendance', level: 'warn', message: `الحضور ${attendance} أكثر من أيام الدوام ${workingDays}` });
   if (range && pages === null && !pagesWord) issues.push({ field: 'pages', level: 'warn', message: 'عدد الصفحات فارغ' });
@@ -358,8 +362,9 @@ export function interpretRow(raw: RawRow, workingDays: number | null): RowValue 
   if (est !== null && pages !== null && pages > 0 && Math.abs(est - pages) > Math.max(2, pages * 0.5)) {
     issues.push({ field: 'pages', level: 'warn', message: `عدد الصفحات ${pages} لا يوافق النطاق (نحو ${Math.round(est * 2) / 2} صفحة)` });
   }
-  const notes = pagesWord ? [pagesWord, c.notes].filter(Boolean).join('؛ ') : c.notes;
-  if (notes && EVENT_RE.test(notes)) issues.push({ field: 'notes', level: 'warn', message: `ملاحظة فيها حدث: «${notes}» (لا يتغير التسجيل آلياً)` });
+  const said = pagesWord ? [pagesWord, c.notes].filter(Boolean).join('؛ ') : c.notes;
+  if (said && EVENT_RE.test(said)) issues.push({ field: 'notes', level: 'warn', message: `ملاحظة فيها حدث: «${said}» (لا يتغير التسجيل آلياً)` });
+  const notes = [said, juzNote].filter(Boolean).join('؛ ');
 
   return {
     row: raw.row, name, status: sm ? sm[1]!.trim() || null : null, program: program.code, program_text: c.program, range,
@@ -548,6 +553,41 @@ export function aiCellsOf(rows: RowValue[]): AiCellInput[] {
     }
   }
   return out.slice(0, 50);
+}
+
+export interface EndSuggestion {
+  /** «الصف:to» كمفاتيح applyCellFixes */
+  id: string;
+  value: string;
+  from: string;
+  why: string;
+}
+
+/**
+ * اقتراح نهاية النطاق حين يكون خطؤها محسوماً من الصف نفسه (spec/135 ب-3)، ولا يُطبَّق قبل قبوله:
+ * رقم بلا سورة («61») ← سورة البداية؛ وآية بعد آخر السورة («المطففين 41») ← آخرها.
+ */
+export function endSuggestions(rows: RowValue[]): EndSuggestion[] {
+  const out: EndSuggestion[] = [];
+  for (const r of rows) {
+    const text = r.cells.to;
+    if (parseEnd(text)?.kind !== 'error') continue;
+    const add = (value: string, why: string) => out.push({ id: `${r.row}:to`, value, from: text, why });
+    const t = latin(text).trim();
+    const from = parseEnd(r.cells.from);
+    if (/^\d{1,3}$/.test(t)) {
+      if (from?.kind !== 'quran' || from.end.done) continue;
+      const ayah = Number(t);
+      if (ayah >= (from.end.ayah ?? 1) && ayah <= SURAHS[from.end.surah - 1]!.count) add(`${from.end.name} ${ayah}`, 'رقم بلا سورة: السورة من خانة «من»');
+      continue;
+    }
+    const named = parseEnd(t.replace(/\d+/g, ' '));
+    const ayah = Number(t.match(/\d+/)?.[0] ?? 0);
+    if (named?.kind !== 'quran') continue;
+    const count = SURAHS[named.end.surah - 1]!.count;
+    if (ayah > count) add(`${named.end.name} ${count}`, `آيات ${named.end.name} ${count}: حتى آخر السورة`);
+  }
+  return out;
 }
 
 /** الملف بعد قبول اقتراحات: نص الخلية يُستبدل («الصف:العمود» ← القيمة؛ البرنامج رمزه يُكتب باسمه) */
