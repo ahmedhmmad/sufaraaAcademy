@@ -17,6 +17,7 @@ import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
 import { AppointSupervisor, type SupervisorOption } from './AppointSupervisor';
 import { CenterEditForm } from './CenterEditForm';
+import { RemoveFromCenter } from '@/components/StaffCircles';
 import { MembershipEnd } from './MembershipEnd';
 import { CoursesView } from '@/components/CoursesView';
 import { courseView, splitCourses } from '@/lib/course-states';
@@ -312,7 +313,10 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                         <td className="px-4 py-3 text-start">
                           <div className="flex flex-wrap items-center gap-2">
                             {can(me, 'staff.reset_password') && login ? <ResetPasswordButton userId={m.user_id} login={login} /> : null}
-                            {manage ? <MembershipEnd userId={m.user_id} centerId={id} role={m.role} /> : null}
+                            {/* المعلم يخرج باختيار من يتولى حلقاته (D303)؛ ومشرف المركز المعلم فيه تُنهى صفته معلماً وحدها */}
+                            {!manage ? null : m.role === 'teacher' && m.user_id !== me.profile.id && !(staff ?? []).some((o) => o.user_id === m.user_id && o.role === 'center_supervisor')
+                              ? <RemoveFromCenter userId={m.user_id} centerId={id} label="إنهاء العضوية" />
+                              : <MembershipEnd userId={m.user_id} centerId={id} role={m.role} />}
                           </div>
                         </td>
                       </tr>
