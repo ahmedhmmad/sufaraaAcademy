@@ -33,8 +33,10 @@ select set_eq(
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private', 'audit') and has_function_privilege('anon', p.oid, 'execute')$$,
   $$values ('private.learning_catalog()'::regprocedure), ('public.learning_catalog()'::regprocedure),
-    ('public.pre_request()'::regprocedure)$$,
-  'صلاحية التنفيذ للزائر تقتصر على الكتالوج المنشور وغلافه وفحص ما قبل الطلب');
+    ('public.pre_request()'::regprocedure),
+    -- إصدار التطبيق ورسالة الصيانة: يقرؤهما التطبيق قبل الدخول
+    ('private.mobile_policy()'::regprocedure), ('public.mobile_policy()'::regprocedure)$$,
+  'صلاحية التنفيذ للزائر تقتصر على الكتالوج المنشور وسياسة إصدار التطبيق وغلافيهما وفحص ما قبل الطلب');
 
 select ok(not has_schema_privilege('anon', 'private', 'usage'),
   'لا يستطيع الزائر الوصول مباشرة إلى مخطط private');

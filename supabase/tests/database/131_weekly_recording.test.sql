@@ -96,7 +96,9 @@ select is(jsonb_array_length(public.my_weekly_due()), 1, 'الرئيسية: ال
 select is((public.teacher_app_home() -> 'weekly' -> 0 ->> 'next_due')::date, current_date + 7, 'وموعدها في التطبيق');
 reset role;
 select is((select attendance_days from jsonb_to_recordset(private.get_circle_month_export('ba000000-0000-0000-0000-000000000021',
-            date_trunc('month', current_date)::date) -> 'rows') as x(attendance_days int)), 1,
+            date_trunc('month', current_date)::date) -> 'rows') as x(attendance_days int)),
+  -- أسبوع اليوم (1) والأسبوع المنتهي قبل 3 أيام (3) إن وقعت نهايته في الشهر نفسه
+  1 + case when current_date - 3 >= date_trunc('month', current_date)::date then 3 else 0 end,
   'التقرير الشهري يجمع أيام الحضور الأسبوعية');
 select is((select count(*)::int from pg_proc where proname = 'enrollment_state_tick' and prosrc like '%recording_mode = ''daily''%'), 1,
   'الكشف التلقائي لحالة التسجيل يستثني الحلقات الأسبوعية');
