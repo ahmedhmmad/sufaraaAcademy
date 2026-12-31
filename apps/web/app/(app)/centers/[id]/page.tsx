@@ -22,6 +22,7 @@ import { MembershipEnd } from './MembershipEnd';
 import { CoursesView } from '@/components/CoursesView';
 import { courseView, splitCourses } from '@/lib/course-states';
 import { loadCourseRows } from '@/lib/server/course-states';
+import { lacksTeacher } from '@/lib/vacant-circle';
 
 interface CircleMetric {
   circle_id: string;
@@ -130,7 +131,10 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                     <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {c.group_note}</span> : null}</h3>
                     <p className="text-xs text-ink-muted">{teacherOf.get(c.id) ? `المعلم: ${teacherOf.get(c.id)}` : 'لم يُعيَّن معلم رئيسي'}</p>
                   </div>
-                  <Badge tone="gray">{m?.students ?? 0} طالب</Badge>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <Badge tone="gray">{m?.students ?? 0} طالب</Badge>
+                    {lacksTeacher({ active: c.active, students: m?.students ?? 0, teacher: teacherOf.get(c.id) }) ? <Badge tone="gold">بلا معلم</Badge> : null}
+                  </div>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-gold-soft px-2 py-2">

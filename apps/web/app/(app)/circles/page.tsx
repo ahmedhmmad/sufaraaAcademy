@@ -13,6 +13,7 @@ import { QuickAssign } from './[id]/Members';
 import { getTemplate } from '@/lib/server/template';
 import { loadCourseStates } from '@/lib/server/course-states';
 import { AcademyIcon } from '@/components/AcademyIcon';
+import { lacksTeacher } from '@/lib/vacant-circle';
 
 const GENDER_AR: Record<string, string> = { mixed: 'مختلطة', m: 'ذكور', f: 'إناث' };
 
@@ -172,6 +173,7 @@ export default async function CirclesPage({ searchParams }: { searchParams: Prom
                       <KindTag type={c.type} />
                       {c.delivery_mode !== 'in_person' ? <Badge tone={DELIVERY_MODE[c.delivery_mode]?.tone ?? 'gray'}>{DELIVERY_MODE[c.delivery_mode]?.label}</Badge> : null}
                       {done ? <Badge tone="gold">منتهية</Badge> : null}
+                      {lacksTeacher({ active: c.active, finished: !!done, students: n, teacher: teacherOf.get(c.id) }) ? <Badge tone="gold">بلا معلم</Badge> : null}
                       {c.active ? null : <Badge>موقوفة</Badge>}
                     </div>
                   </div>

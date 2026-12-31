@@ -8,6 +8,7 @@ import { getRoleTitles } from '@/lib/server/role-titles';
 import { requireSession } from '@/lib/server/session';
 import { checkedAll } from '@/lib/server/query';
 import { getTemplate } from '@/lib/server/template';
+import { lacksTeacher } from '@/lib/vacant-circle';
 import { FigmaSection } from './FigmaSection';
 import { CoursesView } from '@/components/CoursesView';
 import { courseView } from '@/lib/course-states';
@@ -175,6 +176,7 @@ export default async function SectionPage({ params, searchParams }: { params: Pr
                             {count.get(x.id) ?? 0}
                             {x.capacity ? ` / ${x.capacity}` : ''} طالباً
                           </Badge>
+                          {lacksTeacher({ active: x.active, students: count.get(x.id) ?? 0, teacher: teacherOf.get(x.id) }) ? <Badge tone="gold">بلا معلم</Badge> : null}
                           {x.active ? null : <Badge>موقوفة</Badge>}
                           <Link href={circleHref({ id: x.id, type: k.type }, '/day')} className="inline-flex h-9 items-center rounded-xl bg-gold-gradient px-3 text-xs font-bold text-navy-900">
                             شاشة الحلقة
