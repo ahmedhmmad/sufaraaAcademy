@@ -3,6 +3,7 @@
 // النقل (D103): طالب بين حلقات مركزه، أو إلى مركز آخر (الإدارة)، وعضو طاقم من مركز إلى آخر (الإدارة).
 import { useState, type FormEvent } from 'react';
 import { ConfirmButton } from '@/components/ConfirmButton';
+import { LeavingCircles, MoveStatus, RemoveFromCenter, ReturningCircles, useStaffMove } from '@/components/StaffCircles';
 import { btnPrimary, Field, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
@@ -72,7 +73,7 @@ export function RemoveStaffFromCenter({ userId, centers }: { userId: string; cen
       {centers.map((c) => (
         <div key={c.id} className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-bold text-navy">{c.name}</span>
-          <ConfirmButton label="إزالة من المركز" confirmLabel="تأكيد الإزالة" action={() => rpc('remove_staff_from_center', { p_user: userId, p_center: c.id })} />
+          <RemoveFromCenter userId={userId} centerId={c.id} />
         </div>
       ))}
       <p className="text-xs text-ink-muted">تنتهي عضويته وإسناده لحلقات المركز بتاريخ اليوم. يبقى حسابه ومنصبه العام وسجلاته السابقة.</p>
@@ -82,31 +83,41 @@ export function RemoveStaffFromCenter({ userId, centers }: { userId: string; cen
 
 export function TransferStaff({ userId, fromCenters, toCenters }: { userId: string; fromCenters: Opt[]; toCenters: Opt[] }) {
   const { busy, error, done, ready, run } = useAction();
+  const [from, setFrom] = useState(fromCenters.length === 1 ? fromCenters[0]!.id : '');
+  const [to, setTo] = useState('');
+  const picked = !!from && !!to && from !== to;
+  const move = useStaffMove(userId, picked ? from : null, picked ? to : null);
   if (!fromCenters.length || !toCenters.length) return null;
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    await run(() => rpc('transfer_staff', { p_user: userId, p_from_center: String(f.get('from')), p_to_center: String(f.get('to')) }), { success: 'نُقل العضو' });
+    if (!move.ready) return;
+    await run(() => rpc('transfer_staff', { p_user: userId, p_from_center: from, p_to_center: to, p_circles: move.circles, p_restore: move.restore }), {
+      success: 'نُقل العضو',
+      onOk: () => { setFrom(''); setTo(''); },
+    });
   }
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-2">
+    <form method="post" onSubmit={onSubmit} className="space-y-3">
       <p className="text-sm font-bold text-navy">نقل إلى مركز آخر</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="من" htmlFor="ts-from">
-          <select id="ts-from" name="from" required defaultValue={fromCenters.length === 1 ? fromCenters[0]!.id : ''} className={`${inputCls} min-w-40`}>
+          <select id="ts-from" name="from" required value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} min-w-40`}>
             <option value="" disabled>المركز الحالي</option>
             {fromCenters.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </Field>
         <Field label="إلى" htmlFor="ts-to">
-          <select id="ts-to" name="to" required defaultValue="" className={`${inputCls} min-w-40`}>
+          <select id="ts-to" name="to" required value={to} onChange={(e) => setTo(e.target.value)} className={`${inputCls} min-w-40`}>
             <option value="" disabled>المركز الجديد</option>
-            {toCenters.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            {toCenters.filter((o) => o.id !== from).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </select>
         </Field>
-        <button type="submit" className={btnPrimary} disabled={busy || !ready}>{busy ? '…' : 'نقل'}</button>
       </div>
-      <p className="text-xs text-ink-muted">تنتهي عضويته وإسناده لحلقات المركز القديم بتاريخ اليوم، وتُنشأ له عضوية بالدور نفسه في المركز الجديد (ثم تُسنَد له حلقاته من صفحتها). لا يُنقل مشرف المركز قبل استبداله.</p>
+      <MoveStatus move={move} />
+      <LeavingCircles move={move} showMove />
+      <ReturningCircles move={move} />
+      <button type="submit" className={btnPrimary} disabled={busy || !ready || !move.ready}>{busy ? '…' : 'نقل'}</button>
+      <p className="text-xs text-ink-muted">تنتهي عضويته وإسناده لحلقات المركز القديم بتاريخ اليوم، وتُنشأ له عضوية بالدور نفسه في المركز الجديد. لا يُنقل مشرف المركز قبل استبداله.</p>
       {done ? <Notice kind="success">{done}</Notice> : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
     </form>

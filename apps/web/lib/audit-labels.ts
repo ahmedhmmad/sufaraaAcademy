@@ -151,6 +151,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   national_id_migrated: 'ترحيل رقم الهوية',
   national_id_read: 'عرض رقم هوية',
   progress_recomputed_all: 'إعادة حساب الإنجاز للجميع',
+  staff_circles_restored: 'إعادة حلقات معلم إليه',
+  staff_transferred: 'نقل موظف بين مركزين',
   staff_removed_from_center: 'إخراج موظف من مركز',
   student_created_by_import: 'إنشاء طالب بالاستيراد',
   student_created_from_review: 'إنشاء طالب من مراجعة الاستيراد',

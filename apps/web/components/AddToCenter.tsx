@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { MoveStatus, ReturningCircles, useStaffMove } from '@/components/StaffCircles';
 import { btnPrimary, inputCls, Notice } from '@/components/ui';
 import { rpc } from '@/lib/client-api';
 import { useAction } from '@/lib/use-action';
@@ -13,6 +14,8 @@ export function AddToCenter({ userId, centers }: { userId: string; centers: { id
   const { busy, error, done, ready, run } = useAction();
   const [center, setCenter] = useState('');
   const [role, setRole] = useState<'teacher' | 'staff'>('teacher');
+  // D303: حلقاته السابقة في المركز تُعرض لاسترجاعها
+  const move = useStaffMove(userId, null, role === 'teacher' && center ? center : null);
   return (
     <div className="space-y-2">
       <select aria-label="المركز" value={center} onChange={(e) => setCenter(e.target.value)} className={inputCls}>
@@ -23,8 +26,10 @@ export function AddToCenter({ userId, centers }: { userId: string; centers: { id
         <option value="teacher">معلم</option>
         <option value="staff">موظف</option>
       </select>
-      <button type="button" className={btnPrimary} disabled={busy || !ready || !center}
-        onClick={() => run(() => rpc('set_center_membership', { p_user: userId, p_center: center, p_role: role, p_active: true, p_valid_from: null, p_valid_to: null }), { success: 'أُضيف إلى المركز', onOk: () => setCenter('') })}>
+      <MoveStatus move={move} />
+      <ReturningCircles move={move} />
+      <button type="button" className={btnPrimary} disabled={busy || !ready || !center || move.loading}
+        onClick={() => run(() => rpc('add_staff_to_center', { p_user: userId, p_center: center, p_role: role, p_restore: role === 'teacher' ? move.restore : null }), { success: 'أُضيف إلى المركز', onOk: () => setCenter('') })}>
         إضافة إلى المركز
       </button>
       <p className="text-xs text-ink-muted">مشرف المركز يُعيَّن من صفحة المركز.</p>
