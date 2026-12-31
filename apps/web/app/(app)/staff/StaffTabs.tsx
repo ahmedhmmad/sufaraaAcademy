@@ -4,9 +4,9 @@ import Link from 'next/link';
 export function StaffTabs({ current, showTitles, showArchive = false }: { current: 'list' | 'titles' | 'archive'; showTitles: boolean; showArchive?: boolean }) {
   if (!showTitles && !showArchive) return null;
   const cls = (on: boolean) =>
-    `rounded-xl px-4 py-2 text-sm font-bold transition ${on ? 'bg-gold-gradient text-navy-900 shadow-sm' : 'text-primary-container hover:bg-navy-50'}`;
+    `inline-flex min-h-11 items-center border-b-2 px-1 text-sm font-extrabold transition sm:px-2 ${on ? 'border-gold text-navy' : 'border-transparent text-ink-muted hover:text-navy'}`;
   return (
-    <nav aria-label="أقسام الطاقم" className="mb-5 flex flex-wrap gap-2 rounded-2xl border border-line bg-white p-1.5 shadow-card">
+    <nav aria-label="أقسام الطاقم" className="mb-4 flex flex-wrap gap-x-4 border-b border-line sm:gap-x-6">
       <Link href="/staff" className={cls(current === 'list')} aria-current={current === 'list' ? 'page' : undefined}>
         الطاقم
       </Link>
