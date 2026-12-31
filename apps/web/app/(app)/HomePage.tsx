@@ -13,7 +13,7 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { getRoleTitles } from '@/lib/server/role-titles';
-import { getPendingActions } from '@/lib/server/pending-actions';
+import { getPendingTasks } from '@/lib/server/pending-actions';
 import { AttendanceCard } from './AttendanceCard';
 import { CenterOverview, loadCenterOverview } from './CenterOverview';
 import { FigmaHome } from './FigmaHome';
@@ -108,7 +108,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     const [home, td, pend, alerts, progress, overview] = await Promise.all([
       supabase.rpc('teacher_home'),
       supabase.rpc('list_teacher_day'),
-      getPendingActions(supabase),
+      getPendingTasks(supabase),
       supabase.rpc('teacher_plan_alerts'),
       supabase.rpc('teacher_plan_progress'),
       // «النشطون هذا الشهر» من دالة «طلابي» نفسها (D150): رقم واحد في الشاشتين
@@ -126,7 +126,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     ]);
     // طلاب تحتاج خطتهم إلى مراجعة (D147): بند يفتح «طلابي» مفلترة
     const review = ((alerts.data ?? []) as { alert: string | null; student_id: string; name: string }[]).filter((a) => a.alert).map((a) => ({ id: a.student_id, name: a.name }));
-    const pending = ((pend.data ?? []) as { title: string; link: string }[]).map((p) => ({ title: p.title, link: p.link }));
+    const pending = pend.tasks.map((p) => ({ title: p.title, link: p.link }));
     const teachingKinds = await getTeachingKinds(supabase);
     return (
       <TeacherHome
@@ -160,7 +160,7 @@ async function StaffDashboard({ session }: { session: Session }) {
   const [
     indicators, [{ data: pendingJuz, count: totalPendingJuz }, { data: liveExams }],
     { scheduled, circles, enrolled, worked },
-    { data: dayData }, { data: weekData }, { data: pendingRaw }, centers, template, RT, courseRows,
+    { data: dayData }, { data: weekData }, { tasks: pending }, centers, template, RT, courseRows,
   ] = await Promise.all([
     centerIds !== null
       ? supabase.rpc('center_dashboard_indicators', { p_centers: centerIds, p_day: dateIso }).single().throwOnError().then(({ data }) => data as DashboardIndicators)
@@ -183,7 +183,7 @@ async function StaffDashboard({ session }: { session: Session }) {
       : templatePromise.then(template => loadCirclesToday(supabase, dow, dateIso, template !== 'figma', centerIds)),
     isTeacher ? supabase.rpc('list_teacher_day') : { data: null },
     isTeacher ? supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: from, p_to: dateIso }) : { data: null },
-    getPendingActions(supabase),
+    getPendingTasks(supabase),
     manager ? loadCenterOverview(supabase) : [],
     templatePromise,
     getRoleTitles(supabase),
@@ -197,7 +197,6 @@ async function StaffDashboard({ session }: { session: Session }) {
   const attPct = pctOf(indicators.att_present, indicators.att_total);
   const tasks = pendingJuz?.length || liveExams?.length;
   // spec/32 ب-5: للإدارة ومشرف المركز: ما ينتظر قرارهم ثم ملخص المراكز أولاً
-  const pending = (pendingRaw ?? []) as { kind: string; title: string; detail: string; link: string }[];
   const byState = courseRows ? splitCourses(courseRows) : null;
   const courseCounts = byState ? { running: byState.running.length, finished: byState.finished.length, stopped: byState.stopped.length } : null;
   const courseHref = (v: string) => `/sections/courses?state=${v}`;

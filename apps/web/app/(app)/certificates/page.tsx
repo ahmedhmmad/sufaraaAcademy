@@ -13,7 +13,7 @@ const SORTS = { date: 'التاريخ', student: 'الطالب', title: 'الش�
 type Sort = keyof typeof SORTS;
 
 /** الشهادات (إعادة هيكلة بطلب المالك، spec/32: مؤشرات تصفّي، وتبويبات الموافقة والسجل والطلب). المرحلة 8: الطلب من المؤهَّلين، والسجل بالفرز */
-export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string; tab?: string; status?: string; level?: string }> }) {
+export default async function CertificatesPage({ searchParams }: { searchParams: Promise<{ sort?: string; dir?: string; tab?: string; status?: string; level?: string; center?: string }> }) {
   const sp = await searchParams;
   const { supabase, me } = await requireSession();
   const [{ data: list }, { data: tpls }, { data: studs }] = await Promise.all([
@@ -116,7 +116,7 @@ export default async function CertificatesPage({ searchParams }: { searchParams:
       {tab === 'pending' && approval ? (
         <Section title="بانتظار الموافقة" subtitle="اختر التوقيعات وعاين الشهادة قبل الإصدار؛ فردياً أو جماعياً">
           <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
-            <ApprovalBox pending={approval.pending} signatories={approval.signatories} templates={(tpls ?? []) as { id: string; name: string; kind: string; title: string; body?: string }[]} />
+            <ApprovalBox key={sp.center ?? ''} initialCenter={approval.pending.find((p) => p.center_id === sp.center)?.center} pending={approval.pending} signatories={approval.signatories} templates={(tpls ?? []) as { id: string; name: string; kind: string; title: string; body?: string }[]} />
           </div>
         </Section>
       ) : null}
