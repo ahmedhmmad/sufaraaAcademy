@@ -5,7 +5,7 @@ import { AppShell, type NavEntry, type NavGroup, type QuickAction, type Section 
 import { RoleSwitcher } from '@/components/RoleSwitcher';
 import { ViewAsBar, ViewAsForm, ViewAsSync } from '@/components/ViewAs';
 import { getRoleTitles } from '@/lib/server/role-titles';
-import { getPendingActions } from '@/lib/server/pending-actions';
+import { getPendingTasks } from '@/lib/server/pending-actions';
 import { can, isAttendanceManager, screenHidden, studentsView } from '@/lib/me';
 import { canImport, settingsTools } from '@/lib/settings-tools';
 import { SCREENS, screenOfPath } from '@/lib/screens';
@@ -15,10 +15,10 @@ import { getTemplate } from '@/lib/server/template';
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const { me, supabase, viewAs } = await requireSession();
   const isStaffUser = me.global_roles.length > 0 || me.memberships.length > 0;
-  const [{ data: unreadRaw }, { data: notifRaw }, { data: pendingRaw }, { data: centers }, RT, template] = await Promise.all([
+  const [{ data: unreadRaw }, { data: notifRaw }, { tasks: pendingTasks }, { data: centers }, RT, template] = await Promise.all([
     supabase.rpc('unread_message_count'),
     supabase.rpc('unread_notification_count'),
-    isStaffUser ? getPendingActions(supabase) : { data: [] },
+    isStaffUser ? getPendingTasks(supabase) : { tasks: [] },
     !me.global_roles.length && me.memberships.length
       ? supabase.from('centers').select('name').in('id', me.memberships.map((m) => m.center_id))
       : { data: [] },
@@ -86,7 +86,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const unread = typeof unreadRaw === 'number' ? unreadRaw : 0;
   const notifications = typeof notifRaw === 'number' ? notifRaw : 0;
-  const pendingCount = Array.isArray(pendingRaw) ? pendingRaw.length : 0;
+  const pendingCount = pendingTasks.length;
 
   const admin: NavGroup['items'] = [];
   if (isStaffUser) admin.push({ href: '/requests', label: 'الطلبيات', icon: 'clipboard', match: ['/requests', '/settings/workflows'] });

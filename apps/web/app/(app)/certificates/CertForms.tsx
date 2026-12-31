@@ -125,17 +125,17 @@ export function RequestCertificate({ templates, students }: { templates: Templat
   );
 }
 
-export interface Pending { id: string; serial: string; student: string; title: string; center: string; related: string | null; grade: string | null; score: string | null; requested_by: string | null; exam_id: string | null; committee?: { user_id: string; name: string; has_signature: boolean }[] }
+export interface Pending { id: string; serial: string; student: string; title: string; center: string; center_id?: string; related: string | null; grade: string | null; score: string | null; requested_by: string | null; exam_id: string | null; committee?: { user_id: string; name: string; has_signature: boolean }[] }
 export interface Signer { id: string; name: string; title: string; has_signature: boolean }
 
 /** موافقة الإدارة: فردياً أو جماعياً (مركز، حلقة، دورة)، واختيار التوقيعات والمعاينة قبل الإصدار (D93) */
-export function ApprovalBox({ pending, signatories, templates = [] }: { pending: Pending[]; signatories: Signer[]; templates?: Template[] }) {
+export function ApprovalBox({ pending, signatories, templates = [], initialCenter = '' }: { /** من «بانتظار إجرائي»: شهادات هذا المركز محددة كلها (D306) */ initialCenter?: string; pending: Pending[]; signatories: Signer[]; templates?: Template[] }) {
   const [bulkTpl, setBulkTpl] = useState('');
   const router = useRouter();
   const { busy, error, done, ready, run, setError } = useAction();
-  const [center, setCenter] = useState('');
+  const [chosenCenter, setCenter] = useState(initialCenter);
   const [related, setRelated] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(() => (initialCenter ? pending.filter((p) => p.center === initialCenter).map((p) => p.id) : []));
   const [sigs, setSigs] = useState<string[]>([]);
   const [sup, setSup] = useState(true);
   const [teacher, setTeacher] = useState(true);
@@ -144,6 +144,8 @@ export function ApprovalBox({ pending, signatories, templates = [] }: { pending:
   const [note, setNote] = useState('');
   const [progress, setProgress] = useState('');
   const centers = [...new Set(pending.map((p) => p.center))];
+  // بعد اعتماد شهادات المركز كلها يخرج من القائمة، فتُعرض البقية
+  const center = centers.includes(chosenCenter) ? chosenCenter : '';
   const relateds = [...new Set(pending.filter((p) => !center || p.center === center).map((p) => p.related ?? ''))].filter(Boolean);
   const shown = pending.filter((p) => (!center || p.center === center) && (!related || p.related === related));
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);

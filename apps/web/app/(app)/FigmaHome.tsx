@@ -35,7 +35,7 @@ export interface FigmaHomeProps {
   /** العددان في بطاقة خامسة بين المؤشرات (رئيسية الإدارة) */
   courseCard: ReactNode;
   /** spec/32: ما ينتظر قرار المستخدم (أول البنود والعدد الكلي) */
-  pending: { title: string; detail: string; link: string }[];
+  pending: { title: string; detail: string; link: string; action: string }[];
   pendingCount: number;
   /** ملخص المراكز هذا الشهر للإدارة ومشرف المركز (بطاقات لا جدول) */
   centers: { id: string; name: string; students: number; newQuarters: number; attPct: number | null }[] | null;
@@ -114,8 +114,9 @@ export function FigmaHome(p: FigmaHomeProps) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
-        <Card title="بانتظار إجرائك" action={p.pendingCount + p.pendingJuzCount ? <Badge tone="gold">{p.pendingCount + p.pendingJuzCount}</Badge> : undefined}>
-          {p.pending.length || p.pendingJuz.length ? (
+        <div className="space-y-4">
+        <Card title="بانتظار إجرائك" action={p.pendingCount ? <Badge tone="gold">{p.pendingCount}</Badge> : undefined}>
+          {p.pending.length ? (
             <ul className="divide-y divide-line">
               {p.pending.map((i, n) => (
                 <li key={`${i.link}-${n}`} className="flex items-center gap-2.5 py-2.5">
@@ -124,8 +125,23 @@ export function FigmaHome(p: FigmaHomeProps) {
                     <Link href={i.link} className="block truncate font-bold hover:underline">{i.title}</Link>
                     <small className="block truncate text-[10px] text-ink-muted">{i.detail}</small>
                   </p>
+                  <Link href={i.link} className="shrink-0 text-[11px] font-bold text-gold-700 hover:underline">{i.action}</Link>
                 </li>
               ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-ok-bg px-3 py-4 text-sm text-ok-fg">لا شيء معلَّق الآن. بارك الله في جهودكم.</p>
+          )}
+          {p.pendingCount > p.pending.length ? (
+            <Link href="/pending" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-gold-700 hover:underline">عرض الكل ({p.pendingCount}) {Icon.arrow('h-3.5 w-3.5')}</Link>
+          ) : null}
+        </Card>
+
+        {/* D306: متابعة تعليمية لا قرار، فلا تدخل في «بانتظار إجرائك» ولا في عدده */}
+        {p.pendingJuz.length ? (
+          <Card title="متابعة التثبيت" action={<Badge tone="gold">{p.pendingJuzCount}</Badge>}>
+            <p className="mb-1 text-[11px] text-ink-muted">طلاب بلغوا حد الجزء ويحتاجون إلى تثبيته قبل المتابعة</p>
+            <ul className="divide-y divide-line">
               {p.pendingJuz.map((j) => (
                 <li key={j.student_id} className="flex items-center gap-2.5 py-2.5">
                   <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-warn-bg text-warn-fg">{Icon.alert('h-4 w-4')}</span>
@@ -138,13 +154,9 @@ export function FigmaHome(p: FigmaHomeProps) {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="rounded-xl bg-ok-bg px-3 py-4 text-sm text-ok-fg">لا شيء معلَّق الآن. بارك الله في جهودكم.</p>
-          )}
-          {p.pendingCount > p.pending.length ? (
-            <Link href="/pending" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-gold-700 hover:underline">عرض الكل ({p.pendingCount}) {Icon.arrow('h-3.5 w-3.5')}</Link>
-          ) : null}
-        </Card>
+          </Card>
+        ) : null}
+        </div>
 
         {p.centers ? (
           <Card title="المراكز هذا الشهر" action={<Link href="/reports/metrics" className="text-xs font-bold text-gold-700 hover:underline">المقاييس والمقارنة</Link>}>
