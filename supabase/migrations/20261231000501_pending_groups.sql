@@ -1,6 +1,6 @@
 -- spec/137 (D306): «بانتظار إجرائي» قرارات لا سجلات. تُضاف للشهادة والتقرير الشهري حقول التجميع
 -- (المركز، والمصدر، والشهر، والنوع)، والتجميع في الواجهة. لا يتغير من يرى البند ولا عدد السجلات.
-create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare v_def text := replace(pg_get_functiondef(p_fn), E'\r\n', E'\n');
 begin
   if (length(v_def) - length(replace(v_def, p_old, ''))) / length(p_old) <> 1 then
