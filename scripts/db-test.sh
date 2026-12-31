@@ -41,10 +41,12 @@ SQL
 
 "$RT" exec -i -e PGPASSWORD="${DB_PASSWORD:-postgres}" "$NAME" psql -U supabase_admin -v ON_ERROR_STOP=1 -q -d "$DB" < scripts/db-test-harness.sql
 
+# جلسة واحدة لكل الهجرات كما يفعل supabase CLI في CI: الدالة المؤقتة المكررة (pg_temp) تفشل هنا أيضاً
 for f in supabase/migrations/*.sql; do
-  echo "migration: $f"
-  psql_ -d "$DB" < "$f"
-done
+  printf '\\echo migration: %s\n' "$f"
+  cat "$f"
+  echo
+done | psql_ -d "$DB"
 
 fail=0
 for t in supabase/tests/database/*.test.sql; do
