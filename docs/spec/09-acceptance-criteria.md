@@ -506,3 +506,4 @@
 - (D300، [spec/132](132-center-hifz-move-plan.md) §4) التسجيل والنقل داخل المركز: **AC-HM1** إلى **AC-HM4** ✅ pgTAP `170_center_hifz_move`. **AC-HM5** ✅ القاعدة في 170 والتطبيق `course_workflow_test`، و🟡 الموقع (لا اختبار آلي للشاشة). **AC-HM6** و**AC-HM7** ✅ التطبيق `course_workflow_test`، و🟡 الموقع. التجربة على جهاز حقيقي ⏭.
 - (D301، [spec/133](133-settings-tools-plan.md)) أدوات النظام: **AC-ST1** إلى **AC-ST3** ✅ Vitest `lib/settings-tools`. وشاشة `/settings` والقائمة 🟡 (فحص الأنواع فقط، لم تُجرَّب في المتصفح).
 - (D302، [spec/134](134-settings-layout-plan.md)) أقسام الإعدادات: **AC-SL1** و**AC-SL2** ✅ Vitest `lib/settings-tabs`. **AC-SL3** والشكل 🟡 (بناء وفحص أنواع، لم تُجرَّب في المتصفح).
+- (إصلاح D80) تقرير الشهر لحلقة أُسند لها معلمان أساسيان في اليوم نفسه يظهر باسم المستمر ورقمه وأيام غيابه: **AC-10.4-أ** ✅ pgTAP `171_month_teacher_same_day`.
