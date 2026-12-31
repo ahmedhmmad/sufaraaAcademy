@@ -1,6 +1,6 @@
 'use client';
 
-// قسما التحفيظ والدورات بأسلوب قالب Figma (D60): نفس البيانات، والاختلاف في الشكل فقط.
+// قسم التحفيظ بأسلوب قالب Figma (D60): نفس البيانات، والاختلاف في الشكل فقط. الدورات في CoursesTable (spec/136).
 import Link from 'next/link';
 import { circleHref } from '@/lib/circle-href';
 import { Icon } from '@/components/icons';
@@ -8,7 +8,6 @@ import { CollapsibleList } from '@/components/CollapsibleList';
 import { Badge, Empty, Meter } from '@/components/ui';
 
 export interface FigmaSectionProps {
-  isHifz: boolean;
   /** لقب مشرف المركز من المسمّيات (D116) */
   supervisorTitle: string;
   stats: [string, number, keyof typeof Icon, string, 'navy' | 'gold' | 'green' | 'amber'][];
@@ -20,7 +19,7 @@ export interface FigmaSectionProps {
     amir: { name: string; title: string } | null;
     enrolled: number;
     capacity: number;
-    circles: { id: string; name: string; sub_code?: string | null; group_note?: string | null; teacher: string | null; enrolled: number; capacity: number | null; active: boolean; note?: string | null }[];
+    circles: { id: string; name: string; sub_code?: string | null; group_note?: string | null; teacher: string | null; enrolled: number; capacity: number | null; active: boolean }[];
   }[];
   emptyText: string;
 }
@@ -48,8 +47,7 @@ function Person({ title, name }: { title: string; name: string | null }) {
   );
 }
 
-export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyText }: FigmaSectionProps) {
-  const word = isHifz ? 'حلقات تحفيظ' : 'دورات';
+export function FigmaSection({ supervisorTitle, stats, centers, emptyText }: FigmaSectionProps) {
   return (
     <>
       <div className="mb-5 grid grid-cols-2 gap-3.5 lg:grid-cols-4">
@@ -77,7 +75,7 @@ export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyTex
                     <div className="min-w-0">
                       <h2 className="truncate text-sm font-extrabold">{c.name}</h2>
                       <p className="text-[11px] text-ink-muted">
-                        {c.circles.length} {word}
+                        {c.circles.length} حلقات تحفيظ
                       </p>
                     </div>
                   </div>
@@ -86,7 +84,7 @@ export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyTex
 
                 <div className="grid grid-cols-[.65fr_1.15fr_1.2fr] divide-x divide-x-reverse divide-line bg-[#fafbfc] px-4 py-3.5 text-xs">
                   <div className="pe-3">
-                    <span className="mb-1 block text-[10px] text-ink-muted">عدد {isHifz ? 'الحلقات' : 'الدورات'}</span>
+                    <span className="mb-1 block text-[10px] text-ink-muted">عدد الحلقات</span>
                     <strong className="text-base tabular-nums">{c.circles.length}</strong>
                   </div>
                   <div className="px-3">
@@ -109,12 +107,12 @@ export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyTex
 
                 <div className="px-4 pb-1 pt-3.5">
                   <div className="mb-1 flex items-center justify-between">
-                    <h3 className="text-xs font-bold">{isHifz ? 'حلقات المركز' : 'دورات المركز'}</h3>
+                    <h3 className="text-xs font-bold">حلقات المركز</h3>
                     <span className="grid h-[22px] min-w-6 place-items-center rounded-lg bg-navy-50 text-[10px] font-extrabold text-primary-container">{c.circles.length}</span>
                   </div>
                   <CollapsibleList
                     limit={5}
-                    noun={isHifz ? 'حلقة' : 'دورة'}
+                    noun="حلقة"
                     listClass="divide-y divide-line"
                     items={c.circles.map((x) => ({
                       key: x.id,
@@ -123,14 +121,13 @@ export function FigmaSection({ isHifz, supervisorTitle, stats, centers, emptyTex
                         <li className="grid min-h-[3.5rem] grid-cols-[2.2rem_1fr_auto] items-center gap-2.5">
                           <span className="flex h-[34px] w-[34px] items-center justify-center rounded-[9px] bg-gold-100 text-gold-700">{Icon.book('h-4 w-4')}</span>
                           <div className="min-w-0">
-                            <Link href={circleHref({ id: x.id, type: isHifz ? 'hifz' : 'course' })} className="block truncate text-xs font-bold hover:underline">
+                            <Link href={circleHref({ id: x.id, type: 'hifz' })} className="block truncate text-xs font-bold hover:underline">
                               {x.name}
                               {x.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{x.sub_code}</span> : null}{x.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {x.group_note}</span> : null}
                             </Link>
                             <small className="text-[10px] text-ink-muted">
-                              {isHifz ? 'المعلم' : 'المدرب'}: {x.teacher ?? 'لم يُعيَّن'}
+                              المعلم: {x.teacher ?? 'لم يُعيَّن'}
                             </small>
-                            {x.note ? <small className="block text-[10px] font-bold text-gold-700">{x.note}</small> : null}
                           </div>
                           <span className="flex items-center gap-2 text-[11px] text-ink-muted">
                             {x.active ? null : <Badge>موقوفة</Badge>}

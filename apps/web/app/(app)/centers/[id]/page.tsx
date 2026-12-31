@@ -18,8 +18,8 @@ import { requireSession } from '@/lib/server/session';
 import { AppointSupervisor, type SupervisorOption } from './AppointSupervisor';
 import { CenterEditForm } from './CenterEditForm';
 import { MembershipEnd } from './MembershipEnd';
-import { CourseStateTiles } from '@/components/CourseStateTiles';
-import { COURSE_VIEW_TITLE, courseNote, courseView, splitCourses } from '@/lib/course-states';
+import { CoursesTable } from '@/components/CoursesTable';
+import { courseView, splitCourses } from '@/lib/course-states';
 import { loadCourseStates } from '@/lib/server/course-states';
 
 interface CircleMetric {
@@ -53,7 +53,6 @@ const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null)
 export default async function CenterPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; state?: string }> }) {
   const { id } = await params;
   const { tab: tabParam, state } = await searchParams;
-  const view = courseView(state);
   // الرابط القديم tab=circles يفتح حلقات التحفيظ (فُصلت الدورات في تبويب مستقل)
   const tab: Tab = TABS.some(([k]) => k === tabParam) ? (tabParam as Tab) : 'hifz';
   if (!UUID_RE.test(id)) notFound();
@@ -80,11 +79,9 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   const activeCircles = (circles ?? []).filter((c) => c.active);
   const hifz = activeCircles.filter((c) => c.type === 'hifz');
   // spec/116: القائمة والمنتهية بتعريف القاعدة، والمنتهية تشمل المؤرشفة
-  const byState = splitCourses((await loadCourseStates(supabase, me)).filter((c) => c.center_id === id));
+  const centerCourses = (await loadCourseStates(supabase, me)).filter((c) => c.center_id === id);
+  const byState = splitCourses(centerCourses);
   const courses = byState.running;
-  const noteOf = new Map(byState[view].map((c) => [c.circle_id, courseNote(c)]));
-  for (const c of byState[view]) if (c.teacher) teacherOf.set(c.circle_id, c.teacher);
-  const shownCourses = byState[view].map((c) => ({ id: c.circle_id, name: c.name, type: 'course', active: c.active, sub_code: c.sub_code, group_note: c.group_note }));
 
   const staffRoles: ('teacher' | 'center_supervisor' | 'staff')[] = [];
   if (can(me, 'users.create_staff', id)) staffRoles.push('teacher', 'staff');
@@ -131,7 +128,6 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
                   <div className="min-w-0">
                     <h3 className="truncate text-base font-extrabold text-navy group-hover:underline">{c.name}{c.sub_code ? <span className="ms-1.5 rounded bg-gold-soft px-1.5 text-[11px] font-bold text-gold-700">{c.sub_code}</span> : null}{c.group_note ? <span className="ms-1.5 text-[11px] font-normal text-ink-muted">- {c.group_note}</span> : null}</h3>
                     <p className="text-xs text-ink-muted">{teacherOf.get(c.id) ? `المعلم: ${teacherOf.get(c.id)}` : 'لم يُعيَّن معلم رئيسي'}</p>
-                    {noteOf.get(c.id) ? <p className="text-xs font-bold text-gold-700">{noteOf.get(c.id)}</p> : null}
                   </div>
                   <Badge tone="gray">{m?.students ?? 0} طالب</Badge>
                 </div>
@@ -231,7 +227,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
       {tab === 'courses' ? (
         <Section
           title="الدورات"
-          subtitle={`دورات التجويد والتلاوة والعلوم الشرعية في المركز، وتقدّم كل دورة في ${month}`}
+          subtitle="دورات التجويد والتلاوة والعلوم الشرعية في المركز"
           action={
             // من يدير دورات المركز ويدرّس فيه (مشرف معلم) يرى الرابطين: دورته هو تمر بالاعتماد (spec/125)
             <div className="flex flex-wrap items-center gap-3">
@@ -253,9 +249,11 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
             </div>
           }
         >
-          <CourseStateTiles counts={{ running: byState.running.length, finished: byState.finished.length, stopped: byState.stopped.length }} hrefOf={(v) => `/centers/${id}?tab=courses&state=${v}`} current={view} />
-          <h3 className="text-base font-extrabold text-navy">{COURSE_VIEW_TITLE[view]} ({shownCourses.length})</h3>
-          {circleList(shownCourses, "دورة") ?? <Empty>{view === 'finished' ? 'لا دورات منتهية في هذا المركز بعد.' : view === 'stopped' ? 'لا دورات موقوفة في هذا المركز.' : 'لا دورات قائمة في هذا المركز.'}</Empty>}
+          <CoursesTable
+            courses={centerCourses}
+            view={courseView(state)}
+            hrefs={{ running: `/centers/${id}?tab=courses&state=running`, finished: `/centers/${id}?tab=courses&state=finished`, stopped: `/centers/${id}?tab=courses&state=stopped` }}
+          />
         </Section>
       ) : null}
 
