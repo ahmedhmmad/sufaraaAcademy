@@ -507,3 +507,4 @@
 - (D301، [spec/133](133-settings-tools-plan.md)) أدوات النظام: **AC-ST1** إلى **AC-ST3** ✅ Vitest `lib/settings-tools`. وشاشة `/settings` والقائمة 🟡 (فحص الأنواع فقط، لم تُجرَّب في المتصفح).
 - (D302، [spec/134](134-settings-layout-plan.md)) أقسام الإعدادات: **AC-SL1** و**AC-SL2** ✅ Vitest `lib/settings-tabs`. **AC-SL3** والشكل 🟡 (بناء وفحص أنواع، لم تُجرَّب في المتصفح).
 - (إصلاح D80) تقرير الشهر لحلقة أُسند لها معلمان أساسيان في اليوم نفسه يظهر باسم المستمر ورقمه وأيام غيابه: **AC-10.4-أ** ✅ pgTAP `171_month_teacher_same_day`.
+- (D303، [spec/135](135-staff-transfer-and-sheet-gaps-plan.md)) الصفوف الساقطة: **AC-SG1** و**AC-SG2** و**AC-SG3** و**AC-SG5** ✅ Vitest `teacher-month-sheet`، وعرض الاقتراح في الشاشة 🟡 (فحص أنواع، لم يُجرَّب في المتصفح). **AC-SG4** ⏭ م-2. **AC-TR1** إلى **AC-TR3** و**AC-TR5** ⏭ م-3، و**AC-TR4** ⏭ م-4.

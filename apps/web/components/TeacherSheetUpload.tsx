@@ -10,7 +10,7 @@ import { Badge, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { adminApi, rpc } from '@/lib/client-api';
 import { sha256Hex } from '@/lib/import/work-xlsx';
 import {
-  aiCellsOf, applyCellFixes, buildPreview, formatQuranEnd, interpretRow, matchStudent, parseTeacherSheetFile, toImportRow,
+  aiCellsOf, applyCellFixes, buildPreview, endSuggestions, formatQuranEnd, interpretRow, matchStudent, parseTeacherSheetFile, toImportRow,
   type ImportRow, type Measure, type ParsedSheet, type PreviewRow, type ProgramCode,
 } from '@/lib/import/teacher-month-sheet';
 
@@ -239,7 +239,12 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     return (m.kind === 'none' ? m.suggestions : [m.student]).map((x) => byId(x.id)!).filter(Boolean);
   };
   const centerLabel = (x: CenterStudent) => (x.later ? ': مسجل في الحلقة بعد بداية الشهر، قدّم تسجيله' : x.other_circle ? ` في حلقة «${x.other_circle}»: انقله إلى هذه الحلقة` : ': سجّله في الحلقة');
-  const aiCells = useMemo(() => (sheet ? aiCellsOf(sheet.rows.map((r) => interpretRow(r, sheet.header.working_days))) : []), [sheet]);
+  // spec/135: ما يُحسم من الصف نفسه يقترحه النظام، ولا يُرسل للذكاء الاصطناعي
+  const [ownFixes, aiCells] = useMemo(() => {
+    const read = sheet ? sheet.rows.map((r) => interpretRow(r, sheet.header.working_days)) : [];
+    const own = endSuggestions(read);
+    return [own, aiCellsOf(read).filter((c) => !own.some((o) => o.id === c.id))] as const;
+  }, [sheet]);
   const counts = { ok: 0, warn: 0, error: 0, skip: 0 } as Record<State, number>;
   for (const e of rows) counts[e.state]++;
   const sendable = rows.filter((e) => e.payload && (e.state === 'ok' || e.state === 'warn'));
@@ -319,14 +324,15 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
     setConfirmed(false);
   }
 
-  /** اقتراح الذكاء داخل خلية الجدول بلون مميز (ذهبي منقّط قبل القبول، ومصمت بعده) وزر موافقة */
-  function aiChip(id: string) {
-    const x = suggest?.find((s) => s.id === id);
+  /** اقتراح النظام أو الذكاء داخل خلية الجدول بلون مميز (ذهبي منقّط قبل القبول، ومصمت بعده) وزر موافقة */
+  function fixChip(id: string) {
+    const own = ownFixes.find((s) => s.id === id);
+    const x = own ?? suggest?.find((s) => s.id === id);
     if (!x) return null;
     const accepted = fixes[id] === x.value;
     return (
       <span className={`mt-1 block rounded-lg border-2 px-2 py-1 text-right text-xs ${accepted ? 'border-gold bg-gold-soft' : 'border-dashed border-gold bg-white'}`}>
-        <span className="block font-bold text-gold-700">✨ اقتراح الذكاء الاصطناعي</span>
+        <span className="block font-bold text-gold-700">{own ? 'اقتراح النظام' : '✨ اقتراح الذكاء الاصطناعي'}</span>
         <span className="block text-navy">«{x.from}» ← <b>«{x.value}»</b></span>
         {x.why ? <span className="block text-ink-muted">{x.why}</span> : null}
         {accepted ? (
@@ -598,10 +604,10 @@ export function TeacherSheetUpload({ circleId, month, teacher, center, initialFi
                           <option value="">{r.program_text || 'كما في النظام'}</option>
                           {ctx.circle_programs.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
                         </select>
-                        {aiChip(`${r.row}:program`)}
+                        {fixChip(`${r.row}:program`)}
                       </td>
-                      <td className={td}>{from}{aiChip(`${r.row}:from`)}</td>
-                      <td className={td}>{to}{aiChip(`${r.row}:to`)}</td>
+                      <td className={td}>{from}{fixChip(`${r.row}:from`)}</td>
+                      <td className={td}>{to}{fixChip(`${r.row}:to`)}</td>
                       <td className={`${td} tabular-nums`}>{num(r.pages)}</td>
                       <td className={`${td} tabular-nums`}>{num(r.review)}</td>
                       <td className={`${td} tabular-nums`}>{num(r.juz)}</td>

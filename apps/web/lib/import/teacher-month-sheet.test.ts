@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { quranIndex } from '@/lib/quran';
 import {
-  aiCellsOf,
+  aiCellsOf, applyCellFixes, endSuggestions,
   quranRangePages,
   buildPreview, gridFromWorksheet, interpretRow, matchStudent, parseAmount, parseEnd, parseGrid, programOf, resolveSurah, toImportRow, matchCircle, namesMatch,
   type ParsedSheet, type RawRow, type RosterStudent,
@@ -325,5 +325,65 @@ describe('حلقة الملف من ترويسته (م-4)', () => {
     expect(cells.map((c) => c.id)).toEqual([`${bad.row}:from`, `${bad.row}:to`]);
     expect(cells[0]!.context).toEqual({ program: 'تحفيظ', from: 'البقرة 1', to: 'البقرة 20', pages: '15' });
     expect(JSON.stringify(cells)).not.toContain('طالب');
+  });
+});
+
+describe('صفوف لا تسقط من الملف (spec/135 م-1)', () => {
+  const imp = (c: Partial<RawRow['cells']>) => toImportRow(interpretRow(raw(c), 22), { student_id: 's', measure: 'quran' });
+  const base = { from: 'البقرة 1', to: 'البقرة 134', pages: '20' };
+
+  it('الأجزاء بكسر: المكتمل منها، والأصل في الملاحظات، والصف يُحفظ (AC-SG1)', () => {
+    const v = interpretRow(raw({ ...base, juz: '1.5', notes: 'جيد' }), 22);
+    expect(v.juz).toBe(1);
+    expect(v.issues.filter((i) => i.field === 'juz').map((i) => i.level)).toEqual(['warn']);
+    const r = imp({ ...base, juz: '1.5', notes: 'جيد' });
+    expect(r.blockers).toEqual([]);
+    expect(r.row).toMatchObject({ memorized_juz: 1, notes: 'جيد؛ الأجزاء المحفوظة في الملف: 1.5' });
+    expect(imp({ ...base, juz: '٠٫٥' }).row).toMatchObject({ memorized_juz: 0, notes: 'الأجزاء المحفوظة في الملف: 0.5' });
+    expect(imp({ ...base, juz: '5' }).row?.notes).toBeUndefined();
+  });
+
+  it('أجزاء غير مقروءة أو فوق 30: لا تُكتب، وباقي الصف يُحفظ (AC-SG2)', () => {
+    for (const juz of ['متميزة', '.', '45', '30.5']) {
+      const r = imp({ ...base, juz });
+      expect(r.blockers).toEqual([]);
+      expect(r.row).toMatchObject({ new: { quarters: 80 } });
+      expect(r.row).not.toHaveProperty('memorized_juz');
+      expect(interpretRow(raw({ ...base, juz }), 22).issues.some((i) => i.field === 'juz' && i.level === 'warn')).toBe(true);
+    }
+  });
+
+  const sug = (c: Partial<RawRow['cells']>) => endSuggestions([interpretRow(raw(c), 22)]).map((x) => x.value);
+  it('نهاية بلا سورة، وآية بعد آخر السورة: اقتراح ولا كتابة قبل قبوله (AC-SG3)', () => {
+    expect(sug({ from: 'التوبة 1', to: '61', pages: '10' })).toEqual(['التوبة 61']);
+    expect(sug({ from: 'الغاشية 1', to: 'المطففين 41', pages: '4' })).toEqual(['المطففين 36']);
+    expect(imp({ from: 'التوبة 1', to: '61', pages: '10' }).row).toBeNull();
+    expect(imp({ from: 'الغاشية 1', to: 'المطففين 41', pages: '4' }).row).toBeNull();
+  });
+
+  it('لا اقتراح لما لا يُحسم: آية قبل البداية أو خارج السورة، وبداية غير مفهومة، وصفحات كتاب، ونطاق سليم', () => {
+    expect(sug({ from: 'التوبة 80', to: '61', pages: '10' })).toEqual([]);
+    expect(sug({ from: 'الملك 1', to: '61', pages: '10' })).toEqual([]);
+    expect(sug({ from: 'التوبة تمت', to: '61', pages: '10' })).toEqual([]);
+    expect(sug({ from: 'كلام', to: '61', pages: '10' })).toEqual([]);
+    expect(sug({ from: '28', to: '35', pages: '8' })).toEqual([]);
+    expect(sug({ from: 'التوبة 1', to: 'كلام 61', pages: '10' })).toEqual([]);
+    expect(sug({ ...base })).toEqual([]);
+  });
+
+  it('ملف فيه الحالات كلها: تدخل صفوفه كلها بعد قبول الاقتراحين (AC-SG5)', async () => {
+    const sheet = await sampleSheet([
+      [1, 'سالم تجريبي الأول', 'حفظ', 'البقرة 1', 'البقرة 134', 20, 10, 0.5, 15, 10, ''],
+      [2, 'ماهر تجريبي الثاني', 'حفظ', 'الغاشية 1', 'المطففين 41', 4, 7, 0.5, 10, 7, ''],
+      [3, 'عادل تجريبي الثالث', 'حفظ', 'التوبة 1', 61, 10, 15, 20, 10, 10, ''],
+      [4, 'هاني تجريبي الرابع', 'حفظ', 'البروج 1', 'الطففين', 3, 6, 4.5, 10, 5, 'جيد'],
+    ]);
+    const rows = (s: ParsedSheet) => s.rows.map((r) => toImportRow(interpretRow(r, s.header.working_days), { student_id: String(r.row), measure: 'quran' }).row);
+    expect(rows(sheet).map((r) => !!r)).toEqual([true, false, false, true]);
+    const s = endSuggestions(sheet.rows.map((r) => interpretRow(r, sheet.header.working_days)));
+    const fixed = rows(applyCellFixes(sheet, Object.fromEntries(s.map((x) => [x.id, x.value]))));
+    expect(fixed.every(Boolean)).toBe(true);
+    expect(fixed[1]!.new).toEqual({ start_idx: quranIndex(88, 1), end_idx: quranIndex(83, 36), quarters: 16 });
+    expect(fixed[2]!.new).toEqual({ start_idx: quranIndex(9, 1), end_idx: quranIndex(9, 61), quarters: 40 });
   });
 });
