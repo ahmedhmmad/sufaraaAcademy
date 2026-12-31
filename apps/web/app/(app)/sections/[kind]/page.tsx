@@ -9,14 +9,16 @@ import { requireSession } from '@/lib/server/session';
 import { checkedAll } from '@/lib/server/query';
 import { getTemplate } from '@/lib/server/template';
 import { FigmaSection } from './FigmaSection';
-import { CoursesTable } from '@/components/CoursesTable';
+import { CoursesView } from '@/components/CoursesView';
 import { courseView } from '@/lib/course-states';
-import { loadCourseStates } from '@/lib/server/course-states';
+import { loadCourseRows } from '@/lib/server/course-states';
 
 const KINDS = {
   hifz: { type: 'hifz', title: 'قسم التحفيظ', sub: 'يشرف على مراكز التحفيظ وحلقاتها', role: 'hifz_supervisor', circleWord: 'حلقة تحفيظ' },
   courses: { type: 'course', title: 'قسم الدورات', sub: 'يشرف على الدورات في المراكز', role: 'courses_supervisor', circleWord: 'دورة' },
 } as const;
+
+const heroAction = 'inline-flex h-11 items-center rounded-lg border border-white/30 px-3.5 text-sm font-bold text-white transition hover:bg-white/10 disabled:opacity-60';
 
 export default async function SectionPage({ params, searchParams }: { params: Promise<{ kind: string }>; searchParams: Promise<{ state?: string }> }) {
   const [{ kind }, { state }] = await Promise.all([params, searchParams]);
@@ -33,7 +35,7 @@ export default async function SectionPage({ params, searchParams }: { params: Pr
       isCourses ? { data: [] } : supabase.from('circles').select('id, name, capacity, active, center_id, sub_code, group_note, enrollments(count)').eq('enrollments.status', 'active').eq('type', k.type).is('archived_at', null).order('name'),
       supabase.from('circle_teachers').select('circle_id, profiles(full_name)').is('valid_to', null).eq('kind', 'main'),
     ]),
-    isCourses ? loadCourseStates(supabase, me) : [],
+    isCourses ? loadCourseRows(supabase, me) : [],
   ]);
   const teacherOf = new Map<string, string>();
   for (const t of teachers ?? []) teacherOf.set(t.circle_id, (t.profiles as unknown as { full_name: string } | null)?.full_name ?? '—');
@@ -41,25 +43,37 @@ export default async function SectionPage({ params, searchParams }: { params: Pr
   for (const circle of circles ?? []) count.set(circle.id, circle.enrollments[0]?.count ?? 0);
 
   // كشف الحلقات أو الدورات القائمة (D112): Excel و PDF
-  const listType = kind === 'hifz' ? 'hifz' : 'course';
   const exportBtn = (
     <div className="flex flex-wrap gap-2">
-      <a href={`/circles-list-print?type=${listType}&auto=1`} target="_blank" rel="noopener" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-primary-container bg-white px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
-        {kind === 'hifz' ? 'كشف الحلقات PDF' : 'كشف الدورات PDF'}
+      <a href={`/circles-list-print?type=hifz&auto=1`} target="_blank" rel="noopener" className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-primary-container bg-white px-4 text-sm font-bold text-primary-container hover:bg-navy-50">
+        كشف الحلقات PDF
       </a>
-      <PdfDownload path={`/circles-list-print?type=${listType}`} label={kind === 'hifz' ? 'تنزيل كشف الحلقات PDF' : 'تنزيل كشف الدورات PDF'} />
-      <a href={`/reports/circles-list/excel?type=${listType}`} className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
-        {kind === 'hifz' ? 'كشف الحلقات Excel' : 'كشف الدورات Excel'}
+      <PdfDownload path="/circles-list-print?type=hifz" label="تنزيل كشف الحلقات PDF" />
+      <a href={`/reports/circles-list/excel?type=hifz`} className="inline-flex h-11 items-center rounded-xl border border-gold/40 bg-gold-gradient px-4 text-sm font-bold text-navy-900">
+        كشف الحلقات Excel
       </a>
     </div>
   );
   if (isCourses) {
-    // spec/136: القائمة والمنتهية جدول واحد في القالبين
+    // spec/136: تصميم المالك من فيجما، في القالبين
     const supervisors = (sup ?? []).map((s) => (s.profiles as unknown as { full_name: string } | null)?.full_name).filter(Boolean);
     return (
       <>
-        <PageHeader title={k.title} subtitle={supervisors.length ? `المشرف على القسم: ${supervisors.join('، ')}` : k.sub} actions={exportBtn} />
-        <CoursesTable
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-2xl bg-navy-900 px-5 py-6 text-white sm:px-8 sm:py-7">
+          <div>
+            <h1 className="text-3xl font-extrabold leading-tight sm:text-[2.5rem]">{k.title}</h1>
+            <p className="mt-2 flex items-center gap-2 text-sm font-bold text-gold-soft">
+              <span className="h-px w-5 shrink-0 bg-gold" aria-hidden="true" />
+              {supervisors.length ? `المشرف على القسم: ${supervisors.join('، ')}` : k.sub}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-start gap-2">
+            <PdfDownload path="/circles-list-print?type=course" label="كشف الدورات PDF" className={heroAction} />
+            <a href="/reports/circles-list/excel?type=course" className={heroAction}>كشف الدورات Excel</a>
+            <a href="/circles-list-print?type=course&auto=1" target="_blank" rel="noopener" className={heroAction}>طباعة الكشف</a>
+          </div>
+        </header>
+        <CoursesView
           courses={courseRows}
           view={courseView(state)}
           hrefs={{ running: '/sections/courses?state=running', finished: '/sections/courses?state=finished', stopped: '/sections/courses?state=stopped' }}

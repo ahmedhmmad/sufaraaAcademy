@@ -18,9 +18,9 @@ import { requireSession } from '@/lib/server/session';
 import { AppointSupervisor, type SupervisorOption } from './AppointSupervisor';
 import { CenterEditForm } from './CenterEditForm';
 import { MembershipEnd } from './MembershipEnd';
-import { CoursesTable } from '@/components/CoursesTable';
+import { CoursesView } from '@/components/CoursesView';
 import { courseView, splitCourses } from '@/lib/course-states';
-import { loadCourseStates } from '@/lib/server/course-states';
+import { loadCourseRows } from '@/lib/server/course-states';
 
 interface CircleMetric {
   circle_id: string;
@@ -79,7 +79,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
   const activeCircles = (circles ?? []).filter((c) => c.active);
   const hifz = activeCircles.filter((c) => c.type === 'hifz');
   // spec/116: القائمة والمنتهية بتعريف القاعدة، والمنتهية تشمل المؤرشفة
-  const centerCourses = (await loadCourseStates(supabase, me)).filter((c) => c.center_id === id);
+  const centerCourses = (await loadCourseRows(supabase, me)).filter((c) => c.center_id === id);
   const byState = splitCourses(centerCourses);
   const courses = byState.running;
 
@@ -249,7 +249,7 @@ export default async function CenterPage({ params, searchParams }: { params: Pro
             </div>
           }
         >
-          <CoursesTable
+          <CoursesView
             courses={centerCourses}
             view={courseView(state)}
             hrefs={{ running: `/centers/${id}?tab=courses&state=running`, finished: `/centers/${id}?tab=courses&state=finished`, stopped: `/centers/${id}?tab=courses&state=stopped` }}
