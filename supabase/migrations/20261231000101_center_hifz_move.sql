@@ -2,7 +2,7 @@
 -- للطالب حلقة تحفيظ واحدة في المركز، ومعها أي عدد من الدورات: الدورة لا تُنهي تسجيلاً، والحلقة لا تُنهي إلا حلقة تحفيظ.
 -- يعدّل D130 وD154 وD186.
 
-create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
+create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare v_def text := replace(pg_get_functiondef(p_fn), E'\r\n', E'\n'); v_old text := replace(p_old, E'\r\n', E'\n');
 begin
   if (length(v_def) - length(replace(v_def, v_old, ''))) / length(v_old) <> 1 then
