@@ -6,6 +6,7 @@ import { circleHref } from '@/lib/circle-href';
 import { Icon } from '@/components/icons';
 import { CollapsibleList } from '@/components/CollapsibleList';
 import { Badge, Empty, Meter } from '@/components/ui';
+import { lacksTeacher } from '@/lib/vacant-circle';
 
 export interface FigmaSectionProps {
   /** لقب مشرف المركز من المسمّيات (D116) */
@@ -130,6 +131,7 @@ export function FigmaSection({ supervisorTitle, stats, centers, emptyText }: Fig
                             </small>
                           </div>
                           <span className="flex items-center gap-2 text-[11px] text-ink-muted">
+                            {lacksTeacher({ active: x.active, students: x.enrolled, teacher: x.teacher }) ? <Badge tone="gold">بلا معلم</Badge> : null}
                             {x.active ? null : <Badge>موقوفة</Badge>}
                             <span className="inline-flex items-center gap-1 tabular-nums">
                               {Icon.students('h-3.5 w-3.5')}

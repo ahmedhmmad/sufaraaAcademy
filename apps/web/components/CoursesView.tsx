@@ -7,6 +7,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '@/components/icons';
 import { circleHref } from '@/lib/circle-href';
 import type { CourseStage, CourseView } from '@/lib/course-states';
+import { Badge } from '@/components/ui';
+import { lacksTeacher } from '@/lib/vacant-circle';
 import { courseRemaining, filterCourses, finishedFlags, graduatesWord, sortByEnd, sortCourses, ymd, type CourseRow } from '@/lib/courses-table';
 
 const STATE_LABEL: Record<CourseView, string> = { running: 'الدورات القائمة', finished: 'الدورات المنتهية', stopped: 'الدورات الموقوفة' };
@@ -48,6 +50,7 @@ function Identity({ c }: { c: CourseRow }) {
 }
 
 function Teacher({ c }: { c: CourseRow }) {
+  if (lacksTeacher({ active: c.state === 'running', students: c.enrolled, teacher: c.teacher })) return <Badge tone="gold">بلا معلم</Badge>;
   return <span className={c.teacher ? '' : 'text-ink-muted'}>{c.teacher ?? 'لم يُعيَّن'}</span>;
 }
 
