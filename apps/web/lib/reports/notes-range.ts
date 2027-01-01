@@ -160,6 +160,8 @@ function juzOf(s: Surah, ayah: number | null): number {
 export function derivedMemorizedJuz(r: NotesRange): number | null {
   if (!r.toSurah) return null;
   const j = juzOf(r.toSurah, r.to.ayah);
+  // نطاق داخل سورة واحدة، أو بلا بداية، لا يدل على الاتجاه: في جزء عمّ لا يُفترض أنه أتمّ 29 جزءاً
+  if (j === 30 && (!r.from.surah || r.from.surah === r.to.surah)) return null;
   return r.descending ? 30 - j : j - 1;
 }
 
