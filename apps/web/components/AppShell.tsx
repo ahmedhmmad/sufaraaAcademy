@@ -342,7 +342,7 @@ export function AppShell({
   const warmCenters = pathname === '/programs' && tabs?.some(tab => tab.href === '/centers');
   const warmExport = pathname === '/reports/monthly' && tabs?.some(tab => tab.href === '/reports/export');
   useEffect(() => {
-    if (warmCenters) void import('@/app/(app)/centers/CenterCreateDetails').catch(() => {});
+    if (warmCenters) void import('@/app/(app)/centers/CenterCreateForm').catch(() => {});
 
   }, [warmCenters]);
   useLayoutEffect(() => {
