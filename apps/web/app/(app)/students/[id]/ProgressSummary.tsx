@@ -48,7 +48,7 @@ export function ProgressSummary({ data, attendance }: { data: ProgressData; atte
         <div>
           <dt className="text-ink-muted">الجزء الحالي</dt>
           <dd className="font-medium">
-            {p.current_juz} {p.juz_completion_pending ? <Badge tone="gold">بلغ الحد</Badge> : null}
+            {p.current_juz} {p.juz_completion_pending ? <Badge tone="gold">ينتظر تأكيد الختم</Badge> : null}
           </dd>
         </div>
         <div>

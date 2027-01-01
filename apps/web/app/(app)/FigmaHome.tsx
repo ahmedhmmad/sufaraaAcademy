@@ -139,16 +139,16 @@ export function FigmaHome(p: FigmaHomeProps) {
 
         {/* D306: متابعة تعليمية لا قرار، فلا تدخل في «بانتظار إجرائك» ولا في عدده */}
         {p.pendingJuz.length ? (
-          <Card title="متابعة التثبيت" action={<Badge tone="gold">{p.pendingJuzCount}</Badge>}>
-            <p className="mb-1 text-[11px] text-ink-muted">طلاب بلغوا حد الجزء ويحتاجون إلى تثبيته قبل المتابعة</p>
+          <Card title="تأكيد ختم القرآن" action={<Badge tone="gold">{p.pendingJuzCount}</Badge>}>
+            <p className="mb-1 text-[11px] text-ink-muted">طلاب بلغوا نهاية آخر جزء في حفظهم، وينتظرون تأكيد الختم</p>
             <ul className="divide-y divide-line">
               {p.pendingJuz.map((j) => (
                 <li key={j.student_id} className="flex items-center gap-2.5 py-2.5">
                   <span className="flex h-[37px] w-[37px] shrink-0 items-center justify-center rounded-[10px] bg-warn-bg text-warn-fg">{Icon.alert('h-4 w-4')}</span>
                   <p className="min-w-0 flex-1 text-xs">
-                    <b className="block">متابعة تثبيت: الجزء {j.current_juz}</b>
+                    <b className="block">بانتظار تأكيد ختم القرآن</b>
                     <small className="block text-[10px] text-ink-muted">
-                      <Link href={`/students/${j.studentId}`} className="font-bold text-primary-container hover:underline">{j.studentName}</Link> بلغ حد الجزء ({formatQuarters(j.quarters_in_current_juz)} من {formatQuarters(j.juz_limit_quarters)})
+                      <Link href={`/students/${j.studentId}`} className="font-bold text-primary-container hover:underline">{j.studentName}</Link>
                     </small>
                   </p>
                 </li>

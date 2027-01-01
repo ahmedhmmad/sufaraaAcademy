@@ -206,7 +206,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           ) : null}
           {isCourse ? null : (
             <p className="text-center text-xs text-ink-muted">
-              لتعديل عمل مسجَّل أو إلغائه، أو تأكيد إتمام جزء:{' '}
+              لتعديل عمل مسجَّل أو إلغائه، أو تأكيد ختم القرآن:{' '}
               <Link href={`/circles/${active!.id}/day`} className="font-bold text-navy hover:underline">شاشة الحلقة التفصيلية</Link>
             </p>
           )}

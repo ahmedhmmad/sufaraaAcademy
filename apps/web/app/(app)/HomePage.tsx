@@ -400,9 +400,9 @@ async function StaffDashboard({ session }: { session: Session }) {
               <ul className="space-y-3">
                 {pendingJuz?.map((p) => (
                   <li key={p.student_id} className="rounded-xl border border-warn-bd bg-warn-bg p-3 text-sm">
-                    <div className="font-bold text-warn-fg">متابعة تثبيت: الجزء {p.current_juz}</div>
+                    <div className="font-bold text-warn-fg">بانتظار تأكيد ختم القرآن</div>
                     <p className="mt-1 text-ink-muted">
-                      بلغ <Link href={`/students/${(p.students as unknown as { id: string } | null)?.id}`} className="font-bold text-primary-container hover:underline">{(p.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name}</Link> حد الجزء ({formatQuarters(p.quarters_in_current_juz)} من {formatQuarters(p.juz_limit_quarters)}) ويحتاج تأكيد الإتمام.
+                      بلغ <Link href={`/students/${(p.students as unknown as { id: string } | null)?.id}`} className="font-bold text-primary-container hover:underline">{(p.students as unknown as { profiles: { full_name: string } | null } | null)?.profiles?.full_name}</Link> نهاية آخر جزء في حفظه، ويحتاج تأكيد ختم القرآن.
                     </p>
                   </li>
                 ))}
