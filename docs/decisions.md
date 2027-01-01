@@ -358,6 +358,7 @@
 | ق-1 إلى ق-14 إكمال المالية (**مفتوحة، ليست قرارات**) | 9 | الخيارات والتوصيات وأثرها في [spec/63](spec/63-finance-system-plan.md) §4؛ تمس D23 وD28 وD87 وD94 وD95 وD97 وD119 وD120 وD141 و26-ن | تُحسم بالنقاش مع المالك، ولكل قرار رقمه عند اعتماده |
 
 ## 3. سجل التغييرات
+- 2027-01-01 — **D309 تتمة** (طلب المالك): صفحة الدخول بلا تمرير، وشارتا Google Play وApp Store (قريباً) في سطر واحد. `AuthShell` مضغوط (يشمل تغيير كلمة المرور والتحقق بخطوتين) وبارتفاع `dvh`. بلا هجرة. لم يُنشر بعد
 - 2027-01-01 — **D309**: `lib/app-store.ts` (رابط المتجر)، وزر `app/login/page.tsx`، وتحويل `api/v1/app/download`. حُذف `lib/server/app-download.ts` واختباره و`deploy/publish-app.sh`. Vitest `app/download/route.test.ts`. بلا هجرة. منشور 2027-01-01 (الإصدار `20270101144826` = main `92283579`، PR #350)، النسخة `/root/before-d309.dump`
 - 2027-01-01 — **D308** (spec/139): `CentersDirectory.tsx` و`lib/centers-directory.ts` بدل بطاقات المراكز، ونموذج الإضافة في لوحة جانبية (حُذف `CenterCreateDetails`)، ونافذة الطاقم صارت `components/Modal.tsx` مشتركة. Vitest `centers-directory` (9). بلا هجرة. منشور 2027-01-01 (الإصدار `20270101004745` = main `2aca0a2a`)، النسخة `/root/before-d308.dump`
 - 2027-01-01 — **D307** (spec/138): `StaffDirectory.tsx` و`lib/staff-directory.ts` بدل جدولي الطاقم في القالبين، و`StaffTabs` بخط سفلي. Vitest `staff-directory` (8). بلا هجرة. منشور 2027-01-01 (الإصدار `20261231234414` = main `0f560501`)، النسخة `/root/before-d307.dump`
