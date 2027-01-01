@@ -49,7 +49,7 @@ select is(pg_temp.st(18), 'desc/30/29', 'ومع تصريح بـ29 جزءاً: م
 
 -- تغيير الاتجاه بلا بداية (رفع تقرير المعلم)
 select pg_temp.work(16, 3, 91, 1, 91, 15);
-select is(pg_temp.st(16), 'asc/1/29', 'سورة واحدة لا تدل على الاتجاه');
+select is(pg_temp.st(16), 'asc/30/0', 'سورة واحدة في جزء عمّ لا تدل على الاتجاه، وتبدأ من الجزء 30 (D311)');
 select private.save_student_progress_core(pg_temp.sid(16), 'desc', null, null, null);
 select is(pg_temp.st(16), 'desc/30/0', 'تغيّر الاتجاه وحده: البداية 30 ولا جزء تام (كان الجزء الأول)');
 select private.save_student_progress_core(pg_temp.sid(16), 'asc', null, null, null);
