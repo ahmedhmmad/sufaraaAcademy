@@ -269,6 +269,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                 : _q.startAfter(null, p?['direction'] as String?, ((p?['current_juz'] ?? p?['start_juz']) as num?)?.toInt());
     final key = start == null ? null : _q.index(start.surah.number, start.ayah);
     if (start == null || key == _appliedStart) return;
+    if ((lastEnd != null || _serverStart != null) && _q.khatmReached(key, p)) return;
     _appliedStart = key;
     // بعد الإطار: تعديل الحقل أثناء البناء يعيد البناء
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -755,7 +756,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       // تأكيد الختم يحتاج اتصالاً (ليس من عمليات D10)
       await ref.read(apiProvider).confirmJuzCompletion(widget.studentId);
       await ref.read(syncProvider.notifier).syncNow(force: true);
-      if (mounted) showToast(context, 'أُكّد إتمام الجزء');
+      if (mounted) showToast(context, 'أُكّد ختم القرآن');
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     }
@@ -836,7 +837,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       _activityLoaded = true;
     }
     return [
-      _LastRecord(past: _past, today: _ofStudentProgram(s), direction: (s['progress'] as Map?)?['direction'] as String?),
+      _LastRecord(past: _past, today: _ofStudentProgram(s), progress: progress),
       if (progress?['juz_completion_pending'] == true) ...[
         const SizedBox(height: 12),
         CardBox(
@@ -844,7 +845,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           child: Row(children: [
             const Icon(Icons.emoji_events_outlined, color: Brand.goldText),
             const SizedBox(width: 10),
-            const Expanded(child: Text('اكتمل الجزء، ويلزم تأكيد ختمه', style: TextStyle(color: Brand.goldText))),
+            const Expanded(child: Text('بلغ نهاية آخر جزء في حفظه: راجع التسجيل ثم أكّد ختم القرآن', style: TextStyle(color: Brand.goldText))),
             TextButton(onPressed: _confirmJuz, child: const Text('تأكيد')),
           ]),
         ),
@@ -1257,8 +1258,8 @@ class _Tabs extends StatelessWidget {
 
 /// «آخر ما سُجّل للطالب» و«الحفظ التالي يبدأ من»: من رصد اليوم إن وُجد، وإلا من السجل السابق
 class _LastRecord extends StatelessWidget {
-  const _LastRecord({required this.past, required this.today, this.direction});
-  final String? direction;
+  const _LastRecord({required this.past, required this.today, this.progress});
+  final Map<String, dynamic>? progress;
   final Future<List<Map<String, dynamic>>>? past;
   final List<Map<String, dynamic>> today;
 
@@ -1271,8 +1272,9 @@ class _LastRecord extends StatelessWidget {
           final last = all.first;
           final lastNew = all.where((w) => w['kind'] == 'new_memorization' && w['end_idx'] != null).firstOrNull;
           final q = Quran.instance;
-          final nextIdx = lastNew == null ? null : q.nextAyahIdx((lastNew['end_idx'] as num).toInt(), direction);
-          final next = nextIdx == null ? null : q.positionOf(nextIdx);
+          final nextIdx = lastNew == null ? null : q.nextAyahIdx((lastNew['end_idx'] as num).toInt(), progress?['direction'] as String?);
+          final khatm = q.khatmReached(nextIdx, progress);
+          final next = nextIdx == null || khatm ? null : q.positionOf(nextIdx);
           final range = last['kind'] == 'reading' ? 'من صفحة ${last['start_idx']} إلى ${last['end_idx']}' : q.formatRange((last['start_idx'] as num?)?.toInt(), (last['end_idx'] as num?)?.toInt());
           return Container(
             padding: const EdgeInsets.all(13),
@@ -1288,6 +1290,15 @@ class _LastRecord extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text('الحفظ التالي يبدأ من: ${next.surah.name} ${next.ayah}',
+                      style: TextStyle(color: StatusColors.ok.fg, fontSize: 13, fontWeight: FontWeight.w700)),
+                ),
+              if (khatm)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                      progress?['juz_completion_pending'] == true
+                          ? 'أتمّ الطالب حفظ القرآن الكريم كاملاً، والختم بانتظار التأكيد.'
+                          : 'أتمّ الطالب حفظ القرآن الكريم كاملاً، ولا حفظ تالياً له. يمكن نقله إلى برنامج آخر كالتثبيت.',
                       style: TextStyle(color: StatusColors.ok.fg, fontSize: 13, fontWeight: FontWeight.w700)),
                 ),
             ]),

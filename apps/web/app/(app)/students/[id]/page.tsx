@@ -321,11 +321,11 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       />
       )}
 
-      {/* تنبيه استحقاق إتمام الجزء: إجراء ينتظر المعلم */}
+      {/* تنبيه استحقاق الختم: إجراء ينتظر المعلم */}
       {p?.juz_completion_pending ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold bg-gold-soft px-5 py-4">
           <p className="text-sm font-bold text-navy">
-            بلغ حد الجزء {p.current_juz} ({formatQuarters(p.quarters_in_current_juz)} من {formatQuarters(p.juz_limit_quarters)}): يحتاج تأكيد الإتمام من شاشة الحلقة.
+            بلغ نهاية آخر جزء في حفظه: يحتاج تأكيد ختم القرآن من شاشة الحلقة.
           </p>
           {activeCircles[0] ? (
             <Link href={`/circles/${activeCircles[0].id}/day`} className="inline-flex h-10 items-center rounded-xl bg-navy px-4 text-sm font-bold text-white">

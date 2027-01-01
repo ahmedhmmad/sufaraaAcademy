@@ -107,6 +107,19 @@ export function juzEntryIdx(juz: number, direction: string | null | undefined): 
   return Math.max(start, positionOf(juzEnd(juz))!.surah.first);
 }
 
+/**
+ * هل بلغ الطالب آخر تسلسله (الختم) فلا حفظ تالياً؟ الآية التالية تعود إلى بداية تسلسله، وجزؤه الأخير مكتمل.
+ * من بدأ من وسط المصحف ووصل الناس أو الفاتحة يُكمل من الطرف الآخر (D78)، فلا يُعدّ خاتماً.
+ */
+export function khatmReached(
+  lastEnd: number | null,
+  p: { direction?: string | null; start_juz?: number | null; quarters_in_current_juz: number; juz_limit_quarters: number } | null | undefined,
+): boolean {
+  if (lastEnd == null || !p) return false;
+  const start = p.start_juz ?? (p.direction === 'desc' ? 30 : 1);
+  return p.quarters_in_current_juz >= p.juz_limit_quarters && nextAyahIdx(lastEnd, p.direction) === juzEntryIdx(start, p.direction);
+}
+
 /** موضع البداية بعد آخر آية في اتجاه الطالب، أو أول جزء البداية إن لم يكن له سجل */
 export function posAfterInDirection(lastEnd: number | null, direction: string | null | undefined, startJuz?: number | null): PosInput {
   const idx = lastEnd != null ? nextAyahIdx(lastEnd, direction) : startJuz && startJuz >= 1 && startJuz <= 30 ? juzEntryIdx(startJuz, direction) : null;

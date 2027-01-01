@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { arabicIncludes } from '@/lib/arabic';
 import { Icon } from '@/components/icons';
 import { Badge, btnGhost, inputCls } from '@/components/ui';
 import { rpc, type Result } from '@/lib/client-api';
 import { formatQuarters, pagesToQuarters } from '@/lib/quarters';
 import { CourseAttendance } from '../circles/[id]/day/CourseStudent';
-import { EMPTY_POS, formatRange, isEmptyPos, nextAyahIdx, parsePos, positionOf, posAfterInDirection, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
+import { EMPTY_POS, formatRange, isEmptyPos, khatmReached, nextAyahIdx, parsePos, positionOf, posAfterInDirection, suggestQuarters, SURAHS, type PosInput } from '@/lib/quran';
 import { PosFields } from './PosFields';
 import { findOverlap, overlapWarning } from '@/lib/work-overlap';
 import { ofProgram, samePrograms } from '@/lib/program-filter';
@@ -120,7 +121,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
     const st = students.find((x) => x.student_id === id);
     const p = st?.progress;
     const e = lastEnd(id);
-    if (e != null) return posAfterInDirection(e, p?.direction);
+    if (e != null) return khatmReached(e, p) ? EMPTY_POS : posAfterInDirection(e, p?.direction);
     // بداية التقرير الشهري (D106) للتحفيظ فقط؛ وبرنامج آخر بلا أعمال يبدأ من جزء التحفيظ واتجاهه (spec/106)
     const s = samePrograms(null, st?.program) ? starts[id] : undefined;
     if (s) return { surah: String(s.surah), from: String(s.ayah), to: '', endSurah: '' };
@@ -471,7 +472,7 @@ function Drawer({
         ))}
       </div>
 
-      <LastInfo work={student.work} history={history} direction={student.progress?.direction} />
+      <LastInfo work={student.work} history={history} progress={student.progress} studentId={student.student_id} />
       <TodayEntries work={student.work} disabled={disabled} />
 
       {view === 'form' ? (
@@ -605,7 +606,7 @@ const toPosInput = (start: number | null, end: number | null): PosInput => {
   return { surah: String(a.surah.number), from: String(a.ayah), to: String(b.ayah), endSurah: b.surah.number !== a.surah.number ? String(b.surah.number) : '' };
 };
 
-function LastInfo({ work, history, direction }: { work: DayStudent['work']; history: HistoryItem[]; direction?: string | null }) {
+function LastInfo({ work, history, progress, studentId }: { work: DayStudent['work']; history: HistoryItem[]; progress: DayStudent['progress']; studentId: string }) {
   type E = { date: string; start: number | null; end: number | null; quarters: number };
   const pick = (kind: 'new_memorization' | 'review'): E | null => {
     const today = work.filter((w) => w.kind === kind && w.start_idx != null).map((w) => ({ date: 'اليوم', start: w.start_idx, end: w.end_idx, quarters: w.quarters }));
@@ -615,7 +616,8 @@ function LastInfo({ work, history, direction }: { work: DayStudent['work']; hist
   };
   const lastNew = pick('new_memorization');
   const lastRev = pick('review');
-  const nextIdx = lastNew?.end != null ? nextAyahIdx(lastNew.end, direction) : null;
+  const khatm = khatmReached(lastNew?.end ?? null, progress);
+  const nextIdx = lastNew?.end != null && !khatm ? nextAyahIdx(lastNew.end, progress?.direction) : null;
   const next = nextIdx != null ? positionOf(nextIdx) : null;
   const nextText = next ? `${next.surah.name} ${next.ayah}` : null;
   if (!lastNew && !lastRev) return <p className="rounded-xl bg-navy-50/60 p-3 text-xs text-ink-muted">لا حفظ ولا مراجعة مسجَّلان سابقاً بموضع.</p>;
@@ -635,6 +637,16 @@ function LastInfo({ work, history, direction }: { work: DayStudent['work']; hist
       {nextText ? (
         <div className="text-ok-fg">
           الحفظ التالي يبدأ من: <b>{nextText}</b>
+        </div>
+      ) : null}
+      {khatm ? (
+        <div className="text-ok-fg">
+          <b>أتمّ الطالب حفظ القرآن الكريم كاملاً</b>
+          {progress?.juz_completion_pending ? '، والختم بانتظار التأكيد.' : (
+            <>
+              ، ولا حفظ تالياً له. يمكن نقله إلى برنامج آخر كالتثبيت من <Link href={`/students/${studentId}`} className="font-bold underline">صفحة الطالب</Link>.
+            </>
+          )}
         </div>
       ) : null}
     </div>

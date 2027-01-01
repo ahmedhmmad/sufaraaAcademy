@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRange, JUZ_START, juzOf, nextAyahIdx, parsePos, positionOf, posAfter, posAfterInDirection, quranIndex, suggestQuarters, SURAHS, TOTAL_AYAHS } from './quran';
+import { formatRange, JUZ_START, juzOf, khatmReached, nextAyahIdx, parsePos, positionOf, posAfter, posAfterInDirection, quranIndex, suggestQuarters, SURAHS, TOTAL_AYAHS } from './quran';
 
 describe('المرجع القرآني', () => {
   it('114 سورة و6236 آية', () => {
@@ -63,6 +63,17 @@ describe('الموضع التالي في اتجاه الطالب (D161، أمث�
     expect(pos(nextAyahIdx(at(76, 25), 'desc'))).toBe('الإنسان 26');
   });
   it('«تنازلي»: البقرة 26 ← البقرة 27', () => expect(pos(nextAyahIdx(at(2, 26), 'asc'))).toBe('البقرة 27'));
+  it('الختم: لا حفظ تالياً بعد آخر التسلسل، ومن بدأ من وسطه يُكمل', () => {
+    const full = { quarters_in_current_juz: 80, juz_limit_quarters: 80 };
+    expect(khatmReached(at(1, 7), { direction: 'desc', start_juz: 30, ...full })).toBe(true);
+    expect(khatmReached(at(114, 6), { direction: 'asc', start_juz: 1, ...full })).toBe(true);
+    expect(khatmReached(at(77, 50), { direction: 'asc', start_juz: 30, ...full })).toBe(true);
+    // بدأ من الجزء 26 تنازلياً ووصل الناس: يُكمل من الفاتحة
+    expect(khatmReached(at(114, 6), { direction: 'asc', start_juz: 26, ...full })).toBe(false);
+    expect(khatmReached(at(1, 6), { direction: 'desc', start_juz: 30, ...full })).toBe(false);
+    expect(khatmReached(at(1, 7), { direction: 'desc', start_juz: 30, quarters_in_current_juz: 40, juz_limit_quarters: 80 })).toBe(false);
+    expect(khatmReached(null, { direction: 'desc', start_juz: 30, ...full })).toBe(false);
+  });
   it('حدود الأجزاء: 29 بالملك و30 بالنبأ', () => {
     expect(pos(JUZ_START[28])).toBe('الملك 1');
     expect(pos(JUZ_START[29])).toBe('النبأ 1');

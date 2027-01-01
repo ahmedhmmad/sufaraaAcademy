@@ -99,7 +99,7 @@ export function StudentWork({
           <AttendanceButtons circleId={circleId} date={date} studentId={student.student_id} current={student.attendance?.status ?? null} disabled={disabled || attendanceBlocked(student)} />
         </div>
         <button type="button" onClick={() => setOpen(true)} className={`mt-2 inline-flex h-10 w-full items-center justify-center rounded-xl border-[1.5px] text-sm font-bold transition ${p?.juz_completion_pending && canConfirmJuz ? 'border-gold bg-gold-soft text-navy' : 'border-line text-primary-container hover:bg-navy-50'}`}>
-          {p?.juz_completion_pending && canConfirmJuz ? 'أتمّ الجزء: اضغط للتأكيد' : disabled ? 'عرض التفاصيل' : student.work.length ? 'تعديل ما سُجّل أو إضافة' : 'تسجيل الحفظ والمراجعة'}
+          {p?.juz_completion_pending && canConfirmJuz ? 'بلغ الختم: اضغط للتأكيد' : disabled ? 'عرض التفاصيل' : student.work.length ? 'تعديل ما سُجّل أو إضافة' : 'تسجيل الحفظ والمراجعة'}
         </button>
       </section>
     );
@@ -198,24 +198,19 @@ export function JuzConfirm({ studentId, excess }: { studentId: string; excess: n
   const { busy, error, done, ready, run } = useAction();
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const raw = String(new FormData(e.currentTarget).get('carry') ?? '0');
-    const q = raw.trim() === '' || Number(raw) === 0 ? 0 : pagesToQuarters(raw);
-    if (q === null) return;
-    await run(() => rpc('confirm_juz_completion', { p_student: studentId, p_carry_quarters: q }), { success: 'تم تأكيد إتمام الجزء ✓' });
+    // لا جزء بعد الختم، فلا زيادة تُرحَّل
+    await run(() => rpc('confirm_juz_completion', { p_student: studentId, p_carry_quarters: 0 }), { success: 'تم تأكيد الختم ✓' });
   }
   return (
     <form method="post" onSubmit={onSubmit} className="mb-3 space-y-2 rounded-lg border border-gold/40 bg-gold-soft p-3 text-sm">
       <p className="font-medium text-gold-700">
         {excess > 0
-          ? `أتمّ الطالب الجزء وزاد عليه ${formatQuarters(excess)}. أكّد إتمام الجزء، واكتب كم من هذه الزيادة يُحسب للجزء التالي.`
-          : 'أتمّ الطالب الجزء. أكّد إتمامه لينتقل إلى الجزء التالي.'}
+          ? `بلغ الطالب نهاية آخر جزء في حفظه وزاد عليه ${formatQuarters(excess)}. راجع التسجيل، ثم أكّد ختم القرآن الكريم.`
+          : 'بلغ الطالب نهاية آخر جزء في حفظه. راجع التسجيل، ثم أكّد ختم القرآن الكريم.'}
       </p>
       <div className="flex flex-wrap items-end gap-2">
-        <Field label="كم صفحة من الزيادة تُحسب للجزء التالي؟" htmlFor={`carry-${studentId}`} hint="اتركه 0 إن لم تُرِد احتساب شيء. لا يزيد على الزيادة.">
-          <input id={`carry-${studentId}`} name="carry" defaultValue="0" inputMode="decimal" className={`${inputCls} w-32`} dir="ltr" />
-        </Field>
         <button type="submit" className={btnPrimary} disabled={busy || !ready}>
-          {busy ? '…' : 'تأكيد إتمام الجزء'}
+          {busy ? '…' : 'تأكيد ختم القرآن'}
         </button>
       </div>
       {error ? <Notice kind="error">{error}</Notice> : done ? <Notice kind="success">{done}</Notice> : null}
