@@ -96,7 +96,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'work.record_past_day': 'تسجيل الأعمال للأيام السابقة',
   'work.close_day': 'إغلاق اليوم',
   'work.correct_closed_day': 'تصحيح يوم مغلق',
-  'juz.confirm_completion': 'تأكيد إتمام الجزء',
+  'juz.confirm_completion': 'تأكيد ختم القرآن',
   'plans.manage': 'إدارة خطط الطلاب',
   'plans.read': 'الاطلاع على الخطط',
   'sync.review': 'مراجعة مرفوضات التطبيق',
