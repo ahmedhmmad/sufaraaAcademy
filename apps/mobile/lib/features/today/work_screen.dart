@@ -14,6 +14,7 @@ import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
 import '../../core/quran.dart';
 import '../../core/sync.dart';
+import '../../core/recording_day.dart';
 import '../../core/save_receipt.dart';
 import '../../core/program_filter.dart';
 import '../../core/work_overlap.dart';
@@ -163,13 +164,23 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   bool _busy = false;
   bool _history = false;
   String? _error;
+  /// العمل القائم الذي رُفض التسجيل فوقه: يظهر مع الرسالة زر تعديله
+  Map<String, dynamic>? _duplicate;
+  late final DaySession _session;
   Future<List<Map<String, dynamic>>>? _past;
+
+  List<_Section> get _sections => [_new, _review, _assignment, _single, _tath];
+
+  /// ما كُتب هنا ولم يُحفظ يخص اليوم المعروض، فلا ينتقل إلى يوم جديد (4:00 فجراً)
+  bool _unsaved() =>
+      _busy || widget.correction != null || _att != null || _missed != null || _note.text.trim().isNotEmpty || _sections.any((s) => s.touched);
 
   void _changed() => setState(() {});
 
   @override
   void initState() {
     super.initState();
+    _session = ref.read(daySessionProvider)..guards.add(_unsaved);
     final payload=widget.correction;
     if(payload!=null){
       final section=[_new,_review,_assignment,_single,_tath].where((s)=>s.kind==payload['p_kind']).firstOrNull;
@@ -221,7 +232,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   @override
   void dispose() {
-    for (final s in [_new, _review, _assignment, _single, _tath]) {
+    _session.guards.remove(_unsaved);
+    for (final s in _sections) {
       s.dispose();
     }
     _note.dispose();
@@ -381,9 +393,10 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
   /// سجل واحد لكل نوع (حفظ، مراجعة، قراءة، تثبيت) للطالب في اليوم (D69): نمنعه هنا بدل أن يُرفض عند الإرسال.
   void _checkNotDuplicate(Map<String, dynamic> student, String kind) {
     if (kind == 'new_assignment') return;
-    final works = (student['work'] as List?)?.cast<Map>() ?? const [];
-    if (works.any((w) => w['kind'] == kind)) {
-      throw _FormError('${workKinds[kind]}: ${ErrorDictionary.instance.messageFor('invalid_state', reason: 'work_already_recorded_today')}');
+    final works = (student['work'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+    final existing = works.where((w) => w['kind'] == kind).firstOrNull;
+    if (existing != null) {
+      throw _FormError('${workKinds[kind]}: ${ErrorDictionary.instance.messageFor('invalid_state', reason: 'work_already_recorded_today')}', existing);
     }
   }
 
@@ -445,6 +458,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final date = ref.read(selectedYmdProvider);
     setState(() {
       _error = null;
+      _duplicate = null;
       _busy = true;
     });
     try {
@@ -627,7 +641,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       final dir = (student['progress'] as Map?)?['direction'] as String?;
       if (synced && before is num && after is num && after - before == (dir == 'desc' ? -1 : 1)) await _celebrate(before.toInt(), after.toInt());
       if (!mounted) return;
-      showToast(context, synced ? 'تم حفظ سجل ${student['name']} بنجاح' : 'حُفظ سجل ${student['name']} على الجهاز، ويُرسل عند الاتصال');
+      final savedFor = arabicDay(parseDate(date)!);
+      showToast(context, synced ? 'تم حفظ سجل ${student['name']} ليوم $savedFor بنجاح' : 'حُفظ سجل ${student['name']} ليوم $savedFor على الجهاز، ويُرسل عند الاتصال');
       if(widget.correction!=null){Navigator.of(context).pop(synced);return;}
       if(!next)_reset();
       if (next) {
@@ -639,7 +654,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         }
       }
     } on _FormError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _duplicate = e.existing;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = ApiError.from(e).message);
     } finally {
@@ -725,7 +745,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       _past = _past?.then((l) => l.where((x) => x['id'] != id).toList());
     });
     unawaited(ref.read(syncProvider.notifier).syncNow().then((_) {
-      if (mounted) setState(() => _past = _loadPast());
+      if (mounted) setState(() { _past = _loadPast(); });
     }));
   }
 
@@ -745,9 +765,20 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   /// بعد التعديل (كـ _afterVoid): موضع الحفظ المقترح يُعاد من الخادم، والسجل السابق يُعاد تحميله بعد وصول التعديل
   void _afterEdit(Map<String, dynamic> w) {
+    // صُحّح السجل القائم: لا تبقى رسالة الرفض ولا ما كُتب لهذا النوع (وما كُتب لنوع آخر يبقى)
+    setState(() {
+      _error = null;
+      _duplicate = null;
+      _appliedStart = null;
+      _appliedTathStart = null;
+      for (final s in _sections.where((s) => s.kind == w['kind'])) {
+        s.clear();
+      }
+      if (!_sections.any((s) => s.touched)) _note.clear();
+    });
     if (w['kind'] == 'new_memorization') setState(() => _serverStart = null);
     unawaited(ref.read(syncProvider.notifier).syncNow().then((_) {
-      if (mounted) setState(() => _past = _loadPast());
+      if (mounted) setState(() { _past = _loadPast(); });
     }));
   }
 
@@ -792,6 +823,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           if (!canRecord) return const AsyncBody.empty('لم يُحدَّد كتاب لهذه الدورة؛ سجّل الحضور وملاحظة المعلم من شاشة الدورة');
           return ListView(padding: const EdgeInsets.fromLTRB(17, 4, 17, 24), children: [
             _Head(student: s),
+            if (!_weekly) ...[const SizedBox(height: 10), _DayLine(date: d!['date'] as String?)],
             const SizedBox(height: 14),
             _Tabs(history: _history, past: _past, onChange: (h) => setState(() => _history = h)),
             const SizedBox(height: 14),
@@ -984,6 +1016,15 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
         ]),
       ],
       if (_error != null) ...[const SizedBox(height: 8), _ErrorBox(_error!)],
+      if (_duplicate case final w?) ...[
+        const SizedBox(height: 8),
+        OutlineBtn(
+          label: 'تعديل السجل القائم',
+          icon: Icons.edit_outlined,
+          height: 46,
+          onPressed: () => _edit(w, ((s['program_info'] as Map?)?['book_pages'] as num?)?.toInt()),
+        ),
+      ],
       if (works.isNotEmpty) ...[
         const SizedBox(height: 18),
         SectionHeading(kicker: 'سجل اليوم', title: 'ما رُصد اليوم', trailing: CountBadge('${works.length}')),
@@ -1181,8 +1222,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 }
 
 class _FormError implements Exception {
-  _FormError(this.message);
+  _FormError(this.message, [this.existing]);
   final String message;
+  final Map<String, dynamic>? existing;
 }
 
 /// رأس الطالب: الحرف والاسم والجزء ونسبة خطته
@@ -1221,6 +1263,23 @@ class _Head extends StatelessWidget {
           ]), style: const TextStyle(color: Brand.inkMuted, fontSize: 13)),
         ]),
       ),
+    ]);
+  }
+}
+
+/// يوم الرصد الذي يُحفظ عليه ما في الشاشة
+class _DayLine extends StatelessWidget {
+  const _DayLine({required this.date});
+  final String? date;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = parseDate(date);
+    if (d == null) return const SizedBox.shrink();
+    return Row(children: [
+      const Icon(Icons.calendar_today_outlined, size: 16, color: Brand.goldText),
+      const SizedBox(width: 6),
+      Flexible(child: Text('يوم الرصد: ${arabicDay(d)}', style: const TextStyle(color: Brand.goldText, fontSize: 13, fontWeight: FontWeight.w700))),
     ]);
   }
 }

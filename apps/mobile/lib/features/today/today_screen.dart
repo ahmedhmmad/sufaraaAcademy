@@ -8,6 +8,7 @@ import '../../core/providers.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../../widgets/night_session.dart';
 
 /// «يومي»: اختيار اليوم ضمن نافذة المركز، وإقرار الحضور (D54)، وبطاقات الحلقات المستحقة والملغاة والمغلقة.
 class TodayScreen extends ConsumerStatefulWidget {
@@ -44,7 +45,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       helpText: 'اختر يوم العمل',
     );
     if (picked != null) {
-      ref.read(selectedDateProvider.notifier).set(picked == today ? null : picked);
+      ref.read(recordingDayProvider.notifier).choose(picked);
     }
   }
 
@@ -98,6 +99,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final locked = d['locked'] == true;
 
     return [
+      if (d['night_remaining'] != null)
+        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 0), sliver: SliverToBoxAdapter(child: NightSessionCard(day: d))),
       if (locked)
         const SliverPadding(
           padding: EdgeInsets.fromLTRB(16, 18, 16, 0),

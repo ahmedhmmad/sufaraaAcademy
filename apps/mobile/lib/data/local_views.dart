@@ -1,5 +1,6 @@
 import '../core/errors.dart';
 import '../core/program_filter.dart';
+import '../core/recording_day.dart';
 import 'outbox_op.dart';
 
 /// العرض على الجهاز (spec/53 §2.1): «يومي» و«الحلقة اليوم» وورقة الاختبار تُبنى من آخر لقطة (teacher_offline_snapshot)
@@ -56,6 +57,28 @@ class LocalViews {
 
   bool _acknowledged(String date) => const ['present', 'excused'].contains(teacherAttendance(date)?['status']);
 
+  /// من بقي رصده في حلقات اليوم اليومية: بلا حضور، أو حاضر بلا عمل ولا نشاط ولا «لم يحفظ/لم يراجع» (والدورة يكفيها الحضور).
+  /// 0 إن لم يُقرّ المعلم بحضوره (لم يبدأ الرصد).
+  int unfinished(String date) {
+    if (!_acknowledged(date)) return 0;
+    var n = 0;
+    for (final c in _circles) {
+      if (_weekly(c) || !_teaches(c, date) || !_scheduled(c, date) || _cancellation(c, date) != null || _closed(c, date)) continue;
+      final day = circleDay(c['id'] as String, date, generatedAt);
+      for (final s in (day['students'] as List).cast<Map<String, dynamic>>()) {
+        if (const ['paused', 'lapsed'].contains(s['attendance_state'])) continue;
+        final a = s['attendance'] as Map?;
+        if (a == null) {
+          n++;
+        } else if (c['type'] != 'course' && a['status'] == 'present' && a['activity'] == null &&
+            ((a['missed'] as List?) ?? const []).isEmpty && ((s['work'] as List?) ?? const []).isEmpty) {
+          n++;
+        }
+      }
+    }
+    return n;
+  }
+
   /// شكل list_teacher_day.
   Map<String, dynamic> teacherDay(String date, DateTime now) {
     final att = teacherAttendance(date);
@@ -86,6 +109,8 @@ class LocalViews {
       'cancelled_circles': cancelled,
       'weekly_circles': weekly,
       'locked': isLocked,
+      // الجلسة عبرت منتصف الليل: ما بقي من رصد يومها (null = ليس كذلك)
+      'night_remaining': date == recordingDay(now) && date != ymd(now) && _acknowledged(date) ? unfinished(date) : null,
       'snapshot_at': snapshot['generated_at'],
     };
   }

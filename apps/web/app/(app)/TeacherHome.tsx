@@ -87,6 +87,7 @@ export function TeacherHome({
   name,
   gender,
   today: workDate,
+  resume = false,
   data,
   nextSession,
   activeMonth,
@@ -103,6 +104,8 @@ export function TeacherHome({
   gender: string | null;
   /** يوم المركز YYYY-MM-DD */
   today: string;
+  /** جلسة رصد عبرت منتصف الليل ولم تكتمل: today يومها */
+  resume?: boolean;
   data: TeacherHomeData;
   nextSession: string | null;
   activeMonth: number;
@@ -121,7 +124,7 @@ export function TeacherHome({
 }) {
   const today = data.circles.filter((c) => c.today);
   // حلقة واحدة اليوم: الدخول إليها مباشرة؛ وأكثر من حلقة: «يومي» وفيه اختيارها
-  const entry = today.length === 1 ? circleHref(today[0]!, '/day') : '/today';
+  const entry = today.length === 1 && !resume ? circleHref(today[0]!, '/day') : '/today';
   const title = gender === 'f' ? 'أستاذة ' : gender === 'm' ? 'أستاذ ' : '';
   const planPct = plan.target > 0 ? Math.round((plan.done / plan.target) * 100) : null;
   const shownReview = review.slice(0, 3);
@@ -192,12 +195,12 @@ export function TeacherHome({
         <span className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[17px] bg-gold-200 text-gold-700 sm:h-16 sm:w-16">{Icon.book('h-7 w-7')}</span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-bold text-gold-700">خطوتك التالية</span>
-          <h2 className="mt-0.5 text-xl font-extrabold text-navy sm:text-2xl">ابدأ حلقة اليوم</h2>
+          <h2 className="mt-0.5 text-xl font-extrabold text-navy sm:text-2xl">{resume ? 'أكمل رصد جلستك' : 'ابدأ حلقة اليوم'}</h2>
         </span>
         {canStart ? (
           <Link prefetch={false} href={entry} className="relative inline-flex h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-navy px-6 text-sm font-bold text-white shadow-lift transition hover:bg-navy-700 sm:w-auto">
             <LinkPending />
-            بدء الحلقة الآن
+            {resume ? 'متابعة الرصد' : 'بدء الحلقة الآن'}
             {Icon.arrow('h-5 w-5')}
           </Link>
         ) : (

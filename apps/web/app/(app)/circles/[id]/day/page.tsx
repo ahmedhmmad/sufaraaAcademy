@@ -10,6 +10,9 @@ import { EntityHero, TabBar } from '@/components/PageKit';
 import { can } from '@/lib/me';
 import { formatQuarters } from '@/lib/quarters';
 import { requireSession } from '@/lib/server/session';
+import { sessionDay } from '@/lib/server/session-day';
+import { recordingDay, requestedDay } from '@/lib/recording-day';
+import { SessionDayKeeper } from '@/components/SessionDayKeeper';
 import { UUID_RE } from '@/lib/uuid';
 import { AttendanceButton } from '../../../today/AttendanceButton';
 import { DayAdmin } from './DayAdmin';
@@ -40,22 +43,24 @@ interface CircleDay {
   students: DayStudent[];
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 /** شاشة الحلقة اليومية (إعادة هيكلة بطلب المالك، spec/32): ترويسة، ونبض الحلقة أعلى الصفحة، وتصفية الطلاب، وأدوات الإدارة مطوية. */
 export default async function CircleDayPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ date?: string; show?: string }>;
+  searchParams: Promise<{ date?: string; show?: string; on?: string }>;
 }) {
   const { id } = await params;
-  const { date, show } = await searchParams;
+  const { date, show, on } = await searchParams;
   if (!UUID_RE.test(id)) notFound();
   const { supabase, me } = await requireSession();
 
-  const { data, error } = await supabase.rpc('list_circle_day', { p_circle: id, p_work_date: date && DATE_RE.test(date) ? date : null });
+  // يوم الجلسة: حتى 4:00 فجراً يبقى رصد المعلم على يوم أمس ما لم يكتمل
+  const current = recordingDay();
+  const picked = requestedDay(date, on, current);
+  const isTeacher = me.memberships.some((m) => m.role === 'teacher');
+  const { data, error } = await supabase.rpc('list_circle_day', { p_circle: id, p_work_date: picked ?? (isTeacher ? await sessionDay(supabase) : null) });
   if (error) {
     if (error.message === 'forbidden' || error.message === 'not_found') notFound();
     throw new Error(error.message);
@@ -107,7 +112,7 @@ export default async function CircleDayPage({
   const worked = day.students.filter((s) => s.work.length).length;
   const week = day.recording_mode === 'weekly' ? (day.week ?? null) : null;
   // spec/115: الدورة الأسبوعية لها شاشتها (الدروس والسورة ثم حضور الأسبوع)، والخادم يحدد أسبوعها
-  const courseWeek = isCourse && week ? await loadCourseWeek(supabase, id, canPast && date && DATE_RE.test(date) ? date : null) : null;
+  const courseWeek = isCourse && week ? await loadCourseWeek(supabase, id, canPast && !on ? picked : null) : null;
   const weekDone = day.students.filter((s) => s.weekly).length;
 
   // تصفية القائمة الطويلة: الكل، أو من بقي، أو من يحتاج متابعة
@@ -118,11 +123,13 @@ export default async function CircleDayPage({
     ['pending', `لم يكتمل (${day.students.filter(pending).length})`],
     ...(isCourse ? [] : [['follow', `يحتاجون متابعة (${day.students.filter(needsFollow).length})`]]),
   ] as [string, string][];
+  const auto = !week && (!date || on) ? `&on=${current}` : '';
   const filter = FILTERS.some(([k]) => k === show) ? show! : 'all';
   const shown = day.students.filter((s) => (filter === 'pending' ? pending(s) : filter === 'follow' ? needsFollow(s) : true));
 
   return (
     <div className="space-y-5">
+      {week ? null : <SessionDayKeeper date={day.date} on={current} />}
       <EntityHero
         compact
         back={{ href: circleHref(day.circle), label: 'صفحة الحلقة' }}
@@ -189,11 +196,11 @@ export default async function CircleDayPage({
       {courseWeek ? (
         <CourseWeekBoard circleId={id} data={courseWeek} center={center?.name ?? ''} teacher={mainName ?? ''} />
       ) : day.students.length && !isCourse ? (
-        <TeacherBoard circleType={day.circle.type} circleId={id} date={day.date} disabled={!open} students={day.students} history={history} starts={starts} canConfirmJuz bulkAttendance={false} week={week} circleActivity={circleActivity} />
+        <TeacherBoard key={day.date} circleType={day.circle.type} circleId={id} date={day.date} disabled={!open} students={day.students} history={history} starts={starts} canConfirmJuz bulkAttendance={false} week={week} circleActivity={circleActivity} />
       ) : day.students.length ? (
         <>
           {open ? <CircleActivity key={circleActivity ?? ''} circleId={id} date={day.date} students={day.students} existing={circleActivity} disabled={!open} /> : null}
-          <TabBar base={circleHref(day.circle, '/day')} tabs={FILTERS.map(([k, l]) => [`${k}&date=${day.date}`, l] as const)} current={`${filter}&date=${day.date}`} label="تصفية الطلاب" param="show" />
+          <TabBar base={circleHref(day.circle, '/day')} tabs={FILTERS.map(([k, l]) => [`${k}&date=${day.date}${auto}`, l] as const)} current={`${filter}&date=${day.date}${auto}`} label="تصفية الطلاب" param="show" />
           <div className="space-y-4">
             {shown.length ? (
               shown.map((s) =>

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,11 +26,14 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
   late final _push = AndroidPush(ref, () => context);
+  /// التطبيق مفتوح عند 4:00 فجراً: ينتقل إلى يوم الرصد الجديد
+  Timer? _dayTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _dayTimer = Timer.periodic(const Duration(minutes: 1), (_) => ref.read(recordingDayProvider.notifier).check());
     // عند الفتح: تسجيل الجهاز ونبضته، ثم إرسال الطابور وتحديث اللقطة (F2). بلا اتصال: يعمل من آخر لقطة.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -44,6 +49,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _dayTimer?.cancel();
     _push.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -52,6 +58,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      ref.read(recordingDayProvider.notifier).check();
       refreshNotifications(ref);
       _push.connect();
       ref.read(syncProvider.notifier).syncNow();

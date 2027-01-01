@@ -154,7 +154,7 @@ export function TeacherBoard({ circleId, circleType, date, disabled, students, h
 
   return (
     <WeekContext.Provider value={week}>
-    <div className="space-y-5">
+    <div className="space-y-5" data-unsaved={dirty || undefined}>
       <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-3 shadow-card lg:flex-row lg:items-center lg:justify-between">
         <label className="relative block w-full lg:w-80">
           <span className="sr-only">بحث عن طالب</span>

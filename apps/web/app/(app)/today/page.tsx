@@ -2,10 +2,13 @@ import { KindTag } from '@/components/CircleKind';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { EntityHero, TabBar } from '@/components/PageKit';
-import { Badge, Card, Notice } from '@/components/ui';
+import { Badge, btnGhost, Card, Notice } from '@/components/ui';
 import { reportStarts } from '@/lib/server/report-starts';
 import { loadWorkHistory } from '@/lib/server/work-history';
 import { requireSession } from '@/lib/server/session';
+import { sessionDay } from '@/lib/server/session-day';
+import { DAY_CUTOFF_HOUR, isNight, recordingDay, requestedDay } from '@/lib/recording-day';
+import { SessionDayKeeper } from '@/components/SessionDayKeeper';
 import { circleLabel } from '@/lib/circle-label';
 import { circleHref } from '@/lib/circle-href';
 import { CourseWeekBoard, loadCourseWeek, type CourseWeekData } from '../circles/[id]/day/CourseWeekBoard';
@@ -45,12 +48,14 @@ interface CircleDay {
 }
 
 /** شاشة «يومي» للمعلم (إعادة هيكلة بطلب المالك، spec/32): ترويسة بالتاريخ، وخطوات اليوم، ومؤشرات الحلقة، ثم لوحة التسجيل كما هي. */
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ circle?: string; date?: string }> }) {
-  const { circle, date } = await searchParams;
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ circle?: string; date?: string; on?: string }> }) {
+  const { circle, date, on } = await searchParams;
   const fetchedAt = Date.now();
   const { supabase, me } = await requireSession();
   if (!me.memberships.some((m) => m.role === 'teacher')) notFound();
-  const requestedDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+  // يوم الجلسة: حتى 4:00 فجراً يبقى الرصد على يوم أمس ما لم يكتمل
+  const current = recordingDay();
+  const requestedDate = requestedDay(date, on, current) ?? (await sessionDay(supabase));
   const loadBoard = (id: string, workDate: string) =>
     supabase.rpc('list_circle_day', { p_circle: id, p_work_date: workDate });
   // The board RPC checks circle access and teacher attendance itself.
@@ -102,6 +107,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const isCourse = active?.type === 'course';
   const dateLabel = new Date(day.date).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const isToday = day.date === day.today;
+  // المضي في جلسة عبرت منتصف الليل
+  const night = isNight(current, day.today) && day.date === current && day.work_enabled;
+  const todayLabel = new Date(day.today).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' });
+  // تاريخ وُضع تلقائياً يسقط ببداية يوم رصد جديد؛ واختيار المعلم لتاريخ يبقى
+  const auto = !date || on ? `&on=${current}` : '';
 
   // أرقام اليوم للحلقة المختارة
   const students = board?.students ?? [];
@@ -118,6 +128,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-5">
       <RefreshStalePrefetch key={`${day.date}/${active?.id ?? ''}`} fetchedAt={fetchedAt} />
+      <SessionDayKeeper date={day.date} on={current} />
       <EntityHero
         back={{ href: '/', label: 'الرئيسية' }}
         title={activeWeekly ? 'تسجيل أسبوع الدورة' : isCourse ? 'حضور الدورة اليومي' : 'الحفظ والمراجعة اليومية'}
@@ -126,7 +137,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             {active ? <KindTag type={active.type} /> : null}
             <span>المعلم: {me.profile.full_name}</span>
             <span>{dateLabel}</span>
-            {!isToday ? <span className="font-bold text-gold-300">تسجيل ليوم سابق</span> : null}
+            {!isToday && !night ? <span className="font-bold text-gold-300">تسجيل ليوم سابق</span> : null}
           </>
         }
         actions={
@@ -135,6 +146,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
         }
       />
+
+      {night ? (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold bg-gold-soft p-4" aria-label="جلسة بعد منتصف الليل">
+          <p className="text-sm text-ink">
+            <b className="text-navy">تُكمل رصد {dateLabel}.</b> ما تسجّله يُحفظ على هذا اليوم حتى {DAY_CUTOFF_HOUR}:00 فجراً.
+          </p>
+          <Link href={`/today?date=${day.today}&on=${current}`} className={btnGhost}>ابدأ {todayLabel}</Link>
+        </section>
+      ) : null}
 
       {weekly.length ? (
         <section className="space-y-2 rounded-2xl border border-gold/40 bg-gold-soft p-4" aria-label="الرصد الأسبوعي">
@@ -171,7 +191,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       ) : null}
 
       {day.circles.length > 1 ? (
-        <TabBar base="/today" tabs={day.circles.map((c) => [`${c.id}&date=${day.date}`, circleLabel(c.name, c.note)] as const)} current={`${active?.id}&date=${day.date}`} label="حلقاتي" param="circle" prefetch={day.work_enabled && day.circles.length <= 4 ? true : undefined} />
+        <TabBar base="/today" tabs={day.circles.map((c) => [`${c.id}&date=${day.date}${auto}`, circleLabel(c.name, c.note)] as const)} current={`${active?.id}&date=${day.date}${auto}`} label="حلقاتي" param="circle" prefetch={day.work_enabled && day.circles.length <= 4 ? true : undefined} />
       ) : null}
 
       {!day.circles.length ? (
@@ -197,7 +217,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <>
           {board.closed ? <Notice>اليوم أُغلق إدارياً: التسجيل والتعديل فيه للإدارة فقط.</Notice> : null}
           {!board.scheduled || board.cancelled ? <Notice>لا تُسجَّل أعمال: الحلقة {board.cancelled ? 'لم تنعقد' : 'غير مجدولة'} في هذا اليوم.</Notice> : null}
-          <TeacherBoard key={active!.id} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} starts={starts} />
+          <TeacherBoard key={`${active!.id}/${board.date}`} circleType={active!.type} circleId={active!.id} date={board.date} disabled={board.closed || !board.scheduled || board.cancelled} students={board.students} history={history} starts={starts} />
           {board.students.length ? (
             <div className="flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-card">
               <span className="text-sm text-ink-muted">بعد الانتهاء من التسجيل:</span>
