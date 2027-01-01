@@ -8,6 +8,7 @@ comment on column public.student_progress.direction_set is 'ضُبط الاتج�
 
 -- هل يدل الرصد على الحفظ من الناس صعوداً؟ الانتقالات بين السور: النازلة في رقم السورة أكثر من الصاعدة.
 -- والدوران عند طرفي المصحف (الناس ← الفاتحة والعكس) ليس دليلاً. ومن لم يُرصد له إلا الناس فقد بدأ منها.
+-- ولا يُقبل الاستنتاج إن زاد الأجزاء المتمَّة بلا سند: مع أجزاء مصرَّح بها يُقبل إن كان أقرب إليها، وبدونها إن لم يزد العدد.
 create function private.work_suggests_desc(p_student uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   with r as (
@@ -25,7 +26,15 @@ language sql stable security definer set search_path = '' as $$
            min(surah) lo
       from p
   )
-  select coalesce(down > up or (down = 0 and up = 0 and lo = 114), false) from n
+  , x as (
+    select jsonb_array_length(private.position_progress('asc', 1, l.pos) -> 'completed') a,
+           jsonb_array_length(private.position_progress('desc', 30, l.pos) -> 'completed') z,
+           (select nullif(d.memorized_juz, 0) from public.student_details d where d.student_id = p_student) decl
+      from (select private.student_last_idx(p_student) pos) l
+  )
+  select coalesce((n.down > n.up or (n.down = 0 and n.up = 0 and n.lo = 114))
+                  and case when x.decl is null then x.z <= x.a else abs(x.decl - x.z) < abs(x.decl - x.a) end, false)
+    from n, x
 $$;
 revoke all on function private.work_suggests_desc(uuid) from public, anon, authenticated;
 
