@@ -148,6 +148,14 @@ class Quran {
     return end == totalAyahs ? 1 : end + 1;
   }
 
+  /// الختم (مطابق لـ khatmReached في الويب): الآية التالية تعود إلى بداية تسلسل الطالب وجزؤه الأخير مكتمل، فلا حفظ تالياً
+  bool khatmReached(int? next, Map<String, dynamic>? progress) {
+    final done = (progress?['quarters_in_current_juz'] as num?), limit = (progress?['juz_limit_quarters'] as num?);
+    if (next == null || done == null || limit == null || done < limit) return false;
+    final dir = progress!['direction'] as String?;
+    return next == juzEntryIdx((progress['start_juz'] as num?)?.toInt() ?? (dir == 'desc' ? 30 : 1), dir);
+  }
+
   /// أول الجزء بلا سجل: من الفاتحة أوله، ومن الناس أول آخر سورة فيه
   int juzEntryIdx(int juz, String? direction) {
     final start = juzStart[juz - 1];

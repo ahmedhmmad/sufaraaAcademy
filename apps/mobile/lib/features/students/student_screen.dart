@@ -116,7 +116,7 @@ class StudentScreen extends ConsumerWidget {
         CardBox(
           color: Brand.goldSoft,
           child: Text(
-            'بلغ حد الجزء ${progress!['current_juz']}: يحتاج تأكيد الإتمام من شاشة تسجيل الحفظ.',
+            'بلغ نهاية آخر جزء في حفظه: يحتاج تأكيد ختم القرآن من شاشة تسجيل الحفظ.',
             style: const TextStyle(color: Brand.navy, fontWeight: FontWeight.w700),
           ),
         ),

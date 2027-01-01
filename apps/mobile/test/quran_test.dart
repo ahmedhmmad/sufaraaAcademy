@@ -51,6 +51,17 @@ void main() {
     expect(formatPages(1.5), '1.5');
   });
 
+  test('الختم: لا حفظ تالياً بعد آخر التسلسل، ومن بدأ من وسطه يُكمل (كالويب)', () {
+    bool k(int s, int a, String dir, int start, [int done = 80]) => q.khatmReached(
+        q.nextAyahIdx(q.index(s, a)!, dir), {'direction': dir, 'start_juz': start, 'quarters_in_current_juz': done, 'juz_limit_quarters': 80});
+    expect(k(1, 7, 'desc', 30), true);
+    expect(k(114, 6, 'asc', 1), true);
+    expect(k(114, 6, 'asc', 26), false);
+    expect(k(1, 6, 'desc', 30), false);
+    expect(k(1, 7, 'desc', 30, 40), false);
+    expect(q.khatmReached(null, null), false);
+  });
+
   test('الموضع التالي في اتجاه الطالب (D161، أمثلة المالك كالويب والخادم)', () {
     String? pos(int? i) => i == null ? null : '${q.positionOf(i)!.surah.name} ${q.positionOf(i)!.ayah}';
     expect(pos(q.nextAyahIdx(q.index(79, 46)!, 'desc')), 'النبأ 1');
