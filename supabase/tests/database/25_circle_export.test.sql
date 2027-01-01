@@ -135,7 +135,7 @@ select is((select j ->> 'time' from h), 'بعد العصر', 'وقت التحف�
 select is((select j -> 'center' ->> 'name' from h), 'مركز أ', 'اسم المركز');
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'from_idx')::int from h), 1, 'من: أول موضع حفظ في الشهر');
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'to_idx')::int from h), 20, 'إلى: آخر موضع حفظ (الملغى لا يُعدّ)');
-select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'new_quarters')::numeric from h), 10::numeric, 'صفحات الحفظ بالأرباع (الملغى لا يُعدّ)');
+select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'new_quarters')::numeric from h), 11::numeric, 'صفحات الحفظ بالأرباع: الفرق من الفاتحة 1 إلى البقرة 13 (D312)، والملغى لا يُعدّ');
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'review_quarters')::numeric from h), 8::numeric, 'المراجعة');
 select is((select (pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'attendance_days')::int from h), 4, 'أيام الحضور: المتأخر والمعذور يُحفظان حاضراً (D185)');
 select is((select pg_temp.row_of(j, '51000000-0000-0000-0000-000000000001') ->> 'notes' from h), 'ممتاز ومتقن', 'الملاحظات من التقرير الشهري');
