@@ -48,6 +48,12 @@ describe('ملاحظات التقارير القديمة المنظَّمة', ()
     expect(derivedMemorizedJuz(desc!)).toBeLessThanOrEqual(2); // وصل إلى الجزء 29: أتمّ الجزء 30
     expect(asc?.descending).toBe(false);
   });
+  it('نطاق في جزء عمّ لا يُعرف اتجاهه لا يُحسب 29 جزءاً', () => {
+    expect(derivedMemorizedJuz(parseNotesRange('من النبأ 1 إلى النبأ 20')!)).toBeNull();
+    expect(derivedMemorizedJuz(parseNotesRange('آخر ما وصل إليه: الفيل 5')!)).toBeNull();
+    expect(derivedMemorizedJuz(parseNotesRange('من الناس 1 إلى الشمس 15')!)).toBe(0);
+    expect(derivedMemorizedJuz(parseNotesRange('من الملك 1 إلى النبأ 20')!)).toBe(29);
+  });
 });
 
 describe('صيغة نموذج تقرير المعلمين (أكتوبر 2026)', () => {
