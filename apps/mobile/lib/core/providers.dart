@@ -12,6 +12,7 @@ import 'errors.dart';
 import 'local_store.dart';
 import 'profile_gate.dart';
 import 'push_channel.dart';
+import 'recording_day.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
 
@@ -64,15 +65,6 @@ final cachedProfileProvider = FutureProvider<Map<String, dynamic>?>((ref) async 
   }
 });
 
-/// يوم المعلم للتاريخ المختار (null = اليوم بتوقيت المركز، يحدده الخادم).
-class SelectedDate extends Notifier<DateTime?> {
-  @override
-  DateTime? build() => null;
-  void set(DateTime? d) => state = d;
-}
-
-final selectedDateProvider = NotifierProvider<SelectedDate, DateTime?>(SelectedDate.new);
-
 /// المستخدم الداخل: لا يتغير بتجديد التوكن، فلا يُعاد فتح القاعدة.
 final currentUidProvider = Provider<String?>((ref) {
   ref.watch(authStateProvider);
@@ -107,12 +99,48 @@ final localViewsProvider = FutureProvider<LocalViews>((ref) async {
   return LocalViews(snap, await store.ops());
 });
 
-/// اليوم المعروض بصيغة الخادم: المختار، أو اليوم على الجهاز.
-final selectedYmdProvider = Provider<String>((ref) => ymd(ref.watch(selectedDateProvider) ?? DateTime.now()));
+/// الساعة (تُستبدل في الاختبارات)
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+final daySessionProvider = Provider<DaySession>((ref) => DaySession());
+
+/// يوم الرصد: يثبت على اليوم الذي بدأت فيه الجلسة حتى 4:00 فجراً، وإن فُتح التطبيق ليلاً فأمس ما دام رصده لم يكتمل.
+class RecordingDay extends Notifier<String> {
+  @override
+  String build() {
+    final now = ref.watch(clockProvider)();
+    final views = ref.watch(localViewsProvider).value;
+    final session = ref.watch(daySessionProvider);
+    final current = recordingDay(now);
+    if (session.shown != null && (session.current == current || session.unsaved)) return session.shown!;
+    if (views == null) return ymd(now); // لا لقطة بعد: لا يُثبَّت يوم
+    session.current = current;
+    return session.shown = views.unfinished(current) > 0 ? current : ymd(now);
+  }
+
+  /// اختيار المعلم؛ يسقط ببداية يوم رصد جديد
+  void choose(DateTime date) {
+    final session = ref.read(daySessionProvider);
+    session.current = recordingDay(ref.read(clockProvider)());
+    state = session.shown = ymd(date);
+  }
+
+  /// عند عودة التطبيق وكل دقيقة: هل بدأ يوم رصد جديد؟
+  void check() {
+    final session = ref.read(daySessionProvider);
+    if (session.shown == null || session.current == recordingDay(ref.read(clockProvider)()) || session.unsaved) return;
+    ref.invalidateSelf();
+  }
+}
+
+final recordingDayProvider = NotifierProvider<RecordingDay, String>(RecordingDay.new);
+
+/// اليوم المعروض بصيغة الخادم.
+final selectedYmdProvider = Provider<String>((ref) => ref.watch(recordingDayProvider));
 
 final teacherDayProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final views = await ref.watch(localViewsProvider.future);
-  final day = views.teacherDay(ref.watch(selectedYmdProvider), DateTime.now());
+  final day = views.teacherDay(ref.watch(selectedYmdProvider), ref.watch(clockProvider)());
   final circles = day['circles'] as List?;
   if (circles != null && circles.isNotEmpty && day['work_enabled'] == true) {
     final id = circles.first['id'] as String;
@@ -123,7 +151,7 @@ final teacherDayProvider = FutureProvider<Map<String, dynamic>>((ref) async {
 
 final circleDayProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, circleId) async {
   final views = await ref.watch(localViewsProvider.future);
-  return views.circleDay(circleId, ref.watch(selectedYmdProvider), DateTime.now());
+  return views.circleDay(circleId, ref.watch(selectedYmdProvider), ref.watch(clockProvider)());
 });
 
 final examsToScoreProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {

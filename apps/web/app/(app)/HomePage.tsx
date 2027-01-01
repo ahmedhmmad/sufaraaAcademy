@@ -1,4 +1,5 @@
 import { getTeachingKinds } from '@/lib/server/teaching-kinds';
+import { sessionDay } from '@/lib/server/session-day';
 import { Suspense } from 'react';
 import { KindTag, kindStripe } from '@/components/CircleKind';
 import Link from 'next/link';
@@ -103,12 +104,14 @@ async function StaffDashboard({ session }: { session: Session }) {
   const dow = isoDow(now);
   const dateIso = isoDate(now);
   const isTeacher = me.memberships.some((m) => m.role === 'teacher');
+  // جلسة رصد عبرت منتصف الليل: الرئيسية على يومها، فلا يُسجَّل حضور اليوم الجديد بدل إكمالها
+  const openDay = isTeacher ? await sessionDay(supabase, now) : null;
 
   // المعلم وحده (لا مشرف ولا إدارة): شاشته الرئيسية (D149، spec/62)
   if (isTeacher && !isAttendanceManager(me)) {
     const [home, td, pend, alerts, progress, overview] = await Promise.all([
       supabase.rpc('teacher_home'),
-      supabase.rpc('list_teacher_day'),
+      supabase.rpc('list_teacher_day', { p_date: openDay }),
       getPendingTasks(supabase),
       supabase.rpc('teacher_plan_alerts'),
       supabase.rpc('teacher_plan_progress'),
@@ -134,6 +137,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         name={me.profile.full_name}
         gender={me.profile.gender}
         today={workDate}
+        resume={!!openDay}
         data={homeData}
         nextSession={next}
         activeMonth={Number((overview.data as { active_month: number }).active_month)}
@@ -182,7 +186,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     ]),
     showCircles ? loadCirclesToday(supabase, dow, dateIso, true, centerIds)
       : templatePromise.then(template => loadCirclesToday(supabase, dow, dateIso, template !== 'figma', centerIds)),
-    isTeacher ? supabase.rpc('list_teacher_day') : { data: null },
+    isTeacher ? supabase.rpc('list_teacher_day', { p_date: openDay }) : { data: null },
     isTeacher ? supabase.rpc('list_teacher_attendance', { p_user: me.profile.id, p_from: from, p_to: dateIso }) : { data: null },
     getPendingTasks(supabase),
     manager ? loadCenterOverview(supabase) : [],

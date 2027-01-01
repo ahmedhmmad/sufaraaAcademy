@@ -10,6 +10,7 @@ import '../../core/sync.dart';
 import '../../core/texts.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import '../../widgets/night_session.dart';
 import '../circles/open_circle_screen.dart' show openCircleOptionsProvider;
 import '../shell/top_bar.dart';
 
@@ -62,6 +63,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             loading: () => const SizedBox(height: 220, child: AsyncBody.loading()),
             error: (e, _) => SizedBox(height: 260, child: AsyncBody.error(e, onRetry: () => ref.read(syncProvider.notifier).syncNow(force: true))),
             data: (d) => Column(children: [
+              NightSessionCard(day: d),
               _Welcome(
                 name: profile['full_name'] as String? ?? '',
                 gender: profile['gender'] as String?,

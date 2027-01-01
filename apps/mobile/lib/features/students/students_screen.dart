@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors.dart';
 import '../../core/providers.dart';
 import '../../core/texts.dart';
-import '../../data/outbox_op.dart' show ymd;
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import '../home/home_screen.dart' show StudentAvatar;
@@ -279,7 +278,7 @@ class _GuardianButtonState extends ConsumerState<GuardianButton> {
     try {
       final daily = widget.dailyCircle;
       if (daily != null) {
-        await ref.read(apiProvider).queueGuardianSummary(widget.studentId, daily, ymd(DateTime.now()));
+        await ref.read(apiProvider).queueGuardianSummary(widget.studentId, daily, ref.read(selectedYmdProvider));
         if (mounted) showToast(context, 'سيُرسل التقرير اليومي لولي الأمر من رقم الأكاديمية (إن سُجّل له حضور أو حفظ اليوم)');
         return;
       }

@@ -7,6 +7,7 @@ import '../../core/errors.dart';
 import '../../core/mobile_health.dart';
 import '../../core/offline_actions.dart';
 import '../../core/providers.dart';
+import '../../core/recording_day.dart';
 import '../../core/sync.dart';
 import '../../data/api.dart';
 import '../../theme/brand.dart';
@@ -64,6 +65,22 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   bool _courseDirty = false;
 
   bool get _dirty => _pending.isNotEmpty || _pendingWeek.isNotEmpty || _courseDirty;
+
+  /// ما لم يُحفظ يخص اليوم المعروض، فلا ينتقل إلى يوم جديد (4:00 فجراً)
+  late final DaySession _session;
+  bool _unsaved() => _dirty || _saving;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = ref.read(daySessionProvider)..guards.add(_unsaved);
+  }
+
+  @override
+  void dispose() {
+    _session.guards.remove(_unsaved);
+    super.dispose();
+  }
 
   (int, int)? _weekOf(Map<String, dynamic> s) {
     final p = _pendingWeek[s['student_id']];
