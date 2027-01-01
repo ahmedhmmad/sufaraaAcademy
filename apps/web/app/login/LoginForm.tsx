@@ -92,7 +92,7 @@ export function LoginForm({ target }: { target: ReturnType<typeof loginDestinati
   }
 
   return (
-    <form method="post" onSubmit={onSubmit} className="space-y-4" noValidate>
+    <form method="post" onSubmit={onSubmit} className="space-y-3" noValidate>
       <div>
         <label htmlFor="identifier" className="mb-1 block text-sm font-medium text-ink">
           رقم الهوية أو اسم المستخدم أو الجوال أو البريد
