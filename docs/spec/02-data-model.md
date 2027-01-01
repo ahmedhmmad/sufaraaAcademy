@@ -250,6 +250,7 @@ erDiagram
 - `monthly_reports.activities jsonb`: لقطة فعاليات الشهر عند الاعتماد (مشغّل `trg_snapshot_activities`).
 - `monthly_reports.sheet_unsaved jsonb` (D303): من لم يُحفظ من ملف المعلم `[{id, row, name|null, student_id|null, reason, file_name, at}]`؛ المربوط بطالب بلا اسم.
 - `monthly_reports.reopened_at` و`reopened_by` و`reopen_reason` (D295): آخر إلغاء اعتماد وسببه.
+- `monthly_reports.submitted_at/by` (آخر إرسال قائم)، و`returned_at/by` و`return_reason` (آخر إعادة)، و`ready_notified_at` (D314). و`monthly_report_reminders` (`circle_id`, `period`, `user_id`, `whatsapp`, `sent_by`, `sent_at`): تذكيرات من لم يُرسل، بلا قراءة مباشرة.
 
 ## إضافة 2026-11-21 (D142): كتاب الدورة
 - `hifz_programs.course_program_id uuid unique` → `programs(id)`: برنامج «كتاب» يمثّل كتاب دورة الكتالوج (غير نشط في قوائم برامج التحفيظ). وتسجيلات طلاب الدورة (`enrollments.program`) تحمل رمزه، فتسجيلات القراءة (`student_work.kind = reading`) وتقدمها (`student_program_progress`) كما في برامج التحفيظ ذات الكتاب.

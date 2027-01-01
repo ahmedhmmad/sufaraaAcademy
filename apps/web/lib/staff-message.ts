@@ -47,6 +47,9 @@ function block(i: StaffWaItem, base: string): string {
         return [`بانتظار اعتمادك: ${i.title}`, null, 'يُرجى الدخول إلى الموقع ومراجعة الطلب:'];
       case 'course_request_approved':
         return [`اعتُمدت دورة جديدة: ${i.title}`, null, 'للعلم والمتابعة:'];
+      // spec/141: العنوان نص التذكير باسم الحلقة وشهرها
+      case 'monthly_report_reminder':
+        return [`تذكير: ${i.title}`, null, 'يُرجى الدخول إلى الموقع ومراجعته:'];
       default:
         return [where, null, 'التفاصيل في الموقع:'];
     }

@@ -82,6 +82,8 @@ void main() {
     expect(notificationRoute('/requests/051bf42e-a159-4f35-834a-47fc55985c21'), '/requests/051bf42e-a159-4f35-834a-47fc55985c21');
     expect(notificationRoute('//other.example/requests'), isNull);
     expect(notificationRoute('/unknown'), isNull);
+    expect(notificationRoute('/reports/monthly/051bf42e-a159-4f35-834a-47fc55985c21'), '/report/051bf42e-a159-4f35-834a-47fc55985c21');
+    expect(notificationRoute('/reports/monthly?m=2026-12&t=hifz'), '/reports');
     expect(notificationRoute(null), isNull);
   });
 }

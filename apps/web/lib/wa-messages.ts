@@ -80,9 +80,9 @@ export const missedShown = (list: MissedTeacher[], state: MissedState | '', cent
 export const autoSelected = (list: MissedTeacher[], state: MissedState | '' = '', center = '', now = Date.now()) =>
   new Set(missedShown(list, state, center).filter((t) => t.state !== 'no_schedule' && !recentlyReminded(t.reminded_at, now)).map((t) => t.user_id));
 
-export type Source = 'manual' | 'letters' | 'exams' | 'summary' | 'learning';
+export type Source = 'manual' | 'letters' | 'exams' | 'reports' | 'summary' | 'learning';
 export const SOURCE_LABEL: Record<Source, string> = {
-  manual: 'مرسلة من هنا', letters: 'الكتب والمحاضر', exams: 'الاختبارات والشهادات', summary: 'ملخص تقدم الطالب', learning: 'التعلّم الإلكتروني',
+  manual: 'مرسلة من هنا', letters: 'الكتب والمحاضر', exams: 'الاختبارات والشهادات', reports: 'تذكير التقرير الشهري', summary: 'ملخص تقدم الطالب', learning: 'التعلّم الإلكتروني',
 };
 export const STATUS_FILTER = { sent: 'أُرسلت أو وصلت', waiting: 'في الانتظار', failed: 'لم تُرسل', opened: 'فُتحت في واتساب', cancelled: 'أُلغيت' } as const;
 export type StatusFilter = keyof typeof STATUS_FILTER;

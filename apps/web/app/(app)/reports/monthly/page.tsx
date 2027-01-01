@@ -11,7 +11,9 @@ import { Kpi } from '@/components/PageKit';
 import { formatQuarters } from '@/lib/quarters';
 import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
+import { isUnsent, STATE_LABEL, type ReportStatus } from '@/lib/month-reports';
 import { MonthlyBuild } from './MonthlyBuild';
+import { UnsentReports } from './UnsentReports';
 
 const exportChunkDir = 'static/chunks/app/(app)/reports/export';
 async function exportScript() {
@@ -30,6 +32,13 @@ interface ReportRow {
   center: string;
   circle_type: string;
   students: number;
+  submitted_at: string | null;
+  returned: boolean;
+}
+
+function StateBadge({ r }: { r: ReportRow }) {
+  const s = STATE_LABEL[r.status === 'approved' ? 'approved' : r.submitted_at ? 'submitted' : r.returned ? 'returned' : 'draft'];
+  return <Badge tone={s.tone}>{s.label}</Badge>;
 }
 
 /**
@@ -40,11 +49,13 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
   const [sp, script] = await Promise.all([searchParams, exportScript()]);
   const { supabase } = await requireSession();
   const month = sp.m && /^\d{4}-\d{2}$/.test(sp.m) ? `${sp.m}-01` : `${new Date().toISOString().slice(0, 7)}-01`;
-  const [{ data: reports }, { data: circles }] = await checkedAll([
+  const [{ data: reports }, { data: statusRows }] = await checkedAll([
     supabase.rpc('list_monthly_reports', { p_center: null, p_period: month }),
-    supabase.from('circles').select('id, name, type, centers(name)').eq('active', true).order('name'),
+    supabase.rpc('monthly_report_status', { p_period: month }),
   ]);
   const all = (reports ?? []) as ReportRow[];
+  // spec/141: المتابعة على الحلقات لا على المسودات، فما لم يُعدّ تقريره يظهر أيضاً
+  const states = (statusRows ?? []) as ReportStatus[];
   const ids = all.map((r) => r.id);
   const { data: rows } = ids.length ? await supabase.from('monthly_report_rows').select('report_id, new_quarters, review_quarters').in('report_id', ids).limit(20000) : { data: [] as { report_id: string; new_quarters: number; review_quarters: number }[] };
   const sums = new Map<string, { n: number; r: number }>();
@@ -69,18 +80,21 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
     else o.tb += Number(w.quarters);
     other.set(w.circle_id, o);
   }
-  const centerNames = [...new Set([...all.map((r) => r.center), ...(circles ?? []).map((c) => (c.centers as unknown as { name: string } | null)?.name ?? '')].filter(Boolean))].sort();
+  const centerNames = [...new Set([...all.map((r) => r.center), ...states.map((c) => c.center)].filter(Boolean))].sort();
   // حلقات التحفيظ والدورات لا تُخلط، والمؤشرات كلها تتبع المركز والنوع المختارين (تعديل D284)
-  const type = pickKind(sp.t, [...all.map((r) => r.circle_type), ...(circles ?? []).map((c) => c.type)]);
+  const type = pickKind(sp.t, [...all.map((r) => r.circle_type), ...states.map((c) => c.circle_type)]);
   const course = type === 'course';
   const keep = (center: string, kind: string) => (!sp.c || center === sp.c) && kind === type;
   const shown = all.filter((r) => keep(r.center, r.circle_type));
   const count = (kind: string) => all.filter((r) => (!sp.c || r.center === sp.c) && r.circle_type === kind).length;
-  const haveIds = new Set(all.map((r) => r.circle_id));
-  const missing = (circles ?? []).filter((c) => !haveIds.has(c.id) && keep((c.centers as unknown as { name: string } | null)?.name ?? '', c.type));
+  const mineStates = states.filter((r) => keep(r.center, r.circle_type));
+  const missing = mineStates.filter((r) => !r.report_id);
+  const unsent = mineStates.filter((r) => isUnsent(r.state));
+  const noRecords = mineStates.filter((r) => r.state === 'no_records');
   const drafts = shown.filter((r) => r.status !== 'approved');
+  const submitted = drafts.filter((r) => r.submitted_at);
   const approved = shown.filter((r) => r.status === 'approved');
-  const list = sp.status === 'draft' ? drafts : sp.status === 'approved' ? approved : shown;
+  const list = sp.status === 'submitted' ? submitted : sp.status === 'unsent' ? drafts.filter((r) => !r.submitted_at) : sp.status === 'draft' ? drafts : sp.status === 'approved' ? approved : shown;
   const label = new Date(`${month}T00:00:00Z`).toLocaleDateString('ar-EG', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const m = month.slice(0, 7);
   const byCenter = new Map<string, ReportRow[]>();
@@ -96,7 +110,7 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
   return (
     <div className="space-y-6">
       {script && <link rel="preload" as="script" href={script} />}
-      <ListHeader title={`التقارير الشهرية · ${label}`} subtitle="تُبنى من أعمال الطلاب وحضورهم، ثم يضيف المعلم ملاحظاته وتعتمدها الإدارة" />
+      <ListHeader title={`التقارير الشهرية · ${label}`} subtitle="تُبنى من أعمال الطلاب وحضورهم، ثم يراجعها المعلم ويرسلها، ويعتمدها مشرف المركز" />
 
       <KindTabs base="/reports/monthly" query={{ m, c: sp.c, status: sp.status }} current={type} counts={{ hifz: count('hifz'), course: count('course') }} />
 
@@ -118,14 +132,22 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {pick('', <Kpi label="تقارير الشهر" value={shown.length} unit={`من ${shown.length + missing.length} ${course ? 'دورة' : 'حلقة'}`} icon="clipboard" accent="navy" />)}
-        {pick('draft', <Kpi label="مسودات بانتظار الاعتماد" value={drafts.length} hint={drafts.length ? 'اضغط لعرضها' : 'لا مسودات'} icon="alert" accent="gold" />)}
+        {pick('unsent', <Kpi label="لم يُرسلها المعلم" value={unsent.length} hint={noRecords.length ? `وبلا تسجيلات: ${noRecords.length}` : unsent.length ? 'اضغط لعرضها والتذكير بها' : 'أُرسلت كلها'} icon="alert" accent="info" />)}
+        {pick('submitted', <Kpi label="تنتظر الاعتماد" value={submitted.length} hint={submitted.length ? 'اضغط لعرضها' : 'لا شيء ينتظر'} icon="clipboard" accent="gold" />)}
         {pick('approved', <Kpi label="معتمدة" value={approved.length} icon="check" accent="green" />)}
-        <a href="#missing" className="block h-full">
-          <Kpi label={course ? 'دورات بلا تقرير' : 'حلقات بلا تقرير'} value={missing.length} hint={missing.length ? 'أعدّ تقاريرها من الأسفل' : course ? 'لكل دورة تقرير' : 'لكل حلقة تقرير'} icon="book" accent="info" />
-        </a>
       </div>
 
-      {list.length ? (
+      {sp.status === 'unsent' && unsent.length + noRecords.length > 0 ? (
+        <section id="unsent" className="space-y-3">
+          <div className="border-b-2 border-gold/60 pb-2">
+            <h2 className="text-lg font-extrabold text-navy">لم تصل للاعتماد</h2>
+            <p className="text-sm text-ink-muted">حدّد من تريد تذكيره. وما لا تسجيلات له في الشهر لا يُعدّ له تقرير، ولا يمنع اكتمال المركز.</p>
+          </div>
+          <UnsentReports key={`${m}|${type}|${sp.c ?? ''}`} month={month} course={course} rows={[...unsent, ...noRecords]} />
+        </section>
+      ) : null}
+
+      {sp.status === 'unsent' ? (unsent.length || noRecords.length ? null : <Empty>أُرسلت كل التقارير في هذا العرض.</Empty>) : list.length ? (
         <DataTable head={[course ? 'الدورة' : 'الحلقة', 'الطلاب', 'الحفظ', 'المراجعة', 'القراءة', 'التثبيت', 'الحالة', '']}>
           {[...byCenter.entries()].map(([center, rs]) => (
             <Fragment key={center}>
@@ -145,9 +167,9 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
                     <td className={`${cell} font-bold tabular-nums text-ok-fg`}>{formatQuarters(s?.r ?? 0)}</td>
                     <td className={`${cell} font-bold tabular-nums text-navy`}>{formatQuarters(o?.rd ?? 0)}</td>
                     <td className={`${cell} font-bold tabular-nums text-navy`}>{formatQuarters(o?.tb ?? 0)}</td>
-                    <td className={cell}><Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{r.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge></td>
+                    <td className={cell}><StateBadge r={r} /></td>
                     <td className={cell}>
-                      <Link prefetch={false} href={`/reports/monthly/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">{r.status === 'approved' ? 'عرض' : 'مراجعة واعتماد'}</Link>
+                      <Link prefetch={false} href={`/reports/monthly/${r.id}`} className="text-xs font-bold text-gold-700 hover:underline">{r.status === 'approved' ? 'عرض' : 'مراجعة'}</Link>
                     </td>
                   </tr>
                 );
@@ -165,7 +187,7 @@ export default async function MonthlyReportsPage({ searchParams }: { searchParam
           <p className="text-sm text-ink-muted">{missing.length ? `${course ? 'دورات' : 'حلقات'} بلا تقرير في ${label}: ${missing.length}` : course ? 'لكل الدورات تقارير هذا الشهر' : 'لكل الحلقات تقارير هذا الشهر'}</p>
         </div>
         {missing.length ? (
-          <MonthlyBuild month={month} circles={missing.map((c) => ({ id: c.id, name: `${c.name} — ${(c.centers as unknown as { name: string } | null)?.name ?? ''}` }))} />
+          <MonthlyBuild month={month} circles={missing.map((c) => ({ id: c.circle_id, name: `${c.circle} — ${c.center}` }))} />
         ) : null}
       </section>
     </div>

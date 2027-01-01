@@ -23,7 +23,7 @@ describe('groupPending', () => {
     const t = groupPending([report(1, 'أ', '2026-12', 'hifz'), report(2, 'أ', '2026-12', 'hifz'), report(3, 'أ', '2026-12', 'course'), report(4, 'أ', '2026-11', 'hifz')]);
     expect(t).toHaveLength(3);
     const q = new URL(t[0]!.link, 'http://x').searchParams;
-    expect(Object.fromEntries(q)).toEqual({ m: '2026-12', t: 'hifz', c: 'أ', status: 'draft' });
+    expect(Object.fromEntries(q)).toEqual({ m: '2026-12', t: 'hifz', c: 'أ', status: 'submitted' });
     expect(t[1]!.link).toBe('/reports/monthly/3');
   });
   it('ما سواهما بند لكل سجل، والشهادة بلا حقول التجميع لا تضيع', () => {

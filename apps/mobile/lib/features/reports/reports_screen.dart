@@ -7,6 +7,7 @@ import '../../core/providers.dart';
 import '../../core/sync.dart';
 import '../../theme/brand.dart';
 import '../../widgets/common.dart';
+import 'monthly_report_screen.dart';
 
 final _reportsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   final list = (await ref.watch(apiProvider).monthlyReports()).cast<Map<String, dynamic>>();
@@ -25,11 +26,10 @@ class ReportsScreen extends ConsumerStatefulWidget {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   String? _building;
 
-  Future<void> _build(Map<String, dynamic> circle) async {
-    setState(() => _building = circle['id'] as String);
+  Future<void> _build(Map<String, dynamic> circle, DateTime month) async {
+    setState(() => _building = '${circle['id']}:${month.month}');
     try {
-      final now = DateTime.now();
-      final d = await ref.read(apiProvider).buildMonthlyReport(circle['id'] as String, DateTime(now.year, now.month));
+      final d = await ref.read(apiProvider).buildMonthlyReport(circle['id'] as String, month);
       ref.invalidate(_reportsProvider);
       if (mounted) await context.push('/report/${(d['report'] as Map)['id']}');
     } catch (e) {
@@ -44,7 +44,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final reports = ref.watch(_reportsProvider);
     final circles = (ref.watch(teacherDayProvider).value?['circles'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
     final now = DateTime.now();
-    final thisMonth = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
+    // spec/141: الشهر المنتهي أولاً؛ كان التطبيق ينشئ تقرير الشهر الجاري وحده
+    final months = [DateTime(now.year, now.month - 1), DateTime(now.year, now.month)];
+    String key(DateTime m) => '${m.year}-${m.month.toString().padLeft(2, '0')}-01';
 
     return Scaffold(
       body: Column(children: [
@@ -63,23 +65,25 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 loading: () => const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
                 error: (e, _) => [AsyncBody.error(e, onRetry: () => ref.invalidate(_reportsProvider))],
                 data: (list) {
-                  final missing = circles
-                      .where((c) => !list.any((r) => r['circle_id'] == c['id'] && '${r['period']}'.startsWith(thisMonth)))
-                      .toList();
+                  final missing = [
+                    for (final m in months)
+                      for (final c in circles)
+                        if (!list.any((r) => r['circle_id'] == c['id'] && '${r['period']}'.startsWith(key(m)))) (circle: c, month: m),
+                  ];
                   return [
-                    for (final c in missing)
+                    for (final x in missing)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: CardBox(
                           color: Brand.goldSoft,
                           child: Row(children: [
                             Expanded(
-                              child: Text('لا تقرير لـ«${c['name']}» هذا الشهر',
+                              child: Text('لا تقرير لـ«${x.circle['name']}» في ${arabicMonth(x.month)}',
                                   style: const TextStyle(color: Brand.goldText, fontWeight: FontWeight.w500)),
                             ),
                             TextButton(
-                              onPressed: _building == null ? () => _build(c) : null,
-                              child: Text(_building == c['id'] ? '...' : 'إنشاء'),
+                              onPressed: _building == null ? () => _build(x.circle, x.month) : null,
+                              child: Text(_building == '${x.circle['id']}:${x.month.month}' ? '...' : 'إنشاء'),
                             ),
                           ]),
                         ),
@@ -104,6 +108,7 @@ class _ReportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final approved = r['status'] == 'approved';
+    final state = reportState(r);
     final students = r['students'];
     final period = parseDate(r['period']);
     return Padding(
@@ -124,12 +129,10 @@ class _ReportCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: approved ? StatusColors.ok.bg : Brand.goldSoft,
+                  color: state.bg,
                   borderRadius: BorderRadius.circular(99),
                 ),
-                child: Text(approved ? 'معتمد' : 'مسودة',
-                    style: TextStyle(
-                        color: approved ? StatusColors.ok.fg : Brand.goldText, fontSize: 12, fontWeight: FontWeight.w700)),
+                child: Text(state.label, style: TextStyle(color: state.fg, fontSize: 12, fontWeight: FontWeight.w700)),
               ),
               const SizedBox(height: 4),
               Text('${r['circle'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),

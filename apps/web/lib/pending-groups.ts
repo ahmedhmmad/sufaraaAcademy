@@ -32,6 +32,7 @@ export interface PendingTask {
 export const PENDING_SECTIONS: [string, string][] = [
   ['certificate', 'شهادات تنتظر موافقتك'],
   ['monthly_report', 'تقارير شهرية تنتظر اعتمادك'],
+  ['monthly_report_send', 'تقارير شهرية عليك إرسالها'],
   ['exam', 'اختبارات تنتظر اعتمادك'],
   ['transfer', 'طلبات نقل تنتظر قرارك'],
   ['approval', 'طلبات تنتظر اعتمادك'],
@@ -59,6 +60,7 @@ function actionOf(i: PendingItem): string {
   if (i.kind === 'student_data') return 'إكمال البيانات';
   if (i.kind === 'certificate') return 'مراجعة واعتماد';
   if (i.kind === 'monthly_report') return 'مراجعة التقرير';
+  if (i.kind === 'monthly_report_send') return 'مراجعة وإرسال';
   return 'مراجعة الطلب';
 }
 
@@ -87,7 +89,7 @@ function reports(list: PendingItem[]): PendingTask {
     key: `monthly_report:${list[0]!.center_id}:${period}:${circle_type}`, kind: 'monthly_report',
     title: one ? list[0]!.title : `تقارير شهرية · ${center}`, name: one ? list[0]!.title : center ?? '',
     detail: [one ? center : `${counted(list.length, REPORT)} ${course ? 'للدورات' : 'لحلقات التحفيظ'}`, `شهر ${m}/${y}`].filter(Boolean).join(' · '),
-    link: one ? list[0]!.link : `/reports/monthly?${new URLSearchParams({ m: period!, t: course ? 'course' : 'hifz', c: center ?? '', status: 'draft' })}`,
+    link: one ? list[0]!.link : `/reports/monthly?${new URLSearchParams({ m: period!, t: course ? 'course' : 'hifz', c: center ?? '', status: period! < '2026-12' ? 'draft' : 'submitted' })}`,
     action: one ? 'مراجعة التقرير' : 'مراجعة التقارير', since: oldest(list),
   };
 }

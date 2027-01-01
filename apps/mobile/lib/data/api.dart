@@ -261,6 +261,10 @@ class TeacherApi {
   Future<Map<String, dynamic>> monthlyReport(String reportId) =>
       _rpc<Map<String, dynamic>>('get_monthly_report', {'p_report': reportId});
 
+  /// spec/141: إرسال التقرير إلى من يعتمده، فيُقفل على المعلم حتى يُعاد إليه
+  Future<Object?> submitMonthlyReport(String reportId, int expectedVersion) =>
+      _rpc<Object?>('submit_monthly_report', {'p_report': reportId, 'p_expected': expectedVersion});
+
   Future<Object?> setMonthlyReportSummary(String reportId,
           {required String lessons, required int? meetings, required int? expectedVersion}) =>
       _rpc<Object?>('set_monthly_report_summary', {
