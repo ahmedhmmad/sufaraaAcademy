@@ -4,7 +4,8 @@ select plan(44);
 create function pg_temp.login(p int) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', 'a0000000-0000-0000-0000-00000000000' || p, 'aal', 'aal2', 'role', 'authenticated')::text, true) $$;
 -- سبت الأسبوع الماضي
-create function pg_temp.w() returns date language sql as $$ select current_date - (extract(isodow from current_date)::int + 1) % 7 - 7 $$;
+-- بتاريخ القاهرة كالدالة المختبَرة: تاريخ الخادم (UTC) يتأخر عنه ليلة السبت فيختلف الأسبوع
+create function pg_temp.w() returns date language sql as $$ select d - (extract(isodow from d)::int + 1) % 7 - 7 from (select (now() at time zone 'Africa/Cairo')::date as d) t $$;
 
 insert into public.centers (id, name, code, country_code, currency, timezone) values
   ('c0000000-0000-0000-0000-00000000000a', 'مركز أ', 'CA', 'EG', 'EGP', 'UTC'),
