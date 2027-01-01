@@ -11,6 +11,16 @@ import '../../theme/brand.dart';
 import '../../widgets/common.dart';
 import '../../widgets/pdf_preview.dart';
 
+/// حال التقرير كما يراها المعلم (spec/141): «ينتظر الاعتماد» مسودة أُرسلت
+({String label, Color bg, Color fg}) reportState(Map<String, dynamic> r) {
+  if (r['status'] == 'approved') return (label: 'معتمد', bg: StatusColors.ok.bg, fg: StatusColors.ok.fg);
+  if (r['submitted_at'] != null) return (label: 'ينتظر الاعتماد', bg: StatusColors.info.bg, fg: StatusColors.info.fg);
+  if (r['returned'] == true || r['return_reason'] != null || r['reopen_reason'] != null) {
+    return (label: 'أُعيد إليك', bg: StatusColors.bad.bg, fg: StatusColors.bad.fg);
+  }
+  return (label: 'لم يُرسل', bg: Brand.goldSoft, fg: Brand.goldText);
+}
+
 final monthlyReportProvider = FutureProvider.family<Map<String, dynamic>, String>(
   (ref, id) => ref.watch(apiProvider).monthlyReport(id),
 );
@@ -94,6 +104,39 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
       if (mounted) setState(() => _rebuilding = false);
     }
   }
+
+  bool _submitting = false;
+
+  Future<void> _submit(Map<String, dynamic> r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إرسال التقرير للاعتماد'),
+        content: const Text('تُحدَّث الأرقام من السجلات ويصل التقرير إلى من يعتمده. ولا تعدّله بعدها إلا إن أُعيد إليك.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إرسال')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _submitting = true);
+    try {
+      await ref.read(apiProvider).submitMonthlyReport(widget.id, (r['version'] as num).toInt());
+      if (mounted) showToast(context, 'أُرسل التقرير للاعتماد');
+    } catch (e) {
+      if (mounted) showToast(context, ApiError.from(e).message, error: true);
+    } finally {
+      _loadedFor = null;
+      ref.invalidate(monthlyReportProvider(widget.id));
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  /// ملخص كُتب ولم يُحفظ: يُحفظ أولاً، فلا يُقفل التقرير دونه
+  bool _unsaved(Map<String, dynamic> r) =>
+      _lessons.text.trim() != (r['lessons_done'] as String? ?? '').trim() ||
+      _meetings.text.trim() != (r['meetings_count'] == null ? '' : '${r['meetings_count']}');
 
   bool _exporting = false;
 
@@ -264,6 +307,10 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
     final rows = ((d['rows'] as List?) ?? const []).cast<Map<String, dynamic>>();
     final canEdit = d['can_edit'] == true;
     final approved = r['status'] == 'approved';
+    final state = reportState(r);
+    final canSubmit = d['can_submit'] == true;
+    final ended = d['month_ended'] == true;
+    final reason = r['submitted_at'] != null || approved ? null : (r['return_reason'] ?? r['reopen_reason']) as String?;
     final suggested = (d['suggested_meetings'] as num?)?.toInt();
     final extras = ref.watch(monthlyExtrasProvider('${circle['id']}|${(r['period'] as String).substring(0, 10)}')).value;
 
@@ -288,18 +335,20 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: approved ? StatusColors.ok.bg : Brand.goldSoft,
+                  color: state.bg,
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   if (approved) Icon(Icons.lock_outline, size: 14, color: StatusColors.ok.fg),
                   if (approved) const SizedBox(width: 4),
-                  Text(approved ? 'معتمد' : 'مسودة',
-                      style: TextStyle(
-                          color: approved ? StatusColors.ok.fg : Brand.goldText, fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(state.label, style: TextStyle(color: state.fg, fontWeight: FontWeight.w700, fontSize: 13)),
                 ]),
               ),
             ]),
+            if (reason != null) ...[
+              const SizedBox(height: 8),
+              Text('سبب الإعادة: $reason', style: TextStyle(color: StatusColors.bad.fg, fontWeight: FontWeight.w700)),
+            ],
             if (canEdit) ...[
               const SizedBox(height: 8),
               Align(
@@ -359,6 +408,21 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
         const SizedBox(height: 10),
         if (extras != null && extras.acts.isEmpty) const AsyncBody.empty('لا أنشطة مسجلة في هذا الشهر'),
         for (final a in extras?.acts ?? const <Map<String, dynamic>>[]) _activity(a),
+        if (canSubmit) ...[
+          const SizedBox(height: 22),
+          PrimaryButton(
+            label: 'إرسال للاعتماد',
+            busy: _submitting,
+            onPressed: !ended
+                ? null
+                : () => _unsaved(r) ? showToast(context, 'احفظ الملخص أولاً ثم أرسل التقرير', error: true) : _submit(r),
+          ),
+          if (!ended)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text('يُرسل التقرير بعد نهاية الشهر', textAlign: TextAlign.center, style: TextStyle(color: Brand.inkMuted, fontSize: 13)),
+            ),
+        ],
       ]),
     );
   }

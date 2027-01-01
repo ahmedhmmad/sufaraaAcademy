@@ -62,7 +62,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
             <span>المعلم: {report.teacher ?? 'غير مُعيَّن'}</span>
           </>
         }
-        badges={<Badge tone={r.status === 'approved' ? 'green' : 'gold'}>{r.status === 'approved' ? 'معتمد' : 'مسودة'}</Badge>}
+        badges={<Badge tone={r.status === 'approved' ? 'green' : r.submitted_at ? 'info' : 'gold'}>{r.status === 'approved' ? 'معتمد' : r.submitted_at ? 'ينتظر الاعتماد' : 'لم يُرسل'}</Badge>}
         actions={
           canExport ? (
             <div className="flex flex-wrap gap-2">
@@ -87,7 +87,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
 
       {unsaved?.rows.length ? <SheetUnsaved reportId={id} data={unsaved} /> : null}
 
-      <Section title="تفاصيل الطلاب" subtitle={r.status === 'approved' ? 'التقرير معتمد، ولا يُعدَّل إلا بإلغاء اعتماده' : 'راجع الأرقام وأضف ملاحظاتك، ثم اعتمد التقرير'}>
+      <Section title="تفاصيل الطلاب" subtitle={r.status === 'approved' ? 'التقرير معتمد، ولا يُعدَّل إلا بإلغاء اعتماده' : r.submitted_at ? 'أُرسل التقرير وينتظر الاعتماد' : 'راجع الأرقام وأضف الملاحظات، ثم يُرسل التقرير للاعتماد'}>
         <div className="rounded-2xl border border-line bg-white p-5 shadow-card">
           <ReportEditor report={report} starts={starts} />
         </div>

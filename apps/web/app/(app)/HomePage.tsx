@@ -13,6 +13,7 @@ import { checkedAll } from '@/lib/server/query';
 import { requireSession } from '@/lib/server/session';
 import { getTemplate } from '@/lib/server/template';
 import { getRoleTitles } from '@/lib/server/role-titles';
+import { loadMonthReports, MonthReportsCard } from './MonthReportsCard';
 import { getPendingTasks } from '@/lib/server/pending-actions';
 import { AttendanceCard } from './AttendanceCard';
 import { CenterOverview, loadCenterOverview } from './CenterOverview';
@@ -160,7 +161,7 @@ async function StaffDashboard({ session }: { session: Session }) {
   const [
     indicators, [{ data: pendingJuz, count: totalPendingJuz }, { data: liveExams }],
     { scheduled, circles, enrolled, worked },
-    { data: dayData }, { data: weekData }, { tasks: pending }, centers, template, RT, courseRows,
+    { data: dayData }, { data: weekData }, { tasks: pending }, centers, template, RT, courseRows, monthReports,
   ] = await Promise.all([
     centerIds !== null
       ? supabase.rpc('center_dashboard_indicators', { p_centers: centerIds, p_day: dateIso }).single().throwOnError().then(({ data }) => data as DashboardIndicators)
@@ -188,6 +189,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     templatePromise,
     getRoleTitles(supabase),
     seesCourses ? loadCourseStates(supabase, me) : null,
+    manager ? loadMonthReports(supabase, now) : null,
   ]);
   const { students, teachers: attendedToday, work: workToday, scoring: scoringCount, scored: scoredCount, scheduled: scheduledExams } = indicators;
   const pendingJuzCount = totalPendingJuz ?? 0;
@@ -205,6 +207,7 @@ async function StaffDashboard({ session }: { session: Session }) {
     && me.global_roles.some((r) => ['admin', 'academy_director', 'general_supervisor', 'secretary'].includes(r));
   const courseTiles = courseCounts && !compactCourses ? <CourseStateTiles counts={courseCounts} hrefOf={courseHref} /> : null;
   const courseCard = courseCounts && compactCourses ? <CourseStateCard counts={courseCounts} hrefOf={courseHref} /> : null;
+  const monthCard = monthReports ? <MonthReportsCard {...monthReports} /> : null;
   const overview = manager ? (
     <>
       {pending.length ? (
@@ -217,6 +220,7 @@ async function StaffDashboard({ session }: { session: Session }) {
           </span>
         </Link>
       ) : null}
+      {monthCard}
       <CenterOverview rows={centers} />
     </>
   ) : null;
@@ -278,6 +282,7 @@ async function StaffDashboard({ session }: { session: Session }) {
         weekCard={weekCard}
         courseTiles={courseTiles}
         courseCard={courseCard}
+        monthCard={monthCard}
         pending={pending.slice(0, 5)}
         pendingCount={pending.length}
         centers={centersCard}

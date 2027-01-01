@@ -143,6 +143,11 @@ String? notificationRoute(String? link) {
   if (parts.isEmpty) return null;
   if (parts.first == 'correspondence') return parts.length == 1 ? '/messages' : '/letters';
   if (parts.length == 1 && const ['requests', 'course-requests', 'exams', 'students', 'messages', 'letters'].contains(parts.first)) return uri.path;
+  // spec/141: إشعارات التقرير الشهري تفتح التقرير نفسه
+  if (parts.length == 3 && parts[0] == 'reports' && parts[1] == 'monthly' && RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(parts.last)) {
+    return '/report/${parts.last}';
+  }
+  if (parts.length == 2 && parts[0] == 'reports' && parts[1] == 'monthly') return '/reports';
   if (parts.length != 2 || !RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(parts.last)) return null;
   const routes = {'requests': 'requests', 'course-requests': 'course-requests', 'circles': 'circle', 'students': 'student', 'exams': 'exam', 'letters': 'letters'};
   final route = routes[parts.first];

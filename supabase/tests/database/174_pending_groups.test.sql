@@ -28,10 +28,12 @@ insert into public.certificate_templates (id, name, kind, title, body, active) v
 set local role authenticated;
 select pg_temp.login('02');
 select public.request_certificate('ce000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000011', null, 'تفوق');
-select public.build_monthly_report('c1000000-0000-0000-0000-000000000001', date_trunc('month', current_date)::date);
+-- spec/141: يظهر ما أُرسل وحده، ولا يُرسل إلا شهر انتهى
+select public.submit_monthly_report((b ->> 'id')::uuid, (b ->> 'version')::int) from (
+  select public.build_monthly_report('c1000000-0000-0000-0000-000000000001', (date_trunc('month', current_date) - interval '1 month')::date) -> 'report' as b) x;
 select is((select count(*)::int from pg_temp.items('monthly_report')), 1, 'التقرير عند مشرفة المركز');
 select is((select concat_ws('/', x ->> 'center_id', x ->> 'center', x ->> 'period', x ->> 'circle_type') from pg_temp.items('monthly_report') x),
-  'c0000000-0000-0000-0000-00000000000a/مركز أ/' || to_char(current_date, 'YYYY-MM') || '/hifz', 'المركز والشهر والنوع');
+  'c0000000-0000-0000-0000-00000000000a/مركز أ/' || to_char(date_trunc('month', current_date) - interval '1 month', 'YYYY-MM') || '/hifz', 'المركز والشهر والنوع');
 select is((select count(*)::int from pg_temp.items('certificate')), 0, 'ولا شهادة عندها');
 select pg_temp.login('01');
 select is((select count(*)::int from pg_temp.items('monthly_report')), 0, 'ولا تقرير عند مدير الأكاديمية');

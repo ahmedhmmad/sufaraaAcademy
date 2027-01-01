@@ -184,7 +184,7 @@ select is(
         -- spec/118: معاينة «عرض ك» للموظفين وحدهم
         'private.view_as_sessions.admin_id', 'private.view_as_sessions.target_id',
         -- spec/121: واتساب الطاقم (المشغّل يقصره على الموظفين)
-        'staff_wa_queue.user_id',
+        'staff_wa_queue.user_id', 'monthly_report_reminders.user_id',
         -- spec/125: طلب الدورة من المعلم (موظف)
         'course_requests.teacher_id',
         -- spec/131: رسائل الواتساب (المستخدم فيها عامل؛ ورسائل أولياء الأمور بـstudent_ids وتمحوها erase_student)

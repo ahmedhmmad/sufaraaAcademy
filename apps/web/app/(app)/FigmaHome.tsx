@@ -34,6 +34,8 @@ export interface FigmaHomeProps {
   courseTiles: ReactNode;
   /** العددان في بطاقة خامسة بين المؤشرات (رئيسية الإدارة) */
   courseCard: ReactNode;
+  /** spec/141: من أرسل تقرير الشهر المنتهي ومن لم يرسل */
+  monthCard: ReactNode;
   /** spec/32: ما ينتظر قرار المستخدم (أول البنود والعدد الكلي) */
   pending: { title: string; detail: string; link: string; action: string }[];
   pendingCount: number;
@@ -112,6 +114,8 @@ export function FigmaHome(p: FigmaHomeProps) {
         <Stat label="اختبارات جارية" value={s.examsLive} note={`${s.scoring} قيد الرصد · ${s.scored} بانتظار الاعتماد`} icon="exams" tone="amber" href="/exams" />
         {p.courseCard}
       </div>
+
+      {p.monthCard}
 
       <div className="grid gap-4 xl:grid-cols-[1.35fr_1fr]">
         <div className="space-y-4">
