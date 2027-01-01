@@ -1,6 +1,6 @@
 -- «الحفظ بالكامل» لمن يحفظ من الناس: الاتجاه من الرصد ما لم يُضبط، والبداية تنتقل مع تغيّر الاتجاه.
 begin;
-select plan(14);
+select plan(16);
 insert into public.centers (id, name, code, country_code, currency, timezone) values
   ('c0000000-0000-0000-0000-00000000000a', 'مركز أ', 'CA', 'EG', 'EGP', 'UTC');
 insert into public.profiles (id, full_name, username, account_kind) values ('a0000000-0000-0000-0000-000000000001', 'مدير', 'dir.one', 'staff');
@@ -39,6 +39,13 @@ select pg_temp.work(14, 9, 66, 1, 67, 30), pg_temp.work(14, 8, 78, 1, 80, 42), p
 select is(pg_temp.st(14), 'asc/1/29', 'تنازلي بلغ جزء عمّ وأعاد سورة: يبقى 29');
 select pg_temp.work(15, 9, 78, 1, 114, 6), pg_temp.work(15, 8, 1, 1, 2, 20);
 select is(split_part(pg_temp.st(15), '/', 1), 'asc', 'الدوران من الناس إلى الفاتحة ليس دليلاً على العكس');
+
+-- لا يُرفع عدد الأجزاء بلا سند
+select pg_temp.work(17, 5, 3, 1, 3, 20), pg_temp.work(17, 4, 2, 1, 2, 20);
+select is(split_part(pg_temp.st(17), '/', 1), 'asc', 'آل عمران ثم البقرة بلا تصريح: لا يصير 29 جزءاً');
+insert into public.student_details (student_id, memorized_juz) values (pg_temp.sid(18), 29);
+select pg_temp.work(18, 5, 3, 1, 3, 20), pg_temp.work(18, 4, 2, 1, 2, 20);
+select is(pg_temp.st(18), 'desc/30/29', 'ومع تصريح بـ29 جزءاً: من الناس');
 
 -- تغيير الاتجاه بلا بداية (رفع تقرير المعلم)
 select pg_temp.work(16, 3, 91, 1, 91, 15);
