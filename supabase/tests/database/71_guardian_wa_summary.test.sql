@@ -45,6 +45,9 @@ alter table public.student_work enable trigger user;
 insert into public.student_attendance (student_id, circle_id, center_id, work_date, status, entered_by)
 values ('51000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-00000000000a', 'c0000000-0000-0000-0000-00000000000a', current_date - 1, 'absent', 'a0000000-0000-0000-0000-000000000003');
 
+-- الملخص الشهري التلقائي يُدرج رسائله عند الحجز في الأيام 1–3 من كل شهر: يُوقف هنا لأن الاختبار لليومي وحده
+update public.app_settings set value = '{"enabled": false}' where key = 'guardian_monthly_auto';
+
 set local role authenticated;
 select pg_temp.login('a0000000-0000-0000-0000-000000000003');
 

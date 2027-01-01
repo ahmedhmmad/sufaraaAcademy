@@ -45,7 +45,8 @@ select lives_ok($$ select public.import_pay_lines(jsonb_build_array(
   jsonb_build_object('row', 4, 'center_id', 'c0000000-0000-0000-0000-00000000000a', 'section', 'course', 'name', 'محمد إبراهيم كمال بدرية', 'job', 'معلم دورات', 'amount', 350, 'currency', 'ILS', 'frequency', 'every_n', 'every_months', 3),
   jsonb_build_object('row', 5, 'center_id', 'c0000000-0000-0000-0000-00000000000a', 'section', 'course', 'name', 'سامية جمال أبو بيض', 'job', 'دورات سند', 'amount', 350, 'currency', 'ILS', 'frequency', 'per_graduate')
 ), true) $$, 'الحفظ');
-update public.pay_lines set start_month = '2026-09-01' where frequency = 'every_n';
+-- الاستيراد يبدأ البنود من الشهر الحالي: تُثبَّت كلها على سبتمبر 2026 حتى لا تتغير النتيجة بتاريخ التشغيل
+update public.pay_lines set start_month = '2026-09-01' where true;
 select is((select count(*)::int from public.pay_lines where user_id is null), 2, 'بندا سامية بلا حساب');
 
 -- إعادة الاستيراد تحدّث ولا تكرر
