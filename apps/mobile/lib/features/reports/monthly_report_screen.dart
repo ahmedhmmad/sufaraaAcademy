@@ -21,7 +21,14 @@ import '../../widgets/pdf_preview.dart';
   return (label: 'لم يُرسل', bg: Brand.goldSoft, fg: Brand.goldText);
 }
 
-final monthlyReportProvider = FutureProvider.family<Map<String, dynamic>, String>(
+/// تقارير حلقاتي، الأحدث شهراً أولاً. لا تبقى محفوظة بعد الخروج من الشاشة: قد يعيدها المشرف أو يعتمدها
+final monthlyReportsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final list = (await ref.watch(apiProvider).monthlyReports()).cast<Map<String, dynamic>>();
+  list.sort((a, b) => '${b['period']}'.compareTo('${a['period']}'));
+  return list;
+});
+
+final monthlyReportProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
   (ref, id) => ref.watch(apiProvider).monthlyReport(id),
 );
 
@@ -97,6 +104,7 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
       final r = d['report'] as Map<String, dynamic>;
       await ref.read(apiProvider).buildMonthlyReport((d['circle'] as Map)['id'] as String, parseDate(r['period'])!);
       ref.invalidate(monthlyReportProvider(widget.id));
+      ref.invalidate(monthlyReportsProvider);
       if (mounted) showToast(context, 'حُدّثت أرقام الشهر من الأعمال والحضور');
     } catch (e) {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
@@ -120,6 +128,8 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
       ),
     );
     if (ok != true || !mounted) return;
+    // من الحاوية لا من الشاشة: قد يرجع المعلم إلى القائمة قبل وصول الرد
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _submitting = true);
     try {
       await ref.read(apiProvider).submitMonthlyReport(widget.id, (r['version'] as num).toInt());
@@ -128,7 +138,8 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
       if (mounted) showToast(context, ApiError.from(e).message, error: true);
     } finally {
       _loadedFor = null;
-      ref.invalidate(monthlyReportProvider(widget.id));
+      container.invalidate(monthlyReportProvider(widget.id));
+      container.invalidate(monthlyReportsProvider);
       if (mounted) setState(() => _submitting = false);
     }
   }
